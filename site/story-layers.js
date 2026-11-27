@@ -37,21 +37,18 @@ export function createLayers(stage) {
   const gcDraft = $('[data-gc="draft"]', L.cmp);
   const slider = $('[data-slider]', L.cmp);
   const marks = $$('[data-mark]', L.cmp);
-  const diffs = $$('[data-diff]', L.cmp);
   const scoreOut = $('[data-score]', L.cmp);
-  const scoreState = $('[data-score-state]', L.cmp);
-  const fill = $('[data-fill]', L.cmp);
-  const ghosts = $$('[data-ghost]', L.cmp);
   const roundChips = $$('[data-round]', L.cmp);
 
-  // Each layer is designed at a fixed size and scaled to fit the view, like a screenshot.
+  // Each layer is designed at a fixed size and scaled to fit the view, like a screenshot. Only the editor (ed)
+  // may grow past its design size; the settings and the check stay at 1, so they keep room around them.
   const fit = {};
   let pageW = 1;
   function measure() {
     const vw = view.clientWidth, vh = view.clientHeight;
     for (const [k, el] of Object.entries(L)) {
       const w = el.offsetWidth || 1, h = el.offsetHeight || 1;
-      fit[k] = { w, h, vw, vh, s: Math.min(vw / w, vh / h, k === 'set' ? 1 : 1.3) };
+      fit[k] = { w, h, vw, vh, s: Math.min(vw / w, vh / h, k === 'ed' ? 1.3 : 1) };
     }
     pageW = page.offsetWidth || 1;
     if (last !== null) apply(last);
@@ -115,11 +112,8 @@ export function createLayers(stage) {
     if (round === 1) score = SCORES[0] * snap(win(p, 0.785, 0.83));
     else if (round === 2) score = lerp(SCORES[0], SCORES[1], ease(win(p, ROUND_AT[1], ROUND_AT[1] + 0.022)));
     else score = lerp(SCORES[1], SCORES[2], ease(win(p, ROUND_AT[2], ROUND_AT[2] + 0.022)));
-    css(fill, 'transform', `scaleX(${(score / 100).toFixed(4)})`);
     text(scoreOut, String(Math.round(score)));
-    text(scoreState, score >= 92 ? 'Target reached' : `Round ${round}`);
     flag(L.cmp, 'is-hit', score >= 92);
-    ghosts.forEach((g) => flag(g, 'is-on', round > (g.dataset.ghost === '85' ? 1 : 2)));
     // the overlay slider sweeps across the page once per round
     let x;
     if (round === 1) x = lerp(16, 84, ease(win(p, 0.79, 0.845)));
@@ -127,19 +121,13 @@ export function createLayers(stage) {
     else x = lerp(30, 66, ease(win(p, 0.92, 0.975)));
     css(draft, 'clip-path', `inset(0 0 0 ${x.toFixed(2)}%)`);
     css(slider, 'left', `${x.toFixed(2)}%`);
-    // differences: 1 missing section (fixed in round 2), 2 text drift (fixed in round 3),
-    // 3 missing interaction (still open after round 3: why the example stops at 94%)
+    // differences on the picture: missing footer (fixed in round 2), hero text drift (fixed in round 3),
+    // missing interaction (still open after round 3: why the example stops at 94%)
     const fixedIn = [2, 3, 0];
     marks.forEach((m, i) => {
       const o = snap(win(p, 0.805 + i * 0.012, 0.82 + i * 0.012));
       css(m, 'opacity', o.toFixed(3));
       flag(m, 'is-fixed', fixedIn[i] > 0 && round >= fixedIn[i]);
-    });
-    diffs.forEach((d, i) => {
-      const fixed = fixedIn[i] > 0 && round >= fixedIn[i];
-      flag(d, 'is-fixed', fixed);
-      css(d, 'opacity', snap(win(p, 0.805 + i * 0.012, 0.82 + i * 0.012)).toFixed(3));
-      text(d.querySelector('[data-status]'), fixed ? `Fixed · round ${fixedIn[i]}` : 'Open');
     });
   }
 

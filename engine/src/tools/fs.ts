@@ -34,7 +34,10 @@ export async function resolvePath(context: ToolContext, raw: unknown): Promise<{
   while (!existsSync(probe) && path.dirname(probe) !== probe) probe = path.dirname(probe);
   try {
     const real = await realpath(probe);
-    if (!isInside(context.workspace, real)) return { error: `${raw} leads outside the project folder.` };
+    // Compare real path with real path: on macOS the project folder itself can sit behind a link
+    // (/var → /private/var, /tmp → /private/tmp), so its own real path must be the reference.
+    const realRoot = await realpath(context.workspace).catch(() => context.workspace);
+    if (!isInside(realRoot, real)) return { error: `${raw} leads outside the project folder.` };
   } catch { /* nothing exists yet on this path */ }
   return { path: target };
 }

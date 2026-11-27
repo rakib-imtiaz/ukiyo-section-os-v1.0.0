@@ -137,6 +137,9 @@ in the right section, with who does them: **You** (owner) or **Claude** (develop
 - [x] **Claude:** LIVE 2026-11-27 (release `20261127-082838`) landing polish: more space before the logo point + load animation (word wipes in, a hairline measures it, the point lands with one pulse; a ring on hover); navbar scroll ruler removed; corner marks around the final logo removed; eased scrolling for in-page links (0.45–1.1 s, instant with reduced motion); FAQ and Compare plans open/close smoothly. Checked headless: lands exactly on Pricing (desktop + phone menu), no page errors
 - [ ] **You:** commit + push + tag `mac-beta-3` for the roomier app icon (the m no longer touches the tile edge); Mac build #3 screenshots (Manasites name, new icon) are in `_deliverables/2026-11-27_mac-beta/`
 
+- [x] **Claude:** Mac build #4 (tag `mac-beta-3`, 2026-11-27): on real Apple Silicon + Intel Macs the typecheck, tests, AI engine install (Claude Code found by the app), installer build and first launch all pass; screenshots in `_deliverables/2026-11-27_mac-beta/`. Remaining Mac-only test failures were the engine's "outside the project" check comparing /var with /private/var: fixed in `engine/src/tools/fs.ts` (real path vs real path), proof on the next Mac build
+- [ ] **Claude (optional):** give the desktop app's own sign-in screen (`desktop/signin.html`) the same polish as the web app sign-in (fonts, animated mark, entrance)
+
 ## Rename to Manasites (decided 2026-11-25; steps: `docs/launch-setup/09-manasites-domain.md`)
 - [x] **Claude:** DNS for `manasites.com` in Patrick's GoDaddy: `@`, `www`, `app`, `api` → server 179.197.243.215; all four answer on Google's DNS (2026-11-25)
 - [ ] **You:** commit the work first (about 140 files, and `site/` + `TODO.md` aren't tracked at all), so the rename starts from a safe point

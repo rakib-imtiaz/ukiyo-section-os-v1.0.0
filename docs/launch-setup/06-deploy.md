@@ -147,6 +147,13 @@ The owner said **"deploy"** on 2026-10-16. What went live and how it was done:
 | What changed | Pricing: two equal cards (Desktop app, Web app), each plan one row with its price, one tag and one button per card, no collapsing panel. Hero: the tilted 3D match ruler and its labels removed from the scene; a flat "94% match · EXAMPLE · target 92%" card sits on the window corner, counts up once at the match moment |
 | Landing page | Release `20261127-091525-21f299f`; no page errors, no sideways scroll at 1440/390; Pricing links still land on the section |
 
+## Update 2026-11-27 (evening, 7): calmer sections (standing permission)
+
+| Step | Result |
+|---|---|
+| What changed | Story step 04 Match: only the rounds (85 → 91 → 94) and the comparison, one "94% match · target 92%" pill (EXAMPLE); weights, ruler and difference cards removed there. The check: clean score rows with full bars, 3 differences (2 fixed, 1 open). What you get: theme-files card no longer covers the section list. Draft first: smaller heading, larger card, aligned |
+| Landing page | Released; no page errors, no sideways scroll at 1440/390; Pricing link lands on the section. Before/after: `_deliverables/2026-11-27_logo-03/sections-before-after.png` |
+
 ## How to update later
 
 - **Landing page only:** `HOST=… SSH_KEY=… ./deploy/app/deploy-app.sh --site`
