@@ -10,6 +10,8 @@ import { brand, brandText, hostedViewFromHash, setHostedMode } from '../src/host
 import { adminHash, adminRouteFromHash } from '../src/hosted/admin/route';
 import { inviteCheckText, inviteCodeComplete, inviteCodeFromHash, tidyInviteCode } from '../src/hosted/invite';
 import { installersMessage } from '../src/hosted/admin/CustomerPage';
+import { SIGNUP_MODES, billingText, givesText } from '../src/hosted/admin/SettingsPage';
+import { worstSeverity } from '../src/hosted/admin/SecurityPage';
 import type { CustomerDetail } from '../src/hosted/admin/api';
 import { stepperLabels, wizardPhase } from '../src/factory/EasyFlow';
 import { clearWizardDraft, getWizardDraft } from '../src/factory/NewJobWizard';
@@ -41,14 +43,35 @@ describe('the Admin console in the address bar', () => {
     expect(adminRouteFromHash('#admin/customers/acc_1/computers')).toEqual({ page: 'customers', customerId: 'acc_1', tab: 'computers' });
     expect(adminRouteFromHash('#admin/customers/acc_1/nonsense')).toEqual({ page: 'customers', customerId: 'acc_1', tab: 'plan' });
     expect(adminRouteFromHash('#admin/invites')).toEqual({ page: 'invites' });
+    expect(adminRouteFromHash('#admin/security')).toEqual({ page: 'security' });
     expect(adminRouteFromHash('#admin/whatever')).toEqual({ page: 'home' });
   });
   it('writes the same addresses back', () => {
-    for (const hash of ['#admin', '#admin/customers', '#admin/customers/acc_1', '#admin/customers/acc_1/notes', '#admin/purchases', '#admin/activity', '#admin/settings']) {
+    for (const hash of ['#admin', '#admin/customers', '#admin/customers/acc_1', '#admin/customers/acc_1/notes', '#admin/purchases', '#admin/activity', '#admin/security', '#admin/settings']) {
       expect(adminHash(adminRouteFromHash(hash))).toBe(hash);
     }
     expect(adminHash({ page: 'customers', customerId: 'a b/c' })).toBe('#admin/customers/a%20b%2Fc');
     expect(adminRouteFromHash('#admin/customers/a%20b%2Fc').customerId).toBe('a b/c');
+  });
+});
+
+describe('the admin Settings and Security pages', () => {
+  it('names the three sign-up modes, each with one line', () => {
+    expect(SIGNUP_MODES.map((mode) => [mode.id, mode.label])).toEqual([['open', 'Open'], ['invite', 'Invite only'], ['closed', 'Closed']]);
+    for (const mode of SIGNUP_MODES) expect(mode.line.length).toBeGreaterThan(20);
+  });
+  it('says what each catalog item gives and how it is billed', () => {
+    const base = { priceId: 'price_x', creditsUsd: null };
+    expect(givesText({ ...base, key: 'studio-monthly', kind: 'subscription', plan: 'desktop_studio', seats: 3, days: null })).toBe('Studio plan, 3 users, while the subscription is paid');
+    expect(givesText({ ...base, key: 'agency-license', kind: 'license', plan: 'desktop_agency', seats: 10, days: 365 })).toBe('Agency plan, 10 users, 365 days');
+    expect(givesText({ ...base, key: 'starter', kind: 'credits', plan: null, seats: null, days: null, creditsUsd: 100 })).toBe('$100.00 of web credits');
+    expect(billingText({ kind: 'license', days: 30 })).toBe('One-time, 30 days');
+    expect(billingText({ kind: 'subscription', days: null })).toMatch(/^Subscription/);
+  });
+  it('ranks an account by its worst flag', () => {
+    expect(worstSeverity([{ severity: 'low' }, { severity: 'high' }, { severity: 'medium' }])).toBe('high');
+    expect(worstSeverity([{ severity: 'medium' }])).toBe('medium');
+    expect(worstSeverity([])).toBe('low');
   });
 });
 

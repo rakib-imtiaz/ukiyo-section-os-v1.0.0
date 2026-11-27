@@ -62,12 +62,18 @@ jobs:
           export PATH="$HOME/.local/bin:$PATH"
           claude --version
           npx tsx -e "Promise.all([import('./server/platform/claude-path.ts'), import('node:fs')]).then(([m, fs]) => { const p = m.findClaudePath(); console.log('app finds the AI engine at', p); if (!fs.existsSync(p)) process.exit(1); })"
+      - name: Version (1.0.<run number>, so every build is newer than the last and apps can update)
+        shell: bash
+        run: npm version --no-git-tag-version --allow-same-version "1.0.${{ github.run_number }}"
       - name: Build installer
         # Only this step sees the Cloud address, so the tests above run exactly as before. An unset
         # variable arrives as an empty string, which scripts/desktop/build.mjs treats as "no Cloud".
+        # DL_BASE_URL (repo variable, https://manasites.com/dl/<folder>/) gives Windows its update feed;
+        # Mac stays manual until the app is signed (Apple only updates signed apps).
         env:
           THEMEBOT_CLOUD_URL: ${{ vars.THEMEBOT_CLOUD_URL }}
           THEMEBOT_CLOUD_PUBKEY: ${{ vars.THEMEBOT_CLOUD_PUBKEY }}
+          THEMEBOT_UPDATE_URL: ${{ runner.os == 'Windows' && vars.DL_BASE_URL != '' && format('{0}win/', vars.DL_BASE_URL) || '' }}
         shell: bash
         run: |
           if [ -n "$THEMEBOT_CLOUD_URL" ]; then echo "Cloud build: sign-in to $THEMEBOT_CLOUD_URL"; else echo "No Cloud: installers need no account"; fi
@@ -101,7 +107,46 @@ jobs:
           if-no-files-found: error
           path: |
             release/*.exe
+            release/*.exe.blockmap
+            release/latest.yml
             release/*.dmg
             release/*.zip
             release/*.AppImage
             release/*.deb
+
+  # After a tag build: send the Windows and Mac installers to the private download folder on the server
+  # (https://manasites.com/dl/<folder>/…). The key in DL_SSH_KEY can only run the upload receiver
+  # (deploy/app/manasites-dl-receive.sh): it accepts these installer names only, keeps 3 versions and
+  # updates Admin → Settings → Downloads. Runs only when the secret and DL_KNOWN_HOSTS are set.
+  upload:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/') && vars.DL_KNOWN_HOSTS != ''
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: themebot-*
+          path: artifacts
+      - name: Collect the installers
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p up/win up/mac
+          shopt -s nullglob
+          for f in artifacts/themebot-windows-latest/Manasites-Setup-*-x64.exe artifacts/themebot-windows-latest/Manasites-Setup-*-x64.exe.blockmap artifacts/themebot-windows-latest/latest.yml; do cp "$f" up/win/; done
+          for f in artifacts/themebot-macos-*/Manasites-*-arm64.dmg artifacts/themebot-macos-*/Manasites-*-x64.dmg; do cp "$f" up/mac/; done
+          ls -la up/win up/mac
+          [ -n "$(ls up/win up/mac)" ] || { echo "no installers found"; exit 1; }
+      - name: Upload to manasites.com
+        shell: bash
+        env:
+          DL_SSH_KEY: ${{ secrets.DL_SSH_KEY }}
+          DL_KNOWN_HOSTS: ${{ vars.DL_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [ -n "$DL_SSH_KEY" ] || { echo "DL_SSH_KEY secret is not set: skipping the upload"; exit 0; }
+          install -m 700 -d ~/.ssh
+          echo "$DL_SSH_KEY" > ~/.ssh/dl_key && chmod 600 ~/.ssh/dl_key
+          echo "$DL_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          tar -czf - -C up win mac | ssh -i ~/.ssh/dl_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes root@179.197.243.215
+          rm -f ~/.ssh/dl_key

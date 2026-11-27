@@ -36,9 +36,27 @@ const cleanBudget = (value: unknown, fallback: number) => {
   return Number.isFinite(amount) ? Math.min(MAX_BUDGET_USD, Math.max(1, Math.round(amount * 100) / 100)) : fallback;
 };
 
+/**
+ * The "Budget per build" of an account that never changed its own: the owner's admin Settings
+ * (stored here), else THEMEBOT_HOSTED_BUDGET_USD (10).
+ */
+const DEFAULT_BUDGET_KEY = 'hosted_default_budget';
+export async function defaultBudget(): Promise<{ usd: number; source: 'env' | 'admin' }> {
+  const stored = await db.getSetting(DEFAULT_BUDGET_KEY).catch(() => null) as { usd?: unknown } | null;
+  const amount = stored && stored.usd != null ? Number(stored.usd) : NaN;
+  return Number.isFinite(amount) && amount >= 1 && amount <= MAX_BUDGET_USD
+    ? { usd: Math.round(amount * 100) / 100, source: 'admin' }
+    : { usd: hostedConfig.defaultBudgetUsd, source: 'env' };
+}
+/** null = back to THEMEBOT_HOSTED_BUDGET_USD. The caller checks the range (1 to MAX_BUDGET_USD). */
+export async function saveDefaultBudget(usd: number | null) {
+  await db.setSetting(DEFAULT_BUDGET_KEY, { usd: usd == null ? null : Math.round(usd * 100) / 100 });
+  return defaultBudget();
+}
+
 export async function hostedSettings(accountId: string): Promise<HostedSettings> {
   const stored = await db.getSetting(settingKey(accountId)).catch(() => null) as Partial<HostedSettings> | null;
-  return { budgetUsd: cleanBudget(stored?.budgetUsd, hostedConfig.defaultBudgetUsd) };
+  return { budgetUsd: cleanBudget(stored?.budgetUsd, (await defaultBudget()).usd) };
 }
 
 export async function saveHostedSettings(accountId: string, patch: Partial<HostedSettings>): Promise<HostedSettings> {

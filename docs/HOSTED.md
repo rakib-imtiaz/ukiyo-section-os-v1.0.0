@@ -35,7 +35,7 @@ a second account that sees nothing) and saves screenshots plus `results.json` to
 
 | Screen | What it does |
 |---|---|
-| Sign in | Email → 6-digit code. A new email creates its account at the first sign-in (`CLOUD_WEB_SIGNUP=open`, the default). |
+| Sign in | Email → 6-digit code. A new email creates its account at the first sign-in when sign-up is **open** (the default; admin Settings → Web app, or `CLOUD_WEB_SIGNUP`). **Invite only**: a new account needs a valid invite code. **Closed**: no new accounts, and invite codes are refused. |
 | Header | Account email, free credits (and what running builds hold), Sign out. |
 | Your store | "Connect your store": the `*.myshopify.com` address + the custom app's Client ID and Client Secret (the keys the factory already uses). Saved per account, encrypted; the secret is never sent back and the Client ID only as `••••last4`. |
 | New build | The existing wizard: name, website link and/or project `.zip`, the "is this your website?" picture, pick a connected store, review, start. |
@@ -108,23 +108,44 @@ App server (hosted):
 | `THEMEBOT_CLOUD_URL` | ThemeBot Cloud (required; `https://` in production). In hosted mode it is used for web sessions and credits — not desktop passes. |
 | `THEMEBOT_HOSTED_SERVICE_TOKEN` | The Cloud's `HOSTED_SERVICE_TOKEN` (required). |
 | `THEMEBOT_ENGINE_API_KEY` | ThemeBot's Anthropic key — the only key hosted builds bill (never one saved in an operator screen). |
-| `THEMEBOT_HOSTED_BUDGET_USD` | Default "Budget per build" for new accounts (10). |
+| `THEMEBOT_HOSTED_BUDGET_USD` | Default "Budget per build" for accounts that never set their own (10). The admin Settings page overrides it (stored in `app_settings` as `hosted_default_budget`). |
 | `THEMEBOT_HOSTED_DEMO=1` | Local demo: no store contact, checking off. Refused in production. |
 | `THEMEBOT_HOSTED_ALLOW_PRIVATE_URLS=1` | Local demo: allow localhost/private links. Ignored in production. |
 | `THEMEBOT_HOSTED_ORIGINS` | Extra browser origins allowed to send changes (comma-separated). |
 | `THEMEBOT_ADMIN_EMAILS` | Accounts that see the owner's **Usage** page (`#usage`) and the **Admin** console (`#admin`): AI cost of every build and call, charges, margin, CSV, spend limits. Everyone else gets 404. |
 | `THEMEBOT_CLOUD_ADMIN_TOKEN` | The Cloud's `ADMIN_TOKEN`, for the owner's **Admin** console (`/api/hosted/admin/*` → Cloud `/v1/admin/*`, docs/ADMIN-CONSOLE.md). Server-side only, never sent to a browser. Without it the console answers 503 "admin token not configured". On the server: copy it from `/etc/themebot-cloud/cloud.env` into `/etc/vibeport-app/app.env` with a command, never shown. |
 | `THEMEBOT_BUILD_MODEL`, `THEMEBOT_FIX_MODEL` | `opus`, `sonnet` or `haiku`: the highest model the build steps / the fix rounds may use. Online the defaults are `sonnet` (every page; helpers pick Haiku themselves) and `opus` (fix rounds only). A step that asks for more gets the cap. |
-| `THEMEBOT_AI_DAILY_CAP_USD`, `THEMEBOT_AI_MONTHLY_CAP_USD` | Starting spend limits for the whole service (the Usage page overrides them). At the limit, new build runs are refused (429 `SPEND_LIMIT`) until the next UTC day/month. |
+| `THEMEBOT_AI_DAILY_CAP_USD`, `THEMEBOT_AI_MONTHLY_CAP_USD` | Starting spend limits for the whole service (the admin Settings page overrides them). At the limit, new build runs are refused (429 `SPEND_LIMIT`) until the next UTC day/month. |
+| `FACTORY_CONCURRENCY` | Builds that run at the same time (2); the rest wait in the queue. Shown read-only on the admin Settings page. |
 | `THEMEBOT_ENGINE_USAGE_LOG` | The AI usage log (default `<FACTORY_WORKSPACE_ROOT>/.factory/ai-usage.jsonl`): one line per priced AI response, tagged with build / step / model. |
 | `APP_URL`, `DATABASE_URL`, `APP_ENCRYPTION_KEY`, `SESSION_SECRET`, `API_KEY_PEPPER` | As before (production requires them; the Shopify OAuth app variables are not needed in hosted mode). |
 
 ThemeBot Cloud: `HOSTED_SERVICE_TOKEN` (32+ characters in production; unset = `/v1/web` answers
-503), `CLOUD_WEB_SIGNUP` (`open`/`closed`), `CLOUD_SIGNUP_CREDITS_USD` (0), `CLOUD_CREDIT_MARKUP`
-(2), `CLOUD_WEB_SESSION_DAYS` (30), `LEMONSQUEEZY_VARIANT_CREDITS`. Card payments (Stripe):
+503), `CLOUD_WEB_SIGNUP` (`open`, or `invite`; `closed` is read as `invite`, as it always let invite
+codes in), `CLOUD_SIGNUP_CREDITS_USD` (0), `CLOUD_CREDIT_MARKUP` (2), `CLOUD_WEB_SESSION_DAYS` (30),
+`LEMONSQUEEZY_VARIANT_CREDITS`. Card payments (Stripe):
 `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_CATALOG`, `STRIPE_ALLOW_TEST_MODE`,
 `STRIPE_SUCCESS_URL`, `STRIPE_CANCEL_URL`, `STRIPE_SITE_ORIGINS` (docs/launch-setup/08-stripe.md).
 Routes: see `cloud/src/web.ts`, `cloud/src/billing` and docs/DESKTOP.md.
+
+### What the owner changes on the admin Settings page (`#admin/settings`)
+
+Env values are the defaults; a value saved on the page wins. Nothing on the page shows a secret.
+
+| Setting | Stored in | Default (env) | Range |
+|---|---|---|---|
+| Minimum app version | Cloud `minAppVersion` | `MIN_APP_VERSION` (0.0.0) | like 1.2.3 |
+| Web sign-up | Cloud `webSignup` | `CLOUD_WEB_SIGNUP` (open) | open, invite, closed |
+| Free credits, new web accounts | Cloud `signupCreditsUsd` | `CLOUD_SIGNUP_CREDITS_USD` (0) | $0–100 |
+| Credit markup | Cloud `creditMarkup` | `CLOUD_CREDIT_MARKUP` (2) | 1–20 |
+| Default budget per build | app `hosted_default_budget` | `THEMEBOT_HOSTED_BUDGET_USD` (10) | $1–500 |
+| AI cap per day / month | app `hosted_spend_limits` | `THEMEBOT_AI_*_CAP_USD` (none) | > $0 or none |
+
+Read-only on the page: builds at the same time (`FACTORY_CONCURRENCY`), the Stripe catalog (plans,
+users, billing, price ids), Stripe key test/live/missing and webhook set/missing, the mail sender
+(`MAIL_FROM`), and the desktop timings (check-in every 5 min, pass 15 min, seat freed after 15 min).
+Owner routes on this server: `GET /api/hosted/admin/app-settings`, `PUT /api/hosted/admin/app-settings
+{ defaultBudgetUsd }` (null = back to the env), and `PUT /api/hosted/admin/limits` for the caps.
 
 Postgres: migration `007_hosted_accounts.sql` adds `account_id` to builds and saved stores and
 makes saved stores unique per (account, store).

@@ -177,6 +177,29 @@ The owner said **"deploy"** on 2026-10-16. What went live and how it was done:
 | What changed | Emails say Manasites and show the logo (app icon + "manasites." as text); other visible Cloud messages renamed. `MAIL_FROM` display name Vibeport → Manasites (address stays login@getvibeport.com until the Resend domain); old file `/root/cloud.env.before-mailfrom-*` |
 | Cloud | Release `20261127-193637-0575db1b4d33`; pre-deploy backup written; smoke test passed; healthy |
 
+## Update 2026-11-28 (4): admin-only menu for the owner (standing permission)
+
+| Step | Result |
+|---|---|
+| What changed | Owner mode: on Admin/AI usage pages the left menu holds only admin work (Home, Customers, Purchases, Invite codes, Activity, AI usage, Settings); no Builds/Stores/New build, no credits chip. Owners opening app.manasites.com land on Admin. The duplicate tab bar inside Admin is gone |
+| Web app | DB backup `vibeport-20261127-202638-pre-app-deploy.sql.gz`; release `20261127-202638-af34328`; 53 UI tests pass |
+
+## Incident 2026-11-28: plain files deleted in /root on the VPS
+
+| | |
+|---|---|
+| What happened | While testing the new installer-upload receiver (`/usr/local/sbin/manasites-dl-receive`), its cleanup step ran `ls -1t <pattern>` with no matching file. With no match, `ls` listed its current folder (root's home, where an SSH forced command starts) and the step deleted every plain, non-hidden file in `/root` except the 3 newest entries |
+| Lost | Today's rollback copies `/root/app.env.before-admin-*` and `/root/cloud.env.before-mailfrom-*`, and any older loose files there. Folders (db-backups, caddy-backups, mh-deploy, mh-ops, phone-relay-deploy, kits) and hidden files (.ssh) survived |
+| Impact | None on running services: all services active, 0 failed units, no service or cron job references a file directly in /root; all sites answer |
+| Fix | Receiver disabled at once; rewritten to work in its temp folder, expand patterns into arrays, return on no match and delete only inside its download folder; tested next to decoy files and through the real key (/root unchanged); memory rule saved |
+
+## Update 2026-11-28 (5): web app Settings + Security, automatic installer uploads
+
+| Step | Result |
+|---|---|
+| Web app | DB backup `vibeport-20261127-204451-pre-app-deploy.sql.gz`; release `20261127-204450-af34328`: admin Settings (desktop, web, plans & payments, downloads, email) + Security page; sidebar without the duplicate New build. Cloud parts of Settings wait for a Cloud deploy |
+| Installer uploads | Server: `/usr/local/sbin/manasites-dl-receive` (repo `deploy/app/manasites-dl-receive.sh`), config `/etc/manasites-dl.conf` (secret folder name), files in `/opt/manasites-downloads/<folder>/{win,mac}` served at `https://manasites.com/dl/<folder>/…`; one upload key in root's authorized_keys locked with `restrict,command=…`. GitHub: repo variables `DL_BASE_URL`, `DL_KNOWN_HOSTS`; secret `DL_SSH_KEY` added by the owner; workflow job `upload` after tag builds; versions are `1.0.<run number>`; Windows builds carry the update feed `<DL_BASE_URL>win/` |
+
 ## How to update later
 
 - **Landing page only:** `HOST=… SSH_KEY=… ./deploy/app/deploy-app.sh --site`

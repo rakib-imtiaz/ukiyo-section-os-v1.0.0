@@ -23,6 +23,8 @@ import { findRefreshToken, isRotationRetry, refreshTokenFrom, rotateRefreshToken
 import { compareVersions, isVersion } from './version';
 
 export const ACTIVE_WINDOW_MS = 15 * 60_000;
+/** How often the desktop app checks in (desktop/main.ts sets it; shown read-only on the admin Settings). */
+export const HEARTBEAT_INTERVAL_MS = 5 * 60_000;
 
 export function deviceActive(device: DeviceRow, now: number): boolean {
   return device.signed_out_at == null && device.last_seen_at > now - ACTIVE_WINDOW_MS;

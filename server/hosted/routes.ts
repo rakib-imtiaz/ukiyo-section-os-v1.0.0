@@ -8,13 +8,15 @@
 //   GET  /credits                          → { credits, ledger }
 //   GET  /settings, PUT /settings { budgetUsd }   "Budget per build" (credits); the engine is fixed
 //   GET  /admin/usage, /admin/usage.csv, PUT /admin/limits   the owner's Usage page (see below)
+//   GET  /admin/app-settings, PUT /admin/app-settings { defaultBudgetUsd }   the admin Settings page's web-app part
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { MAX_BUDGET_USD, hostedConfig } from './config';
 import { HostedCloudError, hostedCloud } from './cloud';
-import { hostedSettings, saveHostedSettings } from './accounts';
+import { defaultBudget, hostedSettings, saveDefaultBudget, saveHostedSettings } from './accounts';
+import { getFactorySettings, lockedFields } from '../factory/settings';
 import { clearSessionCookie, clientIp, currentAccount, forgetSession, rememberCredits, rememberSession, requireHostedAccount, resolveSession, sessionToken, setSessionCookie } from './session';
 import type { CloudCredits } from './cloud';
-import { isAdminEmail, saveSpendLimits, usageCsv, usageDashboard, usageWindow } from './usage';
+import { isAdminEmail, saveSpendLimits, spendLimitsView, usageCsv, usageDashboard, usageWindow } from './usage';
 
 type AsyncHandler = (request: Request, response: Response, next: NextFunction) => Promise<unknown>;
 const handle = (handler: AsyncHandler) => (request: Request, response: Response, next: NextFunction) => handler(request, response, next).catch(next);
@@ -140,6 +142,35 @@ export function createHostedRouter() {
   }));
   router.put('/admin/limits', requireHostedAccount, requireOwner, handle(async (request, response) => {
     response.json({ limits: await saveSpendLimits({ dailyUsd: request.body?.dailyUsd, monthlyUsd: request.body?.monthlyUsd }) });
+  }));
+
+  // ---- the admin Settings page, web-app part (THEMEBOT_ADMIN_EMAILS only) ----------------------
+  //   GET /admin/app-settings → { limits: { dailyUsd, monthlyUsd, source, env }, defaultBudgetUsd,
+  //       defaultBudgetSource, envDefaultBudgetUsd, maxBudgetUsd, concurrency, concurrencyFromEnv }
+  //   PUT /admin/app-settings { defaultBudgetUsd: 1-500 | null }   null = back to THEMEBOT_HOSTED_BUDGET_USD
+  // The AI caps are saved with PUT /admin/limits. Builds at the same time (FACTORY_CONCURRENCY) is read-only here.
+  const appSettings = async () => {
+    const [limits, budget, factory] = await Promise.all([spendLimitsView(), defaultBudget(), getFactorySettings()]);
+    return {
+      limits, defaultBudgetUsd: budget.usd, defaultBudgetSource: budget.source, envDefaultBudgetUsd: hostedConfig.defaultBudgetUsd, maxBudgetUsd: MAX_BUDGET_USD,
+      concurrency: factory.concurrency, concurrencyFromEnv: lockedFields().concurrency,
+    };
+  };
+  router.get('/admin/app-settings', requireHostedAccount, requireOwner, handle(async (_request, response) => {
+    response.setHeader('Cache-Control', 'no-store');
+    response.json(await appSettings());
+  }));
+  router.put('/admin/app-settings', requireHostedAccount, requireOwner, handle(async (request, response) => {
+    const raw = request.body?.defaultBudgetUsd;
+    if (raw !== undefined) {
+      const amount = raw === null ? null : Number(raw);
+      if (amount !== null && (raw === '' || typeof raw === 'boolean' || !Number.isFinite(amount) || amount < 1 || amount > MAX_BUDGET_USD)) {
+        response.status(422).json({ error: `Default budget per build must be between $1 and $${MAX_BUDGET_USD}.` });
+        return;
+      }
+      await saveDefaultBudget(amount);
+    }
+    response.json(await appSettings());
   }));
 
   return router;

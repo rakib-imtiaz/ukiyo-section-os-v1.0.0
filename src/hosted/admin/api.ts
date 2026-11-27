@@ -53,7 +53,39 @@ export interface InviteRow {
 }
 export interface DownloadLink { url: string; version: string }
 export interface Downloads { windows: DownloadLink; macArm: DownloadLink; macIntel: DownloadLink; note: string }
-export interface AdminSettings { minAppVersion?: string | null; creditMarkup?: number | null; webSignup?: string | null; [key: string]: unknown }
+export type SignupMode = 'open' | 'invite' | 'closed';
+export type SettingSource = 'env' | 'admin';
+/** One Stripe catalog row (price ids are not secret). */
+export interface CatalogEntry { key: string; kind: 'subscription' | 'license' | 'credits' | string; plan: string | null; seats: number | null; days: number | null; creditsUsd: number | null; priceId: string }
+/** GET /settings (the Cloud): everything the Settings page shows. Fields an older Cloud doesn't send are optional. */
+export interface AdminSettings {
+  minAppVersion?: string | null; minAppVersionSource?: SettingSource; envMinAppVersion?: string;
+  creditMarkup?: number | null; creditMarkupSource?: SettingSource; envCreditMarkup?: number;
+  webSignup?: SignupMode | string | null; webSignupSource?: SettingSource; envWebSignup?: SignupMode;
+  signupCreditsUsd?: number; signupCreditsSource?: SettingSource; envSignupCreditsUsd?: number;
+  catalog?: CatalogEntry[];
+  stripeStatus?: { secretKey: 'test' | 'live' | 'missing' | 'invalid'; webhookSecret: 'set' | 'missing'; allowTestMode: boolean };
+  mail?: { from: string; sending: 'email' | 'console' };
+  timings?: { heartbeatMinutes: number; passMinutes: number; seatReleaseMinutes: number };
+  [key: string]: unknown;
+}
+export interface SettingsChange { minAppVersion?: string; creditMarkup?: number; webSignup?: SignupMode; signupCreditsUsd?: number }
+/** GET /app-settings (this web app server): AI caps, the default budget per build, builds at the same time. */
+export interface AppSettings {
+  limits: { dailyUsd: number | null; monthlyUsd: number | null; source: SettingSource; env: { dailyUsd: number | null; monthlyUsd: number | null } };
+  defaultBudgetUsd: number; defaultBudgetSource: SettingSource; envDefaultBudgetUsd: number; maxBudgetUsd: number;
+  concurrency: number; concurrencyFromEnv: boolean;
+}
+export type FlagSeverity = 'low' | 'medium' | 'high';
+/** GET /security/flags: accounts whose use doesn't look like one team on its own computers. */
+export interface SecurityFlags {
+  generatedAt: string; windowHours: number;
+  accounts: Array<{
+    account: { id: string; email: string | null; plan: string | null; seats: number; status: string | null };
+    score: number;
+    flags: Array<{ rule: string; severity: FlagSeverity; value: number; limit: number; message: string }>;
+  }>;
+}
 
 export const PLANS = [
   { id: 'desktop_solo', label: 'Solo' },
@@ -108,7 +140,12 @@ export const adminApi = {
   saveDownloads: (body: Downloads) => send<unknown>('PUT', '/downloads', body),
   activity: (params: ListParams) => request<Paged<AuditRow>>(`/activity${query(params)}`),
   settings: () => request<AdminSettings>('/settings'),
-  saveSettings: (body: { minAppVersion?: string; creditMarkup?: number }) => send<AdminSettings>('POST', '/settings', body),
+  saveSettings: (body: SettingsChange) => send<AdminSettings>('POST', '/settings', body),
+  appSettings: () => request<AppSettings>('/app-settings'),
+  saveAppSettings: (body: { defaultBudgetUsd: number }) => send<AppSettings>('PUT', '/app-settings', body),
+  /** Replaces both AI caps (null = no cap). */
+  saveLimits: (body: { dailyUsd: number | null; monthlyUsd: number | null }) => send<{ limits: { dailyUsd: number | null; monthlyUsd: number | null } }>('PUT', '/limits', body),
+  securityFlags: (hours = 24) => request<SecurityFlags>(`/security/flags?hours=${hours}`),
 };
 
 /** GET /downloads may answer the setting itself or { downloads }; missing parts are empty. */

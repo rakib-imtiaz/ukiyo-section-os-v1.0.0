@@ -66,10 +66,10 @@ export default function Sidebar({ groups, dark, onToggleTheme, newBuild, classNa
   dark: boolean;
   onToggleTheme: () => void;
   /** The rail's main action. `active` while the wizard is open. */
-  newBuild: { href?: string; onSelect?: () => void; active?: boolean };
+  newBuild?: { href?: string; onSelect?: () => void; active?: boolean; label?: string };
   className?: string;
 }) {
-  const newBody = <><Plus size={18} strokeWidth={2.2} aria-hidden /><span>New build</span></>;
+  const newBody = <><Plus size={18} strokeWidth={2.2} aria-hidden /><span>{newBuild?.label ?? 'New build'}</span></>;
   return (
     <aside className={`mm-side${className ? ` ${className}` : ''}`}>
       <div className="mm-side__brand"><BrandLockup size={30} /></div>
@@ -83,9 +83,9 @@ export default function Sidebar({ groups, dark, onToggleTheme, newBuild, classNa
       </nav>
       <div className="mm-side__bottom">
         <ThemeSwitch dark={dark} onToggle={onToggleTheme} />
-        {newBuild.href
+        {newBuild && (newBuild.href
           ? <a href={newBuild.href} className={`mm-side__new gbtn gbtn--primary${newBuild.active ? ' is-active' : ''}`} aria-current={newBuild.active ? 'page' : undefined} onClick={newBuild.onSelect}>{newBody}</a>
-          : <button type="button" className={`mm-side__new gbtn gbtn--primary${newBuild.active ? ' is-active' : ''}`} aria-current={newBuild.active ? 'page' : undefined} onClick={newBuild.onSelect}>{newBody}</button>}
+          : <button type="button" className={`mm-side__new gbtn gbtn--primary${newBuild.active ? ' is-active' : ''}`} aria-current={newBuild.active ? 'page' : undefined} onClick={newBuild.onSelect}>{newBody}</button>)}
       </div>
     </aside>
   );
@@ -97,7 +97,7 @@ export function MobileTabBar({ tabs, more, dark, onToggleTheme, newBuild, moreEx
   more: NavEntry[];
   dark: boolean;
   onToggleTheme: () => void;
-  newBuild: { href?: string; onSelect?: () => void; active?: boolean };
+  newBuild: { href?: string; onSelect?: () => void; active?: boolean; label?: string };
   moreExtra?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -111,7 +111,7 @@ export function MobileTabBar({ tabs, more, dark, onToggleTheme, newBuild, moreEx
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
   const close = (entry: NavEntry): NavEntry => ({ ...entry, onSelect: () => { setOpen(false); entry.onSelect?.(); } });
-  const plus = <><span className="mm-tabs__plus" aria-hidden><Plus size={22} strokeWidth={2.4} /></span><span>New build</span></>;
+  const plus = <><span className="mm-tabs__plus" aria-hidden><Plus size={22} strokeWidth={2.4} /></span><span>{newBuild.label ?? 'New build'}</span></>;
   return (
     <>
       <nav className="mm-tabs" aria-label="Primary">

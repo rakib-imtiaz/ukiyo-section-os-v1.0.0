@@ -21,6 +21,7 @@ import { newId, secureEqual } from './crypto';
 import type { AccountRow } from './db';
 import { recordPurchase } from './purchases';
 import { clientKey } from './rate-limit';
+import { signupCredits } from './signup';
 
 export const INVITE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const INVITE_PLANS = ['desktop_solo', 'desktop_studio', 'desktop_agency', 'web'] as const;
@@ -100,13 +101,14 @@ export function createInvite(ctx: CloudContext, input: NewInvite, by: string): I
   throw new CloudError(500, 'INTERNAL', 'Could not make a unique code. Try again.');
 }
 
-export const invalidInvite = (reason: InviteState | 'unknown' | 'account_revoked') => {
+export const invalidInvite = (reason: InviteState | 'unknown' | 'account_revoked' | 'signup_closed') => {
   const messages: Record<string, string> = {
     unknown: "That invite code isn't right. Check it and try again.",
     used: 'That invite code has already been used.',
     expired: 'That invite code has expired. Ask for a new one.',
     revoked: 'That invite code is no longer valid. Ask for a new one.',
     account_revoked: "This account can't use invite codes. Contact support.",
+    signup_closed: 'Sign-up is closed right now, so invite codes cannot be used.',
   };
   return new CloudError(400, 'INVITE_INVALID', messages[reason], { reason });
 };
@@ -148,7 +150,8 @@ export function redeemInvite(ctx: CloudContext, invite: InviteRow, email: string
   if (!existing) {
     account = ctx.db.createAccount(email, { plan: invite.plan, seats: invite.seats, status: 'active', source: 'invite', expires_at: now + length }, now);
     ctx.db.audit(now, 'user', 'account.created', account.id, { source: 'invite', inviteId: invite.id });
-    if (ctx.config.hosted.signupCreditsUsd > 0) addCredits(ctx, account.id, ctx.config.hosted.signupCreditsUsd, { kind: 'signup', ref: `signup:${account.id}`, note: 'Welcome credits' });
+    const welcome = signupCredits(ctx).usd;
+    if (welcome > 0) addCredits(ctx, account.id, welcome, { kind: 'signup', ref: `signup:${account.id}`, note: 'Welcome credits' });
   } else {
     const usable = accountUsable(existing, now);
     const keepDesktop = usable && WEB_ONLY_PLANS.has(invite.plan) && !WEB_ONLY_PLANS.has(existing.plan);

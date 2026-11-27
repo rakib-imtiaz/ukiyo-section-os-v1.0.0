@@ -170,7 +170,7 @@ export function activityView(row: AuditRow) {
 const PLATFORMS = ['windows', 'macArm', 'macIntel'] as const;
 type Downloads = Record<typeof PLATFORMS[number], { url: string | null; version: string | null }> & { note: string | null };
 
-function readDownloads(ctx: CloudContext): Downloads & { updatedAt: string | null } {
+export function readDownloads(ctx: CloudContext): Downloads & { updatedAt: string | null } {
   const empty: Downloads = { windows: { url: null, version: null }, macArm: { url: null, version: null }, macIntel: { url: null, version: null }, note: null };
   const row = ctx.db.sql.prepare("SELECT value, updated_at FROM settings WHERE key = 'downloads'").get() as { value: string; updated_at: number } | undefined;
   if (!row) return { ...empty, updatedAt: null };

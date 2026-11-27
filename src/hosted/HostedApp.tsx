@@ -3,7 +3,7 @@
 // build panel); adds its own rail items (real page links), the account header (email, credits,
 // sign out), the store page and settings.
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { BarChart3, Layers, LoaderCircle, LogOut, Settings, ShieldCheck, Store, Wallet, WifiOff } from 'lucide-react';
+import { BarChart3, History, Home, Layers, LoaderCircle, LogOut, Receipt, Settings, ShieldAlert, ShieldCheck, Store, Ticket, Users, Wallet, WifiOff } from 'lucide-react';
 import FactoryApp from '../factory/FactoryApp';
 import { applyFactoryTheme } from '../factory/applyTheme';
 import { ToastProvider } from '../factory/ui';
@@ -30,8 +30,42 @@ const OFFLINE_NOTICE = 'We can’t reach your account right now. Trying again au
 
 /** The rail and the phone tabs, as links: every page is its own browser-history entry. Usage and
  *  Admin are only for the owner's accounts (THEMEBOT_ADMIN_EMAILS on the server). */
-function HostedNav({ view, isOwner, dark, onToggleTheme, onSignOut }: { view: View; isOwner: boolean; dark: boolean; onToggleTheme: () => void; onSignOut: () => void }) {
+function HostedNav({ view, hash, isOwner, dark, onToggleTheme, onSignOut }: { view: View; hash: string; isOwner: boolean; dark: boolean; onToggleTheme: () => void; onSignOut: () => void }) {
   const link = (id: View, label: string, icon: NavEntry['icon']): NavEntry => ({ id, label, icon, href: `#${id}`, active: view === id });
+  // Owner mode (Admin and Usage pages): the menu holds only the admin work (owner 2026-11-28: "an admin
+  // is only for doing administrative work"). No builds, stores, credits or New build here.
+  if (isOwner && (view === 'admin' || view === 'usage')) {
+    const page = hash.replace(/^#\/?/, '').split(/[/?]/)[1] ?? '';
+    const adminLink = (id: string, label: string, icon: NavEntry['icon'], href: string, active: boolean): NavEntry => ({ id, label, icon, href, active });
+    const home = adminLink('a-home', 'Home', Home, '#admin', view === 'admin' && page === '');
+    const customers = adminLink('a-customers', 'Customers', Users, '#admin/customers', view === 'admin' && page === 'customers');
+    const purchases = adminLink('a-purchases', 'Purchases', Receipt, '#admin/purchases', view === 'admin' && page === 'purchases');
+    const invites = adminLink('a-invites', 'Invite codes', Ticket, '#admin/invites', view === 'admin' && page === 'invites');
+    const activity = adminLink('a-activity', 'Activity', History, '#admin/activity', view === 'admin' && page === 'activity');
+    const security = adminLink('a-security', 'Security', ShieldAlert, '#admin/security', view === 'admin' && page === 'security');
+    const aiUsage = adminLink('a-usage', 'AI usage', BarChart3, '#usage', view === 'usage');
+    const adminSettings = adminLink('a-settings', 'Settings', Settings, '#admin/settings', view === 'admin' && page === 'settings');
+    return (
+      <>
+        <Sidebar
+          groups={[
+            { label: 'Admin', entries: [home, customers, purchases, invites, activity, security, aiUsage] },
+            { label: 'Settings', entries: [adminSettings] },
+          ]}
+          dark={dark}
+          onToggleTheme={onToggleTheme}
+        />
+        <MobileTabBar
+          tabs={[home, customers, purchases]}
+          more={[activity, security, aiUsage, adminSettings]}
+          moreExtra={<button type="button" className="mm-nav__item" onClick={onSignOut}><LogOut size={18} strokeWidth={1.7} aria-hidden /><span>Sign out</span></button>}
+          dark={dark}
+          onToggleTheme={onToggleTheme}
+          newBuild={{ href: '#admin/invites', active: view === 'admin' && page === 'invites', label: 'Invite' }}
+        />
+      </>
+    );
+  }
   const builds = link('builds', 'Builds', Layers);
   const stores = link('store', 'Stores', Store);
   const usage = link('usage', 'Usage', BarChart3);
@@ -41,12 +75,12 @@ function HostedNav({ view, isOwner, dark, onToggleTheme, onSignOut }: { view: Vi
     <>
       <Sidebar
         groups={[
-          { label: 'Workspace', entries: [builds, stores, ...(isOwner ? [usage, admin] : [])] },
+          { label: 'Workspace', entries: [builds, stores] },
+          ...(isOwner ? [{ label: 'Owner', entries: [{ ...admin, label: 'Back to admin' }, usage] }] : []),
           { label: 'Settings', entries: [settings] },
         ]}
         dark={dark}
         onToggleTheme={onToggleTheme}
-        newBuild={{ href: '#new', active: view === 'new' }}
       />
       <MobileTabBar
         tabs={[builds, stores, settings]}
@@ -77,6 +111,9 @@ function PageFrame({ title, description, children }: { title: string; descriptio
 export default function HostedApp({ demo, cloudError }: { demo: boolean; cloudError?: string | null }) {
   const [me, setMe] = useState<HostedMe | null>(null);
   const [view, setView] = useState<View>(() => hostedViewFromHash(window.location.hash) ?? 'builds');
+  const [hash, setHash] = useState(() => window.location.hash);
+  // Opened without a page (app.manasites.com/): owners land on Admin once /me says who they are.
+  const startedBare = useRef(window.location.hash.replace(/^#/, '') === '');
   const [focusJobId, setFocusJobId] = useState<string | null>(null);
   const [dark, setDark] = useState(() => localStorage.getItem('factory-theme') === 'dark');
   const [notice, setNotice] = useState<string | null>(cloudError ? OFFLINE_NOTICE : null);
@@ -114,7 +151,7 @@ export default function HostedApp({ demo, cloudError }: { demo: boolean; cloudEr
   // page through hashchange, without a reload. An unknown hash shows Builds and is left as it is.
   useEffect(() => {
     if (!hostedViewFromHash(window.location.hash) && window.location.hash.replace(/^#/, '') === '') window.history.replaceState(null, '', '#builds');
-    const onHashChange = () => setView(hostedViewFromHash(window.location.hash) ?? 'builds');
+    const onHashChange = () => { setView(hostedViewFromHash(window.location.hash) ?? 'builds'); setHash(window.location.hash); };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
@@ -128,6 +165,7 @@ export default function HostedApp({ demo, cloudError }: { demo: boolean; cloudEr
   // Usage and Admin are the owner's pages: anyone else who opens them lands on Builds, and the address says so.
   const isOwner = Boolean(me?.isOwner);
   useEffect(() => { if (me?.signedIn && OWNER_VIEWS.includes(view) && !isOwner) go('builds', true); }, [me?.signedIn, isOwner, view, go]);
+  useEffect(() => { if (me?.signedIn && isOwner && startedBare.current) { startedBare.current = false; go('admin', true); } }, [me?.signedIn, isOwner, go]);
   // Every page opens at its top (the scrolling area is shared by all pages).
   const mainRef = useRef<HTMLElement>(null);
   useEffect(() => { mainRef.current?.scrollTo({ top: 0 }); }, [view]);
@@ -159,15 +197,15 @@ export default function HostedApp({ demo, cloudError }: { demo: boolean; cloudEr
   return (
     <div className="glass-shell" data-hosted="1">
       <div className="glass-window">
-        <HostedNav view={view} isOwner={Boolean(me.isOwner)} dark={dark} onToggleTheme={toggleTheme} onSignOut={() => void signOut()} />
+        <HostedNav view={view} hash={hash} isOwner={Boolean(me.isOwner)} dark={dark} onToggleTheme={toggleTheme} onSignOut={() => void signOut()} />
         <main className="glass-main" ref={mainRef}>
           <header className="glass-topbar hosted-topbar">
             <span className="mm-topbar-brand"><BrandLockup size={24} /></span>
             {reconnecting && <span className="glass-pill hosted-offline" role="status" title="Your builds keep running. This page reconnects by itself."><WifiOff size={14} /> Reconnecting…</span>}
             {(me.demo || demo) && <span className="glass-pill hosted-demo" title="No Shopify store is contacted and the AI is a scripted stand-in">Local demo</span>}
-            <button type="button" className="glass-pill hosted-credits" onClick={() => go('settings')} title={credits ? `Balance ${money(credits.balanceUsd)} · ${money(credits.heldUsd)} held by running builds` : undefined} aria-label="Credits">
+            {!(me.isOwner && (view === 'admin' || view === 'usage')) && <button type="button" className="glass-pill hosted-credits" onClick={() => go('settings')} title={credits ? `Balance ${money(credits.balanceUsd)} · ${money(credits.heldUsd)} held by running builds` : undefined} aria-label="Credits">
               <Wallet size={15} /> <b>{money(credits?.availableUsd)}</b> credits{credits && credits.heldUsd > 0 ? <span className="hosted-held"> · {money(credits.heldUsd)} in use</span> : null}
-            </button>
+            </button>}
             <span className="glass-pill hosted-email" title="Signed in">{me.account?.email}</span>
             <button type="button" className="gbtn gbtn--outline hosted-signout" onClick={() => void signOut()} aria-label="Sign out" title="Sign out"><LogOut size={14} /> <span>Sign out</span></button>
           </header>

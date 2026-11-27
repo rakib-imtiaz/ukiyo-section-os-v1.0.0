@@ -539,3 +539,94 @@ describe('invite codes', () => {
     expect((await purchasesOf('&status=manual')).total).toBe(1);
   });
 });
+
+describe('settings for the admin console (web sign-up mode, welcome credits, what the page shows)', () => {
+  it('GET /settings has everything the Settings page needs, and never a secret value', async () => {
+    const secrets = { RESEND_API_KEY: 're_secret_vitest_value_123', MAIL_FROM: 'Manasites <login@manasites.com>', LEMONSQUEEZY_WEBHOOK_SECRET: 'ls_secret_vitest_value_456', CLOUD_PEPPER: 'pepper_secret_vitest_value_789' };
+    const own = await startTestCloud({ ...ENV, ...secrets });
+    try {
+      const answer = await own.call('GET', '/v1/admin/settings', undefined, { Authorization: `Bearer ${ADMIN}` });
+      expect(answer.status).toBe(200);
+      expect(answer.body).toMatchObject({
+        minAppVersion: '0.0.0', minAppVersionSource: 'env', creditMarkup: 2, creditMarkupSource: 'env',
+        // CLOUD_WEB_SIGNUP=closed has always let invite codes in: it reads as "invite".
+        webSignup: 'invite', webSignupSource: 'env', envWebSignup: 'invite', signupCreditsUsd: 0, signupCreditsSource: 'env',
+        stripeStatus: { secretKey: 'test', webhookSecret: 'set', allowTestMode: true },
+        mail: { from: 'Manasites <login@manasites.com>', sending: 'email' },
+        timings: { heartbeatMinutes: 5, passMinutes: 15, seatReleaseMinutes: 15 },
+        downloads: { windows: { url: null, version: null }, note: null },
+      });
+      expect(answer.body.catalog).toEqual(expect.arrayContaining([
+        { key: 'agency-license', kind: 'license', plan: 'desktop_studio', seats: 3, days: 365, creditsUsd: null, priceId: 'price_AgencyLic' },
+        { key: 'solo-monthly', kind: 'subscription', plan: 'desktop_solo', seats: 1, days: null, creditsUsd: null, priceId: 'price_SoloM' },
+        { key: 'starter', kind: 'credits', plan: null, seats: null, days: null, creditsUsd: 100, priceId: 'price_Starter' },
+      ]));
+      const text = JSON.stringify(answer.body);
+      for (const secret of [STRIPE_ENV.STRIPE_SECRET_KEY, STRIPE_ENV.STRIPE_WEBHOOK_SECRET, SERVICE, ADMIN, secrets.RESEND_API_KEY, secrets.LEMONSQUEEZY_WEBHOOK_SECRET, secrets.CLOUD_PEPPER]) {
+        expect(text, secret).not.toContain(secret);
+      }
+      // No key: "missing" (and still no secret).
+      const bare = await startTestCloud({});
+      try {
+        const empty = (await bare.call('GET', '/v1/admin/settings', undefined, { Authorization: `Bearer ${ADMIN}` })).body;
+        expect(empty).toMatchObject({ webSignup: 'open', stripeStatus: { secretKey: 'missing', webhookSecret: 'missing' }, mail: { sending: 'console' }, catalog: [] });
+      } finally { await bare.close(); }
+    } finally { await own.close(); }
+  });
+
+  it('webSignup and signupCreditsUsd are checked, saved over the env values, audited with the admin, and null goes back to the env', async () => {
+    for (const body of [{ webSignup: 'maybe' }, { webSignup: 1 }, { signupCreditsUsd: 101 }, { signupCreditsUsd: -1 }, { signupCreditsUsd: 'abc' }, { signupCreditsUsd: '' }, { signupCreditsUsd: true }, { webSignup: 'open', signupCreditsUsd: 500 }]) {
+      expect((await admin('POST', '/settings', body)).status, JSON.stringify(body)).toBe(400);
+    }
+    // A refused request saves nothing, not even its valid half.
+    expect((await admin('GET', '/settings')).body).toMatchObject({ webSignup: 'invite', webSignupSource: 'env', signupCreditsUsd: 0, signupCreditsSource: 'env' });
+    const saved = await admin('POST', '/settings', { webSignup: 'open', signupCreditsUsd: 7.5 });
+    expect(saved.body).toMatchObject({ webSignup: 'open', webSignupSource: 'admin', envWebSignup: 'invite', signupCreditsUsd: 7.5, signupCreditsSource: 'admin', envSignupCreditsUsd: 0 });
+    const entry = (await auditAll()).find((row) => row.action === 'settings.updated');
+    expect(entry?.detail).toMatchObject({ webSignup: 'open', signupCreditsUsd: 7.5, by: OWNER });
+    // The override is used: a stranger now gets an account (sign-up open) with the welcome credits.
+    await web('/auth/start', { email: 'newbie@example.com' });
+    const verified = await web('/auth/verify', { email: 'newbie@example.com', code: t.lastCode('newbie@example.com') });
+    expect(verified.status, JSON.stringify(verified.body)).toBe(200);
+    expect(verified.body).toMatchObject({ account: { plan: 'web' }, credits: { balanceUsd: 7.5 } });
+    // A string amount is fine; 0 is a real value (no welcome credits), not "unset".
+    expect((await admin('POST', '/settings', { signupCreditsUsd: '0' })).body).toMatchObject({ signupCreditsUsd: 0, signupCreditsSource: 'admin' });
+    const reset = await admin('POST', '/settings', { webSignup: null, signupCreditsUsd: null });
+    expect(reset.body).toMatchObject({ webSignup: 'invite', webSignupSource: 'env', signupCreditsUsd: 0, signupCreditsSource: 'env' });
+    expect((await auditAll()).find((row) => row.action === 'settings.updated')?.detail).toMatchObject({ webSignup: 'default', signupCreditsUsd: 'default', by: OWNER });
+  });
+
+  it('invite only: a new email needs a valid code; with one it gets an account and the welcome credits', async () => {
+    await admin('POST', '/settings', { webSignup: 'invite', signupCreditsUsd: 3 });
+    expect((await web('/auth/start', { email: 'stranger@example.com' })).status).toBe(200);
+    expect(t.sent).toHaveLength(0);
+    expect((await web('/auth/verify', { email: 'stranger@example.com', code: '123456' })).body.code).toBe('INVALID_CODE');
+    const invite = await newInvite({ creditsUsd: 0, plan: 'web', seats: 1 });
+    await startWithCode('invited@example.com', invite.code);
+    const verified = await verifyWithCode('invited@example.com', invite.code);
+    expect(verified.status, JSON.stringify(verified.body)).toBe(200);
+    expect(verified.body).toMatchObject({ account: { email: 'invited@example.com', plan: 'web' }, credits: { balanceUsd: 3 }, invite: { applied: true } });
+  });
+
+  it('closed: no new web accounts, not even with a valid code; existing accounts still sign in', async () => {
+    const invite = await newInvite();
+    const member = await t.createAccount('member@example.com', { plan: 'web', seats: 1 });
+    await admin('POST', '/settings', { webSignup: 'closed' });
+    const refused = await web('/auth/start', { email: 'dana@example.com', inviteCode: invite.code });
+    expect(refused).toMatchObject({ status: 400, body: { code: 'INVITE_INVALID', reason: 'signup_closed' } });
+    // The same answer for a known email (it says nothing about who has an account).
+    expect((await web('/auth/start', { email: 'member@example.com', inviteCode: invite.code })).body).toMatchObject({ code: 'INVITE_INVALID', reason: 'signup_closed' });
+    expect(t.sent).toHaveLength(0);
+    expect((await web('/auth/start', { email: 'dana@example.com' })).status).toBe(200);
+    expect(t.sent).toHaveLength(0);
+    await web('/auth/start', { email: 'member@example.com' });
+    const signedIn = await web('/auth/verify', { email: 'member@example.com', code: t.lastCode('member@example.com') });
+    expect(signedIn.body.account?.id).toBe(member.id);
+    // Closed between start and verify: the code can't create the account (the email code is not spent).
+    await admin('POST', '/settings', { webSignup: 'invite' });
+    await startWithCode('late@example.com', invite.code);
+    await admin('POST', '/settings', { webSignup: 'closed' });
+    expect((await verifyWithCode('late@example.com', invite.code)).body).toMatchObject({ code: 'INVITE_INVALID', reason: 'signup_closed' });
+    expect((await admin('GET', '/invites')).body.items[0]).toMatchObject({ uses: 0 });
+  });
+});

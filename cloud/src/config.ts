@@ -42,11 +42,13 @@ export interface CloudConfig {
   /**
    * Hosted mode (the ThemeBot web app run as a service, src/web.ts). serviceToken: the secret the
    * hosted app server presents on /v1/web/* (empty = those routes answer 503). signup: 'open' lets
-   * any email create an account at its first web sign-in; 'closed' only signs in existing accounts.
-   * signupCreditsUsd: what a new web account starts with. markup: engine cost × markup is what a
+   * any email create an account at its first web sign-in; 'invite' (env `invite`, or `closed` as it
+   * always was) only with a valid invite code. The admin webSignup setting wins (src/signup.ts) and
+   * may also be 'closed' (no new accounts at all). signupCreditsUsd: what a new web account starts
+   * with (the admin signupCreditsUsd setting wins). markup: engine cost × markup is what a
    * build charges (the admin creditMarkup setting wins). sessionDays: web session lifetime.
    */
-  hosted: { serviceToken: string; signup: 'open' | 'closed'; signupCreditsUsd: number; markup: number; sessionDays: number };
+  hosted: { serviceToken: string; signup: 'open' | 'invite'; signupCreditsUsd: number; markup: number; sessionDays: number };
   /** Empty = admin API off. */
   adminToken: string;
   /** The web app's address (CLOUD_APP_URL): invite links point to its sign-in (src/invites.ts). */
@@ -202,7 +204,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): CloudConfig {
     stripe: loadStripe(env, production),
     hosted: {
       serviceToken,
-      signup: value(env, 'CLOUD_WEB_SIGNUP', 'open').toLowerCase() === 'closed' ? 'closed' : 'open',
+      // `closed` has always let invite codes create accounts, so it reads as `invite`.
+      signup: ['invite', 'closed'].includes(value(env, 'CLOUD_WEB_SIGNUP', 'open').toLowerCase()) ? 'invite' : 'open',
       signupCreditsUsd: Math.round(number('CLOUD_SIGNUP_CREDITS_USD', 0, 0, 1000) * 100) / 100,
       markup: number('CLOUD_CREDIT_MARKUP', 2, 1, 20),
       sessionDays: Math.round(number('CLOUD_WEB_SESSION_DAYS', 30, 1, 365)),

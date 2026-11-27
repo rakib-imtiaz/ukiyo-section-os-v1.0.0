@@ -1,22 +1,26 @@
 // Operator API (Authorization: Bearer ADMIN_TOKEN): accounts and their devices, comp/test
 // accounts, revoke/restore, freeing a seat, billing conflicts (another purchase under an account's
-// email, held by the webhook), and settings (minimum app version, variant seats, the Stripe catalog).
+// email, held by the webhook), and settings (minimum app version, variant seats, the Stripe catalog,
+// web sign-up mode and welcome credits). GET /settings never returns a secret: Stripe, mail and the
+// tokens appear only as words (test/live/missing, set/missing).
 // The admin console routes (customers, purchases, invites, downloads, activity) are in
 // src/admin-console.ts. X-Admin-Email (the owner signed in to the web app) is the actor: it must be
 // a valid email of at most 200 characters, and writes record it as `by` in the audit detail.
 import { Router, type NextFunction, type Request, type Response } from 'express';
-import { actorOf, registerConsoleRoutes } from './admin-console';
+import { actorOf, readDownloads, registerConsoleRoutes } from './admin-console';
 import { accountUsable, desktopIncluded } from './accounts';
 import { CloudError, bodyOf, handle, iso, normalizeEmail, type CloudContext } from './context';
 import type { AccountPatch, AccountRow } from './db';
-import { deviceActive, minAppVersion, signOutDevice } from './devices';
+import { ACTIVE_WINDOW_MS, HEARTBEAT_INTERVAL_MS, deviceActive, minAppVersion, signOutDevice } from './devices';
 import { requireAdmin } from './middleware';
+import { PASS_TTL_SEC } from './passes';
 import { limitByIp } from './rate-limit';
 import { recordSecurityEvent } from './security/events';
 import { isVersion } from './version';
 import { accountsWithConflicts, conflictView, openConflicts, productAllowlist, resolveConflict } from './webhooks';
 import { keyMode, mergeCatalogs, parseCatalog, stripeCatalog } from './billing';
 import { addCredits, creditLedger, creditMarkup, creditSummary, usageCsv, usageReport, usageWindow, variantCredits } from './credits';
+import { MAX_SIGNUP_CREDITS_USD, isWebSignupMode, signupCredits, webSignup, WEB_SIGNUP_MODES } from './signup';
 
 export function adminAccount(ctx: CloudContext, account: AccountRow) {
   const now = ctx.now();
@@ -179,7 +183,33 @@ export function adminRouter(ctx: CloudContext) {
   const settings = () => {
     let variantSeats: Record<string, number> = {};
     try { variantSeats = JSON.parse(ctx.db.getSetting('variantSeats') ?? '{}') as Record<string, number>; } catch { variantSeats = {}; }
+    const source = (key: string) => (ctx.db.getSetting(key) == null ? 'env' : 'admin');
+    const signup = webSignup(ctx);
+    const welcome = signupCredits(ctx);
+    const s = ctx.config.stripe;
+    const mode = s.secretKey ? keyMode(s.secretKey) : null;
     return {
+      // ---- the admin console's Settings page (everything it shows; no secret values) ----
+      minAppVersionSource: source('minAppVersion'), envMinAppVersion: ctx.config.minAppVersion,
+      creditMarkupSource: source('creditMarkup'), envCreditMarkup: ctx.config.hosted.markup,
+      webSignup: signup.mode, webSignupSource: signup.source, envWebSignup: ctx.config.hosted.signup,
+      signupCreditsUsd: welcome.usd, signupCreditsSource: welcome.source, envSignupCreditsUsd: ctx.config.hosted.signupCreditsUsd,
+      downloads: readDownloads(ctx),
+      /** The Stripe catalog in force, one row per key (price ids are not secret). */
+      catalog: Object.values(stripeCatalog(ctx).catalog).sort((a, b) => a.key.localeCompare(b.key)).map((item) => ({
+        key: item.key, kind: item.kind, plan: item.plan ?? null, seats: item.seats ?? null, days: item.days ?? null, creditsUsd: item.creditsUsd ?? null, priceId: item.price,
+      })),
+      /** Words only: is a key there and which mode, is the webhook secret there. */
+      stripeStatus: {
+        secretKey: !s.secretKey ? 'missing' : mode ?? 'invalid',
+        webhookSecret: s.webhookSecrets.length > 0 ? 'set' : 'missing',
+        allowTestMode: !ctx.config.production || s.allowTestMode,
+      },
+      /** The sender address as configured (MAIL_FROM); sending: 'email' with a Resend key, else 'console' (dev). */
+      mail: { from: ctx.config.mail.from, sending: ctx.config.mail.resendApiKey ? 'email' : 'console' },
+      /** Fixed in code (read-only on the page). */
+      timings: { heartbeatMinutes: HEARTBEAT_INTERVAL_MS / 60_000, passMinutes: PASS_TTL_SEC / 60, seatReleaseMinutes: ACTIVE_WINDOW_MS / 60_000 },
+      // ---- older fields (the command-line admin and tests use them) ----
       minAppVersion: minAppVersion(ctx), variantSeats, defaultSeats: ctx.config.lemonSqueezy.defaultSeats, envVariantSeats: ctx.config.lemonSqueezy.variantSeats,
       // Which purchases grant access (configured: false in production = none do).
       productAllowlist: productAllowlist(ctx), allowTestMode: !ctx.config.production || ctx.config.lemonSqueezy.allowTestMode,
@@ -188,7 +218,6 @@ export function adminRouter(ctx: CloudContext) {
       // Stripe (no secrets): is checkout on, which key mode, the catalog in force (env + stripeCatalog).
       stripe: (() => {
         const merged = stripeCatalog(ctx);
-        const s = ctx.config.stripe;
         return {
           configured: Boolean(s.secretKey), keyMode: s.secretKey ? keyMode(s.secretKey) : null, webhook: s.webhookSecrets.length > 0,
           allowTestMode: !ctx.config.production || s.allowTestMode, successUrl: s.successUrl, cancelUrl: s.cancelUrl, siteOrigins: s.siteOrigins,
@@ -200,10 +229,27 @@ export function adminRouter(ctx: CloudContext) {
 
   router.get('/settings', handle((_request, response) => { response.json(settings()); }));
 
-  /** POST /v1/admin/settings { minAppVersion?, variantSeats?: { "<variantId>": seats }, creditMarkup?, variantCredits?, stripeCatalog? } */
+  /**
+   * POST /v1/admin/settings { minAppVersion?, variantSeats?: { "<variantId>": seats }, creditMarkup?, variantCredits?, stripeCatalog?,
+   * webSignup?: "open"|"invite"|"closed"|null, signupCreditsUsd?: 0-100|null }. null = back to the env value.
+   * The two sign-up fields are checked before anything is saved.
+   */
   router.post('/settings', handle((request, response) => {
     const body = bodyOf(request);
     const now = ctx.now();
+    if (body.webSignup !== undefined && body.webSignup !== null && !isWebSignupMode(body.webSignup)) {
+      throw new CloudError(400, 'BAD_REQUEST', `webSignup must be one of ${WEB_SIGNUP_MODES.join(', ')} (or null for the server default).`);
+    }
+    let welcome: number | null | undefined;
+    if (body.signupCreditsUsd !== undefined) {
+      const raw = body.signupCreditsUsd;
+      const amount = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : NaN;
+      if (raw !== null && (!Number.isFinite(amount) || amount < 0 || amount > MAX_SIGNUP_CREDITS_USD)) {
+        throw new CloudError(400, 'BAD_REQUEST', `signupCreditsUsd must be a number of dollars from 0 to ${MAX_SIGNUP_CREDITS_USD} (or null for the server default).`);
+      }
+      welcome = raw === null ? null : Math.round(amount * 100) / 100;
+    }
+    const clearSetting = (key: string) => ctx.db.sql.prepare('DELETE FROM settings WHERE key = ?').run(key);
     if (body.minAppVersion !== undefined) {
       if (!isVersion(body.minAppVersion)) throw new CloudError(400, 'BAD_REQUEST', 'minAppVersion must look like 1.2.3.');
       ctx.db.setSetting('minAppVersion', body.minAppVersion, now);
@@ -240,7 +286,18 @@ export function adminRouter(ctx: CloudContext) {
       if (errors.length) throw new CloudError(400, 'BAD_REQUEST', `stripeCatalog: ${errors.join('; ')}`, { errors });
       ctx.db.setSetting('stripeCatalog', JSON.stringify(body.stripeCatalog), now);
     }
-    ctx.db.audit(now, 'admin', 'settings.updated', null, { minAppVersion: body.minAppVersion ?? null, variantSeats: body.variantSeats ?? null, creditMarkup: body.creditMarkup ?? null, variantCredits: body.variantCredits ?? null, stripeCatalog: body.stripeCatalog ?? null, by: actorOf(response) });
+    if (body.webSignup !== undefined) {
+      if (body.webSignup === null) clearSetting('webSignup'); else ctx.db.setSetting('webSignup', String(body.webSignup), now);
+    }
+    if (welcome !== undefined) {
+      if (welcome === null) clearSetting('signupCreditsUsd'); else ctx.db.setSetting('signupCreditsUsd', String(welcome), now);
+    }
+    ctx.db.audit(now, 'admin', 'settings.updated', null, {
+      minAppVersion: body.minAppVersion ?? null, variantSeats: body.variantSeats ?? null, creditMarkup: body.creditMarkup ?? null, variantCredits: body.variantCredits ?? null, stripeCatalog: body.stripeCatalog ?? null,
+      ...(body.webSignup !== undefined ? { webSignup: body.webSignup === null ? 'default' : body.webSignup } : {}),
+      ...(welcome !== undefined ? { signupCreditsUsd: welcome === null ? 'default' : welcome } : {}),
+      by: actorOf(response),
+    });
     response.json(settings());
   }));
 

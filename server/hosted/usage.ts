@@ -68,6 +68,12 @@ export async function spendLimits(): Promise<SpendLimits> {
   };
 }
 
+/** The limits in force, where they come from (the owner's setting or the env), and the env values. */
+export async function spendLimitsView(): Promise<SpendLimits & { source: 'env' | 'admin'; env: SpendLimits }> {
+  const stored = await db.getSetting(LIMITS_KEY).catch(() => null);
+  return { ...(await spendLimits()), source: stored ? 'admin' : 'env', env: { dailyUsd: envLimit('THEMEBOT_AI_DAILY_CAP_USD'), monthlyUsd: envLimit('THEMEBOT_AI_MONTHLY_CAP_USD') } };
+}
+
 export async function saveSpendLimits(input: { dailyUsd?: unknown; monthlyUsd?: unknown }): Promise<SpendLimits> {
   const limits = { dailyUsd: cleanLimit(input.dailyUsd), monthlyUsd: cleanLimit(input.monthlyUsd) };
   await db.setSetting(LIMITS_KEY, limits);

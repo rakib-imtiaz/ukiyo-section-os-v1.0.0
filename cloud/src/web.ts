@@ -9,7 +9,9 @@
 //
 //   POST /v1/web/auth/start   { email, inviteCode? }    → { ok, expiresInSec, invite? }   (same answer for any email)
 //   POST /v1/web/auth/verify  { email, code, userAgent?, inviteCode? } → { sessionToken, expiresAt, account, credits, invite? }
-//        inviteCode (src/invites.ts) works even with CLOUD_WEB_SIGNUP=closed; a bad one → 400 INVITE_INVALID { reason }
+//        Sign-up mode (src/signup.ts): open = any new email; invite = a new account needs a valid
+//        inviteCode (src/invites.ts); closed = no new accounts, and invite codes are refused at start
+//        (400 INVITE_INVALID { reason: 'signup_closed' }). A bad code → 400 INVITE_INVALID { reason }
 //   GET  /v1/web/session                                 → { account, credits, expiresAt }
 //   POST /v1/web/signout                                 → { ok }
 //   GET  /v1/web/accounts/:id/credits                    → { credits, ledger }
@@ -30,6 +32,7 @@ import { randomBytes } from 'node:crypto';
 import type { AccountRow } from './db';
 import { alreadyRedeemed, invalidInvite, inviteByCode, normalizeCode, openInvite, redeemInvite, type InviteRow } from './invites';
 import { clientKey, limitByIp } from './rate-limit';
+import { signupCredits, webSignup } from './signup';
 
 /** An inviteCode field that is there at all (an empty string counts as none). */
 const hasInviteCode = (value: unknown) => value !== undefined && value !== null && value !== '';
@@ -114,8 +117,11 @@ export function registerWebRoutes(app: Express, ctx: CloudContext) {
     if (!email) throw new CloudError(400, 'BAD_REQUEST', 'Enter a valid email address.');
     // A valid invite code lets a new email (even with sign-up closed) or an account without access
     // get a code; a bad one is refused here, before any email is sent (INVITE_INVALID + reason).
+    // Sign-up closed: no code works (refused whatever the email, so it says nothing about accounts).
+    const mode = webSignup(ctx).mode;
+    if (hasInviteCode(body.inviteCode) && mode === 'closed') throw invalidInvite('signup_closed');
     const invite = hasInviteCode(body.inviteCode) ? openInvite(ctx, body.inviteCode) : null;
-    sendSignInCode(ctx, email, clientIp(request), invite ? { allowNew: true, allowInactive: true } : { allowNew: ctx.config.hosted.signup === 'open' });
+    sendSignInCode(ctx, email, clientIp(request), invite ? { allowNew: true, allowInactive: true } : { allowNew: mode === 'open' });
     response.json({ ok: true, expiresInSec: CODE_TTL_MS / 1000, ...(invite ? { invite: { plan: invite.plan, days: invite.days } } : {}) });
   }));
 
@@ -141,7 +147,10 @@ export function registerWebRoutes(app: Express, ctx: CloudContext) {
     // Checked after the email code (so only the address's owner learns it): a code never switches
     // back on an account an admin revoked on purpose.
     if (invite && existing?.revoked_at != null) throw invalidInvite('account_revoked');
-    if (!existing && !invite && ctx.config.hosted.signup !== 'open') throw new CloudError(400, 'INVALID_CODE', 'That code has expired. Ask for a new one.', { expired: true });
+    const mode = webSignup(ctx).mode;
+    // Closed since start: the invite can't create an account now (checked after the email code).
+    if (invite && mode === 'closed') throw invalidInvite('signup_closed');
+    if (!existing && !invite && mode !== 'open') throw new CloudError(400, 'INVALID_CODE', 'That code has expired. Ask for a new one.', { expired: true });
     const now = ctx.now();
     if (existing && !invite && !accountUsable(existing, now)) throw new CloudError(403, 'ACCOUNT_INACTIVE', 'This Manasites account is not active.');
     const userAgent = typeof body.userAgent === 'string' ? body.userAgent.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 200) : null;
@@ -154,7 +163,8 @@ export function registerWebRoutes(app: Express, ctx: CloudContext) {
       } else if (!target) {
         target = ctx.db.createAccount(email, { plan: 'web', seats: 1, status: 'active', source: 'web' }, now);
         ctx.db.audit(now, 'user', 'account.created', target.id, { source: 'web' });
-        if (ctx.config.hosted.signupCreditsUsd > 0) addCredits(ctx, target.id, ctx.config.hosted.signupCreditsUsd, { kind: 'signup', ref: `signup:${target.id}`, note: 'Welcome credits' });
+        const welcome = signupCredits(ctx).usd;
+        if (welcome > 0) addCredits(ctx, target.id, welcome, { kind: 'signup', ref: `signup:${target.id}`, note: 'Welcome credits' });
       }
       ctx.db.sql.prepare('INSERT INTO web_sessions (id, token_hash, account_id, created_at, expires_at, last_seen_at, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?)')
         .run(newId('ws'), sessionHash(ctx, token), target.id, now, expiresAt, now, userAgent);

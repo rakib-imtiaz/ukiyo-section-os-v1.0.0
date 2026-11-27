@@ -12,6 +12,7 @@
 //   POST /accounts/:id/revoke | /restore   GET|POST /accounts/:id/credits     POST /devices/:id/release
 //   GET  /purchases  POST /purchases       GET /invites  POST /invites  POST /invites/:id/revoke
 //   GET  /downloads  PUT /downloads        GET /activity   GET /settings  POST /settings
+//   GET  /security/flags                   sharing flags (the Security page; ?hours=, ?account=)
 //
 // The existing /admin/usage, /admin/usage.csv and /admin/limits (routes.ts) are not proxied: a path
 // that isn't listed here falls through to them.
@@ -23,9 +24,9 @@ import { currentAccount, requireHostedAccount, requireSameOrigin } from './sessi
 const TIMEOUT_MS = 15_000;
 const ID = '[A-Za-z0-9_-]{1,80}';
 /** List filters the Cloud understands (paging contract); anything else in the query is dropped. */
-const QUERY_KEYS = ['q', 'status', 'limit', 'offset', 'sort', 'from', 'to', 'format', 'account', 'action'];
+const QUERY_KEYS = ['q', 'status', 'limit', 'offset', 'sort', 'from', 'to', 'format', 'account', 'action', 'hours'];
 /** Admin settings this console may change. The Stripe catalog and seat maps stay on the command line. */
-const SETTINGS_KEYS = ['minAppVersion', 'creditMarkup'];
+const SETTINGS_KEYS = ['minAppVersion', 'creditMarkup', 'webSignup', 'signupCreditsUsd'];
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 const ROUTES: Array<[Method, RegExp]> = ([
@@ -41,6 +42,7 @@ const ROUTES: Array<[Method, RegExp]> = ([
   ['GET', '/downloads'], ['PUT', '/downloads'],
   ['GET', '/activity'],
   ['GET', '/settings'], ['POST', '/settings'],
+  ['GET', '/security/flags'],
 ] as Array<[Method, string]>).map(([method, path]) => [method, new RegExp(`^${path}$`)]);
 
 const pathOf = (request: Request) => request.path.replace(/\/+$/, '') || '/';

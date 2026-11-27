@@ -161,7 +161,8 @@ Details the sections above leave open. The UI should follow these.
 - Sign-in page: "Have an invite code?" link → a code field (prefilled from `#signin?code=` in the URL),
   checked live via the public check route, sent with start/verify.
 - Admin UI (`src/hosted/admin/*`), hash routes `#admin`, `#admin/customers`, `#admin/customers/<id>`,
-  `#admin/purchases`, `#admin/invites`, `#admin/activity`, `#admin/settings`; owner-only nav item "Admin".
+  `#admin/purchases`, `#admin/invites`, `#admin/activity`, `#admin/security`, `#admin/settings`;
+  owner-only nav item "Admin".
   - **Home**: "Needs you" rows, KPI tiles (customers, active, revenue last 30 days, open invites), latest
     activity.
   - **Customers**: state chips with counts, search, table (Customer, Plan, Users, Computers, Status, Expires,
@@ -175,10 +176,58 @@ Details the sections above leave open. The UI should follow these.
     credits, uses, valid days, private note) → link card to copy; table (Code, For, Plan, Days, Uses,
     State, Created) with Copy link / Revoke; redemptions expand under the row.
   - **Activity**: feed (When, Who, What, Customer), filters, "Load more".
-  - **Settings**: downloads links, minimum app version, sign-up mode (shown), credit markup.
+  - **Security** (`SecurityPage.tsx`): sharing flags from `GET /v1/admin/security/flags` (proxied as
+    `GET /api/hosted/admin/security/flags?hours=`), window chips 24 h / 7 days / 30 days; table Account
+    (link to the customer), Level (worst flag), What we saw (each flag's message), Plan, When. Empty state
+    "Nothing looks shared". Nothing is blocked from here.
+  - **Settings**: see "Settings page — as built" below.
 - Look: Matchmark tokens; Manahouse patterns — PageHeader (H1 + count pill + one sentence + ≤1 primary
   action), dense 40 px table rows with hairlines and tabular numbers, status = dot + word, left-aligned empty
   states (title, why, one action), confirm dialogs for destructive actions (typed email for revoke), toasts.
+
+## Settings page — as built (2026-11-28)
+
+One page for both products. Cards in this order, each with its own Save where something is editable.
+
+| Card | Editable | Read-only |
+|---|---|---|
+| Desktop app (agencies) | Minimum app version | Plans (catalog), timings |
+| Web app (cloud) | Sign-up, free credits, markup, default budget, AI caps | Builds at the same time |
+| Plans & payments | — | Stripe key, webhook, test payments, catalog |
+| Downloads | Installer links, versions, extra line | — |
+| Email | — | Sender, sending mode |
+
+- Desktop plans table: plan, users, billing (subscription, or one-time with days), catalog key. Timings:
+  check-in every 5 min, pass 15 min, seat freed after 15 min with no check-in.
+- Web app: sign-up Open / Invite only / Closed (one line each), free credits for new web accounts
+  ($0–100), credit markup (1–20), default budget per build ($1–500), AI cap per day / month (empty =
+  none). One Save sends only what changed (Cloud settings, app-settings, limits).
+- Plans & payments: Stripe key test/live/missing/invalid, webhook set/missing, test payments
+  accepted/ignored, catalog (key, what it gives, billing, price id + Copy). "Open Stripe" links to
+  `dashboard.stripe.com/test/products` (test key) or `/products` (live key).
+- Email: the sender (`MAIL_FROM`), by email (Resend) or console; a note that @manasites.com needs the
+  Resend domain verified.
+
+Sign-up modes (Cloud, `src/signup.ts`): **open** = any new email gets a web account; **invite** = a new
+account needs a valid invite code (env `CLOUD_WEB_SIGNUP=closed` has always meant this and is read as
+`invite`); **closed** = no new web accounts, and `start` with any invite code answers `400 INVITE_INVALID
+{ reason: 'signup_closed' }` (the same for every email, so it reveals no account). A switch to closed
+between start and verify refuses at verify; the code use is not spent.
+
+Cloud `GET /v1/admin/settings` adds (older fields stay): `minAppVersionSource`, `envMinAppVersion`,
+`creditMarkupSource`, `envCreditMarkup`, `webSignup`, `webSignupSource` (`env|admin`), `envWebSignup`,
+`signupCreditsUsd`, `signupCreditsSource`, `envSignupCreditsUsd`, `downloads`, `catalog: [{ key, kind,
+plan, seats, days, creditsUsd, priceId }]`, `stripeStatus: { secretKey: test|live|missing|invalid,
+webhookSecret: set|missing, allowTestMode }`, `mail: { from, sending: email|console }`, `timings: {
+heartbeatMinutes, passMinutes, seatReleaseMinutes }`. No secret value is ever in the answer (tested).
+`POST /v1/admin/settings` also takes `webSignup` (`open|invite|closed`, null = env) and `signupCreditsUsd`
+(0–100, null = env); both are checked before anything is saved and audited (`settings.updated` with
+`by`). The web app proxy lets `minAppVersion`, `creditMarkup`, `webSignup`, `signupCreditsUsd` through.
+
+Web app server (owner only): `GET /api/hosted/admin/app-settings` → `{ limits: { dailyUsd, monthlyUsd,
+source, env }, defaultBudgetUsd, defaultBudgetSource, envDefaultBudgetUsd, maxBudgetUsd, concurrency,
+concurrencyFromEnv }`; `PUT /api/hosted/admin/app-settings { defaultBudgetUsd }` (1–500, null = env);
+the caps save through the existing `PUT /api/hosted/admin/limits`.
 
 ## Not in this round
 

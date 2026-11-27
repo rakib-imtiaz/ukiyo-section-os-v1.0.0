@@ -147,7 +147,7 @@ node scripts/desktop/build.mjs --skip-runtime && npx electron build/desktop-app
 | `CLOUD_RECIPE_DIR` | Where the step recipe is read from at start (default `cloud/recipe`: `manifest.json` + its files) |
 | `CLOUD_TRUST_PROXY` | Express `trust proxy` (`false`); set to `1` behind a load balancer so rate limits see client IPs |
 | `HOSTED_SERVICE_TOKEN` | Hosted mode: the secret the hosted app server presents on `/v1/web/*` (32+ characters in production; unset = those routes answer 503) |
-| `CLOUD_WEB_SIGNUP` | Hosted mode: `open` (default — a new email gets an account at its first web sign-in) or `closed` |
+| `CLOUD_WEB_SIGNUP` | Hosted mode: `open` (default — a new email gets an account at its first web sign-in) or `invite` (`closed` reads as `invite`: a new account needs an invite code). The admin Settings page overrides it and can also choose closed. |
 | `CLOUD_SIGNUP_CREDITS_USD`, `CLOUD_CREDIT_MARKUP`, `CLOUD_WEB_SESSION_DAYS` | Credits a new web account starts with (0); engine cost × markup charged per build (2; the admin `creditMarkup` setting wins); web session lifetime (30 days) |
 | `LEMONSQUEEZY_VARIANT_CREDITS` | Credit packs: `variantId:usd,…` — a paid order adds that many dollars of credits (also the admin `variantCredits` setting) |
 | `STRIPE_SECRET_KEY` | Stripe secret key (`sk_test_…` / `sk_live_…`; unset = card checkout off). Card payments replace Lemon Squeezy: docs/launch-setup/08-stripe.md |

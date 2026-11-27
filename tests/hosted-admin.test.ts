@@ -190,9 +190,20 @@ describe('admin console: the proxy', () => {
     expect(answer.text).toContain('a@example.com');
   });
 
-  it('only lets the minimum app version and the credit markup through to settings', async () => {
-    await call(owner, 'POST', '/api/hosted/admin/settings', { minAppVersion: '1.4.0', creditMarkup: 2, stripeCatalog: { x: 1 }, variantSeats: { 1: 3 } }, OWN_ORIGIN);
-    expect(adminCalls[0].body).toEqual({ minAppVersion: '1.4.0', creditMarkup: 2 });
+  it('only lets the console settings through (version, markup, sign-up mode, welcome credits); the catalog and seat maps stay out', async () => {
+    await call(owner, 'POST', '/api/hosted/admin/settings', { minAppVersion: '1.4.0', creditMarkup: 2, webSignup: 'invite', signupCreditsUsd: 5, stripeCatalog: { x: 1 }, variantSeats: { 1: 3 } }, OWN_ORIGIN);
+    expect(adminCalls[0].body).toEqual({ minAppVersion: '1.4.0', creditMarkup: 2, webSignup: 'invite', signupCreditsUsd: 5 });
+  });
+
+  it('passes the security flags through, with the time window; the other security routes stay closed', async () => {
+    const answer = await call(owner, 'GET', '/api/hosted/admin/security/flags?hours=168&debug=1');
+    expect(answer).toMatchObject({ status: 200, body: { path: '/security/flags' } });
+    expect(adminCalls[0].query).toEqual({ hours: '168' });
+    for (const [method, route] of [['GET', '/security/events'], ['POST', '/security/leak'], ['POST', '/security/flags']] as const) {
+      expect((await call(owner, method, `/api/hosted/admin${route}`, method === 'POST' ? {} : undefined, OWN_ORIGIN)).status, `${method} ${route}`).toBe(404);
+    }
+    expect(adminCalls).toHaveLength(1);
+    expect((await call(customer, 'GET', '/api/hosted/admin/security/flags')).status).toBe(404);
   });
 
   it('turns Cloud errors into plain answers', async () => {
@@ -209,6 +220,39 @@ describe('admin console: the proxy', () => {
     const answer = await call(owner, 'GET', '/api/hosted/admin/overview');
     expect(answer).toMatchObject({ status: 503, body: { code: 'ADMIN_NOT_CONFIGURED', error: expect.stringMatching(/admin token not configured/) } });
     expect(adminCalls).toHaveLength(0);
+  });
+});
+
+describe("the admin Settings page's web-app part (this server, not the Cloud)", () => {
+  it('only the owner sees the AI caps, the default budget and builds at the same time', async () => {
+    expect((await call(customer, 'GET', '/api/hosted/admin/app-settings')).status).toBe(404);
+    expect((await call(customer, 'PUT', '/api/hosted/admin/app-settings', { defaultBudgetUsd: 5 }, OWN_ORIGIN)).status).toBe(404);
+    const answer = await call(owner, 'GET', '/api/hosted/admin/app-settings');
+    expect(answer).toMatchObject({ status: 200, body: { limits: { dailyUsd: null, monthlyUsd: null, source: 'env' }, defaultBudgetUsd: 10, defaultBudgetSource: 'env', envDefaultBudgetUsd: 10, maxBudgetUsd: 500, concurrency: expect.any(Number), concurrencyFromEnv: false } });
+    expect(answer.headers.get('cache-control')).toBe('no-store');
+    expect(adminCalls).toHaveLength(0);
+  });
+
+  it('the default budget is checked, used by accounts that never set their own, and null goes back to the server default', async () => {
+    for (const value of [0, 501, 'abc', '', true]) {
+      expect((await call(owner, 'PUT', '/api/hosted/admin/app-settings', { defaultBudgetUsd: value }, OWN_ORIGIN)).status, String(value)).toBe(422);
+    }
+    expect((await call(owner, 'PUT', '/api/hosted/admin/app-settings', { defaultBudgetUsd: 7 }, { Origin: 'https://evil.example' })).status).toBe(403);
+    const saved = await call(owner, 'PUT', '/api/hosted/admin/app-settings', { defaultBudgetUsd: 7 }, OWN_ORIGIN);
+    expect(saved.body).toMatchObject({ defaultBudgetUsd: 7, defaultBudgetSource: 'admin', envDefaultBudgetUsd: 10 });
+    expect((await call(customer, 'GET', '/api/hosted/settings')).body.budgetUsd).toBe(7);
+    // An account that chose its own budget keeps it.
+    await call(customer, 'PUT', '/api/hosted/settings', { budgetUsd: 4 }, OWN_ORIGIN);
+    await call(owner, 'PUT', '/api/hosted/admin/app-settings', { defaultBudgetUsd: 9 }, OWN_ORIGIN);
+    expect((await call(customer, 'GET', '/api/hosted/settings')).body.budgetUsd).toBe(4);
+    const reset = await call(owner, 'PUT', '/api/hosted/admin/app-settings', { defaultBudgetUsd: null }, OWN_ORIGIN);
+    expect(reset.body).toMatchObject({ defaultBudgetUsd: 10, defaultBudgetSource: 'env' });
+  });
+
+  it('the AI caps saved with PUT /admin/limits show as set by the owner', async () => {
+    await call(owner, 'PUT', '/api/hosted/admin/limits', { dailyUsd: 25, monthlyUsd: 400 }, OWN_ORIGIN);
+    expect((await call(owner, 'GET', '/api/hosted/admin/app-settings')).body.limits).toMatchObject({ dailyUsd: 25, monthlyUsd: 400, source: 'admin', env: { dailyUsd: null, monthlyUsd: null } });
+    await call(owner, 'PUT', '/api/hosted/admin/limits', { dailyUsd: null, monthlyUsd: null }, OWN_ORIGIN);
   });
 });
 
