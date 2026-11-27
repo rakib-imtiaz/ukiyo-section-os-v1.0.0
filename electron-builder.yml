@@ -1,9 +1,9 @@
-# ThemeBot desktop installers. Run `npm run desktop:pack` on each OS (or let CI do it):
+# Manasites desktop installers. Run `npm run desktop:pack` on each OS (or let CI do it):
 # Windows → NSIS .exe, macOS → .dmg + .zip, Linux → AppImage + .deb.
 # Inputs come from scripts/desktop/build.mjs. Nothing is published from here (--publish never).
 appId: com.themebot.desktop
-productName: ThemeBot
-copyright: Copyright © 2026 ThemeBot
+productName: Manasites
+copyright: Copyright © 2026 Manasites
 electronVersion: 44.5.1
 
 directories:
@@ -46,7 +46,7 @@ compression: normal
 
 # Electron fuses, flipped in the packaged binary (pack.mjs reads them back and fails the build if
 # they didn't take). Speed bumps against tampering, not DRM:
-# - runAsNode off: ThemeBot.exe can't be used as a plain Node.js (ELECTRON_RUN_AS_NODE). Safe: the
+# - runAsNode off: Manasites.exe can't be used as a plain Node.js (ELECTRON_RUN_AS_NODE). Safe: the
 #   server runs on its own bundled Node (resources/runtime), never on the Electron binary.
 # - NODE_OPTIONS / --inspect off: no injecting code or attaching a debugger to the main process.
 #   Chromium's --remote-debugging-port (renderer DevTools, our QA tooling) is not affected.
@@ -66,27 +66,27 @@ win:
   target:
     - target: nsis
       arch: [x64]
-  artifactName: ThemeBot-Setup-${version}-${arch}.${ext}
+  artifactName: Manasites-Setup-${version}-${arch}.${ext}
 
 nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
-  shortcutName: ThemeBot
+  shortcutName: Manasites
 
 mac:
   target: [dmg, zip]
   category: public.app-category.developer-tools
   hardenedRuntime: true
-  artifactName: ThemeBot-${version}-${arch}.${ext}
+  artifactName: Manasites-${version}-${arch}.${ext}
   extendInfo:
-    NSDesktopFolderUsageDescription: ThemeBot reads website projects and saves theme builds in folders you choose.
-    NSDocumentsFolderUsageDescription: ThemeBot reads website projects and saves theme builds in folders you choose.
-    NSDownloadsFolderUsageDescription: ThemeBot reads website projects and saves theme builds in folders you choose.
+    NSDesktopFolderUsageDescription: Manasites reads website projects and saves theme builds in folders you choose.
+    NSDocumentsFolderUsageDescription: Manasites reads website projects and saves theme builds in folders you choose.
+    NSDownloadsFolderUsageDescription: Manasites reads website projects and saves theme builds in folders you choose.
 
 linux:
   target: [AppImage, deb]
   category: Development
-  maintainer: ThemeBot
-  artifactName: ThemeBot-${version}-${arch}.${ext}
+  maintainer: Manasites
+  artifactName: Manasites-${version}-${arch}.${ext}

@@ -57,7 +57,7 @@ export class ServerHost {
 
   get running() { return Boolean(this.child && this.child.exitCode === null); }
 
-  /** Sends a message over the IPC channel (e.g. a fresh ThemeBot pass). False if the server isn't there. */
+  /** Sends a message over the IPC channel (e.g. a fresh Manasites pass). False if the server isn't there. */
   send(message: Record<string, unknown>): boolean {
     const child = this.child;
     if (!child || child.exitCode !== null || !child.connected) return false;
@@ -73,7 +73,7 @@ export class ServerHost {
       if (outcome === 'port-in-use') { port = await pickPort(port + 1); continue; }
       throw new Error(outcome);
     }
-    throw new Error('Could not find a free port for the ThemeBot server.');
+    throw new Error('Could not find a free port for the Manasites server.');
   }
 
   private launch(port: number): Promise<'ready' | 'port-in-use' | string> {
@@ -90,13 +90,13 @@ export class ServerHost {
       child.stderr?.pipe(this.log, { end: false });
       let settled = false;
       const settle = (value: string) => { if (!settled) { settled = true; clearTimeout(timer); resolve(value); } };
-      const timer = setTimeout(() => settle('The ThemeBot server did not start within 90 seconds. See logs/server.log.'), 90_000);
+      const timer = setTimeout(() => settle('The Manasites server did not start within 90 seconds. See logs/server.log.'), 90_000);
       child.on('message', (message) => { if ((message as { type?: string })?.type === 'ready') settle('ready'); });
-      child.on('error', (error) => settle(`The ThemeBot server could not start: ${error.message}`));
+      child.on('error', (error) => settle(`The Manasites server could not start: ${error.message}`));
       child.on('exit', (code) => {
         this.log.write(`=== server exited with code ${code} ===\n`);
         if (this.child === child) this.child = null;
-        if (!settled) { settle(code === PORT_IN_USE_EXIT ? 'port-in-use' : `The ThemeBot server stopped while starting (exit code ${code}). See logs/server.log.`); return; }
+        if (!settled) { settle(code === PORT_IN_USE_EXIT ? 'port-in-use' : `The Manasites server stopped while starting (exit code ${code}). See logs/server.log.`); return; }
         if (!this.stopping) this.options.onExit?.(code);
       });
     });

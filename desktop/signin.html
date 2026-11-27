@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
-<title>ThemeBot — Sign in</title>
+<title>Manasites — Sign in</title>
 <style>
   :root { --bg: #f4f6fb; --card: #fff; --ink: #0f1b3d; --muted: #6b7690; --line: #dfe5f0; --accent: #2f6bff; --bad: #b42318; --bad-bg: rgba(180, 35, 24, .06); --info-bg: rgba(47, 107, 255, .07); }
   @media (prefers-color-scheme: dark) { :root { --bg: #0d1220; --card: #151c2e; --ink: #e8ecf6; --muted: #8b95ad; --line: #26304a; --bad: #f97066; --bad-bg: rgba(249, 112, 102, .08); --info-bg: rgba(47, 107, 255, .12); } }
@@ -11,8 +11,8 @@
   body { background: var(--bg); color: var(--ink); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; display: grid; place-items: center; }
   main { width: min(440px, calc(100vw - 48px)); background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 28px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 20px 50px -30px rgba(15, 27, 61, .35); }
   form, section { display: flex; flex-direction: column; gap: 14px; margin: 0; }
-  .logo { width: 44px; height: 44px; border-radius: 13px; background: linear-gradient(140deg, #5a86ff, #2a55d0); display: grid; place-items: center; }
-  .logo .mark { width: 58%; height: 58%; }
+  .logo { width: 44px; height: 44px; display: grid; place-items: center; }
+  .logo .mark { width: 100%; height: 100%; }
   h1 { margin: 0; font-size: 20px; }
   p { margin: 0; color: var(--muted); }
   label { font-weight: 600; font-size: 13px; }
@@ -34,12 +34,12 @@
 </head>
 <body>
   <main>
-    <div class="logo"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" fill="#fff"/><path d="M20 3v4M22 5h-4M4 17v2M5 18H3" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none"/></svg></div>
-    <h1 id="title">Sign in to ThemeBot</h1>
+    <div class="logo"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14.4" fill="#111319"/><g transform="translate(2.486 13.838) scale(0.75676)"><path d="M2 46V2H19A17 17 0 0 1 30 6.04A17 17 0 0 1 58 19V46H46V19A5 5 0 0 0 36 19V46H24V19A5 5 0 0 0 14 19V46Z" fill="#5B6EFF"/><circle cx="70" cy="40" r="6" fill="#D9F05B"/></g></svg></div>
+    <h1 id="title">Sign in to Manasites</h1>
     <div class="notice" id="notice" role="status" hidden><span id="notice-text"></span><ul id="devices" hidden></ul></div>
 
     <form id="email-step">
-      <p>Enter the email address you bought ThemeBot with. We'll email you a 6-digit code.</p>
+      <p>Enter the email address you bought Manasites with. We'll email you a 6-digit code.</p>
       <label for="email">Email</label>
       <input id="email" type="email" autocomplete="email" spellcheck="false" placeholder="you@agency.com" required>
       <button id="send" type="submit">Send code</button>
@@ -63,7 +63,7 @@
 
     <div class="error" id="error" role="alert"></div>
     <button type="button" class="secondary" id="retry" hidden>Try again</button>
-    <p class="small" id="help">Need an account or more seats? Contact the person or agency that sold you ThemeBot.</p>
+    <p class="small" id="help">Need an account or more seats? Contact the person or agency that sold you Manasites.</p>
   </main>
 <script>
   const params = new URLSearchParams(location.search);
@@ -133,7 +133,7 @@
     if (code.length !== 6) { error.textContent = 'The code is the 6 digits from the email.'; return; }
     const done = busy($('verify'), 'Signing in…');
     const result = await bridge.signinVerify(email, code);
-    if (result.ok) { $('verify').textContent = 'Opening ThemeBot…'; return; } // the window moves on by itself
+    if (result.ok) { $('verify').textContent = 'Opening Manasites…'; return; } // the window moves on by itself
     done();
     if (result.code === 'SEATS_FULL') { notice(result.message, result.devices, true); error.textContent = ''; return; }
     error.textContent = result.message;
@@ -160,12 +160,12 @@
     $('help').hidden = true;
     $('update-step').hidden = false;
     const min = params.get('min');
-    $('update-text').textContent = (params.get('reason') || 'This version of ThemeBot is too old to use.') + (min ? ' You have ' + (params.get('current') || 'an older version') + '; ThemeBot now needs ' + min + ' or newer.' : '');
-    const downloading = () => { $('update').disabled = true; $('update').textContent = 'Downloading…'; notice('ThemeBot is downloading the update and will ask to restart when it’s ready.'); };
+    $('update-text').textContent = (params.get('reason') || 'This version of Manasites is too old to use.') + (min ? ' You have ' + (params.get('current') || 'an older version') + '; Manasites now needs ' + min + ' or newer.' : '');
+    const downloading = () => { $('update').disabled = true; $('update').textContent = 'Downloading…'; notice('Manasites is downloading the update and will ask to restart when it’s ready.'); };
     if (params.get('downloading')) downloading();
     $('update').addEventListener('click', async () => {
       if (await bridge.checkForUpdates()) downloading();
-      else error.textContent = 'This copy of ThemeBot can’t update itself. Download the latest version from wherever you got ThemeBot, install it, then open ThemeBot again.';
+      else error.textContent = 'This copy of Manasites can’t update itself. Download the latest version from wherever you got Manasites, install it, then open Manasites again.';
     });
     $('retry').textContent = 'I’ve updated — try again';
     $('retry').hidden = false;

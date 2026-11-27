@@ -130,10 +130,10 @@ await cp(path.join(root, 'desktop/loading.html'), path.join(appDir, 'loading.htm
 await cp(path.join(root, 'desktop/signin.html'), path.join(appDir, 'signin.html'));
 await writeFile(path.join(appDir, 'package.json'), JSON.stringify({
   name: 'themebot-desktop',
-  productName: 'ThemeBot',
+  productName: 'Manasites',
   version: pkg.version,
-  description: 'ThemeBot — websites to Shopify themes',
-  author: pkg.author || 'ThemeBot',
+  description: 'Manasites — websites to Shopify themes',
+  author: pkg.author || 'Manasites',
   main: 'main.cjs',
   themebot: {
     edition: process.env.THEMEBOT_EDITION === 'internal' ? 'internal' : 'customer',

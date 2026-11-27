@@ -128,6 +128,12 @@ in the right section, with who does them: **You** (owner) or **Claude** (develop
 
 - [ ] **Claude (started 2026-11-27, owner: "lets start building"):** Mac beta, unsigned and invite-only. GitHub workflow ready: `.github/workflows/desktop.yml` has a "mac" choice (Apple Silicon + Intel on `macos-15-intel`; `macos-13` was retired), a typecheck gate, and a first-launch check that starts the app on the Mac runner and saves a screenshot. Needs: **You** commit + push; repo variables `THEMEBOT_CLOUD_URL=https://api.manasites.com` and `THEMEBOT_CLOUD_PUBKEY` (public, from /v1/public-key); then Actions → Desktop installers → Run → mac. After that: install guide + private download link. Real builds on it also need the Cloud deploy
 
+- [x] **Claude:** first Mac build (run #2, tag `mac-beta-1`, 2026-11-27): Apple Silicon + Intel installers built; the app starts on both real Macs and shows the sign-in screen. Screenshots: `_deliverables/2026-11-27_mac-beta/`
+- [x] **Claude:** desktop app renamed to **Manasites** (sign-in, loading, dialogs, messages, productName, installer names) with the new "m." icon; `appId` kept and the data folder pinned to the old `ThemeBot` folder, so existing installs keep their data. Typecheck clean; tests as before (browser + extension failures are old). On this PC; needs **You**: commit + push + tag `mac-beta-2` (2026-11-27)
+- [ ] **Claude:** 10 tests fail on the GitHub Mac runner (8 Cloud step/e2e tests with the fake Claude CLI, 1 piracy drill timeout, and the extension manifest rule that still expects only app.getvibeport.com). Check why on macOS; they don't block the installer
+
+- [x] **Claude:** new logo **"manasites."** (option 03, round yellow point; ink on light) LIVE 2026-11-27, release `20261127-080553`: navbar, footer, thanks page, the final "Measure → Rebuild → Match" loop redrawn around the "m.", new tab icon (ICO + SVG), iPhone/Android icons, desktop app icon. Files: `_qa/logo-03/make-assets.mjs`; sheet `_deliverables/2026-11-27_logo-03/`
+
 ## Rename to Manasites (decided 2026-11-25; steps: `docs/launch-setup/09-manasites-domain.md`)
 - [x] **Claude:** DNS for `manasites.com` in Patrick's GoDaddy: `@`, `www`, `app`, `api` → server 179.197.243.215; all four answer on Google's DNS (2026-11-25)
 - [ ] **You:** commit the work first (about 140 files, and `site/` + `TODO.md` aren't tracked at all), so the rename starts from a safe point

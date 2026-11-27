@@ -4,6 +4,12 @@ Newest entries at the top. No passwords or keys in this file — those live in t
 
 ---
 
+## 2026-11-27 (afternoon): new logo live, first Mac build
+
+- **Logo:** the owner picked option 03 from a ChatGPT sheet: "manasites." with a round yellow point (the "m." alone as the icon). Live on manasites.com (release `20261127-080553`); the desktop app has the same icon.
+- **Mac:** the owner decided to build a Mac test version. GitHub builds it (tag `mac-beta-*`), unsigned. First run: the app starts on real Apple Silicon and Intel Macs (screenshots in `_deliverables/2026-11-27_mac-beta/`). The desktop app is now named Manasites everywhere users see it (data folder kept).
+- **Git:** the owner committed and pushed all work (`413b573`); GitHub blocked the first push over a fake key in a UI mock-up, which was replaced.
+
 ## 2026-11-27: desktop pricing by users; one domain
 
 - **One domain:** the owner doesn't need getvibeport.com any more; manasites.com is the only domain. Still tied to getvibeport: the sign-in email sender, two app settings, the Cloud's Caddy name, Stripe defaults and the Chrome extension's allowed page (list in `TODO.md`). Keep the domain until sign-in mail moves.

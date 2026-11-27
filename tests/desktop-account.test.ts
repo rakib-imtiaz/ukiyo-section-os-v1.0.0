@@ -227,7 +227,7 @@ describe('desktop account: saving and rotating the sign-in', () => {
       expect(await account.heartbeat()).toMatchObject({ ok: false, code: 'SIGNED_OUT', reason: 'token_reuse' });
       expect(account.hasSession()).toBe(false);
     } finally { rmSync(copyDir, { recursive: true, force: true }); }
-    expect(friendlyMessage({ code: 'SIGNED_OUT', message: '' })).toBe('This computer was signed out of ThemeBot. Sign in again to carry on.');
+    expect(friendlyMessage({ code: 'SIGNED_OUT', message: '' })).toBe('This computer was signed out of Manasites. Sign in again to carry on.');
   });
 
   it('writeFileAtomic replaces the file whole and leaves nothing behind when it fails', () => {

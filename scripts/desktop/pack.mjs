@@ -42,7 +42,7 @@ function packagedExecutables() {
   for (const entry of readdirSync(release, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
     const dir = path.join(release, entry.name);
-    if (/^win.*-unpacked$/.test(entry.name)) found.push(path.join(dir, 'ThemeBot.exe'));
+    if (/^win.*-unpacked$/.test(entry.name)) found.push(path.join(dir, 'Manasites.exe'));
     else if (/^mac/.test(entry.name)) found.push(...readdirSync(dir).filter((name) => name.endsWith('.app')).map((name) => path.join(dir, name)));
     else if (/^linux.*-unpacked$/.test(entry.name)) found.push(...readdirSync(dir).filter((name) => /^themebot(-desktop)?$/i.test(name)).map((name) => path.join(dir, name)));
   }
@@ -50,7 +50,7 @@ function packagedExecutables() {
 }
 
 const executables = packagedExecutables();
-if (!executables.length) throw new Error('Fuse check: no packaged ThemeBot executable found under release/.');
+if (!executables.length) throw new Error('Fuse check: no packaged Manasites executable found under release/.');
 for (const executable of executables) {
   const wire = await getCurrentFuseWire(executable);
   const wrong = Object.entries(REQUIRED).filter(([fuse, want]) => wire[fuse] !== want).map(([fuse]) => FuseV1Options[fuse]);

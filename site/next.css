@@ -396,7 +396,8 @@ html.gl .story { scroll-margin-top: 0; } /* the pinned stage is made to sit unde
 .nv.is-slim .nv__brand { transform: scale(.86); }
 .nav--dark .nv__brand, .nv--open .nv__brand { color: var(--on-dark); }
 .nav--dark .nv__brand .mark, .nv--open .nv__brand .mark { color: var(--mark-on-dark); }
-/* the logo point stays yellow on every background (it sits on the blue M) */
+/* the logo point is yellow on dark (ink on light, from styles.css) */
+.nav--dark .brand__pt, .nv--open .brand__pt, .ft .brand__pt { background: var(--yellow); }
 .nv__links, .nv__signin { display: none; }
 .nv__end { display: flex; align-items: center; gap: 10px; margin-left: auto; }
 .nv__cta { min-height: 38px; padding: 0 13px; font-size: 14px; transition: opacity 200ms ease, visibility 0s, background-color var(--t-hover) ease; }
@@ -470,7 +471,7 @@ html.motion .nv--open .nv__list li, html.motion .nv--open .nv__menu-end { animat
   html:not(.js) .nav--dark .nv__links a { color: #D5D8E0; }
   html:not(.js) .nv__toggle { display: none; }
 }
-@media (max-width: 359px) { .nv__brand .brand__word { display: none; } }
+@media (max-width: 359px) { .nv__brand .brand__word { display: none; } .nv__brand .mark--m { display: block; } }
 
 @media (min-width: 1024px) {
   .vf, .nv__ruler { display: block; }
@@ -681,7 +682,7 @@ html.motion .qa details[open] .qa__a { animation: qa-in 260ms var(--ease-snap); 
 .fin__grid { display: grid; gap: 44px; align-items: center; }
 .fin h2 { max-width: 15ch; font-size: clamp(34px, 4.6vw, 60px); line-height: 1.02; letter-spacing: -.045em; color: #F7F6F2; }
 .fin p { margin: 16px 0 28px; max-width: 30em; font-size: clamp(16.5px, 1rem + .3vw, 19px); color: var(--on-dark-2); }
-.fin__mark { position: relative; justify-self: center; width: min(72vw, 400px); aspect-ratio: 1; --hair: .24; }
+.fin__mark { position: relative; justify-self: center; width: min(84vw, 460px); aspect-ratio: 106 / 76; --hair: .3; }
 .fin__mark svg { position: relative; z-index: 1; width: 100%; height: 100%; overflow: visible; }
 /* The base styles are the finished mark (also the still pose for reduced motion): crop marks registered,
    the M and the point, the readout on "Match". The measuring parts are hidden until the loop shows them. */
@@ -693,14 +694,14 @@ html.motion .qa details[open] .qa__a { animation: qa-in 260ms var(--ease-snap); 
 .fm--o { stroke: var(--blue-line); stroke-dasharray: 1; opacity: 0; }     /* the measured outline (pathLength 1) */
 .fm--k { stroke: var(--yellow); opacity: 0; }                             /* lock brackets around the point */
 .fm--scan { stroke: #F5F4EF; opacity: 0; }                                /* the scan line */
-.fin__read { position: absolute; z-index: 1; left: 20%; top: 96.25%; display: grid; font-size: 11px; line-height: 1; letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; color: var(--on-dark-3); }
+.fin__read { position: absolute; z-index: 1; left: 15%; top: 97%; display: grid; font-size: 11px; line-height: 1; letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; color: var(--on-dark-3); }
 .fr { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 8px; }
 .fr::before { content: ""; flex: none; width: 5px; height: 5px; box-sizing: border-box; border: 1px solid currentColor; }
 .fr--1, .fr--2 { opacity: 0; }
 .fr--3 { color: var(--on-dark-2); }
 .fr--3::before { background: var(--yellow); border-color: var(--yellow); }
-@media (min-width: 900px) { .fin__grid { grid-template-columns: 1.15fr 1fr; } .fin__mark { width: min(100%, 420px); } }
-@media (max-width: 767px) { .fin__mark { width: min(64vw, 280px); --hair: .3; } }
+@media (min-width: 900px) { .fin__grid { grid-template-columns: 1.15fr 1fr; } .fin__mark { width: min(100%, 480px); } }
+@media (max-width: 767px) { .fin__mark { width: min(84vw, 340px); --hair: .36; } }
 /* The loop, 8 s (1% = 80 ms). No bounce: ease-in-out for travel, a fast ease-out for the lock.
    0.2–1.8 s  measure: a hairline traces the M's outline.
    1.9–3.55 s rebuild: a scan line crosses the box and fills the M behind it; at 2.7 s it passes the point,
@@ -732,12 +733,12 @@ html.motion .fin.is-off * { animation-play-state: paused; }
 @keyframes fm-o { 0%, 2.5% { stroke-dashoffset: 1; opacity: .9; animation-timing-function: cubic-bezier(.65, 0, .35, 1); } 22.5%, 45% { stroke-dashoffset: 0; opacity: .9; animation-timing-function: ease-out; } 51.25%, 100% { stroke-dashoffset: 0; opacity: 0; } }
 @keyframes fm-mark { 0%, 90% { opacity: 1; animation-timing-function: cubic-bezier(.65, 0, .35, 1); } 96%, 100% { opacity: 0; } }
 @keyframes fm-m { 0%, 25% { clip-path: inset(0 100% 0 0); animation-timing-function: cubic-bezier(.65, 0, .35, 1); } 42.5%, 100% { clip-path: inset(0 0 0 0); } }
-@keyframes fm-scan { 0%, 23.75% { opacity: 0; transform: none; } 25% { opacity: .9; transform: none; animation-timing-function: cubic-bezier(.65, 0, .35, 1); } 42.5% { opacity: .9; transform: translateX(48px); } 44.375%, 100% { opacity: 0; transform: translateX(48px); } }
+@keyframes fm-scan { 0%, 23.75% { opacity: 0; transform: none; } 25% { opacity: .9; transform: none; animation-timing-function: cubic-bezier(.65, 0, .35, 1); } 42.5% { opacity: .9; transform: translateX(56px); } 44.375%, 100% { opacity: 0; transform: translateX(56px); } }
 @keyframes fm-dot { 0%, 45% { opacity: 0; } 45.75%, 100% { opacity: 1; } }
-@keyframes fm-k1 { 0%, 33.75% { opacity: 0; transform: translate(-4.5px, -4.5px); } 35%, 40.625% { opacity: 1; transform: translate(-4.5px, -4.5px); animation-timing-function: cubic-bezier(.76, 0, .24, 1); } 45%, 50% { opacity: 1; transform: none; } 54%, 100% { opacity: 0; transform: none; } }
-@keyframes fm-k2 { 0%, 33.75% { opacity: 0; transform: translate(4.5px, -4.5px); } 35%, 40.625% { opacity: 1; transform: translate(4.5px, -4.5px); animation-timing-function: cubic-bezier(.76, 0, .24, 1); } 45%, 50% { opacity: 1; transform: none; } 54%, 100% { opacity: 0; transform: none; } }
-@keyframes fm-k3 { 0%, 33.75% { opacity: 0; transform: translate(4.5px, 4.5px); } 35%, 40.625% { opacity: 1; transform: translate(4.5px, 4.5px); animation-timing-function: cubic-bezier(.76, 0, .24, 1); } 45%, 50% { opacity: 1; transform: none; } 54%, 100% { opacity: 0; transform: none; } }
-@keyframes fm-k4 { 0%, 33.75% { opacity: 0; transform: translate(-4.5px, 4.5px); } 35%, 40.625% { opacity: 1; transform: translate(-4.5px, 4.5px); animation-timing-function: cubic-bezier(.76, 0, .24, 1); } 45%, 50% { opacity: 1; transform: none; } 54%, 100% { opacity: 0; transform: none; } }
+@keyframes fm-k1 { 0%, 38.5% { opacity: 0; transform: translate(-4.5px, -4.5px); } 39.5%, 41.25% { opacity: 1; transform: translate(-4.5px, -4.5px); animation-timing-function: cubic-bezier(.76, 0, .24, 1); } 45%, 50% { opacity: 1; transform: none; } 54%, 100% { opacity: 0; transform: none; } }
+@keyframes fm-k2 { 0%, 38.5% { opacity: 0; transform: translate(4.5px, -4.5px); } 39.5%, 41.25% { opacity: 1; transform: translate(4.5px, -4.5px); animation-timing-function: cubic-bezier(.76, 0, .24, 1); } 45%, 50% { opacity: 1; transform: none; } 54%, 100% { opacity: 0; transform: none; } }
+@keyframes fm-k3 { 0%, 38.5% { opacity: 0; transform: translate(4.5px, 4.5px); } 39.5%, 41.25% { opacity: 1; transform: translate(4.5px, 4.5px); animation-timing-function: cubic-bezier(.76, 0, .24, 1); } 45%, 50% { opacity: 1; transform: none; } 54%, 100% { opacity: 0; transform: none; } }
+@keyframes fm-k4 { 0%, 38.5% { opacity: 0; transform: translate(-4.5px, 4.5px); } 39.5%, 41.25% { opacity: 1; transform: translate(-4.5px, 4.5px); animation-timing-function: cubic-bezier(.76, 0, .24, 1); } 45%, 50% { opacity: 1; transform: none; } 54%, 100% { opacity: 0; transform: none; } }
 @keyframes fr-1 { 0% { opacity: 0; } 2%, 23.75% { opacity: 1; } 24.5%, 100% { opacity: 0; } }
 @keyframes fr-2 { 0%, 23.75% { opacity: 0; } 24.5%, 45% { opacity: 1; } 45.75%, 100% { opacity: 0; } }
 @keyframes fr-3 { 0%, 45% { opacity: 0; } 45.75%, 90% { opacity: 1; } 95%, 100% { opacity: 0; } }

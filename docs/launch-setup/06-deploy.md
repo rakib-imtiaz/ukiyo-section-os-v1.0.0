@@ -91,6 +91,14 @@ The owner said **"deploy"** on 2026-10-16. What went live and how it was done:
 | Fix (owner said "deploy" again) | Version tags: the pages link `file?v=dev`; `deploy-app.sh --site` now packs a copy with `?v=<release stamp>` in every `.html` and `.js` (and stops if a `?v=dev` is left). `next.js` passes its tag to the scene modules; `story3d.js` imports `scene3d.js?v=…`, so one copy loads. Release `20261127-064751-6968bea` |
 | Checks | All CSS/JS and scene modules load with the release tag; no page errors at 1440/390; owner's Chrome after a hard refresh: new logo loop styled, web "Coming soon", old ruler gone. A browser that still holds yesterday's page shows that whole old page (not a mix) until its copy expires, at most a few hours. The Caddy `no-cache` fix (prepared) would end that too; not applied, waits for the owner's OK |
 
+## Update 2026-11-27 (later): new logo "manasites." (owner: "go with circle point and update and deploy")
+
+| Step | Result |
+|---|---|
+| What changed | Logo option 03: the word "manasites." with a round yellow point (ink on light pages); the "m." icon only where the word doesn't fit (under 360 px) and as the tab/app icon. Final section loop redrawn around the "m." (trace, scan, brackets close on the point). New favicon.ico, favicon.svg, apple-touch-icon, icon-192/512, mark SVGs (`_qa/logo-03/make-assets.mjs`) |
+| Landing page | Release `20261127-080553-977e0d9`; favicon, SVG icon, Apple icon and 512 icon answer 200 |
+| Checks | Local and live, headless Chrome at 1440 and 390: no page errors, no sideways scroll; navbar, footer, thanks header and 5 loop frames checked by eye |
+
 ## How to update later
 
 - **Landing page only:** `HOST=… SSH_KEY=… ./deploy/app/deploy-app.sh --site`

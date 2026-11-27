@@ -25,8 +25,8 @@ export function startAutoUpdates(feedUrl: string | undefined, window: () => Brow
     prompted = true;
     const options = {
       type: 'info' as const, buttons: ['Restart now', 'Later'], defaultId: 0, cancelId: 1,
-      title: 'Update ready', message: `ThemeBot ${info.version} is ready to install.`,
-      detail: 'Restart to finish updating. Running builds pause and pick up again after the restart. If you choose Later, it installs the next time ThemeBot closes.',
+      title: 'Update ready', message: `Manasites ${info.version} is ready to install.`,
+      detail: 'Restart to finish updating. Running builds pause and pick up again after the restart. If you choose Later, it installs the next time Manasites closes.',
     };
     const win = window();
     const choice = win ? await dialog.showMessageBox(win, options) : await dialog.showMessageBox(options);

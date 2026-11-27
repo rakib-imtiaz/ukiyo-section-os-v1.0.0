@@ -17,6 +17,7 @@ const isDev = !app.isPackaged;
 
 // Dev runs keep their own data so they never touch an installed ThemeBot.
 if (isDev) app.setPath('userData', path.join(app.getPath('appData'), 'ThemeBot-Dev'));
+else app.setPath('userData', path.join(app.getPath('appData'), 'ThemeBot')); // keep existing installs' sign-in and settings after the rename
 const userData = app.getPath('userData');
 const logDir = path.join(userData, 'logs');
 
@@ -119,7 +120,7 @@ function createWindow() {
     width: saved.bounds?.width ?? 1440, height: saved.bounds?.height ?? 900,
     x: saved.bounds?.x, y: saved.bounds?.y,
     minWidth: 1024, minHeight: 680,
-    show: false, title: 'ThemeBot', autoHideMenuBar: true,
+    show: false, title: 'Manasites', autoHideMenuBar: true,
     backgroundColor: '#f4f6fb',
     webPreferences: {
       preload: path.join(app.getAppPath(), 'preload.cjs'),
@@ -156,7 +157,7 @@ function createWindow() {
         const choice = await dialog.showMessageBox(win, {
           type: 'warning', buttons: ['Keep working', 'Quit and pause'], defaultId: 0, cancelId: 0,
           title: 'Builds are running', message: count === 1 ? 'A build is still running.' : `${count} builds are still running.`,
-          detail: 'Quitting pauses them. They pick up where they stopped the next time you open ThemeBot.',
+          detail: 'Quitting pauses them. They pick up where they stopped the next time you open Manasites.',
         });
         if (choice.response !== 1) return;
       }
@@ -321,8 +322,8 @@ async function onServerCrash(code: number | null) {
   const now = Date.now();
   crashTimes.push(now);
   while (crashTimes.length && now - crashTimes[0] > 120_000) crashTimes.shift();
-  if (crashTimes.length > 3) { showError(`ThemeBot's engine stopped repeatedly (exit code ${code}).\nOpen Help → Logs folder and send server.log to support.`); return; }
-  showError('ThemeBot\'s engine stopped unexpectedly. Restarting…');
+  if (crashTimes.length > 3) { showError(`Manasites's engine stopped repeatedly (exit code ${code}).\nOpen Help → Logs folder and send server.log to support.`); return; }
+  showError('Manasites\'s engine stopped unexpectedly. Restarting…');
   try { await startServer(); } catch (error) { showError(error instanceof Error ? error.message : String(error)); }
 }
 
@@ -356,7 +357,7 @@ ipcMain.handle('themebot:open-path', async (_event, target: unknown) => {
 });
 
 async function signOutHere() {
-  const options = { type: 'question' as const, buttons: ['Cancel', 'Sign out'], defaultId: 0, cancelId: 0, title: 'Sign out', message: 'Sign out of ThemeBot on this computer?', detail: 'This frees the seat right away, so you can use ThemeBot on another computer. Running builds pause first and carry on the next time you sign in here.' };
+  const options = { type: 'question' as const, buttons: ['Cancel', 'Sign out'], defaultId: 0, cancelId: 0, title: 'Sign out', message: 'Sign out of Manasites on this computer?', detail: 'This frees the seat right away, so you can use Manasites on another computer. Running builds pause first and carry on the next time you sign in here.' };
   const choice = mainWindow ? await dialog.showMessageBox(mainWindow, options) : await dialog.showMessageBox(options);
   if (choice.response !== 1) return;
   accountEpoch += 1;
@@ -366,7 +367,7 @@ async function signOutHere() {
   host?.send({ type: 'signed-out' });
   await host?.stop();
   await account.signOut();
-  showSignIn(undefined, 'Signed out. Sign in to use ThemeBot on this computer again.');
+  showSignIn(undefined, 'Signed out. Sign in to use Manasites on this computer again.');
 }
 
 function buildMenu() {
@@ -413,7 +414,7 @@ if (isPrimaryInstance) app.whenReady().then(async () => {
     mainWindow = createWindow();
     void openApp();
   });
-}).catch((error) => { dialog.showErrorBox('ThemeBot could not start', String(error)); app.exit(1); });
+}).catch((error) => { dialog.showErrorBox('Manasites could not start', String(error)); app.exit(1); });
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();

@@ -42,17 +42,17 @@ export const isTransient = (failure: CloudFailure) => failure.code === 'OFFLINE'
 export function friendlyMessage(failure: Pick<CloudFailure, 'code' | 'message' | 'expired' | 'reason'>): string {
   switch (failure.code) {
     case 'INVALID_CODE': return failure.expired ? 'That code has expired or was tried too many times. Send yourself a new one.' : "That code isn't right. Check the email and try again.";
-    case 'SEATS_FULL': return 'ThemeBot is already open on every computer your plan covers. Close ThemeBot or sign out there (Help → Sign out of this PC), or wait 15 minutes, then try again.';
-    case 'ACCOUNT_INACTIVE': return "Your ThemeBot plan isn't active. Renew it to keep using ThemeBot, or contact whoever sold you ThemeBot.";
+    case 'SEATS_FULL': return 'Manasites is already open on every computer your plan covers. Close Manasites or sign out there (Help → Sign out of this PC), or wait 15 minutes, then try again.';
+    case 'ACCOUNT_INACTIVE': return "Your Manasites plan isn't active. Renew it to keep using Manasites, or contact whoever sold you Manasites.";
     case 'DESKTOP_NOT_INCLUDED': return 'Your plan covers the web version only. The desktop app needs a Desktop plan or the free trial: see getvibeport.com/#pricing. You can keep building on the web at app.getvibeport.com.';
-    case 'UPDATE_REQUIRED': return 'This version of ThemeBot is too old to use. Update ThemeBot to carry on.';
+    case 'UPDATE_REQUIRED': return 'This version of Manasites is too old to use. Update Manasites to carry on.';
     case 'SIGNED_OUT': return failure.reason === 'token_reuse'
       ? "This computer's sign-in was used somewhere else, so it was signed out. Sign in again."
-      : 'This computer was signed out of ThemeBot. Sign in again to carry on.';
+      : 'This computer was signed out of Manasites. Sign in again to carry on.';
     case 'RATE_LIMITED': return 'Too many tries. Wait a few minutes, then try again.';
-    case 'OFFLINE': return "Can't reach ThemeBot — check your internet connection.";
+    case 'OFFLINE': return "Can't reach Manasites — check your internet connection.";
     case 'BAD_REQUEST': return failure.message || 'Check what you entered and try again.';
-    default: return "ThemeBot's servers had a problem. Try again in a minute.";
+    default: return "Manasites's servers had a problem. Try again in a minute.";
   }
 }
 
@@ -135,7 +135,7 @@ export class Account {
     this.readMachineId = options.machineId ?? machineId;
   }
 
-  /** True when this build requires signing in to ThemeBot. */
+  /** True when this build requires signing in to Manasites. */
   get required() { return this.config != null; }
 
   /** The current session: from memory, else from account.json. */
@@ -204,7 +204,7 @@ export class Account {
   }
 
   private async post<T>(route: string, body: unknown, timeoutMs = 15_000): Promise<({ ok: true } & T) | CloudFailure> {
-    if (!this.config) return { ok: false, code: 'SERVER_ERROR', message: 'This build has no ThemeBot Cloud address.' };
+    if (!this.config) return { ok: false, code: 'SERVER_ERROR', message: 'This build has no Manasites server address.' };
     let response: Response;
     try {
       response = await fetch(`${this.config.url}${route}`, {
@@ -230,7 +230,7 @@ export class Account {
   /** Step 1: email a sign-in code. */
   async start(email: string): Promise<{ ok: true } | CloudFailure> {
     const trimmed = email.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) return { ok: false, code: 'BAD_REQUEST', message: 'Enter the email address you bought ThemeBot with.' };
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) return { ok: false, code: 'BAD_REQUEST', message: 'Enter the email address you bought Manasites with.' };
     const result = await this.post<{ expiresInSec: number }>('/v1/auth/start', { email: trimmed });
     return result.ok ? { ok: true } : result;
   }
@@ -246,7 +246,7 @@ export class Account {
     });
     if (!saved) {
       this.forget(); // the Cloud replaced any earlier session of this computer with the one we couldn't keep
-      return { ok: false, code: 'BAD_REQUEST', message: "You're signed in, but ThemeBot couldn't save that on this computer. Check there is free disk space, then send yourself a new code." };
+      return { ok: false, code: 'BAD_REQUEST', message: "You're signed in, but Manasites couldn't save that on this computer. Check there is free disk space, then send yourself a new code." };
     }
     return { ok: true, account: result.account };
   }
