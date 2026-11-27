@@ -17,6 +17,12 @@ on:
         type: choice
         options: [mac, all]
         default: mac
+  # The "Run workflow" button only shows for workflows on the default branch (master), and this one
+  # lives on desktop-electron. So a tag starts it too, from the tagged commit:
+  #   git tag mac-beta-2 && git push origin mac-beta-2      → Mac installers
+  #   git tag desktop-all-2 && git push origin desktop-all-2 → all four systems
+  push:
+    tags: ['mac-beta-*', 'desktop-all-*']
 
 jobs:
   build:
@@ -25,7 +31,7 @@ jobs:
       matrix:
         # windows-latest: Setup .exe · macos-latest: Apple Silicon .dmg/.zip · macos-15-intel: Intel
         # .dmg/.zip (macos-13 was retired by GitHub) · ubuntu-22.04: .AppImage + .deb
-        os: ${{ fromJSON(inputs.platforms == 'all' && '["windows-latest","macos-latest","macos-15-intel","ubuntu-22.04"]' || '["macos-latest","macos-15-intel"]') }}
+        os: ${{ fromJSON((inputs.platforms == 'all' || startsWith(github.ref_name, 'desktop-all-')) && '["windows-latest","macos-latest","macos-15-intel","ubuntu-22.04"]' || '["macos-latest","macos-15-intel"]') }}
     runs-on: ${{ matrix.os }}
     env:
       THEMEBOT_EDITION: customer
