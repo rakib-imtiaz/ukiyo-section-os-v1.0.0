@@ -20,6 +20,8 @@ export interface UsageDashboard {
   byAccount: Array<{ accountId: string; email: string | null } & UsageCharged>;
 }
 
+export type InviteCheck = { ok: true; plan: string; days: number; seats?: number; creditsUsd?: number } | { ok: false; reason: 'used' | 'expired' | 'revoked' | 'unknown' | 'rate_limited' };
+
 export class HostedError extends Error {
   constructor(message: string, readonly status: number, readonly code: string | null) { super(message); }
 }
@@ -34,8 +36,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const hostedApi = {
   me: (fresh = false) => request<HostedMe>(`/me${fresh ? '?fresh=1' : ''}`),
-  startSignIn: (email: string) => request<{ ok: boolean }>('/auth/start', { method: 'POST', body: JSON.stringify({ email }) }),
-  verifySignIn: (email: string, code: string) => request<{ account: HostedAccount; credits: HostedCredits; settings: HostedSettings }>('/auth/verify', { method: 'POST', body: JSON.stringify({ email, code }) }),
+  /** inviteCode: optional; sent with both steps so a new account gets the code's plan (docs/ADMIN-CONSOLE.md). */
+  startSignIn: (email: string, inviteCode?: string | null) => request<{ ok: boolean }>('/auth/start', { method: 'POST', body: JSON.stringify({ email, ...(inviteCode ? { inviteCode } : {}) }) }),
+  verifySignIn: (email: string, code: string, inviteCode?: string | null) => request<{ account: HostedAccount; credits: HostedCredits; settings: HostedSettings }>('/auth/verify', { method: 'POST', body: JSON.stringify({ email, code, ...(inviteCode ? { inviteCode } : {}) }) }),
+  /** The sign-in page's live check of an invite code (never says who the code is for). */
+  checkInvite: (code: string) => request<InviteCheck>(`/invites/${encodeURIComponent(code)}/check`),
   signOut: () => request<void>('/auth/signout', { method: 'POST' }),
   credits: () => request<{ credits: HostedCredits; ledger: LedgerEntry[] }>('/credits'),
   settings: () => request<HostedSettings>('/settings'),

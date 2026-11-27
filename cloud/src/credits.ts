@@ -84,7 +84,7 @@ export function placeHold(ctx: CloudContext, accountId: string, ref: string, usd
     if (existing) throw new CloudError(409, 'HOLD_CLOSED', 'That build run was already settled — start a new run.');
     const available = balanceMicros(ctx, accountId) - heldMicros(ctx, accountId, now);
     if (available < amount) {
-      throw new CloudError(402, 'INSUFFICIENT_CREDITS', `This build needs $${toUsd(amount).toFixed(2)} of credits and $${toUsd(Math.max(0, available)).toFixed(2)} is free. Lower "Budget per build", or ask Vibeport support to add credits.`, { neededUsd: toUsd(amount), availableUsd: toUsd(available) });
+      throw new CloudError(402, 'INSUFFICIENT_CREDITS', `This build needs $${toUsd(amount).toFixed(2)} of credits and $${toUsd(Math.max(0, available)).toFixed(2)} is free. Lower "Budget per build", or ask Manasites support to add credits.`, { neededUsd: toUsd(amount), availableUsd: toUsd(available) });
     }
     ctx.db.sql.prepare("INSERT INTO credit_holds (account_id, ref, amount_micros, status, note, created_at) VALUES (?, ?, ?, 'open', ?, ?)").run(accountId, ref, amount, note?.slice(0, 200) ?? null, now);
     ctx.db.audit(now, 'service', 'credits.hold', accountId, { ref, amountUsd: toUsd(amount) });

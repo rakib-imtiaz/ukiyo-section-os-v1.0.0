@@ -1,7 +1,11 @@
 // Operator API (Authorization: Bearer ADMIN_TOKEN): accounts and their devices, comp/test
 // accounts, revoke/restore, freeing a seat, billing conflicts (another purchase under an account's
 // email, held by the webhook), and settings (minimum app version, variant seats, the Stripe catalog).
-import { Router } from 'express';
+// The admin console routes (customers, purchases, invites, downloads, activity) are in
+// src/admin-console.ts. X-Admin-Email (the owner signed in to the web app) is the actor: it must be
+// a valid email of at most 200 characters, and writes record it as `by` in the audit detail.
+import { Router, type NextFunction, type Request, type Response } from 'express';
+import { actorOf, registerConsoleRoutes } from './admin-console';
 import { accountUsable, desktopIncluded } from './accounts';
 import { CloudError, bodyOf, handle, iso, normalizeEmail, type CloudContext } from './context';
 import type { AccountPatch, AccountRow } from './db';
@@ -14,7 +18,7 @@ import { accountsWithConflicts, conflictView, openConflicts, productAllowlist, r
 import { keyMode, mergeCatalogs, parseCatalog, stripeCatalog } from './billing';
 import { addCredits, creditLedger, creditMarkup, creditSummary, usageCsv, usageReport, usageWindow, variantCredits } from './credits';
 
-function adminAccount(ctx: CloudContext, account: AccountRow) {
+export function adminAccount(ctx: CloudContext, account: AccountRow) {
   const now = ctx.now();
   return {
     id: account.id, email: account.email, plan: account.plan, seats: account.seats,
@@ -50,9 +54,19 @@ function parseSeats(value: unknown): number | undefined {
   return seats;
 }
 
+/** X-Admin-Email → response.locals.adminBy (absent: 'admin'; present but not an email: 400). */
+function adminActor(request: Request, response: Response, next: NextFunction) {
+  const raw = request.header('x-admin-email');
+  if (raw === undefined) { next(); return; }
+  const email = raw.length <= 200 ? normalizeEmail(raw) : null;
+  if (!email || email.length > 200) { next(new CloudError(400, 'BAD_REQUEST', 'X-Admin-Email must be a valid email address of at most 200 characters.')); return; }
+  response.locals.adminBy = email;
+  next();
+}
+
 export function adminRouter(ctx: CloudContext) {
   const router = Router();
-  router.use(limitByIp(ctx, 'admin', 120, 60_000), requireAdmin(ctx));
+  router.use(limitByIp(ctx, 'admin', 120, 60_000), requireAdmin(ctx), adminActor);
 
   const accountOr404 = (id: string) => {
     const account = ctx.db.accountById(id);
@@ -80,7 +94,7 @@ export function adminRouter(ctx: CloudContext) {
     const account = existing
       ? ctx.db.updateAccount(existing.id, patch, now)
       : ctx.db.createAccount(email, { source: 'admin', status: 'active', ...patch }, now);
-    ctx.db.audit(now, 'admin', existing ? 'account.updated' : 'account.created', account.id, { plan: account.plan, seats: account.seats, expiresAt: iso(account.expires_at) });
+    ctx.db.audit(now, 'admin', existing ? 'account.updated' : 'account.created', account.id, { plan: account.plan, seats: account.seats, expiresAt: iso(account.expires_at), by: actorOf(response) });
     response.status(existing ? 200 : 201).json({ account: adminAccount(ctx, account) });
   }));
 
@@ -88,16 +102,16 @@ export function adminRouter(ctx: CloudContext) {
   router.post('/accounts/:id/revoke', handle((request, response) => {
     const account = accountOr404(String(request.params.id));
     const now = ctx.now();
-    const updated = ctx.db.updateAccount(account.id, { status: 'inactive' }, now);
-    ctx.db.audit(now, 'admin', 'account.revoked', account.id);
+    const updated = ctx.db.updateAccount(account.id, { status: 'inactive', revoked_at: now, revoked_by: actorOf(response) }, now);
+    ctx.db.audit(now, 'admin', 'account.revoked', account.id, { by: actorOf(response) });
     response.json({ account: adminAccount(ctx, updated) });
   }));
 
   router.post('/accounts/:id/restore', handle((request, response) => {
     const account = accountOr404(String(request.params.id));
     const now = ctx.now();
-    const updated = ctx.db.updateAccount(account.id, { status: 'active' }, now);
-    ctx.db.audit(now, 'admin', 'account.restored', account.id);
+    const updated = ctx.db.updateAccount(account.id, { status: 'active', revoked_at: null, revoked_by: null }, now);
+    ctx.db.audit(now, 'admin', 'account.restored', account.id, { by: actorOf(response) });
     response.json({ account: adminAccount(ctx, updated) });
   }));
 
@@ -136,8 +150,8 @@ export function adminRouter(ctx: CloudContext) {
     if (!Number.isFinite(amount) || amount === 0 || Math.abs(amount) > 10_000) throw new CloudError(400, 'BAD_REQUEST', 'amountUsd must be a non-zero number of dollars, at most 10000.');
     const note = typeof body.note === 'string' ? body.note.trim().slice(0, 200) : null;
     const now = ctx.now();
-    addCredits(ctx, account.id, amount, { kind: amount > 0 ? 'grant' : 'adjust', note: note || (amount > 0 ? 'Credits added by Vibeport' : 'Credits adjusted by Vibeport') });
-    ctx.db.audit(now, 'admin', 'credits.granted', account.id, { amountUsd: Math.round(amount * 100) / 100, note });
+    addCredits(ctx, account.id, amount, { kind: amount > 0 ? 'grant' : 'adjust', note: note || (amount > 0 ? 'Credits added by Manasites' : 'Credits adjusted by Vibeport') });
+    ctx.db.audit(now, 'admin', 'credits.granted', account.id, { amountUsd: Math.round(amount * 100) / 100, note, by: actorOf(response) });
     response.json({ credits: creditSummary(ctx, account.id), ledger: creditLedger(ctx, account.id, 20) });
   }));
 
@@ -157,7 +171,7 @@ export function adminRouter(ctx: CloudContext) {
   router.post('/devices/:id/release', handle((request, response) => {
     const device = ctx.db.deviceById(String(request.params.id));
     if (!device) throw new CloudError(404, 'NOT_FOUND', 'No such device.');
-    signOutDevice(ctx, device, 'admin');
+    signOutDevice(ctx, device, 'admin', actorOf(response));
     recordSecurityEvent(ctx, { kind: 'admin_release', accountId: device.account_id, deviceId: device.id, ip: request.ip, fingerprintHash: device.fingerprint_hash });
     response.json({ ok: true });
   }));
@@ -226,7 +240,7 @@ export function adminRouter(ctx: CloudContext) {
       if (errors.length) throw new CloudError(400, 'BAD_REQUEST', `stripeCatalog: ${errors.join('; ')}`, { errors });
       ctx.db.setSetting('stripeCatalog', JSON.stringify(body.stripeCatalog), now);
     }
-    ctx.db.audit(now, 'admin', 'settings.updated', null, { minAppVersion: body.minAppVersion ?? null, variantSeats: body.variantSeats ?? null, creditMarkup: body.creditMarkup ?? null, variantCredits: body.variantCredits ?? null, stripeCatalog: body.stripeCatalog ?? null });
+    ctx.db.audit(now, 'admin', 'settings.updated', null, { minAppVersion: body.minAppVersion ?? null, variantSeats: body.variantSeats ?? null, creditMarkup: body.creditMarkup ?? null, variantCredits: body.variantCredits ?? null, stripeCatalog: body.stripeCatalog ?? null, by: actorOf(response) });
     response.json(settings());
   }));
 
@@ -239,6 +253,8 @@ export function adminRouter(ctx: CloudContext) {
       : ctx.db.sql.prepare('SELECT * FROM audit ORDER BY id DESC LIMIT ?').all(limit)) as Array<{ id: number; at: number; actor: string; action: string; account_id: string | null; detail: string | null }>;
     response.json({ entries: rows.map((row) => ({ id: row.id, at: iso(row.at), actor: row.actor, action: row.action, account: row.account_id, detail: row.detail ? JSON.parse(row.detail) as unknown : null })) });
   }));
+
+  registerConsoleRoutes(router, ctx);
 
   return router;
 }

@@ -76,12 +76,12 @@ export function validFingerprint(value: unknown): value is string {
 }
 
 /** Signs a device out: frees its seat now and revokes its refresh tokens. */
-export function signOutDevice(ctx: CloudContext, device: DeviceRow, actor: string) {
+export function signOutDevice(ctx: CloudContext, device: DeviceRow, actor: string, by?: string) {
   const now = ctx.now();
   ctx.db.transaction(() => {
     ctx.db.sql.prepare('UPDATE devices SET signed_out_at = ? WHERE id = ?').run(now, device.id);
     ctx.db.sql.prepare('UPDATE refresh_tokens SET revoked_at = ? WHERE device_id = ? AND revoked_at IS NULL').run(now, device.id);
-    ctx.db.audit(now, actor, 'device.signed_out', device.account_id, { device: device.id, name: device.name });
+    ctx.db.audit(now, actor, 'device.signed_out', device.account_id, { device: device.id, name: device.name, ...(by ? { by } : {}) });
   });
 }
 

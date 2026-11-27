@@ -154,6 +154,29 @@ The owner said **"deploy"** on 2026-10-16. What went live and how it was done:
 | What changed | Story step 04 Match: only the rounds (85 → 91 → 94) and the comparison, one "94% match · target 92%" pill (EXAMPLE); weights, ruler and difference cards removed there. The check: clean score rows with full bars, 3 differences (2 fixed, 1 open). What you get: theme-files card no longer covers the section list. Draft first: smaller heading, larger card, aligned |
 | Landing page | Released; no page errors, no sideways scroll at 1440/390; Pricing link lands on the section. Before/after: `_deliverables/2026-11-27_logo-03/sections-before-after.png` |
 
+## Update 2026-11-28: admin console (owner said "deploy to cloud")
+
+| Step | Result |
+|---|---|
+| Cloud | `./deploy/deploy.sh` → release `20261127-192824-0575db1b4d33` (was `20261119-105532`); pre-deploy backup `/var/backups/themebot-cloud/cloud-20261127T192832Z-pre-deploy-….sqlite.gz`; smoke test passed; healthy. Migration 7: purchases, invite_codes, invite_redemptions, account_notes, accounts name/company/tags/revoked_at. Also ships the waiting Cloud work: Stripe code (off until keys), recipe `2026.11.24-steps.4`. Public key unchanged |
+| Admin key | `THEMEBOT_CLOUD_ADMIN_TOKEN` added to `/etc/vibeport-app/app.env`, copied on the server from the Cloud's ADMIN_TOKEN (never printed); old file kept as `/root/app.env.before-admin-*` |
+| Web app | DB backup `/root/db-backups/vibeport-20261127-192906-pre-app-deploy.sql.gz`; release `20261127-192906-0575db1` with the Admin pages (`#admin`) and the invite-code field at sign-in |
+| Checks | Cloud + app services active, no errors in the app log; `/api/hosted/admin/overview` refuses a signed-out request (401); public invite check answers (`unknown` for a made-up code) |
+
+## Update 2026-11-28 (2): web app cache rule (standing permission)
+
+| Step | Result |
+|---|---|
+| What changed | `server/index.ts`: index.html is sent with `Cache-Control: no-cache` (checked every visit), hashed `/assets/*` with a 1-year immutable cache. Before, index.html was cached 1 hour, so the owner saw the app without the new Admin menu after the deploy |
+| Web app | DB backup `vibeport-20261127-193427-pre-app-deploy.sql.gz`; release `20261127-193427-0575db1`; headers checked live |
+
+## Update 2026-11-28 (3): Manasites sign-in emails (owner said "go all")
+
+| Step | Result |
+|---|---|
+| What changed | Emails say Manasites and show the logo (app icon + "manasites." as text); other visible Cloud messages renamed. `MAIL_FROM` display name Vibeport → Manasites (address stays login@getvibeport.com until the Resend domain); old file `/root/cloud.env.before-mailfrom-*` |
+| Cloud | Release `20261127-193637-0575db1b4d33`; pre-deploy backup written; smoke test passed; healthy |
+
 ## How to update later
 
 - **Landing page only:** `HOST=… SSH_KEY=… ./deploy/app/deploy-app.sh --site`

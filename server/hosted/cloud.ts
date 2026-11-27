@@ -49,12 +49,44 @@ async function call<T>(method: 'GET' | 'POST', route: string, options: CallOptio
   return data as T;
 }
 
+export type InviteCheck = { ok: true; plan: string; days: number; seats?: number; creditsUsd?: number } | { ok: false; reason: 'used' | 'expired' | 'revoked' | 'unknown' | 'rate_limited' } | { ok?: undefined; error: string; code: string };
+
+/**
+ * The Cloud's public invite check (GET /v1/invites/:code/check, not under /v1/web). The browser's
+ * address rides along so the Cloud can rate-limit per person. Never throws: a Cloud that can't be
+ * reached (or doesn't have the route yet) answers { error, code } with no `ok`.
+ */
+async function checkInvite(code: string, clientIp: string | null): Promise<InviteCheck> {
+  if (!hostedConfig.cloudUrl) return { error: 'Invite codes can’t be checked right now.', code: 'NOT_CONFIGURED' };
+  try {
+    const response = await fetch(`${hostedConfig.cloudUrl}/v1/invites/${encodeURIComponent(code)}/check`, {
+      headers: { ...(hostedConfig.serviceToken ? { Authorization: `Bearer ${hostedConfig.serviceToken}` } : {}), ...(clientIp ? { 'X-ThemeBot-Client-IP': clientIp } : {}) },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (response.status === 429) return { ok: false, reason: 'rate_limited' };
+    const data = await response.json().catch(() => null) as Record<string, unknown> | null;
+    // What the code gives, never its label (who it is for).
+    if (data && data.ok === true) {
+      return { ok: true, plan: String(data.plan ?? ''), days: Number(data.days) || 0, ...(Number.isFinite(Number(data.seats)) ? { seats: Number(data.seats) } : {}), ...(Number(data.creditsUsd) > 0 ? { creditsUsd: Number(data.creditsUsd) } : {}) };
+    }
+    if (data && data.ok === false) {
+      const reason = ['used', 'expired', 'revoked', 'unknown'].includes(String(data.reason)) ? data.reason as 'used' | 'expired' | 'revoked' | 'unknown' : 'unknown';
+      return { ok: false, reason };
+    }
+    return { error: 'Invite codes can’t be checked right now.', code: response.status === 404 ? 'NOT_READY' : 'ERROR' };
+  } catch {
+    return { error: 'Invite codes can’t be checked right now.', code: 'OFFLINE' };
+  }
+}
+
 const accountPath = (accountId: string) => `/accounts/${encodeURIComponent(accountId)}`;
 
 export const hostedCloud = {
-  startSignIn: (email: string, clientIp: string | null) => call<{ ok: boolean; expiresInSec: number }>('POST', '/auth/start', { body: { email }, clientIp }),
-  verifySignIn: (email: string, code: string, clientIp: string | null, userAgent: string | null) =>
-    call<{ sessionToken: string; expiresAt: string; account: CloudWebAccount; credits: CloudCredits }>('POST', '/auth/verify', { body: { email, code, userAgent }, clientIp }),
+  /** inviteCode: optional (docs/ADMIN-CONSOLE.md "redeeming a code"); left out of the body when null. */
+  startSignIn: (email: string, clientIp: string | null, inviteCode: string | null = null) => call<{ ok: boolean; expiresInSec: number }>('POST', '/auth/start', { body: { email, ...(inviteCode ? { inviteCode } : {}) }, clientIp }),
+  verifySignIn: (email: string, code: string, clientIp: string | null, userAgent: string | null, inviteCode: string | null = null) =>
+    call<{ sessionToken: string; expiresAt: string; account: CloudWebAccount; credits: CloudCredits }>('POST', '/auth/verify', { body: { email, code, userAgent, ...(inviteCode ? { inviteCode } : {}) }, clientIp }),
+  checkInvite,
   session: (token: string, clientIp: string | null) => call<{ account: CloudWebAccount; credits: CloudCredits; expiresAt: string }>('GET', '/session', { session: token, clientIp }),
   signOut: (token: string) => call<{ ok: boolean }>('POST', '/signout', { session: token }),
   credits: (accountId: string, limit = 50) => call<{ credits: CloudCredits; ledger: CloudLedgerEntry[] }>('GET', `${accountPath(accountId)}/credits?limit=${limit}`),

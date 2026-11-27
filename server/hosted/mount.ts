@@ -1,11 +1,13 @@
 // Hosted mode's API surface, mounted by server/index.ts (and by the tests, on their own Express app).
 // Only these exist under /api in hosted mode: /api/health (index.ts), /api/session, /api/hosted/*
+// (with /api/hosted/admin/*, admin.ts)
 // and the account-scoped /api/factory/* (server/factory/routes.ts). The desktop's onboarding,
 // workspace, Claude-connection, terminal, browser and local-MCP routes are never mounted.
 import type { Express, NextFunction, Request, Response } from 'express';
 import { db } from '../db';
 import { createFactoryRouter } from '../factory/routes';
 import { hostedConfig } from './config';
+import { createAdminRouter } from './admin';
 import { createHostedRouter } from './routes';
 import { requireSameOrigin, resolveSession } from './session';
 
@@ -27,6 +29,8 @@ export function mountHostedApi(app: Express) {
       edition: 'customer', desktop: false, cloud: { required: false, signedIn: false, email: null, plan: null, passExpiresAt: null, offline: false },
     });
   }));
+  // The owner's Admin console (proxy to the Cloud's admin API); paths it doesn't list fall through.
+  app.use('/api/hosted/admin', createAdminRouter());
   app.use('/api/hosted', createHostedRouter());
   app.use('/api/factory', createFactoryRouter());
   app.use('/api', (_request: Request, response: Response) => { response.status(404).json({ error: 'Not available.' }); });

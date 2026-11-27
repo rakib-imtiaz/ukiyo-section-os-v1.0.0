@@ -40,10 +40,11 @@ function invalidCode(message: string, details: Record<string, unknown> = {}) {
 /**
  * Emails a sign-in code — the same answer whatever the email (no account enumeration). An active
  * account gets a code; an inactive one a "your plan isn't active" notice; an email without an
- * account gets a code only with `allowNew` (web sign-up, src/web.ts), otherwise nothing.
+ * account gets a code only with `allowNew` (web sign-up, src/web.ts), otherwise nothing. With
+ * `allowInactive` (a valid invite code, src/invites.ts) an account without access gets a code too.
  * Shared by the desktop /v1/auth/start and the web /v1/web/auth/start.
  */
-export function sendSignInCode(ctx: CloudContext, email: string, ip: string | null, options: { allowNew?: boolean } = {}) {
+export function sendSignInCode(ctx: CloudContext, email: string, ip: string | null, options: { allowNew?: boolean; allowInactive?: boolean } = {}) {
   ctx.limiter.enforce(`email:auth-start:${email}`, 5, WINDOW_MS);
   const now = ctx.now();
   const account = ctx.db.accountByEmail(email);
@@ -52,7 +53,7 @@ export function sendSignInCode(ctx: CloudContext, email: string, ip: string | nu
   if (known && sentToday >= CODES_PER_DAY) {
     // Same answer as always (no account enumeration); just no more mail today.
     ctx.log.warn('daily sign-in code limit reached', { account: account?.id ?? null });
-  } else if ((account && accountUsable(account, now)) || (!account && options.allowNew)) {
+  } else if ((account && (accountUsable(account, now) || options.allowInactive)) || (!account && options.allowNew)) {
     const code = newLoginCode();
     ctx.db.transaction(() => {
       ctx.db.sql.prepare('UPDATE login_codes SET used_at = ? WHERE email = ? AND used_at IS NULL').run(now, email); // one live code per email

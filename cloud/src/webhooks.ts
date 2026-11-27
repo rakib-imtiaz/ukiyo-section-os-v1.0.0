@@ -42,6 +42,7 @@ import { CloudError, handle, iso, normalizeEmail, type CloudContext } from './co
 import type { AccountPatch, AccountRow, AccountStatus } from './db';
 import { limitByIp } from './rate-limit';
 import { addCredits, creditsForVariant } from './credits';
+import { cents, currencyOf, purchaseByRef, recordPurchase, refundedCents, setPurchaseStatus } from './purchases';
 
 const RENEWAL_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
 const ACTIVE_STATUSES = ['on_trial', 'active', 'past_due', 'cancelled'];
@@ -435,6 +436,53 @@ export function applyLemonSqueezyEvent(ctx: CloudContext, name: string, event: L
   return { action: 'ignored', reason: `event ${name || 'unnamed'} not handled` };
 }
 
+/**
+ * The money side of an applied event (src/purchases.ts): a paid order (`total`, in cents), a
+ * renewal payment of a subscription an account follows, and a refund (negative; Lemon Squeezy's
+ * refunded_amount is a running total, so only what is newly given back is written). Unique refs
+ * (ls-order:<id>, ls-invoice:<id>, ls-refund:<id>:<total>) make a redelivery write nothing.
+ */
+function recordLemonSqueezyMoney(ctx: CloudContext, name: string, event: LsEvent, result: WebhookOutcome, now: number) {
+  const id = text(event.data?.id);
+  const a = (event.data?.attributes ?? {}) as Attributes;
+  if (!id) return;
+  const livemode = !isTestMode(event, a);
+  const currency = currencyOf(a.currency) ?? 'usd';
+  if (name === 'order_created' && a.status === 'paid' && result.account) {
+    const item = objectOf(a.first_order_item);
+    const variantId = text(item.variant_id);
+    const pack = creditsForVariant(ctx, variantId) != null;
+    recordPurchase(ctx, {
+      accountId: result.account, at: now, source: 'lemonsqueezy', kind: pack ? 'credits' : 'new', ref: `ls-order:${id}`,
+      item: planName(item.product_name, item.variant_name), plan: pack ? null : planName(item.product_name, item.variant_name), seats: pack ? null : seatsForVariant(ctx, variantId),
+      amountCents: cents(a.total), currency, method: 'card', status: 'paid', livemode, by: 'lemonsqueezy',
+    });
+    return;
+  }
+  if (name === 'subscription_payment_success' && a.billing_reason === 'renewal') {
+    const account = text(a.subscription_id) ? ctx.db.accountBySubscription(String(a.subscription_id)) : null;
+    if (!account) return;
+    recordPurchase(ctx, {
+      accountId: account.id, at: now, source: 'lemonsqueezy', kind: 'renewal', ref: `ls-invoice:${id}`, item: account.plan, plan: account.plan, seats: account.seats,
+      amountCents: cents(a.total), currency, method: 'card', status: 'paid', livemode, by: 'lemonsqueezy',
+    });
+    return;
+  }
+  if (name === 'order_refunded') {
+    const original = purchaseByRef(ctx, `ls-order:${id}`);
+    if (!original) return;
+    const full = a.refunded === true || a.status === 'refunded';
+    const total = cents(a.refunded_amount) ?? (full ? original.amount_cents ?? cents(a.total) ?? 0 : 0);
+    const newly = total - refundedCents(ctx, `ls-refund:${id}:`);
+    if (newly <= 0) return;
+    recordPurchase(ctx, {
+      accountId: original.account_id, at: now, source: 'lemonsqueezy', kind: 'refund', ref: `ls-refund:${id}:${total}`, item: original.item, plan: original.plan, seats: original.seats,
+      amountCents: -newly, currency, method: 'card', status: 'refunded', livemode, note: full ? 'full refund' : 'partial refund', by: 'lemonsqueezy',
+    });
+    if (full) setPurchaseStatus(ctx, original.id, 'refunded');
+  }
+}
+
 export function webhooksRouter(ctx: CloudContext) {
   const router = Router();
   /** POST /v1/webhooks/lemonsqueezy — raw body (the signature covers the exact bytes). */
@@ -451,7 +499,10 @@ export function webhooksRouter(ctx: CloudContext) {
     const outcome = ctx.db.transaction((): WebhookOutcome & { duplicate?: boolean } => {
       if (ctx.db.sql.prepare('SELECT 1 FROM webhook_events WHERE id = ?').get(deliveryId)) return { action: 'ignored', duplicate: true, reason: 'already applied' };
       const result = applyLemonSqueezyEvent(ctx, name, event, now);
-      if (!result.replayable) ctx.db.sql.prepare('INSERT INTO webhook_events (id, source, event, received_at) VALUES (?, ?, ?, ?)').run(deliveryId, 'lemonsqueezy', name, now);
+      if (!result.replayable) {
+        ctx.db.sql.prepare('INSERT INTO webhook_events (id, source, event, received_at) VALUES (?, ?, ?, ?)').run(deliveryId, 'lemonsqueezy', name, now);
+        recordLemonSqueezyMoney(ctx, name, event, result, now);
+      }
       const object = text(event.data?.id);
       ctx.db.audit(now, 'lemonsqueezy', `billing.${name || 'unknown'}`, result.account ?? null, { action: result.action, reason: result.reason ?? null, object, testMode: isTestMode(event, (event.data?.attributes ?? {}) as Attributes) });
       if (result.held) ctx.db.audit(now, 'lemonsqueezy', 'billing.conflict', result.account ?? null, { ...result.held, event: name });

@@ -54,6 +54,15 @@ manasites.com {
 	# Pages, scripts and styles: the browser asks the server every time (a short 304 when nothing changed).
 	# A new release then shows at once, and a page never runs with a script from an older release.
 	# (2026-11-27: without this, Chrome kept the old page for hours and main.js for 1 hour after a deploy.)
+	# Installers for invited users (2026-11-28, LIVE): /dl/<unguessable folder>/<file>; no listing.
+	# Files live in /opt/manasites-downloads/<folder>/ on the server (not in the site releases).
+	handle_path /dl/* {
+		root * /opt/manasites-downloads
+		header Content-Disposition attachment
+		header Cache-Control "public, max-age=3600"
+		file_server
+	}
+	# NOT LIVE YET (waits for the owner's OK): the no-cache rule below.
 	@fresh not path /img/* /fonts/*
 	header @fresh Cache-Control "no-cache"
 	file_server

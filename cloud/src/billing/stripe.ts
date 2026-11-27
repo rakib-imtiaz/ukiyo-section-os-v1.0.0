@@ -27,10 +27,14 @@
 //   when nothing is left) and ends a subscription's access. Partial refunds change nothing.
 // - Ending desktop access never locks paid web credits: an active account with credits left goes
 //   back to the web plan instead of becoming inactive. (Lemon Squeezy makes it inactive.)
+// - Money events go to `purchases` too (src/purchases.ts), in the same transaction as the grant: the
+//   paid checkout (amount_total), renewals (invoice.paid amount_paid), refunds and disputes (negative
+//   rows). Each has a unique ref, so a retried webhook writes nothing twice.
 import { accountUsable, WEB_ONLY_PLANS } from '../accounts';
 import { normalizeEmail, type CloudContext } from '../context';
 import { addCredits, creditSummary, toMicros, toUsd } from '../credits';
 import type { AccountPatch, AccountRow, AccountStatus } from '../db';
+import { cents, currencyOf, originalPurchase, recordPurchase, refundedCents, setPurchaseStatus } from '../purchases';
 import { failover, type HeldPurchase } from '../webhooks';
 import { mergeCatalogs, type Catalog, type CatalogItem, type CatalogKind } from './catalog';
 import { isStripeId, type StripeClient, type StripeObject } from './stripe-api';
@@ -305,8 +309,74 @@ export function applyPaidSession(ctx: CloudContext, session: StripeObject, by: '
       idOf(session.customer), idOf(session.subscription), idOf(session.payment_intent),
       item.kind === 'credits' ? toMicros((item.creditsUsd ?? 0) * quantity) : null, item.kind === 'license' ? item.days ?? null : null, now, by,
     );
+    // The money event (src/purchases.ts): what the buyer paid, from the session Stripe sent back.
+    recordPurchase(ctx, {
+      accountId: outcome.account, at: now, source: 'stripe', kind: item.kind === 'subscription' ? 'new' : item.kind, ref: `stripe-session:${String(session.id)}`,
+      item: item.key, plan: item.plan ?? null, seats: item.seats ?? null, amountCents: cents(session.amount_total), currency: currencyOf(session.currency),
+      method: 'card', status: 'paid', livemode: session.livemode === true,
+      stripe: { sessionId: String(session.id), invoiceId: idOf(session.invoice), paymentIntentId: idOf(session.payment_intent), subscriptionId: idOf(session.subscription), customerId: idOf(session.customer) },
+      note: outcome.held ? 'held for the admin (the account follows another purchase)' : null, by: 'stripe',
+    });
   }
   return outcome;
+}
+
+/**
+ * invoice.paid → a `renewal` purchase (amount_paid). The subscription's first invoice is the
+ * checkout's own payment (recorded with the session), so it is skipped.
+ */
+function recordRenewal(ctx: CloudContext, invoice: StripeObject, sub: StripeObject, accountId: string | null, now: number) {
+  const invoiceId = idOf(invoice);
+  if (!invoiceId || invoice.billing_reason === 'subscription_create') return;
+  if (ctx.db.sql.prepare('SELECT 1 FROM purchases WHERE stripe_invoice_id = ?').get(invoiceId)) return;
+  const account = accountId ?? accountByStripe(ctx, 'stripe_subscription_id', String(sub.id))?.id ?? checkoutBy(ctx, 'subscription_id', String(sub.id))?.account_id ?? null;
+  if (!account) return;
+  const item = items(sub.items).map((entry) => itemByPrice(stripeCatalog(ctx).catalog, idOf(entry.price))).find((found) => found != null) ?? null;
+  recordPurchase(ctx, {
+    accountId: account, at: now, source: 'stripe', kind: 'renewal', ref: `stripe-invoice:${invoiceId}`,
+    item: item?.key ?? null, plan: item?.plan ?? null, seats: item?.seats ?? null, amountCents: cents(invoice.amount_paid), currency: currencyOf(invoice.currency),
+    method: 'card', status: 'paid', livemode: invoice.livemode === true,
+    stripe: { invoiceId, paymentIntentId: idOf(invoice.payment_intent), subscriptionId: String(sub.id), customerId: idOf(invoice.customer) ?? idOf(sub.customer) },
+    by: 'stripe',
+  });
+}
+
+/**
+ * A refund or a dispute → a negative purchase row, and the original row's status. Refunds are
+ * recorded by what was newly given back (Stripe's amount_refunded is a running total), so several
+ * partial refunds add up and a retried event adds nothing.
+ */
+function recordChargeProblem(ctx: CloudContext, charge: StripeObject, dispute: boolean, accountId: string | null, now: number) {
+  const chargeId = idOf(charge);
+  if (!chargeId) return;
+  const invoiceId = idOf(charge.invoice);
+  const original = originalPurchase(ctx, { paymentIntentId: idOf(charge.payment_intent), invoiceId });
+  const account = original?.account_id ?? accountId;
+  if (!account) return;
+  const amount = cents(charge.amount) ?? 0;
+  const base = {
+    accountId: account, at: now, source: 'stripe' as const, item: original?.item ?? null, plan: original?.plan ?? null, seats: original?.seats ?? null,
+    currency: currencyOf(charge.currency) ?? original?.currency ?? null, method: 'card' as const, livemode: original ? original.livemode : charge.livemode === true,
+    stripe: {
+      sessionId: original?.stripe_session_id ?? null, invoiceId: invoiceId ?? original?.stripe_invoice_id ?? null, paymentIntentId: idOf(charge.payment_intent) ?? original?.stripe_payment_intent_id ?? null,
+      subscriptionId: original?.stripe_subscription_id ?? null, customerId: idOf(charge.customer) ?? original?.stripe_customer_id ?? null,
+    },
+    by: 'stripe',
+  };
+  if (dispute) {
+    // A charge already refunded can't lose that money a second time.
+    const open = amount - refundedCents(ctx, `stripe-refund:${chargeId}:`);
+    if (open <= 0) return;
+    const written = recordPurchase(ctx, { ...base, kind: 'dispute', status: 'disputed', ref: `stripe-dispute:${chargeId}`, amountCents: -open, note: `dispute on charge ${chargeId}` });
+    if (written && original) setPurchaseStatus(ctx, original.id, 'disputed');
+    return;
+  }
+  const total = cents(charge.amount_refunded) ?? (charge.refunded === true ? amount : 0);
+  const newly = total - refundedCents(ctx, `stripe-refund:${chargeId}:`);
+  if (newly <= 0) return;
+  const full = charge.refunded === true || (amount > 0 && total >= amount);
+  recordPurchase(ctx, { ...base, kind: 'refund', status: 'refunded', ref: `stripe-refund:${chargeId}:${total}`, amountCents: -newly, note: full ? 'full refund' : 'partial refund' });
+  if (full && original) setPurchaseStatus(ctx, original.id, 'refunded');
 }
 
 // ---- subscription changes, renewals, refunds, disputes --------------------------------------------------
@@ -426,18 +496,32 @@ export async function prepareStripeEvent(ctx: CloudContext, client: StripeClient
       if (!isStripeId(subId) || !isStripeId(object.id) || !ourSubscription(ctx, subId)) return ignore(isVibeport({ metadata: invoiceMetadata(object) }) ? NOT_LINKED : NOT_OURS);
       const invoice = await client.get(`/v1/invoices/${object.id}`);
       const sub = await client.get(`/v1/subscriptions/${subId}`);
-      return (now) => (invoice.status === 'paid' ? applySubscriptionState(ctx, sub, invoicePeriodEnd(invoice) ?? subscriptionPeriodEnd(sub), now) : { action: 'ignored', reason: `the invoice is ${String(invoice.status)}, not paid` });
+      return (now) => {
+        if (invoice.status !== 'paid') return { action: 'ignored', reason: `the invoice is ${String(invoice.status)}, not paid` };
+        const result = applySubscriptionState(ctx, sub, invoicePeriodEnd(invoice) ?? subscriptionPeriodEnd(sub), now);
+        recordRenewal(ctx, invoice, sub, result.account ?? null, now);
+        return result;
+      };
     }
     case 'charge.refunded': {
       if (!isStripeId(object.id) || !ourCharge(ctx, object)) return ignore(NOT_OURS);
       const charge = await client.get(`/v1/charges/${object.id}`, { expand: ['invoice'] });
-      return (now) => applyChargeProblem(ctx, charge, false, now);
+      return (now) => {
+        const result = applyChargeProblem(ctx, charge, false, now);
+        recordChargeProblem(ctx, charge, false, result.account ?? null, now);
+        return result;
+      };
     }
     case 'charge.dispute.created': {
       const chargeId = idOf(object.charge);
       if (!isStripeId(chargeId)) return ignore(NOT_OURS);
       const charge = await client.get(`/v1/charges/${chargeId}`, { expand: ['invoice'] });
-      return (now) => (ourCharge(ctx, charge) ? applyChargeProblem(ctx, charge, true, now) : { action: 'ignored', reason: NOT_OURS });
+      return (now) => {
+        if (!ourCharge(ctx, charge)) return { action: 'ignored', reason: NOT_OURS };
+        const result = applyChargeProblem(ctx, charge, true, now);
+        recordChargeProblem(ctx, charge, true, result.account ?? null, now);
+        return result;
+      };
     }
     default:
       return ignore(`event ${type || 'unnamed'} not handled`);

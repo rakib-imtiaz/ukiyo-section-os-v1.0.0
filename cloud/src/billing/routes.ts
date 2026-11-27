@@ -121,7 +121,7 @@ export function billingRouter(ctx: CloudContext, options: BillingOptions = {}) {
     const body = bodyOf(request);
     const sessionId = body.sessionId ?? body.session_id;
     if (!isStripeId(sessionId) || !/^cs_(test|live)_/.test(sessionId)) throw new CloudError(400, 'BAD_REQUEST', 'sessionId must be a Stripe Checkout Session id (cs_…).');
-    const notFound = () => new CloudError(404, 'NOT_FOUND', 'No Vibeport checkout with that id.');
+    const notFound = () => new CloudError(404, 'NOT_FOUND', 'No Manasites checkout with that id.');
     let session: StripeObject = {};
     try { session = await fetchSession(stripe, sessionId); } catch (error) {
       if (error instanceof StripeApiError && error.status === 404) throw notFound();

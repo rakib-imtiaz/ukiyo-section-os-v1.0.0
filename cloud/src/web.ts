@@ -7,8 +7,9 @@
 // X-ThemeBot-Client-IP (rate limits count per browser, not per app server) and, where a signed-in
 // person is needed, their session in X-ThemeBot-Session.
 //
-//   POST /v1/web/auth/start   { email }                 → { ok, expiresInSec }   (same answer for any email)
-//   POST /v1/web/auth/verify  { email, code, userAgent? } → { sessionToken, expiresAt, account, credits }
+//   POST /v1/web/auth/start   { email, inviteCode? }    → { ok, expiresInSec, invite? }   (same answer for any email)
+//   POST /v1/web/auth/verify  { email, code, userAgent?, inviteCode? } → { sessionToken, expiresAt, account, credits, invite? }
+//        inviteCode (src/invites.ts) works even with CLOUD_WEB_SIGNUP=closed; a bad one → 400 INVITE_INVALID { reason }
 //   GET  /v1/web/session                                 → { account, credits, expiresAt }
 //   POST /v1/web/signout                                 → { ok }
 //   GET  /v1/web/accounts/:id/credits                    → { credits, ledger }
@@ -27,7 +28,11 @@ import { addCredits, creditLedger, creditSummary, holdView, placeHold, releaseHo
 import { hashSecret, newId, secureEqual } from './crypto';
 import { randomBytes } from 'node:crypto';
 import type { AccountRow } from './db';
+import { alreadyRedeemed, invalidInvite, inviteByCode, normalizeCode, openInvite, redeemInvite, type InviteRow } from './invites';
 import { clientKey, limitByIp } from './rate-limit';
+
+/** An inviteCode field that is there at all (an empty string counts as none). */
+const hasInviteCode = (value: unknown) => value !== undefined && value !== null && value !== '';
 
 const WINDOW_MS = 15 * 60_000;
 
@@ -79,7 +84,7 @@ function requireWebSession(ctx: CloudContext, request: Request): { session: WebS
   if (!session || session.revoked_at != null || session.expires_at <= now) throw SIGNED_OUT();
   const account = ctx.db.accountById(session.account_id);
   if (!account) throw SIGNED_OUT();
-  if (!accountUsable(account, now)) throw new CloudError(403, 'ACCOUNT_INACTIVE', 'This Vibeport account is not active.');
+  if (!accountUsable(account, now)) throw new CloudError(403, 'ACCOUNT_INACTIVE', 'This Manasites account is not active.');
   if (now - session.last_seen_at > 5 * 60_000) ctx.db.sql.prepare('UPDATE web_sessions SET last_seen_at = ? WHERE id = ?').run(now, session.id);
   return { session, account };
 }
@@ -104,10 +109,14 @@ export function registerWebRoutes(app: Express, ctx: CloudContext) {
   router.use(limitByClient(ctx, 'web', 1200, 5 * 60_000));
 
   router.post('/auth/start', limitByClient(ctx, 'web-auth-start', 20, WINDOW_MS), handle((request, response) => {
-    const email = normalizeEmail(bodyOf(request).email);
+    const body = bodyOf(request);
+    const email = normalizeEmail(body.email);
     if (!email) throw new CloudError(400, 'BAD_REQUEST', 'Enter a valid email address.');
-    sendSignInCode(ctx, email, clientIp(request), { allowNew: ctx.config.hosted.signup === 'open' });
-    response.json({ ok: true, expiresInSec: CODE_TTL_MS / 1000 });
+    // A valid invite code lets a new email (even with sign-up closed) or an account without access
+    // get a code; a bad one is refused here, before any email is sent (INVITE_INVALID + reason).
+    const invite = hasInviteCode(body.inviteCode) ? openInvite(ctx, body.inviteCode) : null;
+    sendSignInCode(ctx, email, clientIp(request), invite ? { allowNew: true, allowInactive: true } : { allowNew: ctx.config.hosted.signup === 'open' });
+    response.json({ ok: true, expiresInSec: CODE_TTL_MS / 1000, ...(invite ? { invite: { plan: invite.plan, days: invite.days } } : {}) });
   }));
 
   router.post('/auth/verify', limitByClient(ctx, 'web-auth-verify', 30, WINDOW_MS), handle((request, response) => {
@@ -116,17 +125,33 @@ export function registerWebRoutes(app: Express, ctx: CloudContext) {
     if (!email) throw new CloudError(400, 'BAD_REQUEST', 'Enter a valid email address.');
     const code = parseCode(body.code);
     ctx.limiter.enforce(`email:auth-verify:${email}`, 20, WINDOW_MS);
+    // An invite code (optional): checked before the sign-in code is spent. One this account already
+    // redeemed is ignored (a second sign-in from the same invite link just signs in).
+    let invite: InviteRow | null = null;
+    let inviteIgnored = false;
+    if (hasInviteCode(body.inviteCode)) {
+      const known = ctx.db.accountByEmail(email);
+      const normalized = normalizeCode(body.inviteCode);
+      const found = normalized ? inviteByCode(ctx, normalized) : null;
+      if (found && known && alreadyRedeemed(ctx, found.id, known.id)) inviteIgnored = true;
+      else invite = openInvite(ctx, body.inviteCode);
+    }
     const row = checkSignInCode(ctx, email, code);
     const existing = ctx.db.accountByEmail(email);
-    if (!existing && ctx.config.hosted.signup !== 'open') throw new CloudError(400, 'INVALID_CODE', 'That code has expired. Ask for a new one.', { expired: true });
+    // Checked after the email code (so only the address's owner learns it): a code never switches
+    // back on an account an admin revoked on purpose.
+    if (invite && existing?.revoked_at != null) throw invalidInvite('account_revoked');
+    if (!existing && !invite && ctx.config.hosted.signup !== 'open') throw new CloudError(400, 'INVALID_CODE', 'That code has expired. Ask for a new one.', { expired: true });
     const now = ctx.now();
-    if (existing && !accountUsable(existing, now)) throw new CloudError(403, 'ACCOUNT_INACTIVE', 'This Vibeport account is not active.');
+    if (existing && !invite && !accountUsable(existing, now)) throw new CloudError(403, 'ACCOUNT_INACTIVE', 'This Manasites account is not active.');
     const userAgent = typeof body.userAgent === 'string' ? body.userAgent.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 200) : null;
     const token = newSessionToken();
     const expiresAt = now + ctx.config.hosted.sessionDays * 24 * 60 * 60_000;
     const account = ctx.db.transaction(() => {
       let target = existing;
-      if (!target) {
+      if (invite) {
+        target = redeemInvite(ctx, invite, email, existing, now).account;
+      } else if (!target) {
         target = ctx.db.createAccount(email, { plan: 'web', seats: 1, status: 'active', source: 'web' }, now);
         ctx.db.audit(now, 'user', 'account.created', target.id, { source: 'web' });
         if (ctx.config.hosted.signupCreditsUsd > 0) addCredits(ctx, target.id, ctx.config.hosted.signupCreditsUsd, { kind: 'signup', ref: `signup:${target.id}`, note: 'Welcome credits' });
@@ -137,7 +162,8 @@ export function registerWebRoutes(app: Express, ctx: CloudContext) {
       ctx.db.audit(now, 'user', 'auth.web_signed_in', target.id, { ip: clientIp(request) });
       return target;
     });
-    response.json({ sessionToken: token, expiresAt: iso(expiresAt), account: webAccount(account, now), credits: creditSummary(ctx, account.id) });
+    const inviteResult = invite ? { applied: true, plan: account.plan, days: invite.days, accessUntil: iso(account.expires_at) } : inviteIgnored ? { applied: false, reason: 'already_redeemed' } : undefined;
+    response.json({ sessionToken: token, expiresAt: iso(expiresAt), account: webAccount(account, now), credits: creditSummary(ctx, account.id), ...(inviteResult ? { invite: inviteResult } : {}) });
   }));
 
   router.get('/session', handle((request, response) => {
@@ -165,7 +191,7 @@ export function registerWebRoutes(app: Express, ctx: CloudContext) {
 
   router.post('/accounts/:id/credits/hold', handle((request, response) => {
     const account = accountParam(ctx, request);
-    if (!accountUsable(account, ctx.now())) throw new CloudError(403, 'ACCOUNT_INACTIVE', 'This Vibeport account is not active.');
+    if (!accountUsable(account, ctx.now())) throw new CloudError(403, 'ACCOUNT_INACTIVE', 'This Manasites account is not active.');
     const body = bodyOf(request);
     const hold = placeHold(ctx, account.id, refOf(body.ref), Number(body.amountUsd), typeof body.note === 'string' ? body.note : null);
     response.json({ hold: holdView(hold), credits: creditSummary(ctx, account.id) });

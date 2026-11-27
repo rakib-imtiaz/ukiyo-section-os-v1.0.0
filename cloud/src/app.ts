@@ -11,7 +11,8 @@
 //   /v1/qa/*                            QA scoring (a valid pass; its own 8 MB parser — src/qa)
 //   /v1/builds/*                        the recipe, one step at a time (a valid pass; watermarked — src/steps)
 //   /v1/admin/security/*                anomaly flags, events, leak lookup (ADMIN_TOKEN; 1 MB parser)
-//   /v1/admin/*                         ADMIN_TOKEN
+//   /v1/admin/*                         ADMIN_TOKEN (the admin console: src/admin.ts + src/admin-console.ts)
+//   /v1/invites/:code/check             public invite-code check (30/h per address; src/invites.ts)
 //   /v1/web/*                           the hosted web app server (HOSTED_SERVICE_TOKEN; src/web.ts)
 //
 // Body parsers: the webhooks (raw), QA (8 MB) and admin security (1 MB) routers parse their own
@@ -27,6 +28,7 @@ import type { CloudConfig } from './config';
 import { consoleLog, handle, type CloudContext, type CloudLog } from './context';
 import { CloudDb } from './db';
 import { devicesRouter } from './devices';
+import { invitesRouter } from './invites';
 import { createMailer, type Mailer } from './mailer';
 import { errorHandler, notFound, requirePass, securityHeaders, type PassLocals } from './middleware';
 import { rawPublicKey } from './passes';
@@ -83,6 +85,7 @@ export function createCloud(options: CreateCloudOptions) {
     response.json({ account: publicAccount(account), device: { id: device.id, name: device.name }, passExpiresAt: new Date(pass.exp * 1000).toISOString() });
   }));
   app.use('/v1/admin', adminRouter(ctx));
+  app.use('/v1/invites', invitesRouter(ctx)); // public: is this invite code still good? (src/invites.ts)
   // The recipe, one step at a time; every prompt is watermarked for the account/build/step it goes to.
   registerStepRoutes(app, ctx, { decoratePrompt: createPromptDecorator(db, { secret: config.pepper, now, log }) });
   app.use(notFound);

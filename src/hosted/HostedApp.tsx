@@ -2,8 +2,8 @@
 // desktop's shell (the Manasites rail, Sidebar.tsx) and its factory screens (build list, wizard,
 // build panel); adds its own rail items (real page links), the account header (email, credits,
 // sign out), the store page and settings.
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { BarChart3, Layers, LoaderCircle, LogOut, Settings, Store, Wallet, WifiOff } from 'lucide-react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { BarChart3, Layers, LoaderCircle, LogOut, Settings, ShieldCheck, Store, Wallet, WifiOff } from 'lucide-react';
 import FactoryApp from '../factory/FactoryApp';
 import { applyFactoryTheme } from '../factory/applyTheme';
 import { ToastProvider } from '../factory/ui';
@@ -14,30 +14,34 @@ import '../glass.css';
 import '../factory/theme.css';
 import './hosted.css';
 import { hostedApi, type HostedMe } from './api';
-import { hostedViewFromHash, money, type HostedView } from './mode';
+import { OWNER_VIEWS, hostedViewFromHash, money, type HostedView } from './mode';
 import { HostedSignIn } from './SignIn';
 import { StorePage } from './StorePage';
 import { HostedSettingsPage } from './SettingsPage';
 import { UsagePage } from './UsagePage';
+
+// The owner's Admin console: its own chunk, so customers never download it.
+const AdminApp = lazy(() => import('./admin/AdminApp'));
 
 type View = HostedView;
 
 /** Shown while the account service doesn't answer (the server says "signed out" with a cloudError). */
 const OFFLINE_NOTICE = 'We can’t reach your account right now. Trying again automatically…';
 
-/** The rail and the phone tabs, as links: every page is its own browser-history entry. Usage is
- *  only for the owner's accounts (THEMEBOT_ADMIN_EMAILS on the server). */
+/** The rail and the phone tabs, as links: every page is its own browser-history entry. Usage and
+ *  Admin are only for the owner's accounts (THEMEBOT_ADMIN_EMAILS on the server). */
 function HostedNav({ view, isOwner, dark, onToggleTheme, onSignOut }: { view: View; isOwner: boolean; dark: boolean; onToggleTheme: () => void; onSignOut: () => void }) {
   const link = (id: View, label: string, icon: NavEntry['icon']): NavEntry => ({ id, label, icon, href: `#${id}`, active: view === id });
   const builds = link('builds', 'Builds', Layers);
   const stores = link('store', 'Stores', Store);
   const usage = link('usage', 'Usage', BarChart3);
+  const admin = link('admin', 'Admin', ShieldCheck);
   const settings = link('settings', 'Settings', Settings);
   return (
     <>
       <Sidebar
         groups={[
-          { label: 'Workspace', entries: [builds, stores, ...(isOwner ? [usage] : [])] },
+          { label: 'Workspace', entries: [builds, stores, ...(isOwner ? [usage, admin] : [])] },
           { label: 'Settings', entries: [settings] },
         ]}
         dark={dark}
@@ -46,7 +50,7 @@ function HostedNav({ view, isOwner, dark, onToggleTheme, onSignOut }: { view: Vi
       />
       <MobileTabBar
         tabs={[builds, stores, settings]}
-        more={isOwner ? [usage] : []}
+        more={isOwner ? [usage, admin] : []}
         moreExtra={<button type="button" className="mm-nav__item" onClick={onSignOut}><LogOut size={18} strokeWidth={1.7} aria-hidden /><span>Sign out</span></button>}
         dark={dark}
         onToggleTheme={onToggleTheme}
@@ -121,9 +125,9 @@ export default function HostedApp({ demo, cloudError }: { demo: boolean; cloudEr
     if (replace) window.history.replaceState(null, '', `#${target}`);
     else window.location.hash = target;
   }, []);
-  // Usage is the owner's page: anyone else who opens #usage lands on Builds, and the address says so.
+  // Usage and Admin are the owner's pages: anyone else who opens them lands on Builds, and the address says so.
   const isOwner = Boolean(me?.isOwner);
-  useEffect(() => { if (me?.signedIn && view === 'usage' && !isOwner) go('builds', true); }, [me?.signedIn, isOwner, view, go]);
+  useEffect(() => { if (me?.signedIn && OWNER_VIEWS.includes(view) && !isOwner) go('builds', true); }, [me?.signedIn, isOwner, view, go]);
   // Every page opens at its top (the scrolling area is shared by all pages).
   const mainRef = useRef<HTMLElement>(null);
   useEffect(() => { mainRef.current?.scrollTo({ top: 0 }); }, [view]);
@@ -172,6 +176,7 @@ export default function HostedApp({ demo, cloudError }: { demo: boolean; cloudEr
           {view === 'new' && <FactoryApp tab="new" onTabChange={(tab) => { tabChange(tab); void load(); }} />}
           {view === 'store' && <PageFrame title="Stores" description="The Shopify stores Manasites builds your themes in."><StorePage onBuild={() => go('new')} /></PageFrame>}
           {view === 'settings' && <PageFrame title="Settings" description="How builds run and what they may cost."><HostedSettingsPage onChanged={() => void load()} /></PageFrame>}
+          {view === 'admin' && me.isOwner && <Suspense fallback={<div className="app-boot"><LoaderCircle className="spin" size={26} /></div>}><AdminApp dark={dark} /></Suspense>}
           {view === 'usage' && me.isOwner && <PageFrame title="Usage" description="Every AI call and what it cost: per build, per customer, per model, plus internal calls."><UsagePage /></PageFrame>}
         </main>
       </div>

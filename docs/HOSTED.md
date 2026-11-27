@@ -112,7 +112,8 @@ App server (hosted):
 | `THEMEBOT_HOSTED_DEMO=1` | Local demo: no store contact, checking off. Refused in production. |
 | `THEMEBOT_HOSTED_ALLOW_PRIVATE_URLS=1` | Local demo: allow localhost/private links. Ignored in production. |
 | `THEMEBOT_HOSTED_ORIGINS` | Extra browser origins allowed to send changes (comma-separated). |
-| `THEMEBOT_ADMIN_EMAILS` | Accounts that see the owner's **Usage** page (`#usage`): AI cost of every build and call, charges, margin, CSV, spend limits. Everyone else gets 404. |
+| `THEMEBOT_ADMIN_EMAILS` | Accounts that see the owner's **Usage** page (`#usage`) and the **Admin** console (`#admin`): AI cost of every build and call, charges, margin, CSV, spend limits. Everyone else gets 404. |
+| `THEMEBOT_CLOUD_ADMIN_TOKEN` | The Cloud's `ADMIN_TOKEN`, for the owner's **Admin** console (`/api/hosted/admin/*` → Cloud `/v1/admin/*`, docs/ADMIN-CONSOLE.md). Server-side only, never sent to a browser. Without it the console answers 503 "admin token not configured". On the server: copy it from `/etc/themebot-cloud/cloud.env` into `/etc/vibeport-app/app.env` with a command, never shown. |
 | `THEMEBOT_BUILD_MODEL`, `THEMEBOT_FIX_MODEL` | `opus`, `sonnet` or `haiku`: the highest model the build steps / the fix rounds may use. Online the defaults are `sonnet` (every page; helpers pick Haiku themselves) and `opus` (fix rounds only). A step that asks for more gets the cap. |
 | `THEMEBOT_AI_DAILY_CAP_USD`, `THEMEBOT_AI_MONTHLY_CAP_USD` | Starting spend limits for the whole service (the Usage page overrides them). At the limit, new build runs are refused (429 `SPEND_LIMIT`) until the next UTC day/month. |
 | `THEMEBOT_ENGINE_USAGE_LOG` | The AI usage log (default `<FACTORY_WORKSPACE_ROOT>/.factory/ai-usage.jsonl`): one line per priced AI response, tagged with build / step / model. |

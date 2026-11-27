@@ -8,7 +8,10 @@
 //   THEMEBOT_HOSTED_ALLOW_PRIVATE_URLS=1   builds/previews may use localhost or private-network sites
 //                                    (local demos only; ignored in production)
 //   THEMEBOT_HOSTED_ORIGINS          extra browser origins allowed to send requests (comma-separated)
-//   THEMEBOT_ADMIN_EMAILS            accounts that see the owner's Usage page (comma-separated emails)
+//   THEMEBOT_ADMIN_EMAILS            accounts that see the owner's Usage page and Admin console (comma-separated emails)
+//   THEMEBOT_CLOUD_ADMIN_TOKEN       the Cloud's ADMIN_TOKEN, for the owner's Admin console (admin.ts). Optional:
+//                                    without it the console answers 503 "admin token not configured". Never sent
+//                                    to a browser.
 //   THEMEBOT_AI_DAILY_CAP_USD / THEMEBOT_AI_MONTHLY_CAP_USD   default spend limits (usage.ts); the
 //                                    owner's Usage page overrides them
 import { config } from '../config';
@@ -23,6 +26,8 @@ export const hostedConfig = {
   enabled: config.hosted,
   cloudUrl: cloudBaseUrl,
   serviceToken: env('THEMEBOT_HOSTED_SERVICE_TOKEN'),
+  /** Read when used, not at start (the tests switch it off and on). */
+  get adminToken() { return env('THEMEBOT_CLOUD_ADMIN_TOKEN'); },
   demo: config.hosted && env('THEMEBOT_HOSTED_DEMO') === '1',
   allowPrivateUrls: config.hosted && !config.production && env('THEMEBOT_HOSTED_ALLOW_PRIVATE_URLS') === '1',
   defaultBudgetUsd: clamp(Math.round((Number(env('THEMEBOT_HOSTED_BUDGET_USD')) || 10) * 100) / 100, 1, MAX_BUDGET_USD),

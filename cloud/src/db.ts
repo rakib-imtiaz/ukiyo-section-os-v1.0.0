@@ -33,6 +33,13 @@ export interface AccountRow {
   stripe_price_id: string | null;
   stripe_status: string | null;
   stripe_period_end: number | null;
+  /** Admin console (migration 7): who the customer is, and the team's comma-separated tags. */
+  name: string | null;
+  company: string | null;
+  tags: string | null;
+  /** Switched off by an admin on purpose (not just expired): set by revoke, cleared by restore. */
+  revoked_at: number | null;
+  revoked_by: string | null;
   created_at: number;
   updated_at: number;
 }
@@ -320,11 +327,113 @@ const MIGRATIONS: Migration[] = [
       CREATE INDEX IF NOT EXISTS stripe_checkouts_customer ON stripe_checkouts (customer_id);
     `);
   },
+  // 7 — admin console (docs/ADMIN-CONSOLE.md): one row per money event (purchases; src/purchases.ts),
+  // invite codes and who redeemed them (src/invites.ts), team notes on a customer, and the
+  // customer's name, company and tags. Purchases are backfilled from stripe_checkouts; Stripe never
+  // told us those amounts, so they stay NULL (unknown). Idempotent, like migrations 3, 5 and 6.
+  (sql) => {
+    const columns = new Set((sql.prepare('PRAGMA table_info(accounts)').all() as Array<{ name: string }>).map((column) => column.name));
+    for (const name of ['name', 'company', 'tags', 'revoked_by']) if (!columns.has(name)) sql.exec(`ALTER TABLE accounts ADD COLUMN ${name} TEXT`);
+    if (!columns.has('revoked_at')) sql.exec('ALTER TABLE accounts ADD COLUMN revoked_at INTEGER');
+    sql.exec(`
+      -- Switched off by an admin on purpose (revoke route, PATCH status=inactive): the latest
+      -- account.revoked audit entry is newer than the latest account.restored one.
+      UPDATE accounts SET revoked_at = (SELECT MAX(at) FROM audit WHERE audit.account_id = accounts.id AND action = 'account.revoked'), revoked_by = 'admin'
+      WHERE revoked_at IS NULL AND status = 'inactive'
+        AND COALESCE((SELECT MAX(id) FROM audit WHERE audit.account_id = accounts.id AND action = 'account.revoked'), 0)
+          > COALESCE((SELECT MAX(id) FROM audit WHERE audit.account_id = accounts.id AND action = 'account.restored'), 0);
+
+      CREATE INDEX IF NOT EXISTS accounts_created ON accounts (created_at);
+      CREATE INDEX IF NOT EXISTS accounts_expires ON accounts (expires_at);
+      CREATE INDEX IF NOT EXISTS audit_at ON audit (at);
+      CREATE INDEX IF NOT EXISTS audit_action ON audit (action, at);
+
+      CREATE TABLE IF NOT EXISTS purchases (
+        id TEXT PRIMARY KEY,
+        account_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+        at INTEGER NOT NULL,
+        source TEXT NOT NULL CHECK (source IN ('stripe', 'lemonsqueezy', 'manual')),
+        kind TEXT NOT NULL CHECK (kind IN ('new', 'renewal', 'license', 'credits', 'refund', 'dispute', 'manual', 'comp')),
+        item TEXT,
+        plan TEXT,
+        seats INTEGER,
+        amount_cents INTEGER,
+        currency TEXT,
+        method TEXT NOT NULL DEFAULT 'card' CHECK (method IN ('card', 'invoice', 'bank', 'cash', 'free', 'other')),
+        status TEXT NOT NULL DEFAULT 'paid' CHECK (status IN ('paid', 'refunded', 'disputed', 'pending', 'failed')),
+        livemode INTEGER NOT NULL DEFAULT 1,
+        stripe_session_id TEXT,
+        stripe_invoice_id TEXT,
+        stripe_payment_intent_id TEXT,
+        stripe_subscription_id TEXT,
+        stripe_customer_id TEXT,
+        ref TEXT NOT NULL UNIQUE,
+        note TEXT,
+        by TEXT
+      );
+      CREATE INDEX IF NOT EXISTS purchases_at ON purchases (at);
+      CREATE INDEX IF NOT EXISTS purchases_account ON purchases (account_id, at);
+      CREATE INDEX IF NOT EXISTS purchases_kind ON purchases (kind, at);
+      CREATE INDEX IF NOT EXISTS purchases_payment_intent ON purchases (stripe_payment_intent_id);
+      CREATE INDEX IF NOT EXISTS purchases_invoice ON purchases (stripe_invoice_id);
+      CREATE INDEX IF NOT EXISTS purchases_subscription ON purchases (stripe_subscription_id);
+
+      CREATE TABLE IF NOT EXISTS invite_codes (
+        id TEXT PRIMARY KEY,
+        code TEXT NOT NULL UNIQUE,
+        label TEXT NOT NULL,
+        note TEXT,
+        plan TEXT NOT NULL,
+        seats INTEGER NOT NULL CHECK (seats >= 1),
+        days INTEGER NOT NULL CHECK (days BETWEEN 1 AND 365),
+        credits_usd REAL NOT NULL DEFAULT 0 CHECK (credits_usd BETWEEN 0 AND 500),
+        max_uses INTEGER NOT NULL CHECK (max_uses BETWEEN 1 AND 50),
+        uses INTEGER NOT NULL DEFAULT 0,
+        expires_at INTEGER NOT NULL,
+        created_by TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        revoked_at INTEGER,
+        revoked_by TEXT,
+        CHECK (uses <= max_uses)
+      );
+      CREATE INDEX IF NOT EXISTS invite_codes_created ON invite_codes (created_at);
+
+      CREATE TABLE IF NOT EXISTS invite_redemptions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        code_id TEXT NOT NULL REFERENCES invite_codes (id) ON DELETE CASCADE,
+        account_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+        email TEXT NOT NULL,
+        at INTEGER NOT NULL,
+        UNIQUE (code_id, account_id)
+      );
+      CREATE INDEX IF NOT EXISTS invite_redemptions_account ON invite_redemptions (account_id, at);
+      CREATE INDEX IF NOT EXISTS invite_redemptions_at ON invite_redemptions (at);
+
+      CREATE TABLE IF NOT EXISTS account_notes (
+        id TEXT PRIMARY KEY,
+        account_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+        body TEXT NOT NULL,
+        by TEXT NOT NULL,
+        at INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS account_notes_account ON account_notes (account_id, at);
+
+      INSERT OR IGNORE INTO purchases (id, account_id, at, source, kind, item, plan, seats, amount_cents, currency, method, status, livemode,
+        stripe_session_id, stripe_payment_intent_id, stripe_subscription_id, stripe_customer_id, ref, note, by)
+      SELECT 'pur_' || lower(hex(randomblob(12))), c.account_id, c.applied_at, 'stripe',
+        CASE c.kind WHEN 'subscription' THEN 'new' WHEN 'license' THEN 'license' ELSE 'credits' END,
+        c.catalog_key, NULL, NULL, NULL, NULL, 'card',
+        CASE c.reversed_reason WHEN 'refunded' THEN 'refunded' WHEN 'disputed' THEN 'disputed' ELSE 'paid' END,
+        c.livemode, c.session_id, c.payment_intent_id, c.subscription_id, c.customer_id,
+        'stripe-session:' || c.session_id, 'from before purchase amounts were recorded', 'stripe'
+      FROM stripe_checkouts c;
+    `);
+  },
 ];
 
 /** Columns an account update may touch (everything else is fixed or managed here). */
 const ACCOUNT_FIELDS = ['plan', 'seats', 'status', 'expires_at', 'source', 'ls_customer_id', 'ls_subscription_id', 'ls_order_id', 'ls_variant_id', 'ls_status', 'ls_updated_at',
-  'stripe_customer_id', 'stripe_subscription_id', 'stripe_session_id', 'stripe_price_id', 'stripe_status', 'stripe_period_end'] as const;
+  'stripe_customer_id', 'stripe_subscription_id', 'stripe_session_id', 'stripe_price_id', 'stripe_status', 'stripe_period_end', 'name', 'company', 'tags', 'revoked_at', 'revoked_by'] as const;
 export type AccountPatch = Partial<Pick<AccountRow, typeof ACCOUNT_FIELDS[number]>>;
 
 export class CloudDb {

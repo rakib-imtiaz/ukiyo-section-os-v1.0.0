@@ -7,6 +7,10 @@ import { readFileSync } from 'node:fs';
 vi.hoisted(() => { (globalThis as { window?: unknown }).window ??= { location: { port: '', protocol: 'http:', hostname: 'localhost' } }; });
 
 import { brand, brandText, hostedViewFromHash, setHostedMode } from '../src/hosted/mode';
+import { adminHash, adminRouteFromHash } from '../src/hosted/admin/route';
+import { inviteCheckText, inviteCodeComplete, inviteCodeFromHash, tidyInviteCode } from '../src/hosted/invite';
+import { installersMessage } from '../src/hosted/admin/CustomerPage';
+import type { CustomerDetail } from '../src/hosted/admin/api';
 import { stepperLabels, wizardPhase } from '../src/factory/EasyFlow';
 import { clearWizardDraft, getWizardDraft } from '../src/factory/NewJobWizard';
 
@@ -26,6 +30,62 @@ describe('hosted pages in the address bar', () => {
     expect(hostedViewFromHash('#')).toBeNull();
     expect(hostedViewFromHash('#home')).toBeNull();
     expect(hostedViewFromHash('#preferences')).toBeNull();
+  });
+});
+
+describe('the Admin console in the address bar', () => {
+  it('reads each page, a customer and its tab', () => {
+    expect(adminRouteFromHash('#admin')).toEqual({ page: 'home' });
+    expect(adminRouteFromHash('#admin/customers')).toEqual({ page: 'customers' });
+    expect(adminRouteFromHash('#admin/customers/acc_1')).toEqual({ page: 'customers', customerId: 'acc_1', tab: 'plan' });
+    expect(adminRouteFromHash('#admin/customers/acc_1/computers')).toEqual({ page: 'customers', customerId: 'acc_1', tab: 'computers' });
+    expect(adminRouteFromHash('#admin/customers/acc_1/nonsense')).toEqual({ page: 'customers', customerId: 'acc_1', tab: 'plan' });
+    expect(adminRouteFromHash('#admin/invites')).toEqual({ page: 'invites' });
+    expect(adminRouteFromHash('#admin/whatever')).toEqual({ page: 'home' });
+  });
+  it('writes the same addresses back', () => {
+    for (const hash of ['#admin', '#admin/customers', '#admin/customers/acc_1', '#admin/customers/acc_1/notes', '#admin/purchases', '#admin/activity', '#admin/settings']) {
+      expect(adminHash(adminRouteFromHash(hash))).toBe(hash);
+    }
+    expect(adminHash({ page: 'customers', customerId: 'a b/c' })).toBe('#admin/customers/a%20b%2Fc');
+    expect(adminRouteFromHash('#admin/customers/a%20b%2Fc').customerId).toBe('a b/c');
+  });
+});
+
+describe('invite codes on the sign-in page', () => {
+  it('takes the code from the invite link', () => {
+    expect(inviteCodeFromHash('#signin?code=MS-ABCD-EFGH')).toBe('MS-ABCD-EFGH');
+    expect(inviteCodeFromHash('#signin?code=ms-abcd-efgh')).toBe('MS-ABCD-EFGH');
+    expect(inviteCodeFromHash('#signin?code=msabcd%20efgh')).toBe('MS-ABCD-EFGH');
+    expect(inviteCodeFromHash('#signin')).toBeNull();
+    expect(inviteCodeFromHash('#builds')).toBeNull();
+  });
+  it('tidies what was typed and knows when it is long enough to check', () => {
+    expect(tidyInviteCode(' ms abcd efgh ')).toBe('MS-ABCD-EFGH');
+    expect(inviteCodeComplete('ms-abcd-efg')).toBe(false);
+    expect(inviteCodeComplete('ms-abcd-efgh')).toBe(true);
+  });
+  it('says what a code gives, or why it cannot be used', () => {
+    expect(inviteCheckText({ ok: true, plan: 'desktop_studio', days: 30 })).toEqual({ ok: true, text: 'Studio for 30 days' });
+    expect(inviteCheckText({ ok: false, reason: 'used' }).text).toMatch(/already been used/);
+    expect(inviteCheckText({ ok: false, reason: 'expired' }).text).toMatch(/expired/);
+    expect(inviteCheckText({ ok: false, reason: 'unknown' }).text).toMatch(/typos/);
+  });
+});
+
+describe('the "Send the installers" message', () => {
+  const detail = { account: { id: 'acc_1', email: 'vivien@huya.example', name: 'Vivien Huya', plan: 'desktop_studio', seats: 2, status: 'active', expiresAt: '2026-12-28T00:00:00Z', createdAt: null } } as unknown as CustomerDetail;
+  const links = { windows: { url: 'https://dl.example/win.exe', version: '1.4.0' }, macArm: { url: 'https://dl.example/arm.dmg', version: '1.4.0' }, macIntel: { url: '', version: '' }, note: 'On a Mac, right-click → Open the first time.' };
+  it('greets them, lists only the links that exist, and says how to sign in', () => {
+    const text = installersMessage(detail, links);
+    expect(text).toMatch(/^Hi Vivien,/);
+    expect(text).toContain('Windows: https://dl.example/win.exe');
+    expect(text).toContain('Apple silicon');
+    expect(text).not.toContain('Intel');
+    expect(text).toContain('vivien@huya.example');
+    expect(text).toContain('Studio plan, 2 users');
+    expect(text).toContain('right-click');
+    expect(text).not.toMatch(/Claude|Vibeport|ThemeBot/);
   });
 });
 

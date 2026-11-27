@@ -37,6 +37,7 @@ const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${cha
 function layout(heading: string, body: string) {
   return `<!doctype html><html><body style="margin:0;background:#f4f6fb;font:15px/1.5 -apple-system,'Segoe UI',sans-serif;color:#0f1b3d">
 <div style="max-width:440px;margin:32px auto;background:#fff;border:1px solid #dfe5f0;border-radius:16px;padding:28px">
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px"><tr><td style="padding-right:10px"><img src="https://manasites.com/img/brand/icon-192.png" width="32" height="32" alt="" style="display:block;border-radius:8px"></td><td style="font:600 20px/1 -apple-system,'Segoe UI',sans-serif;letter-spacing:-0.03em;color:#191B24">manasites<span style="color:#4055E8">.</span></td></tr></table>
 <h1 style="margin:0 0 12px;font-size:20px">${escapeHtml(heading)}</h1>${body}
 <p style="margin:20px 0 0;color:#6b7690;font-size:13px">If you didn't ask for this, you can ignore this email.</p>
 </div></body></html>`;
@@ -45,9 +46,9 @@ function layout(heading: string, body: string) {
 export function loginCodeEmail(to: string, code: string): MailMessage {
   return {
     to,
-    subject: `${code} is your Vibeport sign-in code`,
-    text: `Your Vibeport sign-in code is ${code}\n\nEnter it in the Vibeport app within 10 minutes.\n\nIf you didn't ask for this, you can ignore this email.`,
-    html: layout('Your Vibeport sign-in code', `<p style="margin:0 0 8px">Enter this code in the Vibeport app:</p>
+    subject: `${code} is your Manasites sign-in code`,
+    text: `Your Manasites sign-in code is ${code}\n\nEnter it in the Manasites app within 10 minutes.\n\nIf you didn't ask for this, you can ignore this email.`,
+    html: layout('Your Manasites sign-in code', `<p style="margin:0 0 8px">Enter this code in the Manasites app:</p>
 <p style="margin:0 0 8px;font:600 30px/1.2 ui-monospace,Menlo,monospace;letter-spacing:6px">${escapeHtml(code)}</p>
 <p style="margin:0;color:#6b7690">It works for 10 minutes.</p>`),
   };
@@ -57,8 +58,8 @@ export function loginCodeEmail(to: string, code: string): MailMessage {
 export function inactiveAccountEmail(to: string): MailMessage {
   return {
     to,
-    subject: 'Your Vibeport plan is not active',
-    text: 'Someone (hopefully you) tried to sign in to Vibeport with this email, but the plan on this account is not active.\n\nRenew your plan to keep using Vibeport, or contact whoever sold you Vibeport.',
-    html: layout('Your Vibeport plan is not active', '<p style="margin:0">Someone (hopefully you) tried to sign in to Vibeport with this email, but the plan on this account is not active. Renew your plan to keep using Vibeport, or contact whoever sold you Vibeport.</p>'),
+    subject: 'Your Manasites plan is not active',
+    text: 'Someone (hopefully you) tried to sign in to Manasites with this email, but the plan on this account is not active.\n\nRenew your plan to keep using Manasites, or contact whoever sold you Manasites.',
+    html: layout('Your Manasites plan is not active', '<p style="margin:0">Someone (hopefully you) tried to sign in to Manasites with this email, but the plan on this account is not active. Renew your plan to keep using Manasites, or contact whoever sold you Manasites.</p>'),
   };
 }

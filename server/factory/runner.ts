@@ -5,7 +5,7 @@ import { access, appendFile, mkdir, readFile, readdir, realpath, rm, writeFile }
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { config } from '../config';
 import type { FactoryJobRecord } from '../db';
 import { BOT_MODELS, type BotModel, type BuildEngine, type RunResult } from './types';
@@ -211,9 +211,16 @@ export type BuildEventKind = 'step' | 'cmd' | 'net' | 'out' | 'ok' | 'err' | 'in
 export interface BuildEvent { at: number; kind: BuildEventKind; text: string }
 const STREAM_ARGS = ['--output-format', 'stream-json', '--verbose'];
 
+// The project folder can have two spellings (macOS: /var/… is a link to /private/var/…), and the CLI
+// reports the real one. Strip either, so the activity shows project-relative paths.
+const realFolder = new Map<string, string>();
+const realOf = (dir: string) => {
+  if (!realFolder.has(dir)) { let real = dir; try { real = realpathSync(dir); } catch { /* not there (yet) */ } realFolder.set(dir, real); }
+  return realFolder.get(dir)!;
+};
 const shortPath = (value: unknown, cwd: string) => {
-  const text = String(value ?? '');
-  const rel = text.replace(/\\/g, '/').replace(cwd.replace(/\\/g, '/').replace(/\/$/, '') + '/', '');
+  let rel = String(value ?? '').replace(/\\/g, '/');
+  for (const base of new Set([cwd, realOf(cwd)])) rel = rel.replace(base.replace(/\\/g, '/').replace(/\/$/, '') + '/', '');
   return rel.length > 90 ? `…${rel.slice(-88)}` : rel;
 };
 

@@ -49,6 +49,8 @@ export interface CloudConfig {
   hosted: { serviceToken: string; signup: 'open' | 'closed'; signupCreditsUsd: number; markup: number; sessionDays: number };
   /** Empty = admin API off. */
   adminToken: string;
+  /** The web app's address (CLOUD_APP_URL): invite links point to its sign-in (src/invites.ts). */
+  appUrl: string;
   /** Fallback when the admin hasn't set one (settings table wins). */
   minAppVersion: string;
   /** Express 'trust proxy' — set when the Cloud runs behind a load balancer, so rate limits see real client IPs. */
@@ -206,6 +208,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): CloudConfig {
       sessionDays: Math.round(number('CLOUD_WEB_SESSION_DAYS', 30, 1, 365)),
     },
     adminToken,
+    appUrl: value(env, 'CLOUD_APP_URL', 'https://app.manasites.com').replace(/\/+$/, ''),
     minAppVersion: value(env, 'MIN_APP_VERSION', '0.0.0'),
     trustProxy,
   };

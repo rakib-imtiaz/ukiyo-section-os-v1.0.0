@@ -29,6 +29,12 @@ mkdirSync(dataDir, { recursive: true });
 const tokenFile = path.join(dataDir, 'service-token');
 if (!existsSync(tokenFile)) writeFileSync(tokenFile, `svc_${randomBytes(32).toString('base64url')}\n`, { mode: 0o600 });
 const serviceToken = readFileSync(tokenFile, 'utf8').trim();
+// The Cloud's ADMIN_TOKEN, in the file the Cloud itself keeps it in (dev), handed to the app too: the
+// owner's Admin console (#admin) calls the Cloud's admin API with it (THEMEBOT_CLOUD_ADMIN_TOKEN).
+const adminTokenFile = path.join(dataDir, 'cloud', 'admin-token');
+mkdirSync(path.dirname(adminTokenFile), { recursive: true });
+if (!existsSync(adminTokenFile) || !readFileSync(adminTokenFile, 'utf8').trim()) writeFileSync(adminTokenFile, `tba_${randomBytes(24).toString('base64url')}\n`, { mode: 0o600 });
+const adminToken = readFileSync(adminTokenFile, 'utf8').trim();
 
 const children = [];
 let stopping = false;
@@ -95,7 +101,7 @@ process.on('SIGTERM', () => stopAll(0));
 try {
   run('cloud', ['--import', 'tsx', 'cloud/src/index.ts'], {
     NODE_ENV: 'development', CLOUD_PORT: String(ports.cloud), CLOUD_HOST: '127.0.0.1', CLOUD_DATA_DIR: path.join(dataDir, 'cloud'),
-    HOSTED_SERVICE_TOKEN: serviceToken, CLOUD_SIGNUP_CREDITS_USD: '15', CLOUD_CREDIT_MARKUP: '2', CLOUD_WEB_SIGNUP: 'open', RESEND_API_KEY: '',
+    HOSTED_SERVICE_TOKEN: serviceToken, ADMIN_TOKEN: adminToken, CLOUD_SIGNUP_CREDITS_USD: '15', CLOUD_CREDIT_MARKUP: '2', CLOUD_WEB_SIGNUP: 'open', RESEND_API_KEY: '',
   });
   await waitFor(`${urls.cloud}/v1/health`, 'ThemeBot Cloud');
 
@@ -104,7 +110,7 @@ try {
     THEMEBOT_HOSTED: '1', THEMEBOT_HOSTED_DEMO: '1', THEMEBOT_HOSTED_ALLOW_PRIVATE_URLS: '1',
     // The owner's Usage page: these demo accounts see it (THEMEBOT_ADMIN_EMAILS to change).
     THEMEBOT_ADMIN_EMAILS: process.env.THEMEBOT_ADMIN_EMAILS || 'owner@themebot.test,site-capture@themebot.test',
-    THEMEBOT_CLOUD_URL: urls.cloud, THEMEBOT_HOSTED_SERVICE_TOKEN: serviceToken, THEMEBOT_CLOUD_PUBKEY: '',
+    THEMEBOT_CLOUD_URL: urls.cloud, THEMEBOT_HOSTED_SERVICE_TOKEN: serviceToken, THEMEBOT_CLOUD_ADMIN_TOKEN: adminToken, THEMEBOT_CLOUD_PUBKEY: '',
     THEMEBOT_DATA_DIR: path.join(dataDir, 'app'), FACTORY_WORKSPACE_ROOT: path.join(dataDir, 'builds'),
     // The scripted stand-in for the AI: no API key, no API call.
     THEMEBOT_ENGINE_FAKE_SCRIPT: path.join(root, 'scripts', 'hosted', 'demo-model.json'), THEMEBOT_ENGINE_API_KEY: '',
@@ -115,13 +121,12 @@ try {
   run('web', [path.join(root, 'node_modules', 'vite', 'bin', 'vite.js'), '--port', String(ports.ui), '--strictPort', '--host', '127.0.0.1'], { THEMEBOT_API_TARGET: urls.api });
   await waitFor(urls.ui, 'the web app');
 
-  const adminToken = (() => { try { return readFileSync(path.join(dataDir, 'cloud', 'admin-token'), 'utf8').trim(); } catch { return '(see cloud/admin-token in the data folder)'; } })();
   process.stdout.write([
     '',
     '────────────────────────────────────────────────────────────────────────',
     ` ThemeBot hosted mode (local demo) is running — open ${urls.ui}`,
     ` Sign in with any email: the 6-digit code is printed above/below as "[cloud] … sign-in code".`,
-    ` Owner's Usage page (AI cost of every build and call): sign in as owner@themebot.test.`,
+    ` Owner's Usage page and Admin console (#usage, #admin): sign in as owner@themebot.test.`,
     ' New accounts get $15 of demo credits. Builds use a scripted fake AI and never contact Shopify.',
     ` Demo website to build from: ${urls.site}`,
     ` Add credits (admin):  curl -H "Authorization: Bearer ${adminToken}" -H "Content-Type: application/json" \\`,

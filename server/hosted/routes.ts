@@ -1,8 +1,9 @@
 // /api/hosted — sign-in, account, credits and settings for the hosted web app.
 //
 //   GET  /me              { signedIn, account, credits, settings, demo }   (signedIn: false, never 401)
-//   POST /auth/start      { email }        → a 6-digit code is emailed (dev: printed by the Cloud)
-//   POST /auth/verify     { email, code }  → sets the session cookie; { account, credits, settings }
+//   POST /auth/start      { email, inviteCode? }        → a 6-digit code is emailed (dev: printed by the Cloud)
+//   POST /auth/verify     { email, code, inviteCode? }  → sets the session cookie; { account, credits, settings }
+//   GET  /invites/:code/check              → { ok, plan, days } or { ok: false, reason } (the Cloud's public check)
 //   POST /auth/signout                     → ends the session (Cloud + cookie)
 //   GET  /credits                          → { credits, ledger }
 //   GET  /settings, PUT /settings { budgetUsd }   "Budget per build" (credits); the engine is fixed
@@ -28,6 +29,20 @@ function cloudAnswer(response: Response, error: unknown) {
   response.status(500).json({ error: error instanceof Error ? error.message : 'Something went wrong.' });
 }
 
+/** The owner's pages (THEMEBOT_ADMIN_EMAILS only): anyone else gets 404, as if they didn't exist.
+ *  Goes after requireHostedAccount. */
+export function requireOwner(_request: Request, response: Response, next: NextFunction) {
+  if (!isAdminEmail(currentAccount(response)?.email)) { response.status(404).json({ error: 'Not found.' }); return; }
+  next();
+}
+
+/** An invite code as typed ("ms-abcd efgh"), or null when it can't be one. The Cloud normalizes it. */
+export function inviteCodeOf(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const code = value.trim();
+  return code && code.length <= 32 && /^[A-Za-z0-9 -]+$/.test(code) ? code : null;
+}
+
 const settingsView = async (accountId: string, credits: CloudCredits | undefined) => ({
   ...(await hostedSettings(accountId)), maxBudgetUsd: MAX_BUDGET_USD, markup: credits?.markup ?? null, engine: 'themebot' as const,
 });
@@ -47,7 +62,8 @@ export function createHostedRouter() {
   router.post('/auth/start', handle(async (request, response) => {
     const email = String(request.body?.email ?? '').trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) { response.status(422).json({ error: 'Enter a valid email address.', code: 'BAD_REQUEST' }); return; }
-    try { await hostedCloud.startSignIn(email, clientIp(request)); response.json({ ok: true }); }
+    const inviteCode = inviteCodeOf(request.body?.inviteCode);
+    try { await hostedCloud.startSignIn(email, clientIp(request), inviteCode); response.json({ ok: true }); }
     catch (error) { cloudAnswer(response, error); }
   }));
 
@@ -56,13 +72,23 @@ export function createHostedRouter() {
     const code = String(request.body?.code ?? '').replace(/\s+/g, '');
     if (!/^\d{6}$/.test(code)) { response.status(400).json({ error: 'The code is the 6 digits from the email.', code: 'INVALID_CODE' }); return; }
     try {
-      const answer = await hostedCloud.verifySignIn(email, code, clientIp(request), String(request.headers['user-agent'] ?? '').slice(0, 200) || null);
+      const answer = await hostedCloud.verifySignIn(email, code, clientIp(request), String(request.headers['user-agent'] ?? '').slice(0, 200) || null, inviteCodeOf(request.body?.inviteCode));
       forgetSession(sessionToken(request)); // signing in as someone else replaces the old session here
       setSessionCookie(response, answer.sessionToken, answer.expiresAt);
       const account = { id: answer.account.id, email: answer.account.email };
       rememberSession(answer.sessionToken, account, answer.credits);
       response.json({ account, credits: answer.credits, settings: await settingsView(account.id, answer.credits) });
     } catch (error) { cloudAnswer(response, error); }
+  }));
+
+  // The sign-in page checks an invite code as it is typed. The browser may only talk to this app
+  // (CSP connect-src 'self'), so the check goes through here to the Cloud's public route.
+  router.get('/invites/:code/check', handle(async (request, response) => {
+    response.setHeader('Cache-Control', 'no-store');
+    const code = inviteCodeOf(String(request.params.code ?? ''));
+    if (!code) { response.json({ ok: false, reason: 'unknown' }); return; }
+    const answer = await hostedCloud.checkInvite(code, clientIp(request));
+    response.status(answer.ok === undefined ? 503 : 200).json(answer);
   }));
 
   router.post('/auth/signout', handle(async (request, response) => {
@@ -99,10 +125,6 @@ export function createHostedRouter() {
   //   GET /admin/usage?from=&to=   everything the page shows (usage.ts usageDashboard)
   //   GET /admin/usage.csv         every AI call in the window, one row per priced response
   //   PUT /admin/limits            { dailyUsd, monthlyUsd } (null = no limit)
-  const requireOwner = (request: Request, response: Response, next: NextFunction) => {
-    if (!isAdminEmail(currentAccount(response)?.email)) { response.status(404).json({ error: 'Not found.' }); return; }
-    next();
-  };
   router.get('/admin/usage', requireHostedAccount, requireOwner, handle(async (request, response) => {
     const window = usageWindow(request.query as Record<string, unknown>);
     if (!window) { response.status(422).json({ error: 'from and to must be dates like 2026-10-20, at most 400 days apart.' }); return; }

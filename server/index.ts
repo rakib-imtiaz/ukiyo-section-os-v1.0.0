@@ -83,7 +83,15 @@ if(config.hosted){
 // The built UI: served in production and by the desktop app (its window loads this server's own
 // origin, so every relative /api call, WebSocket and localhost-only check works unchanged).
 if(process.env.NODE_ENV==='production'||config.desktop){
-  const dist=resourcePath('dist');app.use(express.static(dist,{maxAge:'1h',etag:true}));app.use((_request,response)=>response.sendFile(path.join(dist,'index.html')));
+  // index.html is checked on every visit (no-cache + ETag), so a deploy shows at once; the hashed
+  // bundles under /assets never change under the same name, so they are kept for a year.
+  const dist=resourcePath('dist');
+  const noCache=(response:express.Response)=>response.setHeader('Cache-Control','no-cache');
+  app.use(express.static(dist,{etag:true,setHeaders:(response,file)=>{
+    if(/[\\/]assets[\\/]/.test(file))response.setHeader('Cache-Control','public, max-age=31536000, immutable');
+    else noCache(response);
+  }}));
+  app.use((_request,response)=>{noCache(response);response.sendFile(path.join(dist,'index.html'));});
 }
 
 app.use((error:unknown,_request:express.Request,response:express.Response,_next:express.NextFunction)=>{
