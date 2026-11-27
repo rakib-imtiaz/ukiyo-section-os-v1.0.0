@@ -29,7 +29,7 @@ Cloud, the AI engine and the landing page. Branch: `desktop-electron`.
 
 ## Hard rules
 
-- **Deploy only when the owner says "deploy"** in that message, for that change. Build and test
+- **Deploys:** the landing page (`--site`) and the web app (`--app`) have the owner's standing permission (2026-11-27): deploy finished, tested changes without asking; back up the database (`pg_dump vibeport`) before every web-app deploy. **Still ask** for the Cloud (`deploy/deploy.sh`), Caddy/server settings, database migrations, DNS and anything with real money. Build and test
   locally first. Deploy commands (from this folder):
   `HOST=179.197.243.215 SSH_KEY=~/.ssh/themebot_vps_ed25519 ./deploy/deploy.sh` (Cloud) and
   `… ./deploy/app/deploy-app.sh [--site|--app|--status|--logs]` (landing page / web app). Record each

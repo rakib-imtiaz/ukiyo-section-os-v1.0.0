@@ -5,7 +5,8 @@ const page = (origin, extra = {}) => ({ origin, url: `${origin}/store`, frameId:
 
 describe('isAllowedSender', () => {
   it('accepts exactly the two allowed origins', () => {
-    expect(ALLOWED_ORIGINS).toEqual(['https://app.getvibeport.com', 'http://127.0.0.1:5187']);
+    expect(ALLOWED_ORIGINS).toEqual(['https://app.manasites.com', 'https://app.getvibeport.com', 'http://127.0.0.1:5187']);
+    expect(isAllowedSender(page('https://app.manasites.com'))).toBe(true);
     expect(isAllowedSender(page('https://app.getvibeport.com'))).toBe(true);
     expect(isAllowedSender(page('http://127.0.0.1:5187'))).toBe(true);
   });

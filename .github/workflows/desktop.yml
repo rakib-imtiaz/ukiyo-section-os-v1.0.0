@@ -46,11 +46,22 @@ jobs:
         run: npm ci
       - name: Typecheck
         run: npx tsc --noEmit
+      - name: Test browser for the browser-tool tests
+        run: npx playwright install chromium
       - name: Tests
-        # The browser-tool tests need a Chromium download that CI doesn't do; a failure shows in the run
-        # but doesn't stop the beta installer (the typecheck above must pass).
+        # A failure shows in the run but doesn't stop the beta installer (the typecheck above must pass).
         continue-on-error: true
         run: npm test
+      - name: Mac check - the AI engine (Claude Code) installs, runs, and the app finds it
+        # No sign-in here (a robot can't do the browser login, and plan logins are for people). This proves
+        # the install path the app offers works on this Mac and that our path finder picks it up.
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          curl -fsSL https://claude.ai/install.sh | bash
+          export PATH="$HOME/.local/bin:$PATH"
+          claude --version
+          npx tsx -e "Promise.all([import('./server/platform/claude-path.ts'), import('node:fs')]).then(([m, fs]) => { const p = m.findClaudePath(); console.log('app finds the AI engine at', p); if (!fs.existsSync(p)) process.exit(1); })"
       - name: Build installer
         # Only this step sees the Cloud address, so the tests above run exactly as before. An unset
         # variable arrives as an empty string, which scripts/desktop/build.mjs treats as "no Cloud".

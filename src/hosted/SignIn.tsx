@@ -1,11 +1,21 @@
 // Hosted sign-in: email → 6-digit code → in. The account lives in ThemeBot Cloud; a new email gets
 // an account at its first sign-in. Same look as the desktop's start screen (the .ob-* styles).
 import { useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { AlertCircle, ArrowLeft, Info, Loader, Lock, Mail, RefreshCw, Sparkles } from 'lucide-react';
 import { HostedError, hostedApi } from './api';
-import { BrandAside, BrandLockup } from '../brand/Logo';
+import { BrandAside, FormBrand } from '../brand/Logo';
+import { motionOff } from '../motion';
 
 const EMAIL_KEY = 'themebot-hosted-email';
+
+/** Change the step with a short crossfade of the form side (View Transitions; matchmark.css). Browsers
+ *  without it, and reduced motion, just change it. */
+function crossfade(update: () => void) {
+  const doc = document as Document & { startViewTransition?: (callback: () => void) => unknown };
+  if (typeof doc.startViewTransition !== 'function' || motionOff()) { update(); return; }
+  try { doc.startViewTransition(() => flushSync(update)); } catch { update(); }
+}
 
 /** The server's words, except when the account service is down (that text still names the old brand). */
 const problem = (caught: unknown, fallback: string) => {
@@ -20,6 +30,9 @@ export function HostedSignIn({ demo, notice, onSignedIn }: { demo: boolean; noti
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(notice ?? '');
   const [sentTo, setSentTo] = useState('');
+  // After the first step change the entrance animation is not replayed; the steps crossfade instead.
+  const [swapped, setSwapped] = useState(false);
+  const go = (next: 'email' | 'code', extra?: () => void) => crossfade(() => { extra?.(); setSwapped(true); setStep(next); });
   const theme = document.documentElement.getAttribute('data-app-theme') === 'dark' ? 'dark' : 'light';
 
   const send = async (event?: FormEvent) => {
@@ -30,7 +43,7 @@ export function HostedSignIn({ demo, notice, onSignedIn }: { demo: boolean; noti
     try {
       await hostedApi.startSignIn(address);
       try { localStorage.setItem(EMAIL_KEY, address); } catch { /* remembered for this visit only */ }
-      setSentTo(address); setCode(''); setStep('code');
+      go('code', () => { setSentTo(address); setCode(''); });
     } catch (caught) { setError(problem(caught, 'Could not send the code.')); }
     finally { setBusy(false); }
   };
@@ -46,14 +59,14 @@ export function HostedSignIn({ demo, notice, onSignedIn }: { demo: boolean; noti
   };
 
   return (
-    <div className="ob-root factory-root" data-theme={theme}>
+    <div className="ob-root factory-root" data-theme={theme} data-swapped={swapped ? '' : undefined}>
       <div className="ob-shell">
         <BrandAside title="Your website, as a Shopify theme." line="Sign in, connect your store, and Manasites builds it." />
         <div className="ob-main">
-          <div className="ob-brand"><BrandLockup size={26} /></div>
+          <FormBrand />
 
           {step === 'email' ? (
-            <form className="ob-panel" onSubmit={(event) => void send(event)} aria-label="Sign in">
+            <form key="email" className="ob-panel" onSubmit={(event) => void send(event)} aria-label="Sign in">
               <h2>Sign in to Manasites</h2>
               <p>Enter your email and we’ll send you a 6-digit code. New here? The same code creates your account.</p>
               <label className="ob-field"><span>Email</span>
@@ -62,7 +75,7 @@ export function HostedSignIn({ demo, notice, onSignedIn }: { demo: boolean; noti
               <button type="submit" className="ob-btn ob-btn--accent ob-btn--lg" disabled={busy}>{busy ? <Loader className="spin" size={16} /> : <Mail size={16} />} Email me a code</button>
             </form>
           ) : (
-            <form className="ob-panel" onSubmit={(event) => void verify(event)} aria-label="Enter your code">
+            <form key="code" className="ob-panel" onSubmit={(event) => void verify(event)} aria-label="Enter your code">
               <h2>Check your email</h2>
               <p>We sent a 6-digit code to <b>{sentTo}</b>. It works for 10 minutes.</p>
               <label className="ob-field"><span>Code</span>
@@ -70,7 +83,7 @@ export function HostedSignIn({ demo, notice, onSignedIn }: { demo: boolean; noti
               </label>
               <button type="submit" className="ob-btn ob-btn--accent ob-btn--lg" disabled={busy}>{busy ? <Loader className="spin" size={16} /> : <Lock size={16} />} Sign in</button>
               <div className="ob-row">
-                <button type="button" className="ob-btn ob-btn--ghost" onClick={() => { setStep('email'); setError(''); }} disabled={busy}><ArrowLeft size={15} /> Different email</button>
+                <button type="button" className="ob-btn ob-btn--ghost" onClick={() => go('email', () => setError(''))} disabled={busy}><ArrowLeft size={15} /> Different email</button>
                 <button type="button" className="ob-btn ob-btn--ghost" onClick={() => void send()} disabled={busy}><RefreshCw size={14} /> Send a new code</button>
               </div>
             </form>

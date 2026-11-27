@@ -41,9 +41,9 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#0E1016">
   <meta name="color-scheme" content="light">
-  <link rel="icon" href="/favicon.ico" sizes="32x32">
-  <link rel="icon" href="img/brand/favicon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="img/brand/apple-touch-icon.png">
+  <link rel="icon" href="/favicon.ico?v=dev" sizes="32x32">
+  <link rel="icon" href="img/brand/favicon.svg?v=dev" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="img/brand/apple-touch-icon.png?v=dev">
   <link rel="manifest" href="site.webmanifest">
   <script>(function(d,q){var off=matchMedia('(prefers-reduced-motion: reduce)').matches||/[?&]motion=off/.test(q);
   d.classList.add('js');if(!off)d.classList.add('motion');
@@ -107,7 +107,6 @@
       </div>
       <span class="vf" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
     </div>
-    <div class="nv__ruler" aria-hidden="true"><span class="nv__ticks"></span><span class="nv__fill" data-nv-fill></span><span class="nv__target" data-nv-target></span></div>
     <!-- Phone and tablet menu: a full-screen panel, numbered 01-06 like the sections -->
     <div class="nv__menu" id="nv-menu" data-nv-menu hidden>
       <nav aria-label="Main">
@@ -138,6 +137,18 @@
         </picture>
         <canvas class="scene__canvas"></canvas>
         <div class="scene__labels"></div>
+        <!-- Match score: a flat card at the editor window's lower-right corner (next.js places it and counts it up
+             at the match moment). The number is an example. Without the live scene it shows its final state. -->
+        <div class="hxs" data-hxs>
+          <div class="hxs__head">
+            <p class="hxs__num"><span data-hxs-num>94</span>%</p>
+            <p class="hxs__lbl mono">Match<span class="hxs__ex">Example</span></p>
+          </div>
+          <div class="hxs__meter">
+            <div class="hxs__bar"><i class="hxs__fill"></i><i class="hxs__tick"></i></div>
+            <p class="hxs__target mono">target 92%</p>
+          </div>
+        </div>
       </div>
       <div class="wrap hx__inner">
         <div class="hx__copy">
@@ -527,8 +538,8 @@
             "note": "More than 20 kinds of page, or a big catalog? We quote it first."
           },
           "desktop": {
-            "title": "Desktop app for agencies",
-            "meta": "Monthly plans · Windows now, Mac later",
+            "title": "Desktop app",
+            "meta": "For agencies · monthly · Windows now, Mac later",
             "plans": [
               { "name": "Solo", "price": "$79", "per": "a month", "seats": 1, "seatsLabel": "1 user",
                 "checkout": "solo-monthly", "buyLabel": "Subscribe for $79 a month", "yearly": { "label": "Or pay $756 for a year", "checkout": "solo-yearly" } },
@@ -596,12 +607,6 @@
         </div>
         <div class="fin__mark" aria-hidden="true">
           <svg viewBox="-14 -14 106 76" focusable="false">
-            <g class="fm-crop" fill="none">
-              <path class="fm fm--c fm--c1" d="M-9 2H-2M2-9V-2"/>
-              <path class="fm fm--c fm--c2" d="M80 2H87M76-9V-2"/>
-              <path class="fm fm--c fm--c3" d="M80 46H87M76 50V57"/>
-              <path class="fm fm--c fm--c4" d="M-9 46H-2M2 50V57"/>
-            </g>
             <g class="fm-mark">
               <path class="fm fm--m" d="M2 46V2H19A17 17 0 0 1 30 6.04A17 17 0 0 1 58 19V46H46V19A5 5 0 0 0 36 19V46H24V19A5 5 0 0 0 14 19V46Z"/>
               <circle class="fm fm--dot" cx="70" cy="40" r="6"/>

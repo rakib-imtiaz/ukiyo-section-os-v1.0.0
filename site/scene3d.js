@@ -5,10 +5,12 @@
 //   0.00-0.25  Measure  a scan line passes over the demo page; yellow cut lines mark its 5 parts.
 //   0.25-0.50  Section  the page splits into 5 slabs, an exploded view with depth, labelled 01-05.
 //   0.50-0.75  Rebuild  the slabs fly and dock into a Shopify theme editor that holds a draft theme.
-//   0.75-1.00  Match    the original outline registers on the draft; the match ruler climbs to 94 (Example).
+//   0.75-1.00  Match    the original outline registers on the draft. The score (94%, Example) is a flat HTML
+//                       card in index.html (.hxs); next.js counts it up. This file only reports where the editor's
+//                       lower-right corner is on screen (onCorner), so the card can sit there.
 //
 // The demo page is the Golden Crumb bakery site (1200 x 1180 px). Its part sizes come from
-// img/site-golden-crumb.json. The score shown is an example, labelled "Example" on the page.
+// img/site-golden-crumb.json.
 import * as THREE from 'three';
 
 // ---------- Fixed facts ----------
@@ -19,8 +21,6 @@ const PARTS = [
   { name: 'Call to action', top: 70.59, h: 22.86, px: 270 },
   { name: 'Footer', top: 93.45, h: 6.55, px: 77 },
 ];
-const SCORE = 94; // example reading
-const TARGET = 92; // the target tick on the ruler
 
 // World sizes (1 unit = 400 px of the demo page).
 const PW = 3.0, PH = 2.95, PT = 0.045; // page width, height, slab thickness
@@ -32,7 +32,6 @@ const EDITOR_POS = new THREE.Vector3(1.7, -0.1, -1.7);
 const FLOOR_Y = -2.95;
 const GAP = 0.2, DEPTH = 0.3; // exploded view: vertical gap and depth step between slabs
 const ROW_H = 0.24, ROW_TOP = BAR + 0.2; // editor section rows
-const RULER_Y = -EH / 2 - 0.72; // match ruler, editor space
 
 export const COL = {
   blue: '#4055E8', line: '#8D9BFF', yellow: '#D9F05B', ink: '#191B24', porcelain: '#F5F4EF',
@@ -63,8 +62,9 @@ const KEYS = {
     { p: 0.22, t: [0, -0.02, 0], d: [0.5, 0.16, 1], r: 2.0 },
     { p: 0.44, t: [0, -0.28, 0], d: [0.82, 0.36, 1], r: 2.4 },
     { p: 0.6, t: [1.0, -0.32, -1.0], d: [0.48, 0.2, 1], r: 2.7 },
-    { p: 0.8, t: [1.7, -0.58, -1.7], d: [0.2, 0.08, 1], r: 2.42 },
-    { p: 1.0, t: [1.7, -0.58, -1.7], d: [0.13, 0.07, 1], r: 2.42 },
+    // (no ruler under the editor any more: the frame centres a little higher, room for the score card)
+    { p: 0.8, t: [1.7, -0.46, -1.7], d: [0.2, 0.08, 1], r: 2.42 },
+    { p: 1.0, t: [1.7, -0.46, -1.7], d: [0.13, 0.07, 1], r: 2.42 },
   ],
   story: [
     { p: 0.0, t: [0, 0.1, 0], d: [-0.36, 0.06, 1], r: 1.95 },
@@ -200,26 +200,6 @@ function drawChip(renderer, text, w, h, bg, fg) {
   roundRect(g, 2, 2, W - 4, H - 4, H * 0.32); g.fillStyle = bg; g.fill();
   g.fillStyle = fg; g.beginPath(); g.arc(H * 0.55, H / 2, H * 0.13, 0, Math.PI * 2); g.fill();
   g.font = `500 ${Math.round(H * 0.42)}px ${FONT.mono}`; g.textBaseline = 'middle'; g.fillText(text, H * 0.95, H / 2 + 2);
-  return texFrom(c, renderer);
-}
-
-// Ruler ticks 0-100: minor every 2, major every 10, numbers under the majors.
-function drawTicks(renderer) {
-  const W = 2048, H = 180;
-  const { c, g } = canvas(W, H);
-  const pad = 0; const span = W - pad * 2;
-  for (let v = 0; v <= 100; v += 2) {
-    const x = Math.round(pad + (span * v) / 100) - (v === 100 ? 3 : 0);
-    const major = v % 10 === 0;
-    g.fillStyle = major ? 'rgba(229,233,255,0.62)' : 'rgba(229,233,255,0.3)';
-    g.fillRect(x, 0, 3, major ? 44 : 22);
-  }
-  g.fillStyle = 'rgba(229,233,255,0.55)'; g.font = `500 30px ${FONT.mono}`; g.textBaseline = 'top';
-  for (let v = 0; v <= 100; v += 10) {
-    const x = pad + (span * v) / 100;
-    g.textAlign = v === 0 ? 'left' : v === 100 ? 'right' : 'center';
-    g.fillText(String(v), x, 64);
-  }
   return texFrom(c, renderer);
 }
 
@@ -373,6 +353,7 @@ export class MechanismScene {
     pool.rotation.x = -Math.PI / 2; pool.position.set(0.8, FLOOR_Y + 0.002, -0.8); pool.renderOrder = -1;
     const shade = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({ opacity: 0.34 }));
     shade.rotation.x = -Math.PI / 2; shade.position.y = FLOOR_Y + 0.004; shade.receiveShadow = true;
+    this.floorShade = shade.material;
     this.scene.add(grid, pool, shade);
   }
 
@@ -495,21 +476,6 @@ export class MechanismScene {
     this.dockBrackets.position.set(DOCK.x, DOCK.y, 0.08);
     e.add(this.dockBrackets);
 
-    // match ruler under the editor
-    this.ruler = new THREE.Group(); this.ruler.position.set(0, RULER_Y, 0.05);
-    const base = bar(EW, 0.008, '#5A6175');
-    const ticks = new THREE.Mesh(new THREE.PlaneGeometry(EW, (EW * 180) / 2048), new THREE.MeshBasicMaterial({ map: drawTicks(r), transparent: true, depthWrite: false, toneMapped: false }));
-    ticks.position.y = -((EW * 180) / 2048) / 2 - 0.006; ticks.renderOrder = 5;
-    const track = bar(EW, 0.05, '#2A2F3F'); track.position.y = 0.04;
-    // the fill sits just in front of the track (same plane would flicker)
-    this.fill = bar(EW, 0.05, '#6274FF'); this.fill.position.set(0, 0.04, 0.002); this.fill.renderOrder = 6;
-    this.fill.geometry.translate(EW / 2, 0, 0); this.fill.position.x = -EW / 2; // grows from the left
-    this.targetTick = bar(0.018, 0.26, COL.yellow); this.targetTick.position.set(-EW / 2 + (EW * TARGET) / 100, 0.02, 0.004); this.targetTick.renderOrder = 7;
-    this.needle = bar(0.014, 0.17, '#FFFFFF'); this.needle.position.set(-EW / 2, 0.055, 0.006); this.needle.renderOrder = 8;
-    this.ruler.add(track, base, ticks, this.fill, this.targetTick, this.needle);
-    this.rulerMats = [];
-    this.ruler.traverse((o) => { if (o.material) this.rulerMats.push([o.material, o.material.opacity]); });
-    e.add(this.ruler);
   }
 
   // ----- DOM labels: crisp text that follows 3D anchor points -----
@@ -519,11 +485,8 @@ export class MechanismScene {
       dim: mk('lbl--dim', '<span>1200 px</span>'),
       scan: mk('lbl--scan', '<span class="lbl__chip">Y <b>0000</b> PX</span>'),
       parts: PARTS.map((part, i) => mk('lbl--part', `<span class="lbl__num">${String(i + 1).padStart(2, '0')}</span><span class="lbl__name">${part.name}<small>${part.note ? `${part.note} · ` : ''}${part.px} px</small></span>`)),
-      reading: mk('lbl--reading', `<span class="lbl__score"><b>0</b>%</span><span class="lbl__sub">Match <i>Example</i></span>`),
-      target: mk('lbl--target', '<span>92% target</span>'),
     };
     this.lbl.scanNum = this.lbl.scan.el.querySelector('b');
-    this.lbl.readNum = this.lbl.reading.el.querySelector('b');
   }
 
   // ---------- p -> everything ----------
@@ -578,23 +541,15 @@ export class MechanismScene {
     const ca = snap(win(p, 0.57, 0.6));
     this.chip.material.opacity = ca; this.chip.scale.setScalar(0.85 + 0.15 * ca); this.chip.visible = ca > 0.002;
 
-    // Match: the original outline slides into register, brackets close, the ruler climbs
+    // Match: the original outline slides into register, brackets close
     const reg = snap(win(p, 0.765, 0.85));
     const gO = win(p, 0.755, 0.775) * (1 - 0.55 * win(p, 0.86, 0.92));
     this.ghost.position.set(DOCK.x + 0.26 * (1 - reg), DOCK.y + 0.2 * (1 - reg), 0.06 + 0.55 * (1 - reg));
     this.ghost.children.forEach((c) => { c.material.opacity = gO; }); this.ghost.visible = gO > 0.002;
     const bc = snap(win(p, 0.84, 0.9));
     this.dockBrackets.userData.set(PW * DOCK_S, PH * DOCK_S, 0.07 + 0.22 * (1 - bc), bc);
-    const ra = snap(win(p, 0.775, 0.81));
-    this.ruler.visible = ra > 0.002;
-    this.rulerMats.forEach(([m, o]) => { m.opacity = o * ra; });
-    const fillT = win(p, 0.81, 0.95);
-    const val = SCORE * fillT;
-    this.fill.scale.x = Math.max(0.0001, val / 100);
-    this.needle.position.x = -EW / 2 + (EW * val) / 100;
-    const hitP = 0.81 + (0.95 - 0.81) * (TARGET / SCORE);
-    const flash = p >= hitP ? 1 - win(p, hitP, hitP + 0.04) : 0;
-    this.targetTick.scale.set(1 + flash * 0.8, 1 + flash * 0.35, 1);
+    // The docked editor's floor shadow read as a dark blob under the window: lighten it once the slabs land.
+    this.floorShade.opacity = 0.34 * (1 - 0.7 * smooth(win(p, 0.62, 0.85)));
 
     // ---- labels ----
     this.scene.updateMatrixWorld(true);
@@ -614,12 +569,13 @@ export class MechanismScene {
       const open = win(p, explodeWin(i)[0] + 0.03, explodeWin(i)[0] + 0.07) > 0.5;
       lab.el.classList.toggle('is-open', open);
     });
-    L.reading.at.set(-EW / 2, RULER_Y + 0.17, 0.05).applyMatrix4(this.editor.matrixWorld); L.reading.o = ra;
-    const rv = String(Math.round(val));
-    if (L.reading.s !== rv) { L.readNum.textContent = rv; L.reading.s = rv; }
-    L.reading.el.classList.toggle('is-hit', val >= TARGET);
-    L.target.at.set(-EW / 2 + (EW * TARGET) / 100, RULER_Y + 0.18, 0.05).applyMatrix4(this.editor.matrixWorld); L.target.o = ra;
     this.placeLabels();
+    // The score card (HTML, index.html .hxs) sits at the editor's lower-right corner: report it in host px.
+    if (this.onCorner) {
+      const c = this._corner || (this._corner = new THREE.Vector3());
+      c.set(EW / 2, -EH / 2, 0).applyMatrix4(this.editor.matrixWorld).project(this.camera);
+      this.onCorner((c.x * 0.5 + 0.5) * this.size.w, (-c.y * 0.5 + 0.5) * this.size.h, this.size.w, this.size.h);
+    }
   }
 
   solveCamera(p) {
@@ -650,7 +606,7 @@ export class MechanismScene {
   placeLabels() {
     const { w, h } = this.size;
     const v = this._pv || (this._pv = new THREE.Vector3());
-    const all = [this.lbl.dim, this.lbl.scan, ...this.lbl.parts, this.lbl.reading, this.lbl.target];
+    const all = [this.lbl.dim, this.lbl.scan, ...this.lbl.parts];
     for (const lab of all) {
       const o = lab.o;
       if (o < 0.01) { if (lab.vis !== false) { lab.el.style.opacity = '0'; lab.vis = false; } continue; }

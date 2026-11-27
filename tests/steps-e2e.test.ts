@@ -3,7 +3,9 @@
 // beyond 127.0.0.1). Proves: every step comes from the Cloud on stdin, no recipe text lands on disk
 // (canaries), logs hold no raw prompts, transcript cleanup touches only this job's folder, resume
 // continues at the right step, and a revoked account stops the next step cleanly.
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
+// macOS: the temp folder /var/… is a link to /private/var/…, and a child process reports the long name.
+const realPlace = (p: string) => { try { return realpathSync(path.resolve(p)); } catch { return path.resolve(p); } };
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -64,7 +66,7 @@ async function filesContaining(root: string, markers: string[]): Promise<string[
 
 async function fakeRuns(workspace: string) {
   const text = await readFile(fakeLog(), 'utf8').catch(() => '');
-  return text.split('\n').filter(Boolean).map((line) => JSON.parse(line) as Record<string, any>).filter((entry) => path.resolve(entry.cwd ?? '') === path.resolve(workspace));
+  return text.split('\n').filter(Boolean).map((line) => JSON.parse(line) as Record<string, any>).filter((entry) => realPlace(entry.cwd ?? '') === realPlace(workspace));
 }
 const startsIn = async (workspace: string) => (await fakeRuns(workspace)).filter((entry) => entry.event === 'start');
 

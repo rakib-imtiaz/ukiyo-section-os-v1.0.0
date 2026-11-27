@@ -3,7 +3,7 @@
 import { DEFAULT_APP_NAME } from './scopes.js';
 
 /** The ONLY pages that may talk to the extension (must match manifest externally_connectable). */
-export const ALLOWED_ORIGINS = Object.freeze(['https://app.getvibeport.com', 'http://127.0.0.1:5187']);
+export const ALLOWED_ORIGINS = Object.freeze(['https://app.manasites.com', 'https://app.getvibeport.com', 'http://127.0.0.1:5187']);
 
 /** Name of the long-lived port the web app opens for a connect run with progress events. */
 export const PORT_NAME = 'vibeport-connect';

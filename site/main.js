@@ -75,42 +75,43 @@
     const guarantee = Boolean(cfg.guarantee?.show);
     for (const node of $$('[data-guarantee]')) node.hidden = !guarantee;
 
-    // site-next: the web plans as one row; the desktop app for agencies as one row whose plans open with
-    // "Compare plans". Every price and line still comes from the config block.
-    // web.soon: no prices yet (the per-site prices wait for measured AI costs from test builds), so the
-    // card shows a "Coming soon" tag, the sizes without prices, and no button into the app.
+    // Two equal cards: the desktop app (priced per month, by users) and the web app (priced per site, not
+    // set yet). Each plan is one row: name, who/size, price. One "Coming soon" tag and one button per card.
+    // Checkout: every row keeps its hidden buy links (data-checkout); enableCheckout() shows them and hides
+    // the card's [data-soon-desktop] tag and button once the Cloud sells that plan.
     const webSoon = Boolean(cfg.web?.soon);
-    const web = cfg.web && h('div', { class: 'prow prow--web' },
-      h('div', { class: 'prow__head' },
-        h('h3', {}, cfg.web.title, ' ', webSoon ? h('span', { class: 'ex mono', text: 'Coming soon' }) : null),
-        h('p', { class: 'mono', text: cfg.web.meta })),
-      h('ol', { class: 'prow__plans' }, (cfg.web.plans || []).map((plan) => h('li', {},
-        h('span', { class: 'prow__name', text: plan.name }),
-        plan.price ? h('p', { class: 'prow__price' }, h('strong', { text: plan.price }), h('span', { text: plan.per || '' })) : null,
-        h('small', { text: plan.size || '' })))),
-      guarantee ? h('p', { class: 'prow__note', 'data-guarantee-line': true, text: cfg.guarantee.text }) : null,
-      cfg.web.note ? h('p', { class: 'prow__note', text: cfg.web.note }) : null,
+    const card = (kind, title, meta, soonAttr, rows, notes, foot) => h('article', { class: `pz__card pz__card--${kind}` },
+      h('header', { class: 'pz__head' }, h('h3', { text: title }), soonAttr ? h('span', { class: 'ex mono', ...soonAttr, text: 'Coming soon' }) : null),
+      h('p', { class: 'pz__meta mono', text: meta || '' }),
+      h('ul', { class: 'pz__rows' }, rows),
+      ...notes.filter(Boolean).map((text) => h('p', { class: 'pz__note', text })),
+      h('div', { class: 'pz__foot' }, foot));
+
+    const desk = cfg.desktop && card('desk', cfg.desktop.title, cfg.desktop.meta, { 'data-soon-desktop': true },
+      (cfg.desktop.plans || []).map((plan) => h('li', { class: 'pz__row' },
+        h('span', { class: 'pz__name', text: plan.name }),
+        h('span', { class: 'pz__who', text: plan.seatsLabel || '' }),
+        h('span', { class: 'pz__price' }, h('strong', { text: plan.price }), h('small', { text: plan.per === 'a month' ? '/month' : (plan.per || '') })),
+        h('div', { class: 'pz__buy', 'data-buy': true },
+          plan.checkout ? h('a', { class: 'btn btn--primary', href: '#pricing', hidden: true, 'data-checkout': plan.checkout, 'data-buy-label': plan.buyLabel || null, text: plan.buyLabel || 'Subscribe' }) : null,
+          plan.yearly?.checkout ? h('a', { class: 'pcard__alt', href: '#pricing', hidden: true, 'data-checkout': plan.yearly.checkout, text: plan.yearly.label || 'Pay yearly' }) : null))),
+      [cfg.desktop.note],
+      h('span', { class: 'btn btn--soon pz__btn', 'aria-disabled': 'true', 'data-soon-desktop': true, text: 'Coming soon' }));
+
+    const web = cfg.web && card('web', cfg.web.title, cfg.web.meta, webSoon ? {} : null,
+      (cfg.web.plans || []).map((plan) => h('li', { class: 'pz__row' },
+        h('span', { class: 'pz__name', text: plan.name }),
+        h('span', { class: 'pz__who', text: plan.size || '' }),
+        plan.price
+          ? h('span', { class: 'pz__price' }, h('strong', { text: plan.price }), h('small', { text: plan.per || '' }))
+          : h('span', { class: 'pz__price pz__price--soon mono', text: 'price soon' }))),
+      [guarantee ? cfg.guarantee.text : null, cfg.web.note],
       webSoon
-        ? h('span', { class: 'btn btn--soon prow__cta', 'aria-disabled': 'true', text: 'Coming soon' })
-        : h('a', { class: 'btn btn--primary prow__cta', href: '#pricing', 'data-app': true, 'data-cta': true, text: cfg.web.button || 'Start a build' }));
+        ? h('span', { class: 'btn btn--soon pz__btn', 'aria-disabled': 'true', text: 'Coming soon' })
+        : h('a', { class: 'btn btn--primary pz__btn', href: '#pricing', 'data-app': true, 'data-cta': true, text: cfg.web.button || 'Start a build' }));
 
-    const desk = cfg.desktop && h('details', { class: 'prow prow--desk' },
-      h('summary', {},
-        h('span', { class: 'prow__head' },
-          h('h3', {}, cfg.desktop.title, ' ', h('span', { class: 'ex mono', 'data-soon-desktop': true, text: 'Coming soon' })),
-          h('span', { class: 'mono', text: cfg.desktop.meta })),
-        h('span', { class: 'prow__toggle', text: 'Compare plans' })),
-      h('ol', { class: 'prow__plans prow__plans--desk' }, (cfg.desktop.plans || []).map((plan) => h('li', {},
-        h('span', { class: 'prow__name', text: plan.name }),
-        h('p', { class: 'prow__price' }, h('strong', { text: plan.price }), h('span', { text: plan.per || '' })),
-        h('small', { text: [plan.seatsLabel, plan.sites].filter(Boolean).join(' · ') }),
-        h('div', { class: 'pcard__buy', 'data-buy': true },
-          h('span', { class: 'btn btn--soon btn--block', 'aria-disabled': 'true', 'data-soon': true, text: 'Coming soon' }),
-          plan.checkout ? h('a', { class: 'btn btn--primary btn--block', href: '#pricing', hidden: true, 'data-checkout': plan.checkout, 'data-buy-label': plan.buyLabel || null, text: plan.buyLabel || 'Subscribe' }) : null,
-          plan.yearly?.checkout ? h('a', { class: 'pcard__alt', href: '#pricing', hidden: true, 'data-checkout': plan.yearly.checkout, text: plan.yearly.label || 'Pay yearly' }) : null)))),
-      cfg.desktop.note ? h('p', { class: 'prow__note', text: cfg.desktop.note }) : null);
-
-    box.replaceChildren(...[web, desk].filter(Boolean));
+    box.classList.add('pz');
+    box.replaceChildren(...[desk, web].filter(Boolean));
     linkApp(box);
     renderSeats(cfg.desktop?.plans || []);
   }
@@ -408,4 +409,34 @@
     input?.addEventListener('input', () => { out.textContent = input.value.trim() || 'Your heading'; });
     toggleBtn?.addEventListener('change', () => btn.classList.toggle('is-off', !toggleBtn.checked));
   }
+// ---------- In-page links: an eased glide to the section (instant with reduced motion) ----------
+  // Native smooth scrolling is slow and fixed over long pages; this one takes 0.45–1.1 s by distance.
+  // A wheel, touch or key during the glide hands control back to the reader.
+  const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  let glide = 0;
+  document.addEventListener('click', (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest?.('a[href^="#"]');
+    if (!link) return;
+    const id = decodeURIComponent(link.getAttribute('href').slice(1));
+    const target = id && id !== 'top' ? document.getElementById(id) : null;
+    if (id && id !== 'top' && !target) return;
+    event.preventDefault();
+    const pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+    const goal = target ? Math.max(0, target.getBoundingClientRect().top + scrollY - pad) : 0;
+    // keep the address clean (no #section); a hash that came in with the page is dropped too
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    const land = () => { if (!target) return; if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1'); target.focus({ preventScroll: true }); };
+    if (!document.documentElement.classList.contains('motion')) { scrollTo(0, goal); land(); return; }
+    const from = scrollY, distance = goal - from, run = ++glide, start = performance.now();
+    const duration = Math.min(1100, 450 + Math.abs(distance) * 0.12);
+    const step = (now) => {
+      if (run !== glide) return;
+      const p = Math.min(1, (now - start) / duration);
+      scrollTo(0, from + distance * easeInOut(p));
+      if (p < 1) requestAnimationFrame(step); else land();
+    };
+    requestAnimationFrame(step);
+  });
+  for (const type of ['wheel', 'touchstart', 'keydown']) addEventListener(type, () => { glide++; }, { passive: true });
 })();

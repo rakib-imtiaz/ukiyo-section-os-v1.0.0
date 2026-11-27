@@ -39,6 +39,7 @@
   --mm-line: var(--mm-grey);
   --mm-line-strong: #C5C9D2;
   --mm-text: var(--mm-ink);
+  --mm-pt: var(--mm-ink);       /* the logo point: ink on light (yellow can't be seen there) */
   --mm-muted: #5C6270;         /* slate, darkened for small text (AA on porcelain and white) */
   --mm-blue-text: #2B3AB0;     /* blue text on soft blue / white */
   --mm-selected: var(--mm-soft);
@@ -68,6 +69,7 @@
   --mm-line: #343846;
   --mm-line-strong: #454A5A;
   --mm-text: var(--mm-porcelain);
+  --mm-pt: var(--mm-yellow);    /* the logo point: yellow on dark */
   --mm-muted: #A3A9B6;
   --mm-blue-text: #A9B4FF;
   --mm-selected: rgba(64, 85, 232, .22);
@@ -325,6 +327,7 @@ body, :root[data-app-theme='dark'] body { background: var(--mm-bg); color: var(-
 .mm-mark__m, .mm-mark__dot { transform-box: fill-box; transform-origin: center; }
 .mm-lockup { display: inline-flex; align-items: center; gap: 10px; color: var(--mm-text); }
 .mm-lockup__word { font: 600 24px/1 var(--mm-head); letter-spacing: -.035em; padding-bottom: 2px; }
+.mm-lockup__pt { display: inline-block; width: .27em; height: .27em; margin-left: .12em; border-radius: 50%; background: var(--mm-pt); vertical-align: baseline; }
 
 /* ————————————————————————————————————————————————————————————————
    App shell: the rail (design 04) and the phone tab bar (design 06)
@@ -756,22 +759,148 @@ body, :root[data-app-theme='dark'] body { background: var(--mm-bg); color: var(-
   .jd-link + .jd-link { border-top: 0; border-left: 1px solid var(--mm-line); }
   .glass-status { padding: 0 10px; font-size: 12px; }
 }
-/* Sign-in / first run: the carbon half with the mark in registration corners and a target ruler. */
-.mm-aside { gap: 26px; }
-.mm-aside__frame { display: grid; place-items: center; width: 150px; height: 150px; border: 1px solid rgba(245, 244, 239, .14); border-radius: 10px; color: var(--mm-porcelain); }
-.mm-aside__frame .mm-mark { color: var(--mm-porcelain); }
-
-.mm-aside__ruler { position: relative; width: min(240px, 80%); height: 14px; border-bottom: 1px solid rgba(245, 244, 239, .5);
-  background: repeating-linear-gradient(90deg, rgba(245, 244, 239, .5) 0 1px, transparent 1px 10%) 0 100% / 100% 10px no-repeat; }
-.mm-aside__fill { position: absolute; left: 0; bottom: -2px; height: 3px; width: 94%; background: var(--mm-blue); }
-.mm-aside__ruler b { position: absolute; left: 92%; bottom: 18px; transform: translateX(-50%); padding: 3px 5px; border-radius: 4px; background: var(--mm-yellow); color: var(--mm-ink); font: 500 11px/1 var(--mm-mono); }
-.mm-aside__ruler b::after { content: ''; position: absolute; left: 50%; top: 100%; height: 22px; border-left: 1px dashed rgba(245, 244, 239, .7); }
-.ob-aside__caption b, .ob-root[data-theme='dark'] .ob-aside__caption b { color: var(--mm-porcelain); font-family: var(--mm-head); font-weight: 600; letter-spacing: -.02em; }
-.ob-aside__caption span, .ob-root[data-theme='dark'] .ob-aside__caption span { color: #A3A9B6; font-weight: 500; }
-.mm-aside__tag { margin: 0; color: #A3A9B6; font: 500 12px/1 var(--mm-mono); letter-spacing: .06em; }
+/* ————————————————————————————————————————————————————————————————
+   Sign-in / first run (2026-11-27)
+   Left: the carbon half with the landing page's instrument loop around the "m." (site/index.html
+   .fin__mark, site/next.css .fm / fm-* keyframes), ported with "mma-" names. Right: a short staggered
+   entrance, the wordmark's point lands with one pulse, crisp field and button states, and the
+   email → code step crossfades (View Transitions, SignIn.tsx). Reduced motion: finished, still states.
+   ———————————————————————————————————————————————————————————————— */
+.ob-aside.mm-aside, .ob-root[data-theme='dark'] .ob-aside.mm-aside {
+  gap: 44px; isolation: isolate; padding: 48px 32px;
+  background: linear-gradient(180deg, #161821 0%, #111319 100%);
+  view-transition-name: mm-aside;
+}
+/* Depth, kept quiet: a fine grid that fades out from the mark. */
+.mm-aside::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background-image: linear-gradient(rgba(245, 244, 239, .05) 1px, transparent 1px), linear-gradient(90deg, rgba(245, 244, 239, .05) 1px, transparent 1px);
+  background-size: 28px 28px; background-position: center center;
+  -webkit-mask-image: radial-gradient(ellipse 62% 48% at 50% 42%, #000 0%, transparent 100%);
+  mask-image: radial-gradient(ellipse 62% 48% at 50% 42%, #000 0%, transparent 100%);
+}
+.mma-mark { position: relative; width: min(82%, 330px); --hair: .3; }
+/* A faint blue glow behind the mark. */
+.mma-mark::before {
+  content: ''; position: absolute; left: 50%; top: 42%; z-index: 0; width: 120%; aspect-ratio: 1; border-radius: 50%; pointer-events: none;
+  transform: translate(-50%, -50%); background: radial-gradient(closest-side, rgba(91, 110, 255, .13), rgba(91, 110, 255, .04) 60%, transparent);
+}
+.mma-mark svg { position: relative; z-index: 1; display: block; width: 100%; height: auto; aspect-ratio: 106 / 76; overflow: visible; }
+/* The base styles are the finished mark (also the still pose for reduced motion): the m and the point,
+   the readout on "Match". The measuring parts stay hidden until the loop shows them. */
+.mma { transform-box: fill-box; transform-origin: center; }
+.mma--m { fill: #5B6EFF; }
+.mma--dot { fill: var(--mm-yellow); }
+.mma--o, .mma--k, .mma--scan { fill: none; stroke-width: var(--hair); stroke-linecap: butt; stroke-linejoin: miter; }
+.mma--o { stroke: #8D9BFF; stroke-dasharray: 1; opacity: 0; }   /* the measured outline (pathLength 1) */
+.mma--k { stroke: var(--mm-yellow); opacity: 0; }               /* lock brackets around the point */
+.mma--scan { stroke: #F5F4EF; opacity: 0; }                     /* the scan line */
+.mma-read { position: relative; z-index: 1; display: grid; margin: 4px 0 0 15.1%; font: 500 11px/1 var(--mm-mono); letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; color: #8A90A0; }
+.mma-r { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 8px; }
+.mma-r::before { content: ''; flex: none; width: 5px; height: 5px; box-sizing: border-box; border: 1px solid currentColor; }
+.mma-r--1, .mma-r--2 { opacity: 0; }
+.mma-r--3 { color: #AEB3C2; }
+.mma-r--3::before { background: var(--mm-yellow); border-color: var(--mm-yellow); }
+.mm-aside .ob-aside__caption { position: relative; z-index: 1; max-width: 30ch; margin: 0; }
+.ob-aside__caption b, .ob-root[data-theme='dark'] .ob-aside__caption b { color: var(--mm-porcelain); font: 600 18px/1.3 var(--mm-head); letter-spacing: -.02em; }
+.ob-aside__caption span, .ob-root[data-theme='dark'] .ob-aside__caption span { margin-top: 8px; color: #A3A9B6; font-size: 13.5px; font-weight: 500; line-height: 1.5; }
 .ob-brand { letter-spacing: normal; }
 .ob-aside__sparks { display: none; }
+@media (max-width: 860px) { .ob-aside.mm-aside { gap: 28px; padding: 36px 24px; } .mma-mark { width: min(60%, 240px); --hair: .36; } }
 @media (max-width: 760px) { .mm-aside { display: none; } }
+
+/* The loop, 8 s (1% = 80 ms), as on the landing page. No bounce: ease-in-out for travel, a fast ease-out for the lock.
+   0.2–1.8 s  measure: a hairline traces the m's outline.
+   1.9–3.55 s rebuild: a scan line crosses the box and fills the m behind it.
+   3.1–3.6 s  match: four yellow brackets close on the point; at 3.6 s the point locks, the outline fades,
+              the readout reads "Match".
+   4.3–7.2 s  rest on the finished mark. 7.2–7.7 s reset: the mark fades as one. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='off']) .mma--o { animation: mma-o 8s linear infinite; }
+  :root:not([data-motion='off']) .mma-logo { animation: mma-logo 8s linear infinite; }
+  :root:not([data-motion='off']) .mma--m { animation: mma-m 8s linear infinite; }
+  :root:not([data-motion='off']) .mma--scan { animation: mma-scan 8s linear infinite; }
+  :root:not([data-motion='off']) .mma--dot { animation: mma-dot 8s linear infinite; }
+  :root:not([data-motion='off']) .mma--k1 { animation: mma-k1 8s linear infinite; }
+  :root:not([data-motion='off']) .mma--k2 { animation: mma-k2 8s linear infinite; }
+  :root:not([data-motion='off']) .mma--k3 { animation: mma-k3 8s linear infinite; }
+  :root:not([data-motion='off']) .mma--k4 { animation: mma-k4 8s linear infinite; }
+  :root:not([data-motion='off']) .mma-r--1 { animation: mma-r1 8s linear infinite; }
+  :root:not([data-motion='off']) .mma-r--2 { animation: mma-r2 8s linear infinite; }
+  :root:not([data-motion='off']) .mma-r--3 { animation: mma-r3 8s linear infinite; }
+}
+@keyframes mma-o { 0%, 2.5% { stroke-dashoffset: 1; opacity: .9; animation-timing-function: cubic-bezier(.65, 0, .35, 1); } 22.5%, 45% { stroke-dashoffset: 0; opacity: .9; animation-timing-function: ease-out; } 51.25%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes mma-logo { 0%, 90% { opacity: 1; animation-timing-function: cubic-bezier(.65, 0, .35, 1); } 96%, 100% { opacity: 0; } }
+@keyframes mma-m { 0%, 25% { clip-path: inset(0 100% 0 0); animation-timing-function: cubic-bezier(.65, 0, .35, 1); } 42.5%, 100% { clip-path: inset(0 0 0 0); } }
+@keyframes mma-scan { 0%, 23.75% { opacity: 0; transform: none; } 25% { opacity: .9; transform: none; animation-timing-function: cubic-bezier(.65, 0, .35, 1); } 42.5% { opacity: .9; transform: translateX(56px); } 44.375%, 100% { opacity: 0; transform: translateX(56px); } }
+@keyframes mma-dot { 0%, 45% { opacity: 0; } 45.75%, 100% { opacity: 1; } }
+@keyframes mma-k1 { 0%, 38.5% { opacity: 0; transform: translate(-4.5px, -4.5px); } 39.5%, 41.25% { opacity: 1; transform: translate(-4.5px, -4.5px); animation-timing-function: cubic-bezier(.76, 0, .24, 1); } 45%, 50% { opacity: 1; transform: none; } 54%, 100% { opacity: 0; transform: none; } }
+@keyframes mma-k2 { 0%, 38.5% { opacity: 0; transform: translate(4.5px, -4.5px); } 39.5%, 41.25% { opacity: 1; transform: translate(4.5px, -4.5px); animation-timing-function: cubic-bezier(.76, 0, .24, 1); } 45%, 50% { opacity: 1; transform: none; } 54%, 100% { opacity: 0; transform: none; } }
+@keyframes mma-k3 { 0%, 38.5% { opacity: 0; transform: translate(4.5px, 4.5px); } 39.5%, 41.25% { opacity: 1; transform: translate(4.5px, 4.5px); animation-timing-function: cubic-bezier(.76, 0, .24, 1); } 45%, 50% { opacity: 1; transform: none; } 54%, 100% { opacity: 0; transform: none; } }
+@keyframes mma-k4 { 0%, 38.5% { opacity: 0; transform: translate(-4.5px, 4.5px); } 39.5%, 41.25% { opacity: 1; transform: translate(-4.5px, 4.5px); animation-timing-function: cubic-bezier(.76, 0, .24, 1); } 45%, 50% { opacity: 1; transform: none; } 54%, 100% { opacity: 0; transform: none; } }
+@keyframes mma-r1 { 0% { opacity: 0; } 2%, 23.75% { opacity: 1; } 24.5%, 100% { opacity: 0; } }
+@keyframes mma-r2 { 0%, 23.75% { opacity: 0; } 24.5%, 45% { opacity: 1; } 45.75%, 100% { opacity: 0; } }
+@keyframes mma-r3 { 0%, 45% { opacity: 0; } 45.75%, 90% { opacity: 1; } 95%, 100% { opacity: 0; } }
+
+/* Form side: field and buttons. */
+.ob-field input { border-radius: 8px; font: 500 15px/1 var(--mm-body); transition: border-color var(--t-hover) ease, box-shadow var(--t-hover) ease, background-color var(--t-hover) ease; }
+.ob-field input[inputmode='numeric'] { font: 500 17px/1 var(--mm-mono); letter-spacing: .28em; }
+.ob-field input::placeholder { color: color-mix(in srgb, var(--mm-muted) 70%, transparent); letter-spacing: normal; }
+@media (hover: hover) and (pointer: fine) { .ob-field input:hover:not(:focus) { border-color: var(--mm-line-strong); } }
+.ob-field input:focus, .ob-newfolder:focus { border-color: var(--mm-blue); background-color: var(--mm-surface); box-shadow: 0 0 0 3px color-mix(in srgb, var(--mm-blue) 22%, transparent); }
+.ob-root .ob-btn { transition: transform 160ms var(--ease-snap), background-color var(--t-hover) ease, border-color var(--t-hover) ease, color var(--t-hover) ease, box-shadow var(--t-hover) ease; }
+.ob-root .ob-btn:focus-visible { outline: 2px solid var(--mm-blue); outline-offset: 2px; }
+.ob-root[data-theme='dark'] .ob-btn:focus-visible { outline-color: #8D9BFF; }
+@media (hover: hover) and (pointer: fine) {
+  .ob-root .ob-btn--accent:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 16px -8px rgba(64, 85, 232, .6); }
+}
+.ob-root .ob-btn:active:not(:disabled), .ob-root .ob-btn--accent:active:not(:disabled) { transform: translateY(0) scale(.985); box-shadow: none; transition-duration: var(--t-press); }
+.ob-root .ob-btn--accent::after { animation: none; }
+.ob-brand .mm-lockup { position: relative; }
+/* The way back to the website: a quiet text link above the wordmark; the wordmark links there too. */
+.mm-home { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin: -10px 0 4px; padding: 4px 2px; border-radius: 4px; color: var(--mm-muted); font: 500 13px/1 var(--mm-body); text-decoration: none; transition: color var(--t-hover) ease; }
+.mm-home svg { transition: transform 200ms var(--ease-snap); }
+.mm-home-brand { align-self: flex-start; border-radius: 6px; color: var(--mm-text); text-decoration: none; }
+@media (hover: hover) and (pointer: fine) {
+  .mm-home:hover { color: var(--mm-text); }
+  .mm-home:hover svg { transform: translateX(-2px); }
+}
+.mm-home:focus-visible, .mm-home-brand:focus-visible { outline: 2px solid var(--mm-blue); outline-offset: 3px; }
+.ob-root[data-theme='dark'] .mm-home:focus-visible, .ob-root[data-theme='dark'] .mm-home-brand:focus-visible { outline-color: #8D9BFF; }
+
+/* Entrance on first load: a short staggered fade-up (≈ 500 ms in all), then the wordmark's point lands
+   with one soft pulse while a hairline measures the word (the landing page's lg-pt / lg-measure). */
+@keyframes mma-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes mma-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes mma-measure { 0% { opacity: .5; transform: scaleX(0); } 70% { opacity: .5; transform: scaleX(1); } 100% { opacity: 0; transform: scaleX(1); } }
+@keyframes mma-pt { 0% { opacity: 0; transform: scale(.4); box-shadow: 0 0 0 0 transparent; } 30% { opacity: 1; transform: none; box-shadow: 0 0 0 0 color-mix(in srgb, var(--mm-pt) 55%, transparent); } 100% { box-shadow: 0 0 0 .45em transparent; } }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='off']) .ob-root .ob-shell { animation: mma-in 320ms ease-out both; }
+  :root:not([data-motion='off']) .ob-root .ob-main > * { animation: mma-in 320ms ease-out 220ms both; }
+  :root:not([data-motion='off']) .ob-root .ob-main > .ob-panel, :root:not([data-motion='off']) .ob-root .ob-actions .ob-btn { animation: none; }
+  :root:not([data-motion='off']) .ob-root .ob-main > .ob-error { animation: mma-in 160ms ease-out both; }
+  :root:not([data-motion='off']) .ob-root .ob-main > .mm-home { animation: mma-in 320ms ease-out both; }
+  :root:not([data-motion='off']) .ob-root .ob-main > .ob-brand { animation: mma-rise 320ms var(--ease-snap) both; }
+  :root:not([data-motion='off']) .ob-root .ob-main > .ob-steps { animation: mma-rise 320ms var(--ease-snap) 35ms both; }
+  :root:not([data-motion='off']) .ob-root:not([data-swapped]) .ob-panel > * { animation: mma-rise 320ms var(--ease-snap) 180ms both; }
+  :root:not([data-motion='off']) .ob-root:not([data-swapped]) .ob-panel > :nth-child(1) { animation-delay: 40ms; }
+  :root:not([data-motion='off']) .ob-root:not([data-swapped]) .ob-panel > :nth-child(2) { animation-delay: 75ms; }
+  :root:not([data-motion='off']) .ob-root:not([data-swapped]) .ob-panel > :nth-child(3) { animation-delay: 110ms; }
+  :root:not([data-motion='off']) .ob-root:not([data-swapped]) .ob-panel > :nth-child(4) { animation-delay: 145ms; }
+  :root:not([data-motion='off']) .ob-root .ob-brand .mm-lockup::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: -6px; height: 1px; background: currentColor; opacity: 0;
+    transform-origin: left; pointer-events: none; animation: mma-measure 700ms var(--ease-move) 120ms both;
+  }
+  :root:not([data-motion='off']) .ob-root .ob-brand .mm-lockup__pt { animation: mma-pt 900ms var(--ease-snap) 560ms backwards; }
+  /* The email → code step: browsers without View Transitions fade the new step in. */
+  @supports not (view-transition-name: none) {
+    :root:not([data-motion='off']) .ob-root[data-swapped] .ob-panel { animation: mma-in 240ms ease-out both; }
+  }
+}
+/* The step crossfade (SignIn.tsx): only the form side fades; the left panel keeps running underneath. */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 240ms; }
+::view-transition-group(mm-aside), ::view-transition-new(mm-aside) { animation: none; }
+::view-transition-old(mm-aside) { display: none; }
 /* Store / Admin / Themes as small link chips under the route, inside the build header. */
 .mm-jd-head .jd-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; padding: 0; border: 0; border-radius: 0; background: none; overflow: visible; }
 .mm-jd-head .jd-link { flex: none; gap: 6px; height: 30px; padding: 0 10px; border: 1px solid var(--mm-line); border-radius: 6px; background: var(--mm-surface); }

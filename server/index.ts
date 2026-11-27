@@ -40,7 +40,7 @@ app.use((_request,response,next)=>{
   response.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
   response.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');
   response.setHeader('X-Frame-Options','DENY');
-  response.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https:; connect-src 'self'; frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://*.myshopify.com");
+  response.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self'; frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://*.myshopify.com");
   next();
 });
 

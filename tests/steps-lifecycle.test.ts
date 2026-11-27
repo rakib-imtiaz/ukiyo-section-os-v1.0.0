@@ -8,7 +8,9 @@
 //     core step that runs out of time still stops the build;
 //   - the activity says once when the user's model setting lowers a step's model.
 // Everything lives in this test's temp folder (workspace root, Claude config, fake CLI state).
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
+// macOS: the temp folder /var/… is a link to /private/var/…, and a child process reports the long name.
+const realPlace = (p: string) => { try { return realpathSync(path.resolve(p)); } catch { return path.resolve(p); } };
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -41,7 +43,7 @@ const fakeLog = () => path.join(tmp, 'fake.log');
 
 async function fakeRuns(workspace: string) {
   const text = await readFile(fakeLog(), 'utf8').catch(() => '');
-  return text.split('\n').filter(Boolean).map((line) => JSON.parse(line) as Record<string, any>).filter((entry) => path.resolve(entry.cwd ?? '') === path.resolve(workspace));
+  return text.split('\n').filter(Boolean).map((line) => JSON.parse(line) as Record<string, any>).filter((entry) => realPlace(entry.cwd ?? '') === realPlace(workspace));
 }
 const startsIn = async (workspace: string) => (await fakeRuns(workspace)).filter((entry) => entry.event === 'start').map((entry) => entry.step as string);
 

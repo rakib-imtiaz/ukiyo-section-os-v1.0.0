@@ -83,6 +83,7 @@ function fallback(reason) {
   root.classList.remove('gl', 'scene-on');
   root.classList.add('gl-off');
   console.info('Manasites: 3D scene off, showing still pictures.', reason?.message || reason || '');
+  const num = $('[data-hxs-num]'); if (num) num.textContent = String(SCORE.value); // the still state shows the final score
   window.__mx?.hero?.dispose(); window.__mx?.story?.dispose();
 }
 
@@ -110,6 +111,45 @@ function heroProgress(ms) {
   let t = ms;
   for (const [a, b, d] of HERO_PLAN) { if (t <= d) return a + (b - a) * (t / d); t -= d; }
   return 1;
+}
+
+// The hero's match score card (.hxs in index.html, an HTML card, not part of the 3D scene). It sits at the
+// editor window's lower-right corner and counts up once when the original outline registers on the draft.
+// The number is an example (the card says so).
+const SCORE = { value: 94, target: 92, at: 0.8, countMs: 1200, delayMs: 140 };
+function scoreCard(host) {
+  const el = $('[data-hxs]', host);
+  if (!el) return null;
+  const num = $('[data-hxs-num]', el);
+  let on = false, raf = 0, size = null;
+  const show = (v) => { num.textContent = String(v); };
+  const start = () => {
+    on = true; show(0); el.classList.remove('is-hit'); el.classList.add('is-on');
+    const t0 = performance.now() + SCORE.delayMs;
+    const step = (now) => {
+      const t = Math.min(1, Math.max(0, (now - t0) / SCORE.countMs));
+      const v = Math.round(SCORE.value * (t >= 1 ? 1 : 1 - 2 ** (-10 * t))); // expo out: the bar's CSS curve (.16,1,.3,1)
+      show(v);
+      if (v >= SCORE.target) el.classList.add('is-hit');
+      if (t < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+  };
+  return {
+    // x, y: the window's lower-right corner; w, h: the stage size (px). The card overlaps the corner a little
+    // and always stays inside the stage (no sideways scroll on phones).
+    place(x, y, w, h) {
+      if (!size || size.w !== w) size = { w, cw: el.offsetWidth, ch: el.offsetHeight };
+      const phone = w < 768;
+      const left = Math.min(Math.max(12, x - size.cw + (phone ? 14 : 22)), w - size.cw - 12);
+      const top = Math.min(Math.max(12, y - (phone ? 22 : 30)), h - size.ch - 8);
+      el.style.setProperty('--x', `${left.toFixed(1)}px`);
+      el.style.setProperty('--y', `${top.toFixed(1)}px`);
+    },
+    update(p) { if (!on && p >= SCORE.at) start(); },
+    reset() { cancelAnimationFrame(raf); on = false; el.classList.remove('is-on', 'is-hit'); show(0); },
+    finish() { cancelAnimationFrame(raf); on = true; el.classList.add('is-on', 'is-hit'); show(SCORE.value); },
+  };
 }
 
 function scenePieces(host) {
@@ -151,20 +191,24 @@ async function boot() {
   root.classList.add('scene-on');
 
   const replay = $('[data-replay]');
+  const score = scoreCard(heroHost);
+  if (score) { score.reset(); hero.onCorner = score.place; }
   let elapsed = 0, playing = FRAME === null, lastNow = 0;
-  if (FRAME !== null) hero.seek(FRAME);
+  if (FRAME !== null) { hero.seek(FRAME); if (FRAME >= SCORE.at) score?.finish(); }
   hero.onTick = (now) => {
     if (!playing) return false;
     const dt = lastNow ? Math.min(50, now - lastNow) : 0; // a hidden tab pauses the clock
     lastNow = now;
     elapsed += dt;
     hero.target = heroProgress(elapsed);
+    score?.update(hero.target);
     if (elapsed >= HERO_MS) { playing = false; hero.target = 1; if (replay) replay.hidden = false; return false; }
     return true;
   };
   hero.wake();
   replay?.addEventListener('click', () => {
     elapsed = 0; lastNow = 0; playing = true; replay.hidden = true;
+    score?.reset();
     hero.wake();
   });
 

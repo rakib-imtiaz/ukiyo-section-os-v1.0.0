@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 
 export const ALLOWED_PERMISSIONS = ['scripting'];
 export const HOST_PERMISSIONS = ['https://dev.shopify.com/*', 'https://admin.shopify.com/*'];
-export const EXTERNAL_MATCHES = ['https://app.getvibeport.com/*', 'http://127.0.0.1:5187/*'];
+export const EXTERNAL_MATCHES = ['https://app.manasites.com/*', 'https://app.getvibeport.com/*', 'http://127.0.0.1:5187/*'];
 
 const sameSet = (a, b) => Array.isArray(a) && a.length === b.length && b.every((x) => a.includes(x));
 

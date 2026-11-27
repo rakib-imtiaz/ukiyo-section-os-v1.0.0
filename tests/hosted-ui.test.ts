@@ -1,6 +1,7 @@
 // The web app's small pieces of logic that decide what the customer sees: which page a hash opens
 // (browser history), the one wizard stepper's "step N of 3", and the resume card that reads it back.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 
 // The wizard's modules read window.location when they load (the setup-video address).
 vi.hoisted(() => { (globalThis as { window?: unknown }).window ??= { location: { port: '', protocol: 'http:', hostname: 'localhost' } }; });
@@ -91,5 +92,23 @@ describe('the draft card on Builds', () => {
     easy(3); expert(2);
     clearWizardDraft();
     expect(getWizardDraft()).toBeNull();
+  });
+});
+
+describe('fonts in production', () => {
+  // The headings use Sora from Google Fonts (index.html). The web app's Content-Security-Policy must let
+  // the stylesheet and the font files load, or production falls back to a thin system face.
+  const csp = /'Content-Security-Policy',"([^"]+)"/.exec(readFileSync('server/index.ts', 'utf8'))?.[1] ?? '';
+  const directive = (name: string) => csp.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${name} `)) ?? '';
+  it('allows fonts.googleapis.com for styles and fonts.gstatic.com for fonts, and stays strict elsewhere', () => {
+    expect(directive('style-src')).toContain('https://fonts.googleapis.com');
+    expect(directive('font-src')).toContain('https://fonts.gstatic.com');
+    expect(directive('script-src')).toBe("script-src 'self'");
+    expect(directive('default-src')).toBe("default-src 'self'");
+  });
+  it('index.html asks for Sora 600 and IBM Plex Mono', () => {
+    const html = readFileSync('index.html', 'utf8');
+    expect(html).toMatch(/fonts\.googleapis\.com\/css2\?[^"]*family=Sora:wght@[^"&]*600/);
+    expect(html).toMatch(/family=IBM\+Plex\+Mono/);
   });
 });

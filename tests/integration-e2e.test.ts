@@ -15,7 +15,9 @@
 // adapter is wrapped to point only the Shopify side at the local fixture "store"; everything else —
 // its options (buildRef from factory/steps/build.json), capture.mjs, Chromium, the Cloud scoring —
 // is the real code path.
-import { existsSync, mkdtempSync } from 'node:fs';
+import { existsSync, realpathSync, mkdtempSync } from 'node:fs';
+// macOS: the temp folder /var/… is a link to /private/var/…, and a child process reports the long name.
+const realPlace = (p: string) => { try { return realpathSync(path.resolve(p)); } catch { return path.resolve(p); } };
 import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { generateKeyPairSync } from 'node:crypto';
 import type { Server } from 'node:http';
@@ -159,7 +161,7 @@ async function listFiles(root: string): Promise<string[]> {
 
 async function fakeRuns(workspace: string) {
   const text = await readFile(fakeLog(), 'utf8').catch(() => '');
-  return text.split('\n').filter(Boolean).map((line) => JSON.parse(line) as Record<string, any>).filter((entry) => path.resolve(entry.cwd ?? '') === path.resolve(workspace));
+  return text.split('\n').filter(Boolean).map((line) => JSON.parse(line) as Record<string, any>).filter((entry) => realPlace(entry.cwd ?? '') === realPlace(workspace));
 }
 const startsIn = async (workspace: string) => (await fakeRuns(workspace)).filter((entry) => entry.event === 'start');
 

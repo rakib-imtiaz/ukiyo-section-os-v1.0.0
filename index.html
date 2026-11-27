@@ -9,11 +9,12 @@
     <link rel="icon" type="image/svg+xml" href="/brand/favicon.svg" />
     <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
     <!-- Sora (headings) and IBM Plex Mono (numbers, markers, logs). Inter is bundled with the app.
-         If these can't load (offline, or a Content-Security-Policy without Google Fonts), matched
-         fallback faces in src/matchmark.css keep the layout. Follow-up: self-host both. -->
+         If these can't load (offline), matched fallback faces in src/matchmark.css keep the layout.
+         The web app's CSP (server/index.ts) allows fonts.googleapis.com and fonts.gstatic.com.
+         Follow-up: self-host both. -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Sora:wght@500;600&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Sora:wght@500;600;700&display=swap" />
     <title>Manasites</title>
   </head>
   <body>

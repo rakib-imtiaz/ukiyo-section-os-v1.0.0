@@ -99,6 +99,54 @@ The owner said **"deploy"** on 2026-10-16. What went live and how it was done:
 | Landing page | Release `20261127-080553-977e0d9`; favicon, SVG icon, Apple icon and 512 icon answer 200 |
 | Checks | Local and live, headless Chrome at 1440 and 390: no page errors, no sideways scroll; navbar, footer, thanks header and 5 loop frames checked by eye |
 
+## Update 2026-11-27 (evening): logo polish + smooth scrolling (owner said "deploy")
+
+| Step | Result |
+|---|---|
+| What changed | More space before the logo point; load animation (wipe, measuring hairline, point lands with one pulse; ring on hover); navbar scroll ruler and the final logo's corner marks removed; eased in-page scrolling (0.45–1.1 s, instant with reduced motion); FAQ and Compare plans open/close smoothly |
+| Landing page | Release `20261127-082838-21f299f` |
+| Checks | Live, headless Chrome at 1440/390: no page errors, no sideways scroll; a Pricing link lands exactly on the section (desktop and the phone menu); accordions ease open |
+
+## Update 2026-11-27 (evening, 2): roomier tab icon (owner said "deploy")
+
+| Step | Result |
+|---|---|
+| What changed | The "m." sits with real margins in its tile (app icons 44 of 64, tab icons 48); icon links carry the release tag, so browsers fetch the new icon |
+| Landing page | Release `20261127-085006-21f299f`; favicon.ico, favicon.svg, apple-touch-icon answer 200; no page errors at 1440/390 |
+
+## Update 2026-11-27 (evening, 3): web app with the Manasites look (owner said "deploy", and gave standing permission for site + web app)
+
+| Step | Result |
+|---|---|
+| Backup | `/root/db-backups/vibeport-20261127-085414-pre-app-deploy.sql.gz` (pg_dump of `vibeport`) |
+| Web app | `deploy-app.sh --app` → release `20261127-085419-21f299f` (was `20261019-191149`, the old ThemeBot look); health check passed |
+| What users see | The Matchmark restyle with the Manasites name and the "manasites." logo; sign-in "Sign in to Manasites" |
+| Checks | app.manasites.com 200 and shows the new sign-in in the owner's Chrome; `/api/hosted/me` answers; app.getvibeport.com and api.manasites.com/v1/health 200; `vibeport-app` active, no errors in the log |
+| Not changed | The Cloud (still `20261119-105532`); Stripe checkout and the new build recipe wait for a Cloud update |
+
+## Update 2026-11-27 (evening, 4): clean address on link clicks (standing permission)
+
+| Step | Result |
+|---|---|
+| What changed | In-page links no longer add `#section` to the address (the owner saw manasites.com/#receive) |
+| Landing page | Released with `deploy-app.sh --site`; no page errors at 1440/390; a Pricing click still lands on the section |
+
+## Update 2026-11-27 (evening, 5): web app sign-in polish (standing permission)
+
+| Step | Result |
+|---|---|
+| What changed | CSP allows Google Fonts (Sora + IBM Plex Mono now load in production); sign-in / first-run left panel = the landing page's 8 s "m." instrument loop; staggered entrance, crisp field/button states, email→code crossfade; "← Back to manasites.com" link and a linked wordmark |
+| Backup | `/root/db-backups/vibeport-20261127-091231-pre-app-deploy.sql.gz` |
+| Web app | Release `20261127-091230-21f299f` |
+| Checks | Live: Sora loaded, back link present, no console errors; CSP font-src/style-src include the Google Fonts hosts; service active |
+
+## Update 2026-11-27 (evening, 6): pricing cards + flat hero score (standing permission)
+
+| Step | Result |
+|---|---|
+| What changed | Pricing: two equal cards (Desktop app, Web app), each plan one row with its price, one tag and one button per card, no collapsing panel. Hero: the tilted 3D match ruler and its labels removed from the scene; a flat "94% match · EXAMPLE · target 92%" card sits on the window corner, counts up once at the match moment |
+| Landing page | Release `20261127-091525-21f299f`; no page errors, no sideways scroll at 1440/390; Pricing links still land on the section |
+
 ## How to update later
 
 - **Landing page only:** `HOST=… SSH_KEY=… ./deploy/app/deploy-app.sh --site`

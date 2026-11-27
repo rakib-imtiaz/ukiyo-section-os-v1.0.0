@@ -7,7 +7,7 @@ import {
   Info, KeyRound, Loader, Lock, RefreshCw, Sparkles, TerminalSquare,
 } from 'lucide-react';
 import { desktopBridge } from '../desktop-bridge';
-import { BrandAside, BrandLockup } from '../brand/Logo';
+import { BrandAside, FormBrand } from '../brand/Logo';
 
 // Remotion animation for the sign-in check — loaded only when it's shown.
 const ConnectingAnimation = lazy(() => import('./ConnectingAnimation'));
@@ -87,7 +87,7 @@ export default function OnboardingGate({ onComplete }: { onComplete: () => void 
       <div className="ob-shell">
         <IllustrationPanel theme={theme} />
         <div className="ob-main">
-          <div className="ob-brand"><BrandLockup size={26} /></div>
+          <FormBrand />
           <ol className="ob-steps">
             {steps.map((entry, index) => (
               <li key={entry.id} className={`ob-step${index === stepIndex ? ' is-active' : ''}${index < stepIndex ? ' is-done' : ''}`}>
