@@ -1,13 +1,16 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, Eye, EyeOff, Globe, KeyRound, Rocket, Settings2, ShieldCheck, XCircle } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, Eye, EyeOff, Globe, Rocket, ShieldCheck, Store, XCircle } from 'lucide-react';
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, ConfirmDialog, Field, Input, Select, Separator, Slider, Spinner, Switch, useToast } from './ui';
 import { api } from './api';
 import { ChromeKeysCard, SetupChecklist } from './SetupChecklist';
-import { EasyFlow, clearEasyDraft, getEasyDraft, type ManualHandoff } from './EasyFlow';
+import { EasyFlow, WizardStepper, clearEasyDraft, getEasyDraft, wizardPhase, type ManualHandoff } from './EasyFlow';
 import { QaChoice } from './QaChoice';
 import { RightsCheck } from './RightsCheck';
+import { MatchRuler } from './MatchRuler';
 import { WatchVideoButton } from '../SetupVideo';
-import type { CredCheckResult, FactorySettings, FactoryStore, QaEngine } from './types';
+import { chromeSetupNeeded, type CredCheckResult, type FactorySettings, type FactoryStore, type QaEngine } from './types';
+import { brand, isHosted, isHostedDemo, money } from '../hosted/mode';
+import { hostedApi } from '../hosted/api';
 
 const slugify = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
 const derivePrefix = (name: string) => {
@@ -46,15 +49,16 @@ const loadDraft = (): Partial<WizardDraft> | null => {
   try { const raw = localStorage.getItem(DRAFT_KEY); return raw ? JSON.parse(raw) as Partial<WizardDraft> : null; } catch { return null; }
 };
 
-/** Dashboard resume-card support: summary of any meaningful in-progress draft (null when empty).
- *  Whichever mode was last used wins; the easy draft is checked first. */
+/** Dashboard resume-card support: summary of any meaningful in-progress draft (null when empty), with
+ *  `step` as the stepper counts it (1–3). The easy draft is checked first; this file's own draft adds
+ *  which store screen it reached. */
 export function getWizardDraft(): { name: string; step: number } | null {
-  const easy = getEasyDraft();
-  if (easy) return easy;
   const draft = loadDraft();
+  const easy = getEasyDraft();
+  if (easy) return { name: easy.name, step: wizardPhase(easy.step, easy.manual, draft?.step ?? 0) + 1 };
   if (draft) {
     const meaningful = [draft.name, draft.reactUrl, draft.storeUrl, draft.clientId].some((value) => (value ?? '').trim());
-    if (meaningful) return { name: (draft.name ?? '').trim() || 'Untitled clone', step: Math.min((draft.step ?? 0) + 1, 3) };
+    if (meaningful) return { name: (draft.name ?? '').trim() || 'Untitled clone', step: wizardPhase(3, true, draft.step ?? 0) + 1 };
   }
   return null;
 }
@@ -62,63 +66,41 @@ export function clearWizardDraft() { localStorage.removeItem(DRAFT_KEY); clearEa
 
 export function NewJobWizard({ defaults, onCreated, onCancel, onOpenBrowser }: { defaults: FactorySettings | null; onCreated: () => void; onCancel?: () => void; onOpenBrowser?: () => void }) {
   useEffect(() => { localStorage.removeItem(MODE_KEY); }, []);
+  // Cancel (or "Throw it away") on any screen clears both drafts, so no "Draft in progress" card is left.
+  const cancel = () => { clearWizardDraft(); onCancel?.(); };
   return (
     <EasyFlow
       onCreated={onCreated}
-      onCancel={() => onCancel?.()}
+      onCancel={cancel}
       onOpenBrowser={onOpenBrowser}
-      renderManual={(handoff) => <ExpertFlow defaults={defaults} onCreated={onCreated} onCancel={onCancel} embedded={handoff} />}
+      renderManual={(handoff) => <ExpertFlow defaults={defaults} onCreated={() => { clearEasyDraft(); onCreated(); }} onCancel={cancel} embedded={handoff} />}
     />
   );
 }
 
 // ---------------------------------------------------------------------------------------------
 
-const STEPS = [
-  { label: 'Your store', icon: <Globe className="size-4" /> },
-  { label: 'Store connection', icon: <KeyRound className="size-4" /> },
-  { label: 'Review & start', icon: <Settings2 className="size-4" /> },
-];
-
-function Stepper({ step, onJump }: { step: number; onJump: (index: number) => void }) {
-  return (
-    <div className="flex flex-wrap items-center gap-y-3">
-      {STEPS.map((entry, index) => (
-        <Fragment key={entry.label}>
-          {index > 0 && (
-            <div className="mx-3 h-0.5 w-8 overflow-hidden rounded-full bg-border sm:w-12" aria-hidden>
-              <div className={`h-full origin-left bg-primary transition-transform duration-500 ease-out ${index <= step ? 'scale-x-100' : 'scale-x-0'}`} />
-            </div>
-          )}
-          <button
-            type="button" onClick={() => { if (index < step) onJump(index); }} aria-disabled={index > step || undefined}
-            aria-current={index === step ? 'step' : undefined}
-            className={`flex items-center gap-2.5 rounded-lg px-1 py-0.5 transition-opacity ${index < step ? 'cursor-pointer hover:opacity-75' : index > step ? 'cursor-not-allowed' : 'cursor-default'}`}
-            title={index < step ? `Back to ${entry.label}` : index > step ? 'Finish the current step first' : undefined}
-          >
-            <span className={`flex size-9 items-center justify-center rounded-full text-[14px] font-bold transition-all duration-300 ${
-              index < step ? 'bg-primary text-primary-foreground'
-              : index === step ? 'bg-primary text-primary-foreground shadow-md ring-4 ring-primary/15'
-              : 'bg-muted text-muted-foreground'}`}>
-              {index < step ? <Check className="size-4.5" /> : index + 1}
-            </span>
-            <span className={`text-[14px] font-bold ${index === step ? 'text-foreground' : 'text-muted-foreground'}`}>{entry.label}</span>
-          </button>
-        </Fragment>
-      ))}
-      <span className="ml-auto hidden text-[13px] font-semibold text-muted-foreground sm:block">Step {step + 1} of {STEPS.length}</span>
-    </div>
-  );
-}
+/** The stepper when this flow runs on its own (not embedded in the one flow). */
+const STEPS = ['Your store', 'Store connection', 'Review & start'];
 
 /** The manual store + keys + review steps. `embedded` = shown as step 4 of the one flow: the
  *  website details come from step 1 (and are not asked again), Back on its first screen returns
  *  to the store-setup choice. */
 function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: FactorySettings | null; onCreated: () => void; onCancel?: () => void; embedded?: ManualHandoff }) {
   const toast = useToast();
+  // Online (hosted mode): stores come from "Your store", no Chrome helpers or bots, no local folders.
+  // The local demo of it never contacts a store, so checking against the site is off there.
+  const hosted = isHosted();
+  const demo = isHostedDemo();
   const [stored] = useState(loadDraft);
-  const [step, setStep] = useState(stored?.step ?? 0);
+  // (An older draft can sit on the keys screen with a saved store picked: online that screen is skipped.)
+  const [step, setStep] = useState(() => (hosted && stored?.savedStoreId && stored.step === 1 ? 0 : stored?.step ?? 0));
   const [busy, setBusy] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
+  useEffect(() => { setStartError(null); }, [step]);
+  const [manualStore, setManualStore] = useState(false);
+  const [hostedBudget, setHostedBudget] = useState<number | null>(null);
+  useEffect(() => { if (hosted) void hostedApi.settings().then((value) => setHostedBudget(value.budgetUsd)).catch(() => {}); }, [hosted]);
   const [attempted, setAttempted] = useState(false);
   const [discardConfirm, setDiscardConfirm] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -156,16 +138,17 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
   const [prefixTouched, setPrefixTouched] = useState(stored?.prefixTouched ?? false);
   const [devThemeName, setDevThemeName] = useState(stored?.devThemeName ?? '');
   // Auto-derived from the project name until the user edits it by hand (otherwise the first
-  // keystroke of the name would lock in "E Clone (dev)").
+  // keystroke of the name would lock in "E (Vibeport draft)"). Customers see it in Shopify's themes.
   const [devThemeTouched, setDevThemeTouched] = useState(stored?.devThemeTouched ?? false);
-  const [autoswap, setAutoswap] = useState(stored?.autoswap ?? false);
+  const [autoswap, setAutoswap] = useState(demo ? false : stored?.autoswap ?? false);
   const [autoswapConfirm, setAutoswapConfirm] = useState(false);
-  const [autoQa, setAutoQa] = useState(stored?.autoQa ?? true);
+  const [autoQa, setAutoQa] = useState(demo ? false : stored?.autoQa ?? true);
   const [qaMode, setQaMode] = useState(stored?.qaMode ?? 'both');
   const [qaEngine, setQaEngine] = useState<QaEngine>((['playwright', 'headed', 'chrome'].includes(stored?.qaEngine ?? '') ? stored?.qaEngine : 'playwright') as QaEngine);
   const [settings, setSettings] = useState<FactorySettings | null>(defaults);
   useEffect(() => { if (defaults && !settings) setSettings(defaults); }, [defaults, settings]);
-  const chromeSetupMissing = autoQa && qaEngine === 'chrome' && !settings?.browserQaSetup?.done;
+  // The one-time Claude-in-Chrome setup only matters on Claude Code — ThemeBot Engine has its own browser.
+  const chromeSetupMissing = autoQa && qaEngine === 'chrome' && chromeSetupNeeded(settings);
   const [browser, setBrowser] = useState<{ ready: boolean; hasChromium: boolean; installing: boolean } | null>(null);
   const [maxIterations, setMaxIterations] = useState(stored?.maxIterations ?? defaults?.defaultMaxIterations ?? 5);
   const [threshold, setThreshold] = useState(stored?.threshold ?? defaults?.defaultScoreThreshold ?? 0.92);
@@ -177,13 +160,14 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
   }, [step, name, reactUrl, storeUrl, reactFilesPath, clientId, savedStoreId, prefix, prefixTouched, devThemeName, devThemeTouched, autoswap, autoQa, qaMode, qaEngine, maxIterations, threshold]);
 
   useEffect(() => { if (!prefixTouched) setPrefix(derivePrefix(name)); }, [name, prefixTouched]);
-  useEffect(() => { if (!devThemeTouched) setDevThemeName(name.trim() ? `${name.trim()} Clone (dev)` : ''); }, [name, devThemeTouched]);
-  useEffect(() => { if (autoQa) void api.browserStatus().then((status) => setBrowser(status)).catch(() => setBrowser(null)); }, [autoQa, step]);
+  useEffect(() => { if (!devThemeTouched) setDevThemeName(name.trim() ? `${name.trim()} (${brand()} draft)` : ''); }, [name, devThemeTouched]);
+  // (Online the checking browser lives on the server — nothing to install here.)
+  useEffect(() => { if (autoQa && !hosted) void api.browserStatus().then((status) => setBrowser(status)).catch(() => setBrowser(null)); }, [autoQa, step, hosted]);
   useEffect(() => { void api.listStores().then((result) => setStores(result.stores)).catch(() => setStores([])); }, []);
 
-  // Debounced react_files existence check
+  // Debounced react_files existence check (online the upload is checked when the build is created)
   useEffect(() => {
-    if (!reactFilesPath) { setReactFilesCheck(null); return; }
+    if (!reactFilesPath || hosted) { setReactFilesCheck(null); return; }
     const timer = setTimeout(() => { void api.validate('reactFiles', reactFilesPath).then(setReactFilesCheck).catch(() => setReactFilesCheck(null)); }, 500);
     return () => clearTimeout(timer);
   }, [reactFilesPath]);
@@ -196,7 +180,7 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
   const secretValid = /^shpss_/.test(clientSecret.trim());
   const prefixValid = /^[a-z][a-z0-9]{1,2}$/.test(prefix);
 
-  const step1Ready = name.trim().length > 0 && urlValid && shopValid && (!reactFilesPath || reactFilesCheck?.ok === true);
+  const step1Ready = name.trim().length > 0 && urlValid && shopValid && (!reactFilesPath || hosted || reactFilesCheck?.ok === true);
   // A picked saved store already holds a validated secret server-side — nothing more to type.
   const step2Ready = savedStoreId ? true : idValid && secretValid;
   const step3Ready = prefixValid && devThemeName.trim().length > 0;
@@ -229,11 +213,17 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
     finally { setTesting(null); }
   };
 
+  // Online, a store picked from "Your store" already has its keys saved: the keys screen is skipped.
+  const skipKeys = hosted && Boolean(savedStoreId);
   // Next/Queue never fail silently: an invalid attempt flags empty required fields inline.
   const goNext = () => {
     if (step === 0 ? !step1Ready : !step2Ready) { setAttempted(true); return; }
     setAttempted(false);
-    setStep((value) => value + 1);
+    setStep((value) => (value === 0 && skipKeys ? 2 : value + 1));
+  };
+  const goBack = () => {
+    if (step === 0 && embedded) embedded.onBack();
+    else setStep((value) => (value === 2 && skipKeys ? 0 : Math.max(0, value - 1)));
   };
   const trySubmit = () => {
     if (!step1Ready || !step2Ready || !step3Ready) { setAttempted(true); setAdvancedOpen(true); return; }
@@ -243,18 +233,18 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
 
   const dirty = !!(name || reactUrl || storeUrl || storefrontPassword || reactFilesPath || clientId || clientSecret || devThemeName || prefixTouched || autoswap || autoQa !== true || step > 0);
   const resetWizard = () => {
-    localStorage.removeItem(DRAFT_KEY);
+    clearWizardDraft(); // both drafts (the easy flow keeps its own), or the Builds draft card stays
     setStep(0); setAttempted(false);
     setName(''); setReactUrl(''); setStoreUrl(''); setStorefrontPassword(''); setReactFilesPath(''); setReactFilesCheck(null);
     setClientId(''); setClientSecret(''); setCredCheck(null); setSavedStoreId(null);
     setPrefix(''); setPrefixTouched(false); setDevThemeName(''); setDevThemeTouched(false); setAutoswap(false);
-    setAutoQa(true); setQaMode('both'); setQaEngine('playwright');
+    setAutoQa(!demo); setQaMode('both'); setQaEngine('playwright'); setManualStore(false);
     setMaxIterations(defaults?.defaultMaxIterations ?? 5); setThreshold(defaults?.defaultScoreThreshold ?? 0.92);
   };
 
   const [rightsOk, setRightsOk] = useState(false);
   const submit = async () => {
-    setBusy(true);
+    setBusy(true); setStartError(null);
     try {
       // Lazy onboarding: stash the store's credentials (encrypted) so the next job is a
       // dropdown pick. Best-effort — a failed save must never block the clone itself.
@@ -276,7 +266,8 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
       toast.push({ title: 'Build started', detail: `"${name.trim()}" begins as soon as a slot is free.`, variant: 'success' });
       onCreated();
     } catch (error) {
-      toast.push({ title: 'Could not start the build', detail: error instanceof Error ? error.message : undefined, variant: 'destructive' });
+      // Shown next to Start (not a passing toast): it usually needs the user to change something.
+      setStartError(error instanceof Error ? error.message : 'Something went wrong. Try again in a moment.');
     } finally { setBusy(false); }
   };
 
@@ -316,38 +307,61 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
       {!embedded && (
         <div className="rise-in">
           <h2 className="text-2xl font-bold tracking-tight">Use my own store</h2>
-          <p className="mt-1 text-[14.5px] font-medium leading-relaxed text-muted-foreground">Tell ThemeBot which website to copy and which Shopify store to build it in. It builds the theme, compares it with your website, and fixes the differences.</p>
+          <p className="mt-1 text-[14.5px] font-medium leading-relaxed text-muted-foreground">Tell Manasites which website to copy and which Shopify store to build it in. It builds the theme, compares it with your website, and fixes the differences.</p>
           <div className="mt-4"><WatchVideoButton label="Watch the 2-minute setup video" /></div>
         </div>
       )}
 
-      <Stepper step={step} onJump={setStep} />
+      {/* Embedded, this is the one flow's stepper: the store screens (pick, keys) are one phase, review the next. */}
+      {embedded
+        ? <WizardStepper step={wizardPhase(3, true, step)} labels={embedded.steps} minJump={1} onJump={(index) => setStep(index >= 2 && !skipKeys ? 1 : 0)} />
+        : <WizardStepper step={step} labels={STEPS} onJump={setStep} />}
 
       {step === 0 && (
         <Card key="step-0" className="rise-in">
           <CardHeader>
             <CardTitle>{embedded ? 'Which store should the theme go in?' : 'Which website, and which store?'}</CardTitle>
-            <CardDescription>{embedded ? 'The new theme is added to this store as a draft theme — your live store is not touched.' : 'The website is what ThemeBot copies. The store is where the new theme goes — it is added as a draft theme, your live store is not touched.'}</CardDescription>
+            <CardDescription>{embedded
+              ? 'The new theme is added to this store as a draft theme — your current theme stays live until you publish. A build also adds the pages, menus and blog posts your site needs (and its products, if it shows any).'
+              : `The website is what ${brand()} copies. The store is where the new theme goes — it is added as a draft theme, and your current theme stays live until you publish.`}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-5">
             {!givenName && <Field label="Name this project" error={attempted && !name.trim() ? 'Please give the project a name.' : null} help={name ? `Project folder: ${slugify(name) || '—'}` : 'Any name you like — it is used for the project folder and the draft theme.'}>
               <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="Wild & Sacred" autoFocus aria-invalid={attempted && !name.trim() || undefined} />
             </Field>}
-            {embedded && !givenUrl && <p className="text-[13px] font-medium leading-relaxed text-muted-foreground">You gave ThemeBot your website's files. For the manual way it also needs the address where the website runs online.</p>}
+            {embedded && !givenUrl && <p className="text-[13px] font-medium leading-relaxed text-muted-foreground">You gave {brand()} your website's files. It also needs the address where the website runs online, to compare the new theme with it.</p>}
             {!givenUrl && <Field label="Link to the website to copy" error={reactUrl && !urlValid ? 'That does not look like a web address — it should start with https://' : attempted && !reactUrl.trim() ? 'Please paste the website address.' : null}>
               <Input value={reactUrl} onChange={(event) => setReactUrl(event.target.value)} placeholder="https://wild-sacred.vercel.app" inputMode="url" aria-invalid={(attempted && !reactUrl.trim()) || (!!reactUrl && !urlValid) || undefined} />
             </Field>}
-            <Field label="Your Shopify store" error={storeUrl && !shopValid ? 'Paste the store address — it looks like something.myshopify.com' : attempted && !storeUrl.trim() ? 'Please paste your store address.' : null} ok={shopValid ? `Building in ${normalizedShop}` : null} help="Paste the address from your Shopify admin, or just the store's myshopify.com address.">
-              <Input value={storeUrl} onChange={(event) => changeStoreUrl(event.target.value)} placeholder="wild-sacred.myshopify.com" aria-invalid={(attempted && !storeUrl.trim()) || (!!storeUrl && !shopValid) || undefined} />
-            </Field>
-            <Field label="Storefront password (optional)" help={savedStore?.has_storefront_password ? 'A storefront password is already saved with this store — leave blank to reuse it.' : 'Only needed if visitors need a password to see your store (new stores usually do). ThemeBot uses it to check its work.'}>
+            {hosted && stores.length > 0 && !manualStore ? (
+              <Field label="Your Shopify store" error={attempted && !savedStoreId ? 'Pick the store to build in.' : null} ok={savedStore ? `Building in ${savedStore.shop_domain}` : null} help="The stores you connected on the Stores page.">
+                <Select value={savedStoreId ?? ''} onChange={(event) => { if (event.target.value === '__other') { setManualStore(true); pickSavedStore(''); setStoreUrl(''); } else pickSavedStore(event.target.value); }} aria-label="Your Shopify store">
+                  <option value="">Pick a store…</option>
+                  {stores.map((store) => <option key={store.id} value={store.id}>{store.label === store.shop_domain ? store.shop_domain : `${store.label} (${store.shop_domain})`}</option>)}
+                  <option value="__other">Another store…</option>
+                </Select>
+              </Field>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <Field label="Your Shopify store" error={storeUrl && !shopValid ? 'Paste the store address — it looks like something.myshopify.com' : attempted && !storeUrl.trim() ? 'Please paste your store address.' : null} ok={shopValid ? `Building in ${normalizedShop}` : null} help={hosted && !stores.length ? 'Tip: connect the store once on the Stores page and just pick it here next time.' : "Paste the address from your Shopify admin, or just the store's myshopify.com address."}>
+                  <Input value={storeUrl} onChange={(event) => changeStoreUrl(event.target.value)} placeholder="wild-sacred.myshopify.com" aria-invalid={(attempted && !storeUrl.trim()) || (!!storeUrl && !shopValid) || undefined} />
+                </Field>
+                {/* "Another store…" is not a one-way door: back to the list of connected stores. */}
+                {hosted && manualStore && stores.length > 0 && (
+                  <button type="button" onClick={() => { setManualStore(false); setStoreUrl(''); setCredCheck(null); setAttempted(false); }} className="self-start text-[12.5px] font-bold text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
+                    <ArrowLeft className="mr-1 inline size-3.5" />Pick one of your connected stores instead
+                  </button>
+                )}
+              </div>
+            )}
+            <Field label="Storefront password (optional)" help={savedStore?.has_storefront_password ? 'A storefront password is already saved with this store — leave blank to reuse it.' : `Only needed if visitors need a password to see your store (new stores usually do). ${brand()} uses it to check its work.`}>
               <Input type="password" value={storefrontPassword} onChange={(event) => setStorefrontPassword(event.target.value)} placeholder="•••••" autoComplete="off" />
             </Field>
             {!givenFiles && !embedded && <Field
               label="Website source folder (optional)"
               error={reactFilesPath && reactFilesCheck && !reactFilesCheck.ok ? reactFilesCheck.detail ?? 'Folder not found' : null}
               ok={reactFilesPath && reactFilesCheck?.ok ? reactFilesCheck.detail ?? 'Looks good' : null}
-              help="If you have the website's source code on this computer (a folder or a .zip), point ThemeBot at it for a more exact copy."
+              help="If you have the website's source code on this computer (a folder or a .zip), point Manasites at it for a more exact copy."
             >
               <Input value={reactFilesPath} onChange={(event) => setReactFilesPath(event.target.value)} placeholder="C:\intake\wild-sacred" spellCheck={false} />
             </Field>}
@@ -358,11 +372,14 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
       {step === 1 && (
         <Card key="step-1" className="rise-in">
           <CardHeader>
-            <CardTitle>Connect ThemeBot to your store</CardTitle>
-            <CardDescription>ThemeBot needs the two keys from the app you created for this store in Shopify's Dev Dashboard (your app → Settings). They are stored encrypted on this computer and never leave it.</CardDescription>
+            <CardTitle>Connect {brand()} to your store</CardTitle>
+            <CardDescription>{hosted
+              ? "Manasites needs the two keys from the app you created for this store in Shopify's Dev Dashboard (your app → Settings). Manasites stores them encrypted and never shows them again."
+              : "Manasites needs the two keys from the app you created for this store in Shopify's Dev Dashboard (your app → Settings). They are stored encrypted on this computer and never leave it."}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-5">
-            <ChromeKeysCard
+            {/* The key-fetching bots and the setup checklist drive this computer's own Chrome: not online. */}
+            {!hosted && <ChromeKeysCard
               storeUrl={normalizedShop}
               projectName={name.trim()}
               keysOnFile={keysOnFile}
@@ -374,8 +391,8 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
                 if (gotId && gotSecret) { setSavedStoreId(null); setCredCheck(null); setKeysSuccess(true); }
                 else if (gotId || gotSecret) { setSavedStoreId(null); setCredCheck(null); toast.push({ title: 'Almost there', detail: 'Check the fields below — one key still needs to be pasted by hand.', variant: 'default' }); }
               }}
-            />
-            <SetupChecklist />
+            />}
+            {!hosted && <SetupChecklist />}
             {stores.length > 0 && (
               <Field label="Stores you connected before" help="Pick one and you do not need to paste anything.">
                 <Select value={savedStoreId ?? ''} onChange={(event) => pickSavedStore(event.target.value)} aria-label="Saved stores">
@@ -384,8 +401,9 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
                 </Select>
               </Field>
             )}
-            <Field label="Client ID" error={clientId && !idValid ? 'A Client ID is 32 letters and numbers — check what you pasted.' : attempted && !clientId.trim() && !savedStoreId ? 'Please paste the Client ID.' : null}>
-              <Input id="wizard-client-id" value={clientId} onChange={(event) => { setClientId(event.target.value); setCredCheck(null); }} placeholder="186c0a1b…" spellCheck={false} autoComplete="off" disabled={!!savedStoreId} className={fieldFlash ? 'ring-2 ring-success ring-offset-2' : undefined} aria-invalid={(attempted && !clientId.trim() && !savedStoreId) || (!!clientId && !idValid) || undefined} />
+            {/* A saved store's Client ID can arrive masked (hosted mode: ••••last4); the server uses the saved keys, so only check what was typed. */}
+            <Field label="Client ID" error={!savedStoreId && clientId && !idValid ? 'A Client ID is 32 letters and numbers — check what you pasted.' : attempted && !clientId.trim() && !savedStoreId ? 'Please paste the Client ID.' : null}>
+              <Input id="wizard-client-id" value={clientId} onChange={(event) => { setClientId(event.target.value); setCredCheck(null); }} placeholder="186c0a1b…" spellCheck={false} autoComplete="off" disabled={!!savedStoreId} className={fieldFlash ? 'ring-2 ring-success ring-offset-2' : undefined} aria-invalid={(attempted && !clientId.trim() && !savedStoreId) || (!savedStoreId && !!clientId && !idValid) || undefined} />
             </Field>
             {savedStoreId ? (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-success/30 bg-success/5 p-3.5">
@@ -413,7 +431,7 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
               <Button variant="outline" onClick={() => void testConnection(false)} disabled={!step2Ready || testing !== null}>
                 {testing === 'conn' ? <Spinner /> : <ShieldCheck />} Test connection
               </Button>
-              <Button variant="outline" onClick={() => void testConnection(true)} disabled={!step2Ready || testing !== null} title="Makes a tiny harmless edit on your store and removes it again, to prove ThemeBot is allowed to edit themes.">
+              <Button variant="outline" onClick={() => void testConnection(true)} disabled={!step2Ready || testing !== null} title={`Makes a tiny harmless edit on your store and removes it again, to prove ${brand()} is allowed to edit themes.`}>
                 {testing === 'push' ? <Spinner /> : <Rocket />} Test with a tiny edit
               </Button>
             </div>
@@ -421,7 +439,7 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
               <div className={`rise-in rounded-xl border p-4 ${credCheck.ok ? 'border-success/30 bg-success/5' : 'border-destructive/30 bg-destructive/5'}`}>
                 <p className="flex items-center gap-2 text-[14px] font-bold">
                   {credCheck.ok ? <CheckCircle2 className="size-4.5 shrink-0 text-success" /> : <XCircle className="size-4.5 shrink-0 text-destructive" />}
-                  {credCheck.ok ? `Connected${credCheck.shopName ? ` to "${credCheck.shopName}"` : ''} — ThemeBot is allowed to edit themes` : credCheck.detail ?? 'Connection failed'}
+                  {credCheck.ok ? `Connected${credCheck.shopName ? ` to "${credCheck.shopName}"` : ''} — ${brand()} is allowed to edit themes` : credCheck.detail ?? 'Connection failed'}
                 </p>
                 {credCheck.scopes && (
                   <div className="mt-3 flex flex-wrap gap-1.5">
@@ -436,7 +454,7 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
                   </p>
                 )}
                 {credCheck.scopes?.recommended.some((entry) => !entry.granted) && (
-                  <p className="mt-3 text-[13px] font-medium leading-relaxed text-muted-foreground">The amber permissions are optional but recommended: without them ThemeBot may not be able to set up menus, pages, or blog posts. You can add them in the Dev Dashboard and reinstall the app.</p>
+                  <p className="mt-3 text-[13px] font-medium leading-relaxed text-muted-foreground">The amber permissions are optional but recommended: without them {brand()} may not be able to set up menus, pages, or blog posts. You can add them in the Dev Dashboard and reinstall the app.</p>
                 )}
               </div>
             )}
@@ -453,28 +471,58 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
       )}
 
       {step === 2 && (
-        <Card key="step-2" className="rise-in">
+        <div key="step-2" className="mm-review rise-in">
+          {/* Design 05: what we found, how it runs, where it goes. No price here: per-site pricing isn't built. */}
+          <div className="mm-review__grid">
+            <section className="mm-review__card" aria-label="What we found">
+              <h3>What we found on {(reactUrl || '').replace(/^https?:\/\//, '').replace(/\/+$/, '') || 'your website'}</h3>
+              {embedded?.previewId
+                ? <figure className="mm-corners mm-review__shot"><img src={api.previewScreenshotUrl(embedded.previewId)} alt="Home page of your website" onError={(event) => { event.currentTarget.parentElement?.classList.add('is-gone'); }} /></figure>
+                : <div className="mm-corners mm-review__noshot"><Globe aria-hidden /><span>{reactUrl || '—'}</span></div>}
+              {(embedded?.pages?.length ?? 0) > 0 ? (
+                <>
+                  <ul className="mm-review__pages">{embedded!.pages!.slice(0, 8).map((page) => <li key={page}><span>{page}</span></li>)}</ul>
+                  <p className="mm-review__count">Pages found: <b className="mm-mono">{embedded!.pages!.length}</b></p>
+                </>
+              ) : <p className="mm-review__muted">The build lists the pages when it plans them, then checks each one against your website.</p>}
+            </section>
+            <section className="mm-review__card" aria-label="How it runs">
+              <h3>How it runs</h3>
+              {autoQa && <MatchRuler size="sm" label="Goal" value={null} target={threshold} />}
+              <ul className="mm-checks">
+                <li><Check aria-hidden />{autoQa ? <span>It compares the two sites and fixes differences, up to <b>{maxIterations}</b> round{maxIterations === 1 ? '' : 's'}, until they match at least <b>{Math.round(threshold * 100)}%</b>{qaEngine === 'chrome' ? (hosted ? ' (also in its own browser)' : ' (in your own Chrome)') : qaEngine === 'headed' ? ' (in a window you can watch)' : ''}.</span> : <span>Automatic checking is turned off — you review the result yourself.</span>}</li>
+                {autoQa && <li><Check aria-hidden /><span>The match counts sections present (50%), text (30%) and interactions (20%).</span></li>}
+                {hosted && <li><Check aria-hidden /><span>It can use up to <b>{money(hostedBudget)}</b> of credits (your “Budget per build”). You are charged only what it uses.</span></li>}
+              </ul>
+            </section>
+            <section className="mm-review__card" aria-label="Where it goes">
+              <h3>Where it goes</h3>
+              <p className="mm-review__store"><Store aria-hidden /><span>{normalizedShop || '—'}</span></p>
+              <ul className="mm-checks">
+                <li><Check aria-hidden /><span>Builds a new draft theme{devThemeName.trim() ? <>, “{devThemeName.trim()}”</> : ''}.</span></li>
+                <li><Check aria-hidden />{autoswap ? <b className="text-warning">When it passes, the new theme is published live automatically.</b> : <span>Your current theme stays live until you publish.</span>}</li>
+                <li><Check aria-hidden /><span>It also adds the pages, menus and blog posts your site needs (and its products, if it shows any).</span></li>
+              </ul>
+              <div className="mm-livedraft" aria-hidden><span><em className="mm-tag mm-tag--live">Live</em></span><ArrowRight /><span><em className="mm-tag mm-tag--draft">Draft</em></span></div>
+            </section>
+          </div>
+        <Card className="mm-review__options">
           <CardHeader>
-            <CardTitle>Review & start</CardTitle>
+            <CardTitle>Options</CardTitle>
             <CardDescription>Everything below is a sensible default. Change it only if you know why.</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-5">
-            <div className="rounded-xl bg-muted/60 p-4 text-[13.5px] font-medium leading-6 text-muted-foreground">
-              <p className="text-[12.5px] font-bold uppercase tracking-[0.1em] text-foreground">What will happen</p>
-              <ul className="mt-1.5 flex flex-col gap-1">
-                <li>ThemeBot copies <b className="text-foreground">{reactUrl || '—'}</b> into a new draft theme on <b className="text-foreground">{normalizedShop || '—'}</b>.</li>
-                <li>{autoQa ? <>It then compares the two sites{qaEngine === 'chrome' ? ' (in your own Chrome, with Claude)' : qaEngine === 'headed' ? ' (in a window you can watch)' : ' (quietly, in the background)'} and fixes differences, up to <b className="text-foreground">{maxIterations}</b> rounds, until they match at least <b className="text-foreground">{Math.round(threshold * 100)}%</b>.</> : <>Automatic checking is turned off — you review the result yourself.</>}</li>
-                <li>{autoswap ? <b className="text-warning">When it passes, the new theme is published live automatically.</b> : <>Your live store is not changed — the result stays a draft theme until you publish it.</>}</li>
-              </ul>
-            </div>
-
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <p className="text-[15px] font-bold">Check and fix automatically</p>
-                <p className="mt-0.5 text-[13px] font-medium leading-relaxed text-muted-foreground">After the copy, compare both sites and fix differences until they match. Recommended.</p>
+            {demo ? (
+              <p className="rounded-xl border border-border bg-muted/40 p-4 text-[13px] font-medium leading-relaxed text-muted-foreground"><b className="text-foreground">Local demo:</b> checking the result against your website needs a real Shopify store, so it is off here — the build runs on a scripted stand-in for the AI.</p>
+            ) : (
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-[15px] font-bold">Check and fix automatically</p>
+                  <p className="mt-0.5 text-[13px] font-medium leading-relaxed text-muted-foreground">After the copy, compare both sites and fix differences until they match. Recommended.</p>
+                </div>
+                <Switch checked={autoQa} onCheckedChange={setAutoQa} aria-label="Check and fix automatically" />
               </div>
-              <Switch checked={autoQa} onCheckedChange={setAutoQa} aria-label="Check and fix automatically" />
-            </div>
+            )}
             {autoQa && browser && !browser.ready && (
               <div className="rounded-xl border border-warning/30 bg-warning/5 p-4">
                 <p className="text-[14px] font-bold text-warning">One-time download needed</p>
@@ -487,13 +535,13 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
             {autoQa && browser?.ready && <p className="flex items-center gap-2 text-[13px] font-bold text-success"><CheckCircle2 className="size-4" /> Checking is ready to run</p>}
             {autoQa && <QaChoice value={qaEngine} onChange={setQaEngine} settings={settings} onSettingsChange={setSettings} />}
 
-            <div className="flex items-center justify-between gap-4">
+            {!demo && <div className="flex items-center justify-between gap-4">
               <div>
                 <p className="text-[15px] font-bold">Publish live when it passes</p>
                 <p className="mt-0.5 text-[13px] font-medium leading-relaxed text-muted-foreground">Off means the result stays a draft theme for you to review first. Keep it off unless you are sure.</p>
               </div>
               <Switch checked={autoswap} onCheckedChange={(value) => value ? setAutoswapConfirm(true) : setAutoswap(false)} aria-label="Publish live when it passes" />
-            </div>
+            </div>}
 
             <Separator />
             <button type="button" onClick={() => setAdvancedOpen((value) => !value)} aria-expanded={advancedOpen} className="flex w-full items-center gap-2 text-left text-[14px] font-bold text-foreground">
@@ -535,14 +583,29 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
             </div>
           </CardContent>
         </Card>
+        </div>
       )}
 
       {step === 2 && <RightsCheck checked={rightsOk} onChange={setRightsOk} />}
 
+      {step === 2 && startError && (
+        <div role="alert" className="rise-in flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
+          <XCircle className="mt-0.5 size-4.5 shrink-0 text-destructive" />
+          <div className="min-w-0 text-[13.5px] leading-relaxed">
+            <p className="font-bold text-foreground">Could not start the build</p>
+            <p className="mt-0.5 font-medium text-muted-foreground">{startError}</p>
+            {/* Short of credits or budget: Settings is where both are (the draft is kept meanwhile). */}
+            {hosted && /credit|budget per build/i.test(startError) && (
+              <a href="#settings" className="mt-2 inline-flex items-center gap-1 font-bold text-primary underline-offset-2 hover:underline">Open Settings <ArrowRight className="size-3.5" /></a>
+            )}
+          </div>
+        </div>
+      )}
+
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Button variant="ghost" onClick={() => { if (dirty) setDiscardConfirm(true); else { resetWizard(); onCancel?.(); } }} disabled={busy}>Cancel</Button>
-          <Button variant="ghost" onClick={() => { if (step === 0 && embedded) embedded.onBack(); else setStep((value) => Math.max(0, value - 1)); }} disabled={(step === 0 && !embedded) || busy}><ArrowLeft /> Back</Button>
+          <Button variant="ghost" onClick={goBack} disabled={(step === 0 && !embedded) || busy}><ArrowLeft /> Back</Button>
         </div>
         {step < 2
           ? <Button onClick={goNext}>Next <ArrowRight /></Button>
@@ -586,7 +649,7 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
             <h3 className="mt-4 text-2xl font-bold tracking-tight text-foreground">Keys collected! 🎉</h3>
             <p className="mt-2 text-[14px] font-medium leading-relaxed text-muted-foreground">
               The bot fetched the <b className="text-foreground">Client ID</b> and <b className="text-foreground">Client Secret</b> and filled them in for you.
-              They are stored encrypted inside ThemeBot. Your project folder is created when you start the build in the next step.
+              They are stored encrypted inside Manasites. Your project folder is created when you start the build in the next step.
             </p>
             <div className="mt-5 flex justify-center">
               <Button onClick={revealFilledKeys}><ShieldCheck /> Show me the keys</Button>

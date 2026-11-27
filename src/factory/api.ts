@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isHosted } from '../hosted/mode';
 import type { Job, Iteration, SchedulerStatus, SettingsResponse, FactorySettings, QaSelftestResult, CredCheckResult, FactoryStore, CollectionMethod, LoginStatus, UploadResult, ProjectInfo, PreviewRun, EasyStatus, StoreAccess } from './types';
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -24,6 +25,10 @@ export const api = {
   rebuild: (id: string) => request<{ job: Job; alreadyBuilt?: { done: number; total: number } }>(`/jobs/${id}/rebuild`, { method: 'POST' }),
   pause: (id: string) => request<{ job: Job }>(`/jobs/${id}/pause`, { method: 'POST' }),
   cancel: (id: string) => request<{ job: Job }>(`/jobs/${id}/cancel`, { method: 'POST' }),
+  /** Stop where it is and count the build as finished (what is built stays on the draft theme). */
+  finishNow: (id: string) => request<{ job: Job }>(`/jobs/${id}/finish-now`, { method: 'POST' }),
+  /** A stuck build: stop its session and carry on in the same AI session. */
+  restartSession: (id: string) => request<{ job: Job }>(`/jobs/${id}/restart-session`, { method: 'POST' }),
   remove: (id: string, purge: boolean) => fetch(`/api/factory/jobs/${id}${purge ? '?purgeWorkspace=1' : ''}`, { method: 'DELETE' }).then((response) => { if (!response.ok && response.status !== 204) throw new Error(`HTTP ${response.status}`); }),
   codeFile: (id: string, file: string) => request<import('./types').LiveCodeResponse>(`/jobs/${id}/code?file=${encodeURIComponent(file)}`),
   progress: (id: string) => request<import('./types').BuildProgress>(`/jobs/${id}/progress`),
@@ -89,7 +94,7 @@ export const api = {
     xhr.open('POST', `/api/factory/intake/upload?name=${encodeURIComponent(file.name)}`);
     xhr.setRequestHeader('Content-Type', 'application/zip');
     xhr.upload.onprogress = (event) => { if (event.lengthComputable && onProgress) onProgress(event.loaded / event.total); };
-    xhr.onerror = () => reject(new Error('The upload failed — check that ThemeBot is still running.'));
+    xhr.onerror = () => reject(new Error(isHosted() ? 'The upload failed — check your internet connection and try again.' : 'The upload failed — check that Manasites is still running.'));
     xhr.onload = () => {
       let body: { error?: string } & Partial<UploadResult> = {};
       try { body = JSON.parse(xhr.responseText) as typeof body; } catch { /* non-JSON */ }

@@ -86,6 +86,25 @@ describe('FactoryScheduler', () => {
     expect((await db.getFactoryJob(jobB.id))!.finished_at).toBeTruthy();
   });
 
+  it('Finish now stops the run, waits until it has wound down, then finishes the build', async () => {
+    const driver = new FakeDriver();
+    const scheduler = new FactoryScheduler(driver.drive);
+    const job = await db.createFactoryJob(jobInput(`fn_${Math.random().toString(36).slice(2, 6)}`));
+    await scheduler.tick(); await flush();
+    expect(driver.started).toEqual([job.id]);
+
+    const order: string[] = [];
+    const finishing = scheduler.finishNow(job.id, async (id) => { order.push('finish'); await db.updateFactoryJob(id, { status: 'converged', status_detail: 'Finished early' }); });
+    await flush();
+    expect(driver.controls.get(job.id)!.signal.aborted).toBe(true);
+    expect(scheduler.isRunning(job.id)).toBe(false);
+    expect(order).toEqual([]); // the stopped run is still winding down: nothing writes behind it
+    order.push('run ended'); driver.finish(job.id);
+    await finishing;
+    expect(order).toEqual(['run ended', 'finish']);
+    expect((await db.getFactoryJob(job.id))?.status).toBe('converged');
+  });
+
   it('retry re-queues resumable statuses only', async () => {
     const driver = new FakeDriver();
     const scheduler = new FactoryScheduler(driver.drive);

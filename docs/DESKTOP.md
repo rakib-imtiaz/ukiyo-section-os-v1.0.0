@@ -3,6 +3,10 @@
 The same ThemeBot UI and engine, packaged as an installable app for Windows, macOS and Linux
 (Electron — the same approach as the Claude, ChatGPT and Codex desktop apps).
 
+> **Hosted mode** — the same web app run as a multi-customer service (`THEMEBOT_HOSTED=1`, sign-in
+> with accounts in ThemeBot Cloud, per-account builds and stores, credits, ThemeBot Engine only) —
+> is described in [docs/HOSTED.md](HOSTED.md). Try it locally with `npm run hosted:dev`.
+
 ## How it fits together
 
 ```
@@ -142,6 +146,15 @@ node scripts/desktop/build.mjs --skip-runtime && npx electron build/desktop-app
 | `MIN_APP_VERSION` | Oldest app version allowed (`0.0.0`); the admin setting overrides it |
 | `CLOUD_RECIPE_DIR` | Where the step recipe is read from at start (default `cloud/recipe`: `manifest.json` + its files) |
 | `CLOUD_TRUST_PROXY` | Express `trust proxy` (`false`); set to `1` behind a load balancer so rate limits see client IPs |
+| `HOSTED_SERVICE_TOKEN` | Hosted mode: the secret the hosted app server presents on `/v1/web/*` (32+ characters in production; unset = those routes answer 503) |
+| `CLOUD_WEB_SIGNUP` | Hosted mode: `open` (default — a new email gets an account at its first web sign-in) or `closed` |
+| `CLOUD_SIGNUP_CREDITS_USD`, `CLOUD_CREDIT_MARKUP`, `CLOUD_WEB_SESSION_DAYS` | Credits a new web account starts with (0); engine cost × markup charged per build (2; the admin `creditMarkup` setting wins); web session lifetime (30 days) |
+| `LEMONSQUEEZY_VARIANT_CREDITS` | Credit packs: `variantId:usd,…` — a paid order adds that many dollars of credits (also the admin `variantCredits` setting) |
+| `STRIPE_SECRET_KEY` | Stripe secret key (`sk_test_…` / `sk_live_…`; unset = card checkout off). Card payments replace Lemon Squeezy: docs/launch-setup/08-stripe.md |
+| `STRIPE_WEBHOOK_SECRET` | Signing secret(s) of the Stripe webhook endpoint (`whsec_…`, comma-separated during a roll; unset = `/v1/webhooks/stripe` answers 503) |
+| `STRIPE_CATALOG` | JSON: buy key → `{price, plan, seats[, days]}` (subscription, or one-time license with `days`) or `{price, credits}` (credit pack). Also the allowlist; the admin `stripeCatalog` setting wins per key |
+| `STRIPE_ALLOW_TEST_MODE` | `1` = production applies test-mode payments too (default: ignored and audited). Dev always applies them |
+| `STRIPE_SUCCESS_URL`, `STRIPE_CANCEL_URL`, `STRIPE_SITE_ORIGINS` | Where Checkout returns the buyer (default getvibeport.com `thanks.html?session_id={CHECKOUT_SESSION_ID}` and `/#pricing`; dev: the local landing page on :5199); browser origins allowed to call the billing routes (default: those URLs' origins) |
 | `NODE_ENV=production` | Enforces the required settings above, HSTS, JSON logs; never prints codes or tokens |
 
 **API** (JSON; errors are `{ code, message, … }` with stable codes)
@@ -158,7 +171,12 @@ node scripts/desktop/build.mjs --skip-runtime && npx electron build/desktop-app
 | `/v1/builds/*` | Pass | The recipe step engine — below |
 | `/v1/qa/*` | Pass | QA scoring — below |
 | `POST /v1/webhooks/lemonsqueezy` | `X-Signature` HMAC | Orders + subscription events → accounts (idempotent) |
+| `POST /v1/webhooks/stripe` | `Stripe-Signature` (HMAC, 5 min) | Stripe events → accounts; each object is read back from Stripe before it grants anything; other products' events are acknowledged and ignored (idempotent) |
+| `GET /v1/billing/catalog` | — (CORS for the landing page) | What is on sale: `{enabled, items: {key: {kind, plan?, seats?, days?, creditsUsd?}}}` (no price ids) |
+| `GET /v1/billing/checkout/:key[?email=]` | — (30 / 10 min per IP) | Creates a Stripe Checkout Session → 303 to Stripe; unknown key 404 |
+| `POST /v1/billing/confirm {sessionId}` | — (CORS; 60 / 10 min per IP) | The thanks page: reads the session back from Stripe and applies it once (shared with the webhook) → `{status: paid/pending/expired, applied, held, kind, …}` |
 | `/v1/admin/*` | `Authorization: Bearer $ADMIN_TOKEN` | Below (security: `/v1/admin/security/*`, see SECURITY.md) |
+| `/v1/web/*` | `Authorization: Bearer $HOSTED_SERVICE_TOKEN` (+ `X-ThemeBot-Session`) | Hosted mode: web sign-in (`auth/start`, `auth/verify`), `session`, `signout`, and per-account credits (`accounts/:id/credits`, `…/hold`, `…/settle`, `…/release`) — docs/HOSTED.md |
 
 Body limits: the app-wide JSON parser takes 16 kB; the QA routes (8 MB, after the pass check) and
 `/v1/admin/security/*` (1 MB, after the admin check) parse their own bodies and are mounted before
@@ -184,6 +202,9 @@ curl -H "$A" -H 'Content-Type: application/json' -d '{"minAppVersion":"1.2.0","v
 curl -H "$A" "$C/v1/admin/audit?limit=50"
 curl -H "$A" $C/v1/admin/billing-conflicts                          # accounts with a held purchase
 curl -H "$A" -H 'Content-Type: application/json' -d '{"source":"subscription:123","action":"adopt"}' $C/v1/admin/accounts/<accountId>/billing-conflicts   # or "dismiss"
+curl -H "$A" -H 'Content-Type: application/json' -d '{"amountUsd":20,"note":"Promo"}' $C/v1/admin/accounts/<accountId>/credits   # hosted credits (negative = take back)
+curl -H "$A" $C/v1/admin/accounts/<accountId>/credits                # balance + history
+curl -H "$A" -H 'Content-Type: application/json' -d '{"stripeCatalog":{"starter":{"price":"price_…","credits":100}}}' $C/v1/admin/settings   # Stripe catalog override
 ```
 
 **Lemon Squeezy**: add a webhook to `https://<cloud>/v1/webhooks/lemonsqueezy` with the events
@@ -211,7 +232,16 @@ chargeback by refunding the order in full, so it arrives as `order_refunded` and
   account's own subscription ends, the best held subscription that is still active takes over. The
   admin can adopt or dismiss a held purchase (below).
 
-Tests: `npx vitest run cloud` (passes, seats, sign-in, webhooks, admin, steps, QA, watermarks,
+**Stripe** (the main payment path; `cloud/src/billing`): setup, catalog, events and a local test
+purchase are in docs/launch-setup/08-stripe.md. The account rules are the Lemon Squeezy ones above
+(one account follows one purchase; other purchases are held as `billing.conflict`), with three
+differences: a web-plan account that buys a desktop plan takes it at once; a subscription's end date
+is its paid-through date + 7 days, moved only by a paid checkout or `invoice.paid`; and when desktop
+access ends, an active account with web credits left keeps the `web` plan instead of going inactive.
+The admin account view shows `stripe: {customerId, subscriptionId, sessionId, priceId, status,
+paidThrough}`.
+
+Tests: `npx vitest run cloud` (passes, seats, sign-in, webhooks, Stripe, admin, steps, QA, watermarks,
 security), `tests/cloud-client.test.ts`, and `tests/integration-e2e.test.ts` (the real app with
 every route wired; piracy drills always, the full build + Chromium QA with `INTEGRATION_E2E=1`).
 

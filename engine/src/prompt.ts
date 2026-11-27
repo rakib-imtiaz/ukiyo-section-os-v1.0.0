@@ -32,6 +32,9 @@ function environment(env: PromptEnv): string {
       ? `- Commands the Bash tool may run here: ${commandsLine(env.permissions)} (plus cd/echo/printf inside the project).${env.bashAvailable ? '' : ' NOTE: no bash was found on this computer, so Bash calls will fail — work with the file tools.'}`
       : '- No shell commands in this session.',
     env.toolNames.includes('WebFetch') ? `- Hosts WebFetch may read: ${env.permissions.webHosts.join(', ') || 'none'}` : '',
+    env.toolNames.includes('BrowserNavigate')
+      ? '- Browser: a headless Chromium through the Browser* tools (BrowserNavigate, BrowserResize, BrowserScreenshot, BrowserClick, BrowserType, BrowserScroll, BrowserText, BrowserLogs, BrowserWait) — these are this session\'s browser tools. You have a tab of your own (sub-agents get theirs). It opens only the React site, the Shopify store, localhost and 127.0.0.1, and passes the store\'s password page by itself. Screenshots are saved into the project: look at them with Read.'
+      : '',
   ].filter(Boolean).join('\n');
 }
 

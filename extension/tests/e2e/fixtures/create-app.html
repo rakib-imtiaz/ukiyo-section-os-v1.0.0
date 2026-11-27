@@ -1,0 +1,39 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Create app — Dev Dashboard</title><link rel="stylesheet" href="/__fixture/style.css"></head>
+<body>
+  <!-- Imitates /dashboard/{ORG}/apps/new ("Start from Dev Dashboard", Sept 2026): an App name box
+       with a 0/30 counter and a type=button "Create app" that opens a "Release version" dialog.
+       The page's state only changes through input events, like a React controlled input. -->
+  <h1>Create an app</h1>
+  <section>
+    <h2>Start from Dev Dashboard</h2>
+    <label for="app-name">App name</label>
+    <input id="app-name" type="text" maxlength="30"> <span id="count">0/30</span>
+    <button type="button" id="create">Create app</button>
+    <p role="alert" id="err" hidden></p>
+  </section>
+  <section>
+    <h2>Start from Shopify CLI</h2>
+    <input type="text" value="shopify app init" readonly>
+  </section>
+  <div id="dlg" role="dialog" aria-modal="true" hidden>
+    <h2>Release version</h2>
+    <textarea placeholder="Version message (optional)"></textarea>
+    <button type="button" id="cancel">Cancel</button>
+    <button type="button" id="rel">Release</button>
+  </div>
+  <script>
+    const data = /*DATA*/null;
+    let name = '';
+    const $ = (id) => document.getElementById(id);
+    $('app-name').addEventListener('input', (e) => { name = e.target.value; $('count').textContent = `${name.length}/30`; });
+    $('create').addEventListener('click', () => {
+      if (!name.trim()) { $('err').textContent = 'App name is required'; $('err').hidden = false; return; }
+      $('dlg').hidden = false;
+    });
+    $('cancel').addEventListener('click', () => { $('dlg').hidden = true; });
+    $('rel').addEventListener('click', async () => {
+      const answer = await (await fetch('/__fixture/api/create', { method: 'POST', body: JSON.stringify({ org: data.org, name }) })).json();
+      location.assign(`/dashboard/${data.org}/apps/${answer.id}/versions/new`);
+    });
+  </script>
+</body></html>

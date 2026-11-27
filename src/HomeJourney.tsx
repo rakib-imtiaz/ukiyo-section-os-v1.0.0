@@ -156,7 +156,7 @@ export function HomeJourney({ state, label }: { state: JourneyState; label?: str
             <span className="hx__floor" />
             <span className="hx__spark hx__spark--1" /><span className="hx__spark hx__spark--2" /><span className="hx__spark hx__spark--3" />
           </div>
-          <figcaption>ThemeBot</figcaption>
+          <figcaption>Manasites</figcaption>
           {label && <p className="hx__caption">{state === 'running' && <i className="hx__live" />}{label}</p>}
         </figure>
 

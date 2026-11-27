@@ -11,7 +11,7 @@ const CHECKLIST_KEY = 'factory-setup-checklist-v2';
 // The user-verified full scope list the clone pipeline needs (admin + unauthenticated
 // Storefront scopes), plus the navigation pair Test connection checks for. Keep in sync
 // with AUTOPILOT_SCOPES in server/factory/routes.ts.
-const SCOPES = 'read_files,write_files,read_locales,write_locales,read_metaobject_definitions,write_metaobject_definitions,read_metaobjects,write_metaobjects,read_online_store_pages,write_online_store_pages,read_products,write_products,read_content,write_content,write_theme_code,read_themes,write_themes,read_translations,write_translations,read_online_store_navigation,write_online_store_navigation,unauthenticated_write_bulk_operations,unauthenticated_read_bulk_operations,unauthenticated_read_bundles,unauthenticated_write_checkouts,unauthenticated_read_checkouts,unauthenticated_write_customers,unauthenticated_read_customers,unauthenticated_read_customer_tags,unauthenticated_read_metaobjects,unauthenticated_read_product_pickup_locations';
+export const SCOPES = 'read_files,write_files,read_locales,write_locales,read_metaobject_definitions,write_metaobject_definitions,read_metaobjects,write_metaobjects,read_online_store_pages,write_online_store_pages,read_products,write_products,read_content,write_content,write_theme_code,read_themes,write_themes,read_translations,write_translations,read_online_store_navigation,write_online_store_navigation';
 
 interface GuideStep { title: string; body: string; link?: { href: string; label: string }; copy?: string; critical?: boolean }
 
@@ -23,7 +23,7 @@ const GUIDE_STEPS: GuideStep[] = [
   },
   {
     title: 'Create your store — name it after your project',
-    body: 'The signup asks "What should we call your store?" — the name you type becomes <name>.myshopify.com AND should match your ThemeBot project name, so you (and the bot) always know which store belongs to which project.',
+    body: 'The signup asks "What should we call your store?" — the name you type becomes <name>.myshopify.com AND should match your Manasites project name, so you (and the bot) always know which store belongs to which project.',
   },
   {
     title: 'Activate the $1/month starter plan — do NOT skip',
@@ -216,7 +216,7 @@ export function ChromeKeysCard({ storeUrl, projectName, keysOnFile, onKeys, onCh
         // system notification too, so the user gets pinged even while on the Shopify window.
         if (!loginNotified.current && state.log?.some((entry) => /WAITING FOR LOGIN/i.test(entry.text))) {
           loginNotified.current = true;
-          notify('ThemeBot — login needed ⏸', 'The bot is paused on a Shopify login page. Log in there and it continues automatically.');
+          notify('Manasites — login needed ⏸', 'The bot is paused on a Shopify login page. Log in there and it continues automatically.');
         }
         if (state.running) { setBotElapsed(state.elapsedSec ?? 0); return; }
         const final = await api.collectKeysStatus(true);
@@ -224,11 +224,11 @@ export function ChromeKeysCard({ storeUrl, projectName, keysOnFile, onKeys, onCh
         if (final.clientId || final.clientSecret) onKeys?.({ clientId: final.clientId, clientSecret: final.clientSecret });
         if (final.status === 'delivered') {
           setBotPhase('done'); setBotNote('Both keys are in the fields below — hit Test connection.');
-          notify('ThemeBot — keys collected 🎉', 'Client ID + Secret are filled into the wizard. Come back and hit Test connection.');
+          notify('Manasites — keys collected 🎉', 'Client ID + Secret are filled into the wizard. Come back and hit Test connection.');
         } else {
           const note = final.note ?? (final.clientId ? 'Got the Client ID but not the Secret — copy it from the Chrome window.' : 'The bot could not fetch the keys — copy them from the Chrome window.');
           setBotPhase('error'); setBotNote(note);
-          notify('ThemeBot — the bot needs you', note);
+          notify('Manasites — the bot needs you', note);
         }
       }).catch(() => { /* transient poll error — keep trying */ });
     }, 2500);
@@ -279,7 +279,7 @@ export function ChromeKeysCard({ storeUrl, projectName, keysOnFile, onKeys, onCh
             <div className="mt-3 rounded-xl border border-border bg-card p-4">
               <p className="text-[13px] font-bold text-foreground">One-click grabber — instant, no login/captcha issues</p>
               <ol className="mt-2 flex list-decimal flex-col gap-1 pl-4 text-[12.5px] font-medium leading-relaxed text-muted-foreground">
-                <li>Drag this button to your bookmarks bar: <a href={BOOKMARKLET_HREF} onClick={(e) => e.preventDefault()} className="mx-1 inline-flex items-center gap-1 rounded-md border border-success/50 bg-success/10 px-2 py-0.5 text-[12px] font-bold text-success" title="Drag me to your bookmarks bar"><Bookmark className="size-3" /> Grab keys → ThemeBot</a> <button type="button" onClick={() => { void navigator.clipboard?.writeText(BOOKMARKLET_HREF).then(() => { setCopiedMarklet(true); setTimeout(() => setCopiedMarklet(false), 1500); }); }} className="text-[11.5px] font-bold text-muted-foreground underline hover:text-foreground">{copiedMarklet ? 'copied!' : 'or copy the code'}</button></li>
+                <li>Drag this button to your bookmarks bar: <a ref={(node) => { node?.setAttribute('href', BOOKMARKLET_HREF); }} onClick={(e) => e.preventDefault()} className="mx-1 inline-flex items-center gap-1 rounded-md border border-success/50 bg-success/10 px-2 py-0.5 text-[12px] font-bold text-success" title="Drag me to your bookmarks bar"><Bookmark className="size-3" /> Grab keys → Manasites</a> <button type="button" onClick={() => { void navigator.clipboard?.writeText(BOOKMARKLET_HREF).then(() => { setCopiedMarklet(true); setTimeout(() => setCopiedMarklet(false), 1500); }); }} className="text-[11.5px] font-bold text-muted-foreground underline hover:text-foreground">{copiedMarklet ? 'copied!' : 'or copy the code'}</button></li>
                 <li>Create the app (use the checklist below) and open its <b className="text-foreground">Settings / API credentials</b> page — you're signed in, so no captcha.</li>
                 <li>Click the bookmarklet, then come back and paste:</li>
               </ol>
@@ -466,7 +466,7 @@ function CognitionViewport({ log, elapsed, method }: {
 }) {
   const boot = method === 'partnerapi' ? 'Opening a headless link to the Partner API…' : 'Booting neural link — spinning up the agent…';
   const lines = log.length ? log.slice(-7) : [{ at: 0, text: boot, kind: 'system' as const }];
-  const label = method === 'scripted' ? 'THEMEBOT · SCRIPTED RUN' : method === 'partnerapi' ? 'PARTNER API · LINK' : 'CLAUDE · LIVE COGNITION';
+  const label = method === 'scripted' ? 'MANASITES · SCRIPTED RUN' : method === 'partnerapi' ? 'PARTNER API · LINK' : 'AI ENGINE · LIVE';
   const glyph = (kind?: string) => (kind === 'action' ? '▸' : kind === 'thought' ? '›' : '·');
   return (
     <div className="cognition mt-2.5">

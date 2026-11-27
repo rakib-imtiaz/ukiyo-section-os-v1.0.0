@@ -3,6 +3,7 @@
 import type { Server } from 'node:http';
 import { createCloud } from './app';
 import { loadConfig } from './config';
+import { stripeStartupWarnings } from './billing';
 import { lemonSqueezyStartupWarnings } from './webhooks';
 
 const config = loadConfig();
@@ -21,6 +22,8 @@ const server: Server = cloud.app.listen(config.port, config.host, () => {
   // No product allowlist in production: warn, don't refuse — purchases already grant nothing (fail
   // closed), and the admin variantSeats setting (in the database) can supply the list at runtime.
   for (const warning of lemonSqueezyStartupWarnings(cloud.ctx)) log.warn(warning);
+  if (!config.stripe.secretKey) log.warn('STRIPE_SECRET_KEY not set: card checkout is off (/v1/billing/checkout answers 503, the landing page shows "Coming soon")');
+  for (const warning of stripeStartupWarnings(cloud.ctx)) log.warn(warning);
   if (!config.adminToken) log.warn('ADMIN_TOKEN not set: the admin API is off');
   // Behind Caddy every request comes from the proxy: without trust proxy all customers share one
   // rate-limit bucket (one person can lock everyone out of sign-in); with `true` any client can

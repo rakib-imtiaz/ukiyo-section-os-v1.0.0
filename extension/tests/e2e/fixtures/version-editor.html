@@ -1,0 +1,40 @@
+<!doctype html><html><head><meta charset="utf-8"><title>New version — Dev Dashboard</title><link rel="stylesheet" href="/__fixture/style.css"></head>
+<body>
+  <!-- Imitates /apps/{APP}/versions/new: a header "Release" button (inside a web component's open
+       shadow root), TWO scope textareas (required first, optional second), and the "Release this
+       new version?" dialog whose submit commits. -->
+  <app-header></app-header>
+  <label for="req">Scopes</label>
+  <textarea id="req"></textarea>
+  <label for="opt">Optional scopes</label>
+  <textarea id="opt"></textarea>
+  <div id="dlg" role="dialog" aria-modal="true" hidden>
+    <h2>Release this new version?</h2>
+    <form id="f">
+      <label>Version name <input name="vname"></label>
+      <label>Message <textarea name="msg"></textarea></label>
+      <button type="button" id="cx">Cancel</button>
+      <button type="submit">Release</button>
+    </form>
+  </div>
+  <script>
+    const data = /*DATA*/null;
+    const $ = (id) => document.getElementById(id);
+    customElements.define('app-header', class extends HTMLElement {
+      constructor() {
+        super();
+        const root = this.attachShadow({ mode: 'open' });
+        root.innerHTML = '<h1>New version</h1><button id="b" type="button">Release</button>';
+        root.getElementById('b').addEventListener('click', () => { $('dlg').hidden = false; });
+      }
+    });
+    let scopes = '';
+    $('req').addEventListener('input', (e) => { scopes = e.target.value; });
+    $('cx').addEventListener('click', () => { $('dlg').hidden = true; });
+    $('f').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const answer = await (await fetch('/__fixture/api/release', { method: 'POST', body: JSON.stringify({ app: data.appId, scopes }) })).json();
+      location.assign(`/dashboard/${data.org}/apps/${data.appId}/versions/${answer.version}`);
+    });
+  </script>
+</body></html>

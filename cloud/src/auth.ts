@@ -6,7 +6,7 @@
 // - /start answers the same whether or not the email has an account (no account enumeration).
 //   Only an active account gets a code; an inactive one gets a "your plan isn't active" email.
 import { Router } from 'express';
-import { accountUsable, publicAccount } from './accounts';
+import { accountUsable, desktopIncluded, desktopNotIncluded, publicAccount } from './accounts';
 import { CloudError, bodyOf, handle, normalizeEmail, type CloudContext } from './context';
 import { hashSecret, newId, newLoginCode, newRefreshToken, secureEqual } from './crypto';
 import type { DeviceRow } from './db';
@@ -29,12 +29,70 @@ const CODES_PER_DAY = 15;
 const WINDOW_MS = 15 * 60_000;
 const DAY_MS = 24 * 60 * 60_000;
 
-interface CodeRow { id: number; code_hash: string; expires_at: number; attempts: number }
+export interface CodeRow { id: number; code_hash: string; expires_at: number; attempts: number }
 
 const codeHash = (ctx: CloudContext, email: string, code: string) => hashSecret(ctx.config.pepper, 'code', `${email}:${code}`);
 
 function invalidCode(message: string, details: Record<string, unknown> = {}) {
   return new CloudError(400, 'INVALID_CODE', message, details);
+}
+
+/**
+ * Emails a sign-in code — the same answer whatever the email (no account enumeration). An active
+ * account gets a code; an inactive one a "your plan isn't active" notice; an email without an
+ * account gets a code only with `allowNew` (web sign-up, src/web.ts), otherwise nothing.
+ * Shared by the desktop /v1/auth/start and the web /v1/web/auth/start.
+ */
+export function sendSignInCode(ctx: CloudContext, email: string, ip: string | null, options: { allowNew?: boolean } = {}) {
+  ctx.limiter.enforce(`email:auth-start:${email}`, 5, WINDOW_MS);
+  const now = ctx.now();
+  const account = ctx.db.accountByEmail(email);
+  const known = Boolean(account) || Boolean(options.allowNew);
+  const sentToday = known ? Number((ctx.db.sql.prepare('SELECT COUNT(*) AS n FROM login_codes WHERE email = ? AND created_at > ?').get(email, now - DAY_MS) as { n: number }).n) : 0;
+  if (known && sentToday >= CODES_PER_DAY) {
+    // Same answer as always (no account enumeration); just no more mail today.
+    ctx.log.warn('daily sign-in code limit reached', { account: account?.id ?? null });
+  } else if ((account && accountUsable(account, now)) || (!account && options.allowNew)) {
+    const code = newLoginCode();
+    ctx.db.transaction(() => {
+      ctx.db.sql.prepare('UPDATE login_codes SET used_at = ? WHERE email = ? AND used_at IS NULL').run(now, email); // one live code per email
+      ctx.db.sql.prepare('INSERT INTO login_codes (email, code_hash, created_at, expires_at, ip) VALUES (?, ?, ?, ?, ?)').run(email, codeHash(ctx, email, code), now, now + CODE_TTL_MS, ip);
+      ctx.db.audit(now, 'user', 'auth.code_sent', account?.id ?? null, account ? {} : { signup: true });
+    });
+    // Not awaited: a slow mail API must not make "has an account" measurable by response time.
+    ctx.mailer.send(loginCodeEmail(email, code)).catch((error: unknown) => ctx.log.error('login code email failed', { account: account?.id ?? null, error: error instanceof Error ? error.message : String(error) }));
+  } else if (account && ctx.limiter.hit(`email:inactive-notice:${email}`, 3, DAY_MS).ok) {
+    ctx.mailer.send(inactiveAccountEmail(email)).catch(() => {});
+  }
+}
+
+/**
+ * Checks the newest live code for this email (24 h wrong-code cap, expiry, 5 tries per code) and
+ * returns its row; the caller marks it used in the same transaction that signs in. A wrong code
+ * counts against the code. Throws INVALID_CODE / RATE_LIMITED.
+ */
+export function checkSignInCode(ctx: CloudContext, email: string, code: string): CodeRow {
+  const now = ctx.now();
+  const failures = Number((ctx.db.sql.prepare('SELECT COALESCE(SUM(attempts), 0) AS n FROM login_codes WHERE email = ? AND created_at > ?').get(email, now - DAY_MS) as { n: number }).n);
+  if (failures >= CODE_DAILY_FAILURES) {
+    throw new CloudError(429, 'RATE_LIMITED', 'Too many wrong codes for this email today. Try again tomorrow, or contact support.', { retryAfterSec: 60 * 60 });
+  }
+  const row = ctx.db.sql.prepare('SELECT id, code_hash, expires_at, attempts FROM login_codes WHERE email = ? AND used_at IS NULL ORDER BY created_at DESC, id DESC LIMIT 1').get(email) as CodeRow | undefined;
+  if (!row || row.expires_at <= now) throw invalidCode('That code has expired. Ask for a new one.', { expired: true });
+  if (row.attempts >= CODE_MAX_ATTEMPTS) throw invalidCode('Too many wrong tries. Ask for a new code.', { expired: true });
+  if (!secureEqual(codeHash(ctx, email, code), row.code_hash)) {
+    ctx.db.sql.prepare('UPDATE login_codes SET attempts = attempts + 1 WHERE id = ?').run(row.id);
+    const attemptsLeft = CODE_MAX_ATTEMPTS - row.attempts - 1;
+    throw invalidCode(attemptsLeft > 0 ? "That code isn't right. Check the email and try again." : 'Too many wrong tries. Ask for a new code.', { attemptsLeft, expired: attemptsLeft <= 0 });
+  }
+  return row;
+}
+
+/** A 6-digit code from a request body ("123 456" is fine). Throws INVALID_CODE when it isn't one. */
+export function parseCode(value: unknown): string {
+  const code = typeof value === 'string' ? value.replace(/\s+/g, '') : '';
+  if (!/^\d{6}$/.test(code)) throw invalidCode('The code is the 6 digits from the email.');
+  return code;
 }
 
 /** Device details sent with /verify, cleaned up. */
@@ -53,25 +111,7 @@ export function authRouter(ctx: CloudContext) {
   router.post('/start', limitByIp(ctx, 'auth-start', 20, WINDOW_MS), handle((request, response) => {
     const email = normalizeEmail(bodyOf(request).email);
     if (!email) throw new CloudError(400, 'BAD_REQUEST', 'Enter a valid email address.');
-    ctx.limiter.enforce(`email:auth-start:${email}`, 5, WINDOW_MS);
-    const now = ctx.now();
-    const account = ctx.db.accountByEmail(email);
-    const sentToday = account ? Number((ctx.db.sql.prepare('SELECT COUNT(*) AS n FROM login_codes WHERE email = ? AND created_at > ?').get(email, now - DAY_MS) as { n: number }).n) : 0;
-    if (account && sentToday >= CODES_PER_DAY) {
-      // Same answer as always (no account enumeration); just no more mail today.
-      ctx.log.warn('daily sign-in code limit reached', { account: account.id });
-    } else if (account && accountUsable(account, now)) {
-      const code = newLoginCode();
-      ctx.db.transaction(() => {
-        ctx.db.sql.prepare('UPDATE login_codes SET used_at = ? WHERE email = ? AND used_at IS NULL').run(now, email); // one live code per email
-        ctx.db.sql.prepare('INSERT INTO login_codes (email, code_hash, created_at, expires_at, ip) VALUES (?, ?, ?, ?, ?)').run(email, codeHash(ctx, email, code), now, now + CODE_TTL_MS, request.ip ?? null);
-        ctx.db.audit(now, 'user', 'auth.code_sent', account.id, {});
-      });
-      // Not awaited: a slow mail API must not make "has an account" measurable by response time.
-      ctx.mailer.send(loginCodeEmail(email, code)).catch((error: unknown) => ctx.log.error('login code email failed', { account: account.id, error: error instanceof Error ? error.message : String(error) }));
-    } else if (account && ctx.limiter.hit(`email:inactive-notice:${email}`, 3, DAY_MS).ok) {
-      ctx.mailer.send(inactiveAccountEmail(email)).catch(() => {});
-    }
+    sendSignInCode(ctx, email, request.ip ?? null);
     response.json({ ok: true, expiresInSec: CODE_TTL_MS / 1000 });
   }));
 
@@ -84,30 +124,19 @@ export function authRouter(ctx: CloudContext) {
     const body = bodyOf(request);
     const email = normalizeEmail(body.email);
     if (!email) throw new CloudError(400, 'BAD_REQUEST', 'Enter a valid email address.');
-    const code = typeof body.code === 'string' ? body.code.replace(/\s+/g, '') : '';
-    if (!/^\d{6}$/.test(code)) throw invalidCode('The code is the 6 digits from the email.');
+    const code = parseCode(body.code);
     const device = parseDevice(body.device);
     ctx.limiter.enforce(`email:auth-verify:${email}`, 20, WINDOW_MS);
     // Before spending the code: an outdated app could not use the session anyway.
     requireAppVersion(ctx, device.appVersion);
 
     const now = ctx.now();
-    const failures = Number((ctx.db.sql.prepare('SELECT COALESCE(SUM(attempts), 0) AS n FROM login_codes WHERE email = ? AND created_at > ?').get(email, now - DAY_MS) as { n: number }).n);
-    if (failures >= CODE_DAILY_FAILURES) {
-      throw new CloudError(429, 'RATE_LIMITED', 'Too many wrong codes for this email today. Try again tomorrow, or contact support.', { retryAfterSec: 60 * 60 });
-    }
-    const row = ctx.db.sql.prepare('SELECT id, code_hash, expires_at, attempts FROM login_codes WHERE email = ? AND used_at IS NULL ORDER BY created_at DESC, id DESC LIMIT 1').get(email) as CodeRow | undefined;
-    if (!row || row.expires_at <= now) throw invalidCode('That code has expired. Ask for a new one.', { expired: true });
-    if (row.attempts >= CODE_MAX_ATTEMPTS) throw invalidCode('Too many wrong tries. Ask for a new code.', { expired: true });
-    if (!secureEqual(codeHash(ctx, email, code), row.code_hash)) {
-      ctx.db.sql.prepare('UPDATE login_codes SET attempts = attempts + 1 WHERE id = ?').run(row.id);
-      const attemptsLeft = CODE_MAX_ATTEMPTS - row.attempts - 1;
-      throw invalidCode(attemptsLeft > 0 ? "That code isn't right. Check the email and try again." : 'Too many wrong tries. Ask for a new code.', { attemptsLeft, expired: attemptsLeft <= 0 });
-    }
+    const row = checkSignInCode(ctx, email, code);
 
     const account = ctx.db.accountByEmail(email);
     if (!account) throw invalidCode('That code has expired. Ask for a new one.', { expired: true });
     if (!accountUsable(account, now)) throw new CloudError(403, 'ACCOUNT_INACTIVE', 'Your ThemeBot plan is not active.');
+    if (!desktopIncluded(account)) throw desktopNotIncluded();
 
     const fpHash = fingerprintHash(ctx, device.fingerprint);
     const result = ctx.db.transaction(() => {

@@ -60,13 +60,13 @@ describe('what the engine sends', () => {
     expect(opus.client.requests[0]).toMatchObject({ model: 'claude-opus-5-5', output_config: { effort: 'high' } });
   });
 
-  it('Haiku 4.5: no thinking, no effort, no betas', async () => {
+  it('Haiku 5.5: adaptive thinking + effort, compaction, but no refusal fallback, progress notes or sampling', async () => {
     const { client, session } = setup([{ content: [say('ok')] }], { tier: 'haiku' });
     await session.run('Say ok.');
     const [params] = client.requests;
-    expect(params.model).toBe('claude-haiku-4-5-20251001');
-    expect(params.max_tokens).toBe(32_000);
-    for (const field of ['thinking', 'output_config', 'betas', 'fallbacks', 'context_management']) expect(params, field).not.toHaveProperty(field);
+    expect(params).toMatchObject({ model: 'claude-haiku-5-5', max_tokens: 64_000, thinking: { type: 'adaptive' }, output_config: { effort: 'medium' }, betas: ['compact-2026-01-12'] });
+    expect(params.thinking).not.toHaveProperty('display');
+    for (const field of ['fallbacks', 'temperature', 'top_p', 'top_k', 'tool_choice']) expect(params, field).not.toHaveProperty(field);
   });
 
   it('keeps the history append-only: every request starts with the previous one, system and tools byte-identical', async () => {
@@ -110,12 +110,12 @@ describe('sub-agents', () => {
     const outcome = await session.run('Delegate.');
     expect(outcome.status).toBe('done');
     const subs = client.requests.filter((params) => systemText(params).includes('sub-agent of ThemeBot Engine'));
-    expect(subs.map((params) => params.model).sort()).toEqual(['claude-haiku-4-5-20251001', 'claude-sonnet-5-5']); // opus capped to sonnet
+    expect(subs.map((params) => params.model).sort()).toEqual(['claude-haiku-5-5', 'claude-sonnet-5-5']); // opus capped to sonnet
     expect(subs.every((params) => !params.tools?.some((entry) => (entry as { name: string }).name === 'Agent'))).toBe(true);
-    const [haiku, sonnet] = [spans['claude-haiku-4-5-20251001'], spans['claude-sonnet-5-5']];
+    const [haiku, sonnet] = [spans['claude-haiku-5-5'], spans['claude-sonnet-5-5']];
     expect(haiku[0] < sonnet[1] && sonnet[0] < haiku[1]).toBe(true); // overlapping: they ran at the same time
     const results = JSON.stringify(client.requests.at(-1)!.messages.at(-1));
-    expect(results).toContain('report from claude-haiku-4-5-20251001');
+    expect(results).toContain('report from claude-haiku-5-5');
     expect(results).toContain("asked for opus; sub-agents never run above this session's sonnet tier");
     // Their replies are tagged with the Agent call they belong to (the runner counts their tokens per model).
     expect(lines.filter((line) => line.type === 'assistant' && line.parent_tool_use_id).map((line) => line.parent_tool_use_id).sort()).toEqual(['a1', 'a2']);

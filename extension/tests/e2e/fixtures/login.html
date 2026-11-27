@@ -1,0 +1,14 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Log in — Shopify</title><link rel="stylesheet" href="/__fixture/style.css"></head>
+<body>
+  <!-- Imitates accounts.shopify.com/lookup. The e2e runner clicks Continue to play the user signing in. -->
+  <h1>Log in</h1>
+  <p>Continue to Shopify</p>
+  <label>Email <input type="email" name="account[email]"></label>
+  <button id="go" type="button">Continue with email</button>
+  <script>
+    const data = /*DATA*/null;
+    document.getElementById('go').addEventListener('click', () => {
+      location.href = '/__fixture/signin?return_to=' + encodeURIComponent(data.returnTo);
+    });
+  </script>
+</body></html>

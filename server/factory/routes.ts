@@ -23,6 +23,16 @@ import { awaitPreview, checkShopifyLogin, forgetLoginStatus, getPreview, ingestU
 import { killTree, ownProcessGroup } from '../platform/proc';
 import { buildsBlockedReason, cloudRequired } from '../cloud-client';
 import { runSelftestViaCloud } from './qa-cloud';
+import { ledgerTotal } from '../../engine/src/cost';
+import { engineLedgerPath } from './runner';
+import { hostedConfig } from '../hosted/config';
+import { currentAccount, requireHostedAccount, type HostedAccount } from '../hosted/session';
+import { accountIntakeRoot, accountKey, accountRoot, hostedSettings, realInside } from '../hosted/accounts';
+import { publicUrlProblem } from '../hosted/urls';
+import { billingAnswer, jobCosts, placeRunHold, precheckCredits, releaseRun, settleRun, type JobCost } from '../hosted/billing';
+import { forgetJob } from '../hosted/holds';
+import { hostedActivityText, hostedDetail } from './customer-text';
+import { liveSnapshot } from './live-status';
 
 type AsyncHandler = (request: Request, response: Response, next: NextFunction) => Promise<unknown>;
 const handle = (handler: AsyncHandler) => (request: Request, response: Response, next: NextFunction) => handler(request, response, next).catch(next);
@@ -32,10 +42,50 @@ export function requireFactoryEnabled(_request: Request, response: Response, nex
   next();
 }
 
-function publicJob(job: FactoryJobRecord) {
+function publicJob(job: FactoryJobRecord, cost?: JobCost) {
   const { client_id_cipher, client_secret_cipher, storefront_password_cipher, ...rest } = job;
-  return { ...rest, running: factoryScheduler.isRunning(job.id) };
+  if (!config.hosted) return { ...rest, running: factoryScheduler.isRunning(job.id) };
+  // Hosted mode: no server paths or account ids in the browser.
+  const { workspace_path: _workspace, account_id: _account, ...visible } = rest;
+  return { ...visible, workspace_path: '', status_detail: hostedDetail(job.status_detail), error: hostedDetail(job.error), running: factoryScheduler.isRunning(job.id), ...(cost ? { cost } : {}) };
 }
+
+// --- Hosted mode: who may call what -------------------------------------------------------------
+// Every factory route needs a signed-in account (server/hosted/session.ts), and only the routes a
+// customer's browser needs exist at all — everything that drives this server's own Chrome, Claude
+// Code, folders, global queue or operator keys answers 404. The one exception is the token mint:
+// the build's own workspace scripts call it from this machine with the job's mint key.
+const HOSTED_ROUTES: Array<[string, RegExp]> = [
+  ['GET', /^\/jobs$/], ['POST', /^\/jobs$/],
+  ['GET', /^\/jobs\/[^/]+$/], ['DELETE', /^\/jobs\/[^/]+$/],
+  ['POST', /^\/jobs\/[^/]+\/(rebuild|check|fix|retry|start|pause|cancel|storefront-password|sync)$/],
+  ['GET', /^\/jobs\/[^/]+\/(sync|progress|code|activity|screenshots)$/],
+  ['GET', /^\/jobs\/[^/]+\/(reports|screenshots)\/.+$/],
+  ['GET', /^\/settings$/],
+  ['GET', /^\/stores$/], ['POST', /^\/stores$/], ['DELETE', /^\/stores\/[^/]+$/], ['POST', /^\/stores\/[^/]+\/test$/],
+  ['POST', /^\/validate-creds$/],
+  ['POST', /^\/intake\/upload$/], ['POST', /^\/intake\/preview$/],
+  ['GET', /^\/intake\/preview\/[^/]+(\/screenshot)?$/], ['POST', /^\/intake\/preview\/[^/]+\/stop$/],
+];
+const MINT_PATH = /^\/jobs\/[^/]+\/mint-token$/;
+export function hostedRouteAllowed(method: string, routePath: string): boolean {
+  const verb = method === 'HEAD' ? 'GET' : method;
+  return HOSTED_ROUTES.some(([allowed, pattern]) => allowed === verb && pattern.test(routePath));
+}
+async function hostedGuard(request: Request, response: Response, next: NextFunction) {
+  if (request.method === 'POST' && MINT_PATH.test(request.path)) { next(); return; }
+  await requireHostedAccount(request, response, () => {
+    if (!hostedRouteAllowed(request.method, request.path)) { response.status(404).json({ error: 'Not available.' }); return; }
+    next();
+  });
+}
+/** The signed-in account in hosted mode (routes behind hostedGuard always have one), else null. */
+const accountOf = (response: Response): HostedAccount | null => (config.hosted ? currentAccount(response) : null);
+/** Stores the caller may see: everything on a desktop install, the account's own in hosted mode. */
+const storeScope = (response: Response) => (config.hosted ? { accountId: accountOf(response)?.id ?? '' } : undefined);
+const ownsStore = (store: { account_id: string | null } | null, response: Response) => Boolean(store) && (!config.hosted || store!.account_id === (accountOf(response)?.id ?? null));
+/** Local demo: these would contact a Shopify store, so they answer this instead. */
+const DEMO_STORE = 'Local demo: Vibeport does not contact Shopify stores here. Connect a real store on the hosted service.';
 
 async function fileExists(target: string) { return access(target).then(() => true, () => false); }
 
@@ -132,16 +182,34 @@ function runCalibration(script: string): Promise<CalibrationOutcome> {
 
 export function createFactoryRouter() {
   const router = Router();
-  router.use(requireFactoryEnabled, requireLoopback, rateLimit(300));
+  // Desktop/internal: this machine only. Hosted: a signed-in account, on the allowed routes only.
+  router.use(requireFactoryEnabled, config.hosted ? hostedGuard : requireLoopback, rateLimit(300));
+
+  /** The job named in the URL — 404 when it doesn't exist or (hosted mode) belongs to another account. */
+  const jobFor = async (request: Request, response: Response) => {
+    const job = await db.getFactoryJob(String(request.params.id));
+    if (!job || (config.hosted && job.account_id !== (accountOf(response)?.id ?? null))) { response.status(404).json({ error: 'Job not found.' }); return null; }
+    return job;
+  };
+
+  /** Hosted mode: hold this run's credits before it is queued (402 when short); answers and returns false on refusal. */
+  const holdRun = async (job: FactoryJobRecord, response: Response): Promise<boolean> => {
+    if (!config.hosted) return true;
+    try { await placeRunHold(job); return true; }
+    catch (error) { const answer = billingAnswer(error); response.status(answer.status).json(answer.payload); return false; }
+  };
 
   // --- Jobs ---
   /** Validate + create + scaffold a clone job. Shared by the wizard's POST /jobs and the
    *  easy-mode orchestrator (which feeds it the credentials the autopilot just collected). */
-  const intakeJob = async (body: JobIntake): Promise<{ status: number; payload: Record<string, unknown> }> => {
+  /** `account`: hosted mode — the build belongs to this account, lives in its folder, may only use
+   *  its saved stores and uploads, and its first run holds credits before it is queued. */
+  const intakeJob = async (body: JobIntake, account: HostedAccount | null = null): Promise<{ status: number; payload: Record<string, unknown> }> => {
     const name = String(body.name ?? '').trim();
     if (!name) return { status: 422, payload: { error: 'A project name is required.' } };
     let reactUrl: URL;
     try { reactUrl = new URL(String(body.reactUrl ?? '')); if (!/^https?:$/.test(reactUrl.protocol)) throw new Error(); } catch { return { status: 422, payload: { error: 'The React URL must be a valid http(s) URL.' } }; }
+    if (account) { const problem = await publicUrlProblem(reactUrl.toString()); if (problem) return { status: 422, payload: { error: problem } }; }
     const shop = normalizeShop(String(body.storeUrl ?? '').replace(/^https?:\/\//, '').replace(/\/.*$/, ''));
     if (!shop) return { status: 422, payload: { error: 'The store URL must be a *.myshopify.com domain.' } };
     // Credentials come either from the form, or from a saved store (savedStoreId) — in the
@@ -150,7 +218,9 @@ export function createFactoryRouter() {
     let clientSecret = String(body.clientSecret ?? '').trim();
     let storefrontPassword = body.storefrontPassword ? String(body.storefrontPassword) : null;
     if (body.savedStoreId) {
-      const saved = await db.getFactoryStore(String(body.savedStoreId));
+      const found = await db.getFactoryStore(String(body.savedStoreId));
+      // Another account's saved store reads exactly like a missing one.
+      const saved = found && (!account || found.account_id === account.id) ? found : null;
       if (!saved) return { status: 422, payload: { error: 'The selected saved store no longer exists — pick another or enter credentials manually.' } };
       if (saved.shop_domain !== shop) return { status: 422, payload: { error: `The saved store "${saved.label}" is for ${saved.shop_domain}, not ${shop}.` } };
       clientId = saved.client_id;
@@ -164,16 +234,24 @@ export function createFactoryRouter() {
     if (!/^shpss_/.test(clientSecret)) return { status: 422, payload: { error: 'The Client Secret must start with shpss_.' } };
     const prefix = String(body.prefix ?? '').trim().toLowerCase() || derivePrefix(name);
     if (!/^[a-z][a-z0-9]{1,2}$/.test(prefix)) return { status: 422, payload: { error: 'The prefix must be 2-3 characters (letters/digits, starting with a letter).' } };
-    const autoswap = Boolean(body.autoswap);
-    const autoQa = body.autoQa !== false;
+    // The local hosted demo never contacts a store, so it builds without the store check (and never publishes).
+    const demo = Boolean(account) && hostedConfig.demo;
+    const autoswap = demo ? false : Boolean(body.autoswap);
+    const autoQa = demo ? false : body.autoQa !== false;
     // An unverified clone must never be published live: autoswap publishes the dev theme to
     // the LIVE theme after convergence, and without auto-QA there is no convergence signal.
     if (autoswap && !autoQa) return { status: 400, payload: { error: 'autoswap requires auto-QA — an unverified clone must never be published live. Enable auto-QA or turn autoswap off.' } };
     const storeUrl = `https://${shop}`;
     const duplicate = await db.findActiveFactoryJobByStore(storeUrl);
-    if (duplicate) return { status: 409, payload: { error: `Another active job ("${duplicate.name}") already targets ${shop}. Two clones writing one store would corrupt it.` } };
+    if (duplicate) {
+      // Hosted: never name another account's build.
+      const theirs = Boolean(account) && duplicate.account_id !== account!.id;
+      return { status: 409, payload: { error: theirs ? `${shop} already has a build running. Wait for it to finish, or use another store.` : `Another active job ("${duplicate.name}") already targets ${shop}. Two clones writing one store would corrupt it.` } };
+    }
     if (body.reactFilesPath) {
       const source = String(body.reactFilesPath);
+      // Hosted: only a project this account uploaded (never a path somewhere else on the server).
+      if (account && !(await realInside(accountIntakeRoot(account.id), source))) return { status: 422, payload: { error: 'That upload is not available any more — upload your project again.' } };
       if (!(await fileExists(source))) return { status: 422, payload: { error: `react_files source not found: ${source}` } };
       if (isZipPath(source)) {
         // Zip intake: extraction (and the package.json check) happens during scaffolding —
@@ -185,7 +263,11 @@ export function createFactoryRouter() {
     }
 
     const settings = await getFactorySettings();
-    const { slug, workspacePath } = await resolveWorkspacePath(slugify(name));
+    // Hosted: the account's own folder; the folder name is unique there, the database slug everywhere.
+    const { slug: folderSlug, workspacePath } = await resolveWorkspacePath(slugify(name), account ? accountRoot(account.id) : undefined);
+    let slug = account ? `${folderSlug}--${accountKey(account.id)}` : folderSlug;
+    for (let attempt = 2; account && await db.factoryJobSlugTaken(slug); attempt++) slug = `${folderSlug}_${attempt}--${accountKey(account.id)}`;
+    const requestedQa = String((body as { qaEngine?: string }).qaEngine);
     const job = await db.createFactoryJob({
       name, slug, workspace_path: workspacePath, react_url: reactUrl.toString().replace(/\/$/, ''), store_url: storeUrl,
       client_id_cipher: encrypt(clientId), client_secret_cipher: encrypt(clientSecret),
@@ -195,9 +277,12 @@ export function createFactoryRouter() {
       qa_mode: ['sections', 'interactions', 'both'].includes(String(body.qaMode)) ? String(body.qaMode) : 'both',
       // 'playwright' = quiet headless check; 'headed' = same, in a visible window; 'chrome' =
       // Claude also verifies in the user's own Chrome (needs the one-time extension setup).
-      qa_engine: ['playwright', 'headed', 'chrome'].includes(String((body as { qaEngine?: string }).qaEngine)) ? String((body as { qaEngine?: string }).qaEngine) : 'playwright',
+      // Hosted builds run on a server: no visible window; 'chrome' there is ThemeBot Engine's own
+      // headless browser (its Browser tools), never anyone's Chrome.
+      qa_engine: (account ? ['playwright', 'chrome'] : ['playwright', 'headed', 'chrome']).includes(requestedQa) ? requestedQa : 'playwright',
       max_iterations: Math.min(10, Math.max(1, Number(body.maxIterations) || settings.defaultMaxIterations)),
       score_threshold: Math.min(1, Math.max(0.5, Number(body.scoreThreshold) || settings.defaultScoreThreshold)),
+      account_id: account?.id ?? null,
     // Born 'draft' (not launchable) so a concurrent scheduler tick can't grab it and spawn
     // the CLI in a workspace that doesn't exist yet. Promoted to 'queued' only after scaffold.
     }, 'draft');
@@ -208,20 +293,31 @@ export function createFactoryRouter() {
 
     try {
       await db.updateFactoryJob(job.id, { status: 'scaffolding', status_detail: 'Preparing workspace' });
-      await scaffoldWorkspace({ job, clientId, clientSecret, reactFilesPath: body.reactFilesPath, storefrontPassword: storefrontPassword ?? undefined, extraAllow: settings.extraAllow });
-      const queued = await db.updateFactoryJob(job.id, { status: 'queued', status_detail: 'Waiting for a free slot' });
-      if (queued) await db.syncCloneProjectFromJob(queued).catch(() => {});
+      // Hosted builds never get operator-wide extra permissions.
+      await scaffoldWorkspace({ job, clientId, clientSecret, reactFilesPath: body.reactFilesPath, storefrontPassword: storefrontPassword ?? undefined, extraAllow: account ? [] : settings.extraAllow });
     } catch (error) {
       const failed = await db.updateFactoryJob(job.id, { status: 'failed', status_detail: 'Scaffolding failed', error: error instanceof Error ? error.message : String(error) });
       if (failed) await db.syncCloneProjectFromJob(failed).catch(() => {});
       return { status: 500, payload: { error: `Workspace scaffolding failed: ${error instanceof Error ? error.message : 'unknown error'}`, job: publicJob((await db.getFactoryJob(job.id))!) } };
     }
+    if (account) {
+      // The first run's credits. Short (another build took them meanwhile): the build waits as a draft.
+      try { await placeRunHold((await db.getFactoryJob(job.id))!); }
+      catch (error) {
+        const answer = billingAnswer(error);
+        const draft = await db.updateFactoryJob(job.id, { status: 'draft', status_detail: String(answer.payload.error ?? 'Not enough credits — add credits, then press Start.') });
+        if (draft) await db.syncCloneProjectFromJob(draft).catch(() => {});
+        return { status: answer.status, payload: { ...answer.payload, job: publicJob((await db.getFactoryJob(job.id))!) } };
+      }
+    }
+    const queued = await db.updateFactoryJob(job.id, { status: 'queued', status_detail: 'Waiting for a free slot' });
+    if (queued) await db.syncCloneProjectFromJob(queued).catch(() => {});
     void factoryScheduler.tick();
     return { status: 201, payload: { job: publicJob((await db.getFactoryJob(job.id))!) } };
   };
 
   // Customer builds need the "I own this site / have permission" confirmation, kept as a record.
-  const rightsMissing = (body: { rightsConfirmed?: unknown } | undefined) => config.edition === 'customer' && body?.rightsConfirmed !== true;
+  const rightsMissing = (body: { rightsConfirmed?: unknown } | undefined) => (config.edition === 'customer' || config.hosted) && body?.rightsConfirmed !== true;
   const recordRights = (site: string, store: string) => db.audit(null, 'build.rights_confirmed', 'user', { site, store, at: new Date().toISOString() }).catch(() => {});
   // Desktop builds that require a ThemeBot account start builds only with a valid pass (see
   // cloud-client.ts): signed out, or offline for 15+ minutes, is refused with the reason.
@@ -234,23 +330,43 @@ export function createFactoryRouter() {
   router.post('/jobs', handle(async (request, response) => {
     if (passMissing(response)) return;
     if (rightsMissing(request.body)) { response.status(422).json({ error: "Confirm that you own this website or have the owner's permission before building." }); return; }
+    const account = accountOf(response);
+    // Hosted: refuse at once (nothing created) when the free balance can't cover one build's budget.
+    if (account) { try { await precheckCredits(account.id); } catch (error) { const answer = billingAnswer(error); response.status(answer.status).json(answer.payload); return; } }
     void recordRights(String(request.body?.reactUrl ?? request.body?.reactFilesPath ?? ''), String(request.body?.storeUrl ?? ''));
-    const result = await intakeJob(request.body as JobIntake);
+    const result = await intakeJob(request.body as JobIntake, account);
     response.status(result.status).json(result.payload);
   }));
 
+  /** Hosted mode: each build's cost so far (credits) for the list and the build panel. */
+  const costsFor = async (jobs: FactoryJobRecord[], response: Response) => {
+    const account = accountOf(response);
+    return account ? jobCosts(jobs, (await hostedSettings(account.id)).budgetUsd) : new Map<string, JobCost>();
+  };
+  /** The scheduler as one account may see it: only its own running builds. */
+  const schedulerFor = (jobs: FactoryJobRecord[]) => {
+    const status = factoryScheduler.status;
+    if (!config.hosted) return status;
+    const mine = new Set(jobs.map((job) => job.id));
+    return { running: status.running.filter((id) => mine.has(id)), queuePaused: false, queuePausedReason: null };
+  };
+
   router.get('/jobs', handle(async (_request, response) => {
-    response.json({ jobs: (await db.listFactoryJobs()).map(publicJob), scheduler: factoryScheduler.status });
+    const account = accountOf(response);
+    const jobs = account ? await db.listFactoryJobsForAccount(account.id) : await db.listFactoryJobs();
+    const costs = await costsFor(jobs, response);
+    response.json({ jobs: jobs.map((job) => publicJob(job, costs.get(job.id))), scheduler: schedulerFor(jobs) });
   }));
 
   router.get('/jobs/:id', handle(async (request, response) => {
-    const job = await db.getFactoryJob(String(request.params.id));
-    if (!job) { response.status(404).json({ error: 'Job not found.' }); return; }
+    const job = await jobFor(request, response);
+    if (!job) return;
     const reportsDir = path.join(job.workspace_path, 'qa', 'reports');
     const listReports = async (sub = '') => {
       try { return (await readdir(path.join(reportsDir, sub), { withFileTypes: true })).filter((entry) => entry.isFile()).map((entry) => path.posix.join(sub, entry.name)); } catch { return []; }
     };
-    response.json({ job: publicJob(job), iterations: await db.listFactoryIterations(job.id), reports: [...await listReports(), ...await listReports('factory')] });
+    const costs = await costsFor([job], response);
+    response.json({ job: publicJob(job, costs.get(job.id)), iterations: await db.listFactoryIterations(job.id), reports: [...await listReports(), ...await listReports('factory')] });
   }));
 
   // Mint a short-lived shpat_ token for a job's workspace scripts WITHOUT ever writing the
@@ -258,12 +374,15 @@ export function createFactoryRouter() {
   // client_credentials mint server-side, and returns only the resulting token. Localhost-only +
   // per-job capability key (mintKeyFor) so it cannot be reached off-box or from another job.
   router.post('/jobs/:id/mint-token', handle(async (request, response) => {
-    if (config.production) { response.status(404).json({ error: 'Token minting is disabled in production.' }); return; }
+    // Hosted builds run on the server in production too, so their scripts need it there (still
+    // this machine only, still the per-job key).
+    if (config.production && !config.hosted) { response.status(404).json({ error: 'Token minting is disabled in production.' }); return; }
     if (!isLoopback(request)) { response.status(403).json({ error: 'Token minting is available on localhost only.' }); return; }
     const job = await db.getFactoryJob(String(request.params.id));
     if (!job) { response.status(404).json({ error: 'Job not found.' }); return; }
     const provided = String(request.headers['x-factory-mint-key'] ?? '');
     if (!provided || !secureEqual(provided, mintKeyFor(job.id))) { response.status(401).json({ error: 'Invalid or missing mint key.' }); return; }
+    if (config.hosted && hostedConfig.demo) { response.status(503).json({ error: DEMO_STORE }); return; }
 
     let clientId: string;
     let clientSecret: string;
@@ -296,39 +415,52 @@ export function createFactoryRouter() {
 
   router.post('/jobs/:id/rebuild', handle(async (request, response) => {
     if (passMissing(response)) return;
-    const target = await db.getFactoryJob(String(request.params.id));
+    const target = await jobFor(request, response);
+    if (!target) return;
+    if (factoryScheduler.isRunning(target.id)) { response.status(409).json({ error: 'Job is currently running.' }); return; }
+    if (!(await holdRun(target, response))) return;
     // Pages already built in an earlier run are listed for the AI so it doesn't pay to write them again.
-    const skipped = target ? await writeAlreadyBuilt(target) : { done: 0, total: 0 };
-    try { await factoryScheduler.rebuild(String(request.params.id)); }
-    catch (error) { response.status(409).json({ error: error instanceof Error ? error.message : 'Could not rebuild.' }); return; }
-    response.json({ job: publicJob((await db.getFactoryJob(String(request.params.id)))!), alreadyBuilt: skipped });
+    const skipped = await writeAlreadyBuilt(target);
+    try { await factoryScheduler.rebuild(target.id); }
+    catch (error) { await releaseRun(target.id).catch(() => {}); response.status(409).json({ error: error instanceof Error ? error.message : 'Could not rebuild.' }); return; }
+    response.json({ job: publicJob((await db.getFactoryJob(target.id))!), alreadyBuilt: skipped });
   }));
 
   // Hand-started runs from the build panel: one check (free — scripted comparison, no AI), or
   // fix rounds (AI), each followed by a check.
   router.post('/jobs/:id/check', handle(async (request, response) => {
     if (passMissing(response)) return;
-    try { await factoryScheduler.runMode(String(request.params.id), { kind: 'check' }); }
+    const job = await jobFor(request, response);
+    if (!job) return;
+    if (config.hosted && hostedConfig.demo) { response.status(409).json({ error: DEMO_STORE }); return; }
+    try { await factoryScheduler.runMode(job.id, { kind: 'check' }); }
     catch (error) { response.status(409).json({ error: error instanceof Error ? error.message : 'Could not start the check.' }); return; }
-    response.json({ job: publicJob((await db.getFactoryJob(String(request.params.id)))!) });
+    response.json({ job: publicJob((await db.getFactoryJob(job.id))!) });
   }));
   router.post('/jobs/:id/fix', handle(async (request, response) => {
     if (passMissing(response)) return;
+    const job = await jobFor(request, response);
+    if (!job) return;
+    if (config.hosted && hostedConfig.demo) { response.status(409).json({ error: DEMO_STORE }); return; }
+    if (factoryScheduler.isRunning(job.id) || ['queued', 'scaffolding', 'cloning', 'qa_running', 'fixing'].includes(job.status)) { response.status(409).json({ error: 'This build is busy — stop it first.' }); return; }
     const rounds = Math.min(10, Math.max(1, Math.round(Number(request.body?.rounds ?? 1)) || 1));
-    try { await factoryScheduler.runMode(String(request.params.id), { kind: 'fix', rounds }); }
-    catch (error) { response.status(409).json({ error: error instanceof Error ? error.message : 'Could not start fixing.' }); return; }
-    response.json({ job: publicJob((await db.getFactoryJob(String(request.params.id)))!) });
+    if (!(await holdRun(job, response))) return;
+    try { await factoryScheduler.runMode(job.id, { kind: 'fix', rounds }); }
+    catch (error) { await releaseRun(job.id).catch(() => {}); response.status(409).json({ error: error instanceof Error ? error.message : 'Could not start fixing.' }); return; }
+    response.json({ job: publicJob((await db.getFactoryJob(job.id))!) });
   }));
   // Draft-theme sync: which theme files on disk are missing from / different on the store's
   // unpublished draft theme, and upload just those (never the live theme).
   router.get('/jobs/:id/sync', handle(async (request, response) => {
-    const job = await db.getFactoryJob(String(request.params.id));
-    if (!job) { response.status(404).json({ error: 'Job not found.' }); return; }
+    const job = await jobFor(request, response);
+    if (!job) return;
+    if (config.hosted && hostedConfig.demo) { response.json({ ok: false, error: DEMO_STORE, themeId: null, missing: [], changed: [], total: 0 }); return; }
     response.json(await syncStatus(job, request.query.force === '1'));
   }));
   router.post('/jobs/:id/sync', handle(async (request, response) => {
-    const job = await db.getFactoryJob(String(request.params.id));
-    if (!job) { response.status(404).json({ error: 'Job not found.' }); return; }
+    const job = await jobFor(request, response);
+    if (!job) return;
+    if (config.hosted && hostedConfig.demo) { response.status(409).json({ error: DEMO_STORE }); return; }
     if (factoryScheduler.isRunning(job.id)) { response.status(409).json({ error: 'The build is running — its own uploads are in progress.' }); return; }
     try { response.json(await uploadToDraft(job)); }
     catch (error) { response.status(409).json({ error: error instanceof Error ? error.message : 'Could not upload.' }); }
@@ -336,16 +468,22 @@ export function createFactoryRouter() {
 
   router.post('/jobs/:id/retry', handle(async (request, response) => {
     if (passMissing(response)) return;
-    await factoryScheduler.retry(String(request.params.id));
-    response.json({ job: publicJob((await db.getFactoryJob(String(request.params.id)))!) });
+    const job = await jobFor(request, response);
+    if (!job) return;
+    if (factoryScheduler.isRunning(job.id) || !['blocked', 'paused', 'exhausted', 'failed', 'aborted'].includes(job.status)) { response.status(409).json({ error: `Cannot retry a job in status '${job.status}'.` }); return; }
+    if (!(await holdRun(job, response))) return;
+    try { await factoryScheduler.retry(job.id); }
+    catch (error) { await releaseRun(job.id).catch(() => {}); response.status(409).json({ error: error instanceof Error ? error.message : 'Could not retry.' }); return; }
+    response.json({ job: publicJob((await db.getFactoryJob(job.id))!) });
   }));
 
   // Queue a job that has never run (draft) — the JobDetail Start button's target.
   router.post('/jobs/:id/start', handle(async (request, response) => {
     if (passMissing(response)) return;
-    const job = await db.getFactoryJob(String(request.params.id));
-    if (!job) { response.status(404).json({ error: 'Job not found.' }); return; }
+    const job = await jobFor(request, response);
+    if (!job) return;
     if (job.status !== 'draft' && job.status !== 'paused') { response.status(409).json({ error: 'Only draft or paused jobs can be started — use Retry for blocked/failed jobs.' }); return; }
+    if (!(await holdRun(job, response))) return;
     await db.updateFactoryJob(job.id, { status: 'queued', status_detail: null });
     void factoryScheduler.tick();
     response.json({ job: publicJob((await db.getFactoryJob(job.id))!) });
@@ -353,14 +491,14 @@ export function createFactoryRouter() {
 
   // Store a job's storefront password (job, saved store, and the project's TARGET_SITE_INFO.txt).
   router.post('/jobs/:id/storefront-password', handle(async (request, response) => {
-    const job = await db.getFactoryJob(String(request.params.id));
-    if (!job) { response.status(404).json({ error: 'Job not found.' }); return; }
+    const job = await jobFor(request, response);
+    if (!job) return;
     const password = String(request.body?.password ?? '').trim();
     if (!password || password.length > 100) { response.status(422).json({ error: 'A storefront password is required.' }); return; }
     await db.updateFactoryJob(job.id, { storefront_password_cipher: encrypt(password) });
     const shop = normalizeShop(job.store_url);
-    const saved = shop ? (await db.listFactoryStores()).find((store) => store.shop_domain === shop) : null;
-    if (saved) await db.upsertFactoryStore({ label: saved.label, shop_domain: saved.shop_domain, client_id: saved.client_id, client_secret_cipher: saved.client_secret_cipher, storefront_password_cipher: encrypt(password) });
+    const saved = shop ? (await db.listFactoryStores(storeScope(response))).find((store) => store.shop_domain === shop) : null;
+    if (saved) await db.upsertFactoryStore({ label: saved.label, shop_domain: saved.shop_domain, client_id: saved.client_id, client_secret_cipher: saved.client_secret_cipher, storefront_password_cipher: encrypt(password), account_id: saved.account_id });
     const infoPath = path.join(job.workspace_path, 'TARGET_SITE_INFO.txt');
     try {
       const info = await readFile(infoPath, 'utf8');
@@ -369,32 +507,65 @@ export function createFactoryRouter() {
     response.json({ ok: true });
   }));
 
+  // "Continue where it stopped" for a build that looks stuck: its session is stopped and started
+  // again in the same AI session (runLocalClone resumes it), told to carry on from where it was.
+  router.post('/jobs/:id/restart-session', handle(async (request, response) => {
+    if (passMissing(response)) return;
+    const job = await jobFor(request, response);
+    if (!job) return;
+    if (!factoryScheduler.isRunning(job.id) || job.status !== 'cloning') { response.status(409).json({ error: 'Only a build that is building right now can be restarted.' }); return; }
+    await factoryScheduler.stop(job.id, 'paused');
+    if (!(await holdRun((await db.getFactoryJob(job.id))!, response))) return;
+    try { await factoryScheduler.retry(job.id); }
+    catch (error) { await releaseRun(job.id).catch(() => {}); response.status(409).json({ error: error instanceof Error ? error.message : 'Could not restart the build.' }); return; }
+    response.json({ job: publicJob((await db.getFactoryJob(job.id))!) });
+  }));
+
+  // "Finish now": stop where it is and count the build as finished. What is built stays on the draft
+  // theme; the free Run check scores it afterwards. Not for check / fix runs (Stop ends those).
+  router.post('/jobs/:id/finish-now', handle(async (request, response) => {
+    const job = await jobFor(request, response);
+    if (!job) return;
+    if (!['queued', 'scaffolding', 'cloning', 'blocked', 'paused'].includes(job.status)) {
+      response.status(409).json({ error: ['qa_running', 'fixing'].includes(job.status) ? 'A check or fix round is running — press Stop to end it.' : 'Only a build that is building or paused can be finished now.' });
+      return;
+    }
+    const { pages } = await pageProgress(job.workspace_path);
+    if (!pages.some((page) => page.hasTemplate)) { response.status(409).json({ error: 'Nothing is built yet, so there is nothing to keep. Press Stop instead.' }); return; }
+    await factoryScheduler.finishNow(job.id);
+    response.json({ job: publicJob((await db.getFactoryJob(job.id))!) });
+  }));
+
   router.post('/jobs/:id/pause', handle(async (request, response) => {
-    const job = await db.getFactoryJob(String(request.params.id));
-    if (!job) { response.status(404).json({ error: 'Job not found.' }); return; }
+    const job = await jobFor(request, response);
+    if (!job) return;
     if (!factoryScheduler.isRunning(job.id) && job.status !== 'queued') { response.status(409).json({ error: 'Only queued or running jobs can be paused.' }); return; }
     await factoryScheduler.stop(job.id, 'paused');
     response.json({ job: publicJob((await db.getFactoryJob(job.id))!) });
   }));
 
   router.post('/jobs/:id/cancel', handle(async (request, response) => {
-    const job = await db.getFactoryJob(String(request.params.id));
-    if (!job) { response.status(404).json({ error: 'Job not found.' }); return; }
+    const job = await jobFor(request, response);
+    if (!job) return;
     if (TERMINAL_STATUSES.includes(job.status as typeof TERMINAL_STATUSES[number])) { response.status(409).json({ error: 'The job has already finished.' }); return; }
     await factoryScheduler.stop(job.id, 'canceled');
     response.json({ job: publicJob((await db.getFactoryJob(job.id))!) });
   }));
 
   router.delete('/jobs/:id', handle(async (request, response) => {
-    const job = await db.getFactoryJob(String(request.params.id));
-    if (!job) { response.status(404).json({ error: 'Job not found.' }); return; }
+    const job = await jobFor(request, response);
+    if (!job) return;
     if (!TERMINAL_STATUSES.includes(job.status as typeof TERMINAL_STATUSES[number]) && job.status !== 'paused') { response.status(409).json({ error: 'Cancel the job before deleting it.' }); return; }
+    // Hosted: charge (or free) whatever the last run still holds before the build disappears.
+    if (config.hosted) await settleRun(job.id, { force: true });
     if (request.query.purgeWorkspace === '1') {
-      const boundary = path.resolve(config.factory.workspaceRoot) + path.sep;
+      const account = accountOf(response);
+      const boundary = path.resolve(account ? accountRoot(account.id) : config.factory.workspaceRoot) + path.sep;
       const target = path.resolve(job.workspace_path);
       if (target.startsWith(boundary) && await fileExists(target)) await rm(target, { recursive: true, force: true });
     }
     await db.deleteFactoryJob(job.id);
+    if (config.hosted) await forgetJob(job.id).catch(() => {});
     response.status(204).end();
   }));
 
@@ -403,16 +574,25 @@ export function createFactoryRouter() {
    *  uses), the current step, and a time estimate from the pace so far. ThemeBot Cloud builds report
    *  their real steps (factory/steps/progress.json, written as the Cloud hands them out); builds on
    *  the local /clone-theme command name the newest "Phase N" their log mentions. */
+  /** The live status for the panel. Online, helper and job names get the same plain wording as the activity feed. */
+  const liveFor = (jobId: string) => {
+    const live = liveSnapshot(jobId);
+    if (!live || !config.hosted) return live;
+    const plain = (label: string) => hostedActivityText(label) ?? 'A background job';
+    return { ...live, aiLimit: null, tasks: live.tasks.map((task) => ({ ...task, label: plain(task.label), lastLine: task.lastLine ? hostedActivityText(task.lastLine) : null })), command: live.command ? { ...live.command, label: plain(live.command.label) } : null };
+  };
   const STEP_LABELS: Record<string, string> = { '0': 'Getting ready', '1': 'Planning the pages', '2': 'Setting up the theme', '3': 'Setting up the store', '4': 'Building the pages', '5': 'Checking each page', '6': 'Wrapping up' };
   router.get('/jobs/:id/progress', handle(async (request, response) => {
-    const job = await db.getFactoryJob(String(request.params.id));
-    if (!job) { response.status(404).json({ error: 'Job not found.' }); return; }
+    const job = await jobFor(request, response);
+    if (!job) return;
     const startedAt = new Date(job.started_at ?? job.created_at).getTime();
     const { planned, pages, files, sectionTimes } = await pageProgress(job.workspace_path);
     const sectionsPlanned = pages.reduce((total, page) => total + page.planned, 0);
     const sectionsBuilt = pages.reduce((total, page) => total + page.built, 0);
     const changedThisRun = [...sectionTimes.values()].filter((at) => at >= startedAt).length;
-    const elapsedMs = Math.max(0, (job.finished_at ? new Date(job.finished_at).getTime() : Date.now()) - startedAt);
+    // A run that is not going (paused, blocked) stopped at its last status change, not "now".
+    const endedAt = job.finished_at ? new Date(job.finished_at).getTime() : factoryScheduler.isRunning(job.id) || ['scaffolding', 'cloning', 'qa_running', 'fixing'].includes(job.status) ? Date.now() : new Date(job.updated_at).getTime();
+    const elapsedMs = Math.max(0, endedAt - startedAt);
     const remaining = Math.max(0, sectionsPlanned - sectionsBuilt);
     // Pace = sections written this run per ms; only trusted once a few have landed.
     const etaMs = remaining > 0 && changedThisRun >= 3 && elapsedMs > 0 ? Math.round(remaining / (changedThisRun / elapsedMs)) : remaining === 0 && sectionsPlanned > 0 ? 0 : null;
@@ -432,7 +612,22 @@ export function createFactoryRouter() {
     }
     if (['qa_running', 'fixing'].includes(job.status)) step = { n: cloudSteps ? 'qa' : '5', label: job.status === 'fixing' ? 'Fixing differences' : 'Checking against your website' };
 
+    // What the build has cost: hosted — credits (charged runs + the running one at the markup);
+    // desktop on ThemeBot Engine — the API dollars in its ledger, against "Budget per build".
+    let cost: { kind: 'credits' | 'engine'; usd: number; budgetUsd: number | null; live: boolean } | null = null;
+    if (config.hosted) {
+      const entry = (await costsFor([job], response)).get(job.id);
+      if (entry) cost = { kind: 'credits', usd: entry.creditsUsd, budgetUsd: entry.budgetUsd, live: entry.live };
+    } else {
+      const spent = await ledgerTotal(engineLedgerPath(job.id));
+      const settings = await getFactorySettings();
+      if (spent > 0 || settings.buildEngine === 'themebot') cost = { kind: 'engine', usd: Math.round(spent * 100) / 100, budgetUsd: settings.engineBudgetUsd, live: factoryScheduler.isRunning(job.id) };
+    }
+
     response.json({
+      cost,
+      // What it is doing or waiting on right now (null when no session runs).
+      live: liveFor(job.id),
       step, planned, pages: pages.map(({ sections: _sections, template: _template, ...page }) => page),
       // A build that isn't building right now (paused, blocked, crashed mid-step) runs no step, whatever
       // the last saved list says.
@@ -448,8 +643,8 @@ export function createFactoryRouter() {
   const THEME_DIRS = ['layout', 'sections', 'snippets', 'blocks', 'templates', 'config', 'locales', 'assets'];
   const CODE_EXT = /\.(liquid|json|css|js|mjs|svg|md|txt)$/i;
   router.get('/jobs/:id/code', handle(async (request, response) => {
-    const job = await db.getFactoryJob(String(request.params.id));
-    if (!job) { response.status(404).json({ error: 'Job not found.' }); return; }
+    const job = await jobFor(request, response);
+    if (!job) return;
     const since = Math.max(Number(request.query.since ?? 0) || 0, new Date(job.created_at).getTime() - 60_000);
     const found: Array<{ path: string; mtime: number; size: number }> = [];
     const walk = async (relative: string, depth: number) => {
@@ -486,8 +681,8 @@ export function createFactoryRouter() {
   /** Live activity for the build panel: streamed session events (newer builds) merged with the
    *  files the build wrote in the project folder (works for every build, old or new). */
   router.get('/jobs/:id/activity', handle(async (request, response) => {
-    const job = await db.getFactoryJob(String(request.params.id));
-    if (!job) { response.status(404).json({ error: 'Job not found.' }); return; }
+    const job = await jobFor(request, response);
+    if (!job) return;
     const since = new Date(job.started_at ?? job.created_at).getTime() - 5000;
     const events: Array<{ at: number; kind: string; text: string }> = [];
     const logsDir = path.join(job.workspace_path, 'factory', 'logs');
@@ -518,12 +713,20 @@ export function createFactoryRouter() {
     for (const folder of ['sections', 'snippets', 'templates', 'layout', 'config', 'locales', 'assets', 'blocks']) await walk(folder, 1);
     await walk('qa', 2);
     events.sort((a, b) => a.at - b.at);
-    response.json({ events: events.slice(-300).map((entry) => ({ ...entry, text: scrubSecrets(entry.text) })), streaming });
+    // Online: plain words, no model names or engine dollars (older builds' lines included).
+    // The build's own check files (qa/…) are not network calls to a customer.
+    const shown = config.hosted
+      ? events.flatMap((entry) => {
+        const text = hostedActivityText(entry.text);
+        return text == null ? [] : [{ ...entry, text, kind: entry.kind === 'net' && /^[A-Z][\w ]+: qa\//.test(entry.text) ? 'info' : entry.kind }];
+      })
+      : events;
+    response.json({ events: shown.slice(-300).map((entry) => ({ ...entry, text: scrubSecrets(entry.text) })), streaming });
   }));
 
   router.get('/jobs/:id/log', handle(async (request, response) => {
-    const job = await db.getFactoryJob(String(request.params.id));
-    if (!job) { response.status(404).json({ error: 'Job not found.' }); return; }
+    const job = await jobFor(request, response);
+    if (!job) return;
     const kind = ['clone', 'fix', 'qa'].includes(String(request.query.kind)) ? String(request.query.kind) : 'clone';
     const iter = Math.max(0, Number(request.query.iter) || 0);
     const lines = Math.min(2000, Math.max(10, Number(request.query.tail) || 200));
@@ -539,8 +742,8 @@ export function createFactoryRouter() {
   };
 
   router.get('/jobs/:id/reports/*name', handle(async (request, response) => {
-    const job = await db.getFactoryJob(String(request.params.id));
-    if (!job) { response.status(404).json({ error: 'Job not found.' }); return; }
+    const job = await jobFor(request, response);
+    if (!job) return;
     const target = safeResolve(job.workspace_path, 'qa/reports', wildcardName(request));
     if (!(await fileExists(target))) { response.status(404).json({ error: 'Report not found.' }); return; }
     response.type('text/markdown').send(scrubSecrets(await readFile(target, 'utf8')));
@@ -548,8 +751,8 @@ export function createFactoryRouter() {
 
   // List available QA screenshots (relative paths) so the UI can render a gallery.
   router.get('/jobs/:id/screenshots', handle(async (request, response) => {
-    const job = await db.getFactoryJob(String(request.params.id));
-    if (!job) { response.status(404).json({ error: 'Job not found.' }); return; }
+    const job = await jobFor(request, response);
+    if (!job) return;
     const root = path.join(job.workspace_path, 'qa', 'screenshots');
     const found: string[] = [];
     const walk = async (dir: string, prefix: string) => {
@@ -567,8 +770,8 @@ export function createFactoryRouter() {
   }));
 
   router.get('/jobs/:id/screenshots/*name', handle(async (request, response) => {
-    const job = await db.getFactoryJob(String(request.params.id));
-    if (!job) { response.status(404).json({ error: 'Job not found.' }); return; }
+    const job = await jobFor(request, response);
+    if (!job) return;
     const target = safeResolve(job.workspace_path, 'qa/screenshots', wildcardName(request));
     if (!(await fileExists(target)) || !/\.(png|jpg|jpeg|webp)$/i.test(target)) { response.status(404).json({ error: 'Screenshot not found.' }); return; }
     response.sendFile(target);
@@ -576,6 +779,16 @@ export function createFactoryRouter() {
 
   // --- Settings ---
   router.get('/settings', handle(async (_request, response) => {
+    const account = accountOf(response);
+    if (account) {
+      // Hosted: the defaults the wizard needs, read-only — no server paths, no operator settings.
+      // (A customer's own setting, "Budget per build", lives at /api/hosted/settings.)
+      const settings = await getFactorySettings();
+      const locked = Object.fromEntries(Object.keys(settings).map((key) => [key, true]));
+      const jobs = await db.listFactoryJobsForAccount(account.id);
+      response.json({ settings: { ...settings, buildEngine: 'themebot', extraAllow: [] }, locked, scheduler: schedulerFor(jobs), hosted: { budgetUsd: (await hostedSettings(account.id)).budgetUsd } });
+      return;
+    }
     response.json({ settings: await getFactorySettings(), locked: lockedFields(), scheduler: factoryScheduler.status, paths: { workspaceRoot: config.factory.workspaceRoot, claudePath: config.factory.claudePath, playwrightRoot: config.factory.playwrightRoot } });
   }));
 
@@ -806,7 +1019,7 @@ export function createFactoryRouter() {
   // Everything the clone pipeline can use — the user-verified working list (files, locales,
   // metaobjects, pages, products, content, themes, translations, plus the unauthenticated
   // Storefront scopes QA needs) + the navigation pair the wizard's Test connection checks for.
-  const AUTOPILOT_SCOPES = 'read_files,write_files,read_locales,write_locales,read_metaobject_definitions,write_metaobject_definitions,read_metaobjects,write_metaobjects,read_online_store_pages,write_online_store_pages,read_products,write_products,read_content,write_content,write_theme_code,read_themes,write_themes,read_translations,write_translations,read_online_store_navigation,write_online_store_navigation,unauthenticated_write_bulk_operations,unauthenticated_read_bulk_operations,unauthenticated_read_bundles,unauthenticated_write_checkouts,unauthenticated_read_checkouts,unauthenticated_write_customers,unauthenticated_read_customers,unauthenticated_read_customer_tags,unauthenticated_read_metaobjects,unauthenticated_read_product_pickup_locations';
+  const AUTOPILOT_SCOPES = 'read_files,write_files,read_locales,write_locales,read_metaobject_definitions,write_metaobject_definitions,read_metaobjects,write_metaobjects,read_online_store_pages,write_online_store_pages,read_products,write_products,read_content,write_content,write_theme_code,read_themes,write_themes,read_translations,write_translations,read_online_store_navigation,write_online_store_navigation';
 
   // Live activity feed for the wizard panel — friendly one-liners derived from the spawned
   // agent's stream-json events, ALWAYS redacted (no key material can ever appear here).
@@ -1273,19 +1486,21 @@ export function createFactoryRouter() {
     const clientId = String(request.body?.clientId ?? '').trim();
     const clientSecret = String(request.body?.clientSecret ?? '').trim();
     if (!shop || !clientId || !clientSecret) { response.status(422).json({ error: 'storeUrl, clientId, and clientSecret are required.' }); return; }
+    if (config.hosted && hostedConfig.demo) { response.json({ ok: false, detail: DEMO_STORE }); return; }
     response.json(await checkStoreCredentials(shop, clientId, clientSecret, request.body?.canary === true));
   }));
 
   // --- Saved stores (lazy onboarding): enter credentials once, reuse on every job ---
   // Secrets are stored encrypted and are NEVER echoed back — the public shape carries
-  // only the non-sensitive fields needed to identify and select a store.
+  // only the non-sensitive fields needed to identify and select a store. Hosted mode shows only
+  // the last 4 characters of the Client ID too (the wizard never needs it: the server uses the saved one).
   const publicStore = (store: Awaited<ReturnType<typeof db.listFactoryStores>>[number]) => ({
-    id: store.id, label: store.label, shop_domain: store.shop_domain, client_id: store.client_id,
+    id: store.id, label: store.label, shop_domain: store.shop_domain, client_id: config.hosted ? `••••${store.client_id.slice(-4)}` : store.client_id,
     has_storefront_password: Boolean(store.storefront_password_cipher), created_at: store.created_at, updated_at: store.updated_at,
   });
 
   router.get('/stores', handle(async (_request, response) => {
-    response.json({ stores: (await db.listFactoryStores()).map(publicStore) });
+    response.json({ stores: (await db.listFactoryStores(storeScope(response))).map(publicStore) });
   }));
 
   router.post('/stores', handle(async (request, response) => {
@@ -1295,17 +1510,21 @@ export function createFactoryRouter() {
     if (!shop) { response.status(422).json({ error: 'The store URL must be a *.myshopify.com domain.' }); return; }
     if (!/^[0-9a-f]{32}$/i.test(clientId)) { response.status(422).json({ error: 'The Client ID must be a 32-character hex string.' }); return; }
     if (!/^shpss_/.test(clientSecret)) { response.status(422).json({ error: 'The Client Secret must start with shpss_.' }); return; }
+    const account = accountOf(response);
+    if (account && (await db.listFactoryStores({ accountId: account.id })).filter((store) => store.shop_domain !== shop).length >= 50) { response.status(422).json({ error: 'You can connect up to 50 stores.' }); return; }
     const store = await db.upsertFactoryStore({
-      label: String(request.body?.label ?? '').trim() || shop,
+      label: String(request.body?.label ?? '').trim().slice(0, 80) || shop,
       shop_domain: shop, client_id: clientId,
       client_secret_cipher: encrypt(clientSecret),
       storefront_password_cipher: request.body?.storefrontPassword ? encrypt(String(request.body.storefrontPassword)) : null,
+      account_id: account?.id ?? null,
     });
     response.status(201).json({ store: publicStore(store) });
   }));
 
   router.delete('/stores/:id', handle(async (request, response) => {
-    if (!(await db.deleteFactoryStore(String(request.params.id)))) { response.status(404).json({ error: 'Store not found.' }); return; }
+    const store = await db.getFactoryStore(String(request.params.id));
+    if (!ownsStore(store, response) || !(await db.deleteFactoryStore(store!.id))) { response.status(404).json({ error: 'Store not found.' }); return; }
     response.status(204).end();
   }));
 
@@ -1313,7 +1532,8 @@ export function createFactoryRouter() {
   // leaves the server). Same response shape as /validate-creds.
   router.post('/stores/:id/test', handle(async (request, response) => {
     const store = await db.getFactoryStore(String(request.params.id));
-    if (!store) { response.status(404).json({ error: 'Store not found.' }); return; }
+    if (!store || !ownsStore(store, response)) { response.status(404).json({ error: 'Store not found.' }); return; }
+    if (config.hosted && hostedConfig.demo) { response.json({ ok: false, detail: DEMO_STORE }); return; }
     let clientSecret: string;
     try { clientSecret = decrypt(store.client_secret_cipher); }
     catch { response.status(500).json({ error: 'Could not decrypt the stored credentials for this store.' }); return; }
@@ -1501,13 +1721,15 @@ export function createFactoryRouter() {
   }));
 
   // --- Project intake (zip upload / folder inspect / preview) ---
-  router.post('/intake/upload', rawBody({ type: () => true, limit: '800mb' }), handle(async (request, response) => {
+  router.post('/intake/upload', rawBody({ type: () => true, limit: config.hosted ? '200mb' : '800mb' }), handle(async (request, response) => {
     const buffer = request.body as Buffer;
     if (!Buffer.isBuffer(buffer) || buffer.length === 0) { response.status(422).json({ error: 'No file received.' }); return; }
     const name = String(request.query.name ?? 'upload.zip');
     if (!/\.zip$/i.test(name)) { response.status(422).json({ error: 'Please upload a .zip file of your project.' }); return; }
+    const account = accountOf(response);
     try {
-      const result = await ingestUpload(buffer, name);
+      // Hosted: into the account's own folder — the only place its builds may take a project from.
+      const result = await ingestUpload(buffer, name, account ? accountIntakeRoot(account.id) : undefined);
       response.status(201).json({ intakeId: result.intakeId, reactFilesPath: result.reactFilesPath, info: result.info });
     } catch (error) {
       response.status(422).json({ error: error instanceof Error ? error.message : 'The zip could not be read.' });
@@ -1520,26 +1742,35 @@ export function createFactoryRouter() {
     catch (error) { response.status(422).json({ error: error instanceof Error ? error.message : 'Could not read the project.' }); }
   }));
   router.post('/intake/preview', handle(async (request, response) => {
-    const sourcePath = request.body?.path ? String(request.body.path) : undefined;
+    const account = accountOf(response);
+    // Hosted: links only — an uploaded project runs inside its build, never as a loose preview on the server.
+    const sourcePath = request.body?.path && !account ? String(request.body.path) : undefined;
     const url = request.body?.url ? String(request.body.url) : undefined;
     if (sourcePath && !(await fileExists(sourcePath))) { response.status(422).json({ error: 'Project folder not found.' }); return; }
     if (url) { try { const parsed = new URL(url); if (!/^https?:$/.test(parsed.protocol)) throw new Error(); } catch { response.status(422).json({ error: 'The website link must start with http:// or https://' }); return; } }
-    if (!sourcePath && !url) { response.status(422).json({ error: 'Give a website link or upload a project first.' }); return; }
-    response.status(202).json({ preview: publicPreview(startPreview({ path: sourcePath, url })) });
+    if (url && account) { const problem = await publicUrlProblem(url); if (problem) { response.status(422).json({ error: problem }); return; } }
+    if (!sourcePath && !url) { response.status(422).json({ error: account ? 'Give the link to your website first.' : 'Give a website link or upload a project first.' }); return; }
+    response.status(202).json({ preview: publicPreview(startPreview({ path: sourcePath, url }, false, account?.id ?? null)) });
   }));
-  router.get('/intake/preview/:id', handle(async (request, response) => {
+  /** A preview run this caller may see (hosted: only the account's own). */
+  const previewFor = (request: Request, response: Response) => {
     const run = getPreview(String(request.params.id));
+    return run && (!config.hosted || run.owner === (accountOf(response)?.id ?? null)) ? run : undefined;
+  };
+  router.get('/intake/preview/:id', handle(async (request, response) => {
+    const run = previewFor(request, response);
     if (!run) { response.status(404).json({ error: 'Preview not found.' }); return; }
     response.json({ preview: publicPreview(run) });
   }));
   router.get('/intake/preview/:id/screenshot', handle(async (request, response) => {
-    const run = getPreview(String(request.params.id));
+    const run = previewFor(request, response);
     if (!run?.screenshotPath) { response.status(404).json({ error: 'No screenshot yet.' }); return; }
     response.setHeader('Cache-Control', 'no-store');
     response.type('png').send(await readFile(run.screenshotPath));
   }));
   router.post('/intake/preview/:id/stop', handle(async (request, response) => {
-    response.json({ stopped: stopPreview(String(request.params.id)) });
+    const run = previewFor(request, response);
+    response.json({ stopped: run ? stopPreview(run.id) : false });
   }));
 
   // --- Easy-mode run ---

@@ -1,0 +1,42 @@
+# Vibeport web app (ThemeBot hosted mode). Installed by deploy/app/setup-app.sh as
+# /etc/systemd/system/vibeport-app.service. Listens on 127.0.0.1:8797 only; Caddy is the front door.
+[Unit]
+Description=Vibeport web app (hosted builds)
+After=network-online.target postgresql.service themebot-cloud.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=vibeport-app
+Group=vibeport-app
+WorkingDirectory=/opt/vibeport-app/current
+EnvironmentFile=/etc/vibeport-app/app.env
+Environment=NODE_ENV=production
+Environment=THEMEBOT_HOSTED=1
+Environment=HOST=127.0.0.1
+Environment=PORT=8797
+ExecStart=/usr/bin/node --import tsx server/index.ts
+Restart=on-failure
+RestartSec=5
+# Builds run AI-written commands and a headless browser: keep them away from the rest of the server.
+NoNewPrivileges=true
+PrivateTmp=true
+
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ReadWritePaths=/var/lib/vibeport-app
+ReadOnlyPaths=/opt/vibeport-app
+InaccessiblePaths=-/etc/themebot-cloud -/var/lib/themebot-cloud -/var/backups/themebot-cloud -/root
+# Leave room for the Cloud and the database on an 8 GB server.
+MemoryMax=5G
+TasksMax=512
+LimitNOFILE=65536
+KillMode=control-group
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

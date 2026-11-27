@@ -1,12 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  CircleAlert, ExternalLink, Factory, FolderKanban, FolderOpen, Globe, House, KeyRound, Layers, LoaderCircle, LogOut,
-  Link2, RefreshCw, ArrowUpDown, ChevronDown, Search, Sparkles, Store, TerminalSquare,
+  CircleAlert, ExternalLink, Factory, FolderKanban, FolderOpen, Globe, KeyRound, LayoutGrid, Layers, LoaderCircle,
+  RefreshCw, Search, Settings, Sparkles, TerminalSquare, Cpu,
 } from 'lucide-react';
 import FactoryApp from './factory/FactoryApp';
 import { applyFactoryTheme } from './factory/applyTheme';
 import HomeScreen from './HomeScreen';
-import Sidebar, { useHealth } from './Sidebar';
+import Sidebar, { MobileTabBar, useHealth, type NavEntry } from './Sidebar';
+import { EngineCard } from './EngineCard';
+import { BrandLockup } from './brand/Logo';
 import './glass.css';
 import TerminalPane from './TerminalPane';
 import BrowserPane from './BrowserPane';
@@ -17,6 +19,8 @@ import ConnectionsPage from './ConnectionsPage';
 import { searchProjects } from './projectSearch';
 import { ProjectThumb } from './ProjectThumb';
 import { SortMenu } from './SortMenu';
+import HostedApp from './hosted/HostedApp';
+import { setHostedMode } from './hosted/mode';
 
 // Light styling is now the CSS default; stamp the persisted theme before first
 // paint so returning dark-theme users don't flash light for a frame.
@@ -26,7 +30,7 @@ applyMotionSetting();
 // 'settings' is the Connections page (historic id); 'preferences' is the factory Settings panel.
 type View = 'home' | 'builds' | 'new' | 'projects' | 'settings' | 'preferences' | 'terminal' | 'browser';
 
-interface AppSession { authenticated:boolean; shop:string|null; persistent:boolean; shopify:{configured:boolean;apiVersion:string}; billing:null|{enabled:boolean;active:boolean;mode:string;subscriptions:unknown[]}; claude?:{connected:boolean;method:string|null}; workspace?:{path:string|null;name:string|null;ready:boolean;projectCount:number}; edition?:'customer'|'internal'; desktop?:boolean; cloud?:{required:boolean;signedIn:boolean;email:string|null;plan:string|null;passExpiresAt:string|null;offline:boolean}; }
+interface AppSession { hosted?:boolean; demo?:boolean; cloudError?:string|null; authenticated:boolean; shop:string|null; persistent:boolean; shopify:{configured:boolean;apiVersion:string}; billing:null|{enabled:boolean;active:boolean;mode:string;subscriptions:unknown[]}; claude?:{connected:boolean;method:string|null}; workspace?:{path:string|null;name:string|null;ready:boolean;projectCount:number}; edition?:'customer'|'internal'; desktop?:boolean; cloud?:{required:boolean;signedIn:boolean;email:string|null;plan:string|null;passExpiresAt:string|null;offline:boolean}; }
 /** Clone jobs surfaced as projects by the backend (kind 'clone'); section projects are legacy rows. */
 interface CloneMeta { react_url?:string; store_url?:string; status?:string; status_detail?:string|null; last_score?:number|null; }
 interface SavedProject { id:string; name:string; handle:string; description:string; kind?:'section'|'clone'|string; status?:string; clone_meta?:CloneMeta|null; factory_job_id?:string|null; created_at:string; updated_at:string; }
@@ -71,7 +75,7 @@ function FilterPills({ options, value, onChange }: { options: Array<{ id: string
 }
 
 const navItems: Array<{ id: View; label: string; icon: typeof Factory }> = [
-  { id: 'home', label: 'Home', icon: House },
+  { id: 'home', label: 'Overview', icon: LayoutGrid },
   { id: 'builds', label: 'Builds', icon: Layers },
   { id: 'projects', label: 'Projects', icon: FolderKanban },
   { id: 'settings', label: 'Connections', icon: KeyRound },
@@ -146,9 +150,11 @@ export default function App() {
       const response = await fetch('/api/session');
       if (!response.ok) throw new Error(`Session request failed (${response.status})`);
       const data = await response.json() as AppSession;
+      // Hosted mode is known before anything renders, so every shared screen sees it.
+      setHostedMode(Boolean(data.hosted), Boolean(data.demo));
       setSession(data);
       setSessionError(false);
-      if (data.authenticated) void loadProjects();
+      if (data.authenticated && !data.hosted) void loadProjects();
     } catch { setSessionError(true); }
   };
 
@@ -171,13 +177,21 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [sessionError, session, sessionRetry]);
 
-  // Hash routing: mirror the active view into location.hash so reloads/HMR return to it.
-  useEffect(() => { const target = `#${view}`; if (window.location.hash !== target) window.history.replaceState(null, '', target); }, [view]);
+  // Hash routing: mirror the active view into location.hash so reloads/HMR return to it. Not before
+  // the session is known, and never in hosted mode: HostedApp has its own views (#store, #usage) that
+  // this shell doesn't know, and rewriting the hash first would send those links to the build list.
   useEffect(() => {
+    if (!session || session.hosted) return;
+    const target = `#${view}`;
+    if (window.location.hash !== target) window.history.replaceState(null, '', target);
+  }, [view, session]);
+  // (Hosted mode listens itself: HostedApp maps its own pages to the hash, with real history entries.)
+  useEffect(() => {
+    if (session?.hosted) return;
     const onHashChange = () => setView((current) => { const target = viewFromHash(); return target === current ? current : target; });
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
+  }, [session?.hosted]);
 
   // Notices auto-dismiss after ~5s (the × button still clears them early).
   useEffect(() => {
@@ -189,7 +203,7 @@ export default function App() {
   // Workspace clone projects (the fleet the Home 'projects' stat counts) for the Projects view.
   const [workspaceProjects, setWorkspaceProjects] = useState<WorkspaceProject[]>([]);
   const [wsQuery, setWsQuery] = useState('');
-  // ThemeBot builds, keyed by project folder, so a card's Open goes straight to its build.
+  // Manasites builds, keyed by project folder, so a card's Open goes straight to its build.
   const [buildByFolder, setBuildByFolder] = useState<Record<string, string>>({});
   const loadBuilds = async () => {
     try {
@@ -204,7 +218,7 @@ export default function App() {
     const jobId = buildByFolder[project.path.toLowerCase()];
     if (jobId) { setFocusJobId(jobId); setView('builds'); return; }
     const response = await fetch('/api/workspace/open-folder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: project.path }) }).catch(() => null);
-    setNotice(response?.ok ? `${project.name} has no ThemeBot build yet — opened its folder instead.` : `Could not open ${project.name}.`);
+    setNotice(response?.ok ? `${project.name} has no Manasites build yet — opened its folder instead.` : `Could not open ${project.name}.`);
   };
   const [wsStatus, setWsStatus] = useState('all');
   const [wsSort, setWsSort] = useState<'recent' | 'oldest' | 'started' | 'name'>(() => { try { const saved = localStorage.getItem('themebot-projects-sort'); return saved === 'oldest' || saved === 'started' || saved === 'name' ? saved : 'recent'; } catch { return 'recent'; } });
@@ -216,7 +230,7 @@ export default function App() {
   useEffect(() => { if (view === 'projects') { void loadWorkspaceProjects(); void loadBuilds(); if (session?.authenticated) void loadProjects(); } }, [view, session?.authenticated]);
 
   const logoutClaude = async () => {
-    if (!(await confirm({ title: 'Log out of the AI account?', body: 'ThemeBot will forget its AI connection and return to the start screen. Sign-ins on this computer itself are not affected.', confirmLabel: 'Log out', danger: true }))) return;
+    if (!(await confirm({ title: 'Log out of the AI account?', body: 'Manasites will forget its AI connection and return to the start screen. Sign-ins on this computer itself are not affected.', confirmLabel: 'Log out', danger: true }))) return;
     await fetch('/api/claude/disconnect', { method: 'POST' }).catch(() => undefined);
     await loadSession();
   };
@@ -226,7 +240,7 @@ export default function App() {
     await loadSession();
   };
 
-  // Clone jobs are the only projects ThemeBot manages now — legacy section rows are filtered out.
+  // Clone jobs are the only projects Manasites manages now — legacy section rows are filtered out.
   const cloneProjects = projects.filter((project) => project.kind === 'clone');
   const filteredProjects = cloneProjects.filter((project) =>
     `${project.name} ${project.handle} ${project.description ?? ''}`.toLowerCase().includes(projectQuery.trim().toLowerCase()));
@@ -237,8 +251,9 @@ export default function App() {
     if (sessionError) return (
       <div className="app-boot">
         <div className="modal-card" role="alert">
-          <h3>Could not reach the ThemeBot server</h3>
-          <p>The initial session request failed. Retrying automatically with backoff{sessionRetry > 0 ? ` (attempt ${sessionRetry + 1})` : ''}…</p>
+          {/* Shown before the app knows whether it is the desktop app or the web app: no brand name. */}
+          <h3>Can’t reach the server</h3>
+          <p>Check your internet connection. Trying again automatically{sessionRetry > 0 ? ` (attempt ${sessionRetry + 1})` : ''}…</p>
           <div className="modal-actions">
             <button className="button button--accent" onClick={() => { setSessionRetry(0); void loadSession(); }}><RefreshCw size={14} />Retry now</button>
           </div>
@@ -247,28 +262,51 @@ export default function App() {
     );
     return <div className="app-boot"><LoaderCircle className="spin" size={26} /></div>;
   }
+  // The web app (THEMEBOT_HOSTED=1): its own sign-in and shell; none of the operator screens.
+  if (session.hosted) return <HostedApp demo={Boolean(session.demo)} cloudError={session.cloudError ?? null} />;
   const claudeReady = session.claude ? session.claude.connected : true;
   const workspaceReady = session.workspace ? session.workspace.ready : true;
   if (!claudeReady || !workspaceReady) return <OnboardingGate onComplete={() => void loadSession()} />;
+
+  // The rail (design 04): WORKSPACE pages, then SETTINGS. Developer tools only in developer mode.
+  const go = (target: View) => () => { setFocusJobId(null); setView(target); };
+  const railView = view === 'new' ? 'builds' : view;
+  const entry = (id: View, label: string, icon: NavEntry['icon']): NavEntry => ({ id, label, icon, active: railView === id && view !== 'new', onSelect: go(id) });
+  const showDevTools = developerMode && session?.edition !== 'customer';
+  const workspaceEntries = navItems.filter((item) => ['home', 'builds', 'projects'].includes(item.id)).map((item) => entry(item.id, item.label, item.icon));
+  const devEntries = showDevTools ? navItems.filter((item) => item.id === 'terminal' || item.id === 'browser').map((item) => entry(item.id, item.label, item.icon)) : [];
+  const connections = entry('settings', 'Connections', KeyRound);
+  const preferences = entry('preferences', 'Settings', Settings);
+  const openEngines = () => window.dispatchEvent(new Event('themebot:open-engines'));
+  const statusText = cloudOffline ? 'Can’t reach Manasites — check your internet' : healthState === 'online' ? 'All systems normal' : healthState === 'offline' ? 'Could not reach Manasites' : 'Checking…';
 
   return (
     <div className="glass-shell">
       <IntroSplash />
       <div className="glass-window">
       <Sidebar
-        items={navItems.filter((item) => (developerMode && session?.edition !== 'customer') || (item.id !== 'terminal' && item.id !== 'browser'))}
-        view={view === 'new' ? 'builds' : view}
-        onNavigate={(target) => { setFocusJobId(null); setView(target); }}
-        settingsActive={view === 'preferences'}
-        onOpenSettings={() => setView('preferences')}
+        groups={[
+          { label: 'Workspace', entries: workspaceEntries },
+          ...(devEntries.length ? [{ label: 'Developer', entries: devEntries }] : []),
+          { label: 'Settings', entries: [connections, { key: 'engine', node: <EngineCard /> }, preferences] },
+        ]}
         dark={dark}
         onToggleTheme={toggleTheme}
+        newBuild={{ onSelect: go('new'), active: view === 'new' }}
+      />
+      <MobileTabBar
+        tabs={[entry('home', 'Home', LayoutGrid), entry('builds', 'Builds', Layers), entry('projects', 'Projects', FolderKanban)]}
+        more={[connections, { id: 'engine', label: 'AI engine', icon: Cpu, onSelect: openEngines }, preferences, ...devEntries]}
+        dark={dark}
+        onToggleTheme={toggleTheme}
+        newBuild={{ onSelect: go('new'), active: view === 'new' }}
       />
 
       <main className="glass-main">
         <header className="glass-topbar">
-          <span className={`glass-status is-${cloudOffline ? 'offline' : healthState}`} role="status" title={cloudOffline ? 'New builds start again as soon as ThemeBot is back online.' : undefined}>
-            <i />{cloudOffline ? 'Can’t reach ThemeBot — check your internet' : healthState === 'online' ? 'All systems normal' : healthState === 'offline' ? 'Could not reach ThemeBot' : 'Checking…'}
+          <span className="mm-topbar-brand"><BrandLockup size={24} /></span>
+          <span className={`glass-status is-${cloudOffline ? 'offline' : healthState}`} role="status" title={cloudOffline ? 'New builds start again as soon as Manasites is back online.' : undefined}>
+            <i />{statusText}
           </span>
         </header>
 

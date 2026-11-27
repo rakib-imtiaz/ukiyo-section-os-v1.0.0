@@ -1,12 +1,13 @@
-// INTRO — a short branded splash the first time ThemeBot opens in a browser session:
-// the ThemeBot cube assembles face by face and spins in, "ThemeBot" rises letter by letter, the tagline fades up, then it fades
-// away by itself (~3.4s). Skip, Escape, or a click end it early. Reduced motion = no splash.
+// INTRO — a short branded splash the first time Manasites opens in a browser session: the mark
+// registers (the corners close in, the two frames line up, the point lands), "manasites" rises letter
+// by letter, the tagline fades up, then it fades away by itself (~2.6s). Skip, Escape, or a click end
+// it early. Animations off or reduced motion = no splash.
 import { useEffect, useState } from 'react';
-import { BrandCube } from './BrandCube';
+import { BrandMark } from './brand/Logo';
 import { motionOff } from './motion';
 
 const SEEN_KEY = 'themebot-intro-seen';
-const WORD = 'ThemeBot';
+const WORD = 'manasites';
 
 function shouldShow() {
   try {
@@ -22,7 +23,7 @@ export default function IntroSplash() {
     if (phase !== 'open') return;
     try { sessionStorage.setItem(SEEN_KEY, '1'); } catch { /* private mode — show again next time */ }
     const close = () => setPhase('closing');
-    const timer = window.setTimeout(close, 3400);
+    const timer = window.setTimeout(close, 2600);
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' || event.key === 'Enter' || event.key === ' ') close(); };
     window.addEventListener('keydown', onKey);
     return () => { window.clearTimeout(timer); window.removeEventListener('keydown', onKey); };
@@ -38,13 +39,13 @@ export default function IntroSplash() {
   return (
     <div className={`gintro${phase === 'closing' ? ' is-closing' : ''}`} onClick={() => setPhase('closing')} role="presentation">
       <div className="gintro__center">
-        <div className="gintro__stage"><BrandCube size={104} assemble /><span className="gintro__floor" /></div>
-        <h1 className="gintro__word" aria-label={WORD}>
+        <span className="gintro__mark"><BrandMark size={92} /></span>
+        <h1 className="gintro__word" aria-label="Manasites">
           {WORD.split('').map((letter, index) => (
             <span key={index} aria-hidden style={{ ['--i' as string]: index }}>{letter}</span>
           ))}
         </h1>
-        <p className="gintro__tagline">Your website, turned into a real Shopify store.</p>
+        <p className="gintro__tagline">Measure. Rebuild. Match.</p>
       </div>
       <button type="button" className="gintro__skip" onClick={(event) => { event.stopPropagation(); setPhase('closing'); }}>Skip</button>
     </div>

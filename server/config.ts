@@ -2,14 +2,14 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { dataRoot, desktop, readDesktopSettings, resourceRoot } from './runtime-paths';
+import { dataRoot, desktop, hosted, readDesktopSettings, resourceRoot } from './runtime-paths';
 import { findClaudePath } from './platform/claude-path';
 
 const production = process.env.NODE_ENV === 'production';
 // The customer edition (the desktop app agencies install) leaves out the operator tools: the
 // integrated terminal and browser. The internal edition (this repo, our own builds) keeps them.
 const edition = process.env.THEMEBOT_EDITION === 'customer' ? 'customer' : 'internal';
-const operatorToolsDefault = production || edition === 'customer' ? 'false' : 'true';
+const operatorToolsDefault = production || edition === 'customer' || hosted ? 'false' : 'true';
 
 function value(name: string, fallback = '') {
   return process.env[name]?.trim() || fallback;
@@ -74,6 +74,8 @@ function encryptionKey(): Buffer {
 export const config = {
   production,
   desktop,
+  /** Hosted mode: many customers, accounts in ThemeBot Cloud, ThemeBot Engine only (server/hosted/). */
+  hosted,
   edition,
   port: Number(value('PORT', '8787')),
   // Bind address. Defaults to loopback so the API (incl. factory/terminal/browser operator
@@ -104,8 +106,9 @@ export const config = {
     trialDays: Number(value('SHOPIFY_PLAN_TRIAL_DAYS', '14')),
   },
   // Clone Factory — local operator tool: disabled in production unless explicitly enabled.
+  // Hosted mode is the factory as a service, so it is always on there.
   factory: {
-    enabled: value('FACTORY_ENABLED', production ? 'false' : 'true') === 'true',
+    enabled: hosted || value('FACTORY_ENABLED', production ? 'false' : 'true') === 'true',
     workspaceRoot: path.resolve(value('FACTORY_WORKSPACE_ROOT', defaultWorkspaceRoot())),
     claudePath: findClaudePath(),
     playwrightRoot: value('FACTORY_PW_ROOT', path.join(resourceRoot, 'node_modules')),
@@ -119,7 +122,8 @@ export const config = {
   // Integrated PTY terminal — LOCAL OPERATOR TOOL. A browser-reachable real shell:
   // enabled in dev, OFF in production, and connections are localhost-only (see terminal.ts).
   terminal: {
-    enabled: value('TERMINAL_ENABLED', operatorToolsDefault) === 'true',
+    // Never in hosted mode, whatever TERMINAL_ENABLED says: it is a shell on the server.
+    enabled: !hosted && value('TERMINAL_ENABLED', operatorToolsDefault) === 'true',
     cwd: value('TERMINAL_CWD', desktop ? homedir() : resourceRoot),
     shell: value('TERMINAL_SHELL', ''),
   },
@@ -127,7 +131,8 @@ export const config = {
   // the app (live view + Claude-drivable via local MCP). Enabled in dev, OFF in production,
   // localhost-only (see browser.ts). engine: auto | chromium (isolated) | chrome | msedge.
   browser: {
-    enabled: value('BROWSER_ENABLED', operatorToolsDefault) === 'true',
+    // Never in hosted mode: its persistent profile holds the operator's sign-ins.
+    enabled: !hosted && value('BROWSER_ENABLED', operatorToolsDefault) === 'true',
     engine: value('BROWSER_ENGINE', 'auto'),
     headless: value('BROWSER_HEADLESS', 'true') === 'true',
     width: Number(value('BROWSER_WIDTH', '1280')),
@@ -145,10 +150,10 @@ export const config = {
 
 export function validateProductionConfig() {
   if (!production) return;
+  // Hosted mode connects stores with each customer's own custom-app keys (no OAuth app yet).
   const missing = [
     ['DATABASE_URL', config.databaseUrl],
-    ['SHOPIFY_CLIENT_ID', config.shopify.clientId],
-    ['SHOPIFY_CLIENT_SECRET', config.shopify.clientSecret],
+    ...(hosted ? [] : [['SHOPIFY_CLIENT_ID', config.shopify.clientId], ['SHOPIFY_CLIENT_SECRET', config.shopify.clientSecret]]),
     ['APP_URL', config.appUrl],
   ].filter(([, configured]) => !configured).map(([name]) => name);
   if (missing.length) throw new Error(`Missing production configuration: ${missing.join(', ')}.`);

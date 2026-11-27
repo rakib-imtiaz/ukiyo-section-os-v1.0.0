@@ -1,0 +1,15 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Develop apps — Shopify admin</title><link rel="stylesheet" href="/__fixture/style.css"></head>
+<body>
+  <!-- Imitates admin.shopify.com/store/{HANDLE}/settings/apps/development: links to the Dev
+       Dashboard of the organization that owns this store (or a no-permission page). Rendered
+       after a short delay. -->
+  <main id="main"><p>Loading…</p></main>
+  <script>
+    const data = /*DATA*/null;
+    setTimeout(() => {
+      document.getElementById('main').innerHTML = data.allowed
+        ? `<h1>Develop apps</h1><p>Build custom apps for ${data.handle} in the Dev Dashboard.</p><a href="https://dev.shopify.com/dashboard/${data.org}/apps">Build apps in Dev Dashboard</a>`
+        : '<h1>You don’t have permission to view this page</h1><p>You do not have permission to view this page. Ask the store owner for access.</p>';
+    }, 400);
+  </script>
+</body></html>

@@ -75,7 +75,7 @@ export function WatchVideoCard() {
   if (useVideoAvailable() === false) return null;
   return (
     <>
-      <button type="button" className="glass-card gvcard" onClick={() => setOpen(true)} aria-label={`Watch how ThemeBot works, ${DURATION}`}>
+      <button type="button" className="glass-card gvcard" onClick={() => setOpen(true)} aria-label={`Watch how Manasites works, ${DURATION}`}>
         <span className={`gvcard__frame${ready ? ' is-ready' : ''}`}>
           {/* eslint-disable-next-line jsx-a11y/media-has-caption -- decorative still frame */}
           <video src={`${VIDEO_SRC}#t=9`} preload="metadata" muted playsInline tabIndex={-1} aria-hidden onLoadedData={() => setReady(true)} />
@@ -85,7 +85,7 @@ export function WatchVideoCard() {
         </span>
         <span className="gvcard__text">
           <span className="gvcard__eyebrow">Video guide</span>
-          <b>See how ThemeBot works</b>
+          <b>See how Manasites works</b>
           <span>From signing in to your first build, step by step. No technical knowledge needed.</span>
         </span>
       </button>

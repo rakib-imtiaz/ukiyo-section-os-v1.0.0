@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { Gamepad2 } from 'lucide-react';
 import { CatchGame } from './CatchGame';
+import { isHosted } from '../hosted/mode';
 import type { PreviewStage, PreviewStageId } from './types';
 
 const ORDER: PreviewStageId[] = ['prepare', 'install', 'start', 'check', 'capture'];
@@ -31,7 +32,8 @@ export function BuildScene({ stages, elapsedSec, packages }: { stages: PreviewSt
 
   return (
     <div className={`bscene bscene--${activeId}${playing ? ' is-playing' : ''}`}>
-      {playing ? <CatchGame onExit={() => setPlaying(false)} /> : (
+      {/* The mini-game is a desktop-app extra; online the scene stays calm. */}
+      {playing ? <CatchGame onExit={() => setPlaying(false)} /> : isHosted() ? null : (
         <button type="button" className="bscene__play" onClick={() => setPlaying(true)} aria-label="Play a mini-game while you wait">
           <span className="bscene__play-icon" aria-hidden><Gamepad2 size={16} /><i /></span>
           <span className="bscene__play-text"><b>Play while you wait</b><small>{bestScore() > 0 ? `Beat your best: ${bestScore()}` : 'Catch the boxes, dodge the bugs'}</small></span>

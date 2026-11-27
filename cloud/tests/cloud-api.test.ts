@@ -261,6 +261,27 @@ describe('account and version gates', () => {
     expect((await t.heartbeat(desk.body.refreshToken, FP_A)).status).toBe(200);
   });
 
+  it('a web-only account cannot use the desktop app: sign-in, heartbeats and passes refuse it', async () => {
+    await t.createAccount('web@example.com', { plan: 'web' });
+    const refused = await t.signIn('web@example.com', { fingerprint: FP_A });
+    expect(refused.status).toBe(403);
+    expect(refused.body.code).toBe('DESKTOP_NOT_INCLUDED');
+
+    // A desktop account moved to the web-only plan loses its passes at once…
+    await t.createAccount('owner@example.com');
+    const desk = await t.signIn('owner@example.com', { fingerprint: FP_B });
+    expect(desk.status).toBe(200);
+    const pass = (await t.heartbeat(desk.body.refreshToken, FP_B)).body.pass as string;
+    await t.createAccount('owner@example.com', { plan: 'web' });
+    expect((await t.heartbeat(desk.body.refreshToken, FP_B)).body.code).toBe('DESKTOP_NOT_INCLUDED');
+    expect((await t.call('GET', '/v1/session', undefined, { Authorization: `Pass ${pass}` })).body.code).toBe('DESKTOP_NOT_INCLUDED');
+    // …and a desktop plan lets it back in.
+    await t.createAccount('owner@example.com', { plan: 'desktop_solo' });
+    expect((await t.heartbeat(desk.body.refreshToken, FP_B)).status).toBe(200);
+    const listed = await t.admin('GET', '/accounts?email=owner%40example.com');
+    expect(listed.body.accounts[0]).toMatchObject({ plan: 'desktop_solo', desktop: true });
+  });
+
   it('an admin can sign a device out', async () => {
     await t.createAccount('owner@example.com');
     const desk = await t.signIn('owner@example.com', { fingerprint: FP_A, name: 'Desk' });

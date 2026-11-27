@@ -16,7 +16,15 @@
     "desktop:pack:dir": "node scripts/desktop/build.mjs && node scripts/desktop/pack.mjs --dir",
     "cloud:dev": "node --watch-path=cloud/src --import tsx cloud/src/index.ts",
     "cloud:start": "node --import tsx cloud/src/index.ts",
-    "cloud:build": "node scripts/cloud/build.mjs"
+    "cloud:build": "node scripts/cloud/build.mjs",
+    "hosted:dev": "node scripts/hosted/dev.mjs",
+    "hosted:qa": "node scripts/hosted/qa-flow.mjs",
+    "site:dev": "node scripts/site/serve.mjs",
+    "site:capture": "node scripts/site/capture.mjs",
+    "extension:test": "vitest run extension/tests tests/extension-connect.test.ts",
+    "extension:e2e": "node extension/tests/e2e/run.mjs",
+    "extension:zip": "node extension/scripts/zip.mjs",
+    "extension:icons": "node extension/scripts/make-icons.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.133.0",

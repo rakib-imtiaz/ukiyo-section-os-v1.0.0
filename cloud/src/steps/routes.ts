@@ -75,7 +75,7 @@ function parseMeta(body: Record<string, unknown>): BuildMeta {
   const rebuiltRoutes = Array.isArray(body.rebuiltRoutes) ? body.rebuiltRoutes.map((route) => text(route, 200)).filter((route) => route.startsWith('/')).slice(0, MAX_PAGES) : [];
   return {
     name, prefix, storeHost, reactUrl, root,
-    devThemeName: text(body.devThemeName, 120).replace(/[\r\n]+/g, ' ') || `${name} Clone (dev)`,
+    devThemeName: text(body.devThemeName, 120).replace(/[\r\n]+/g, ' ') || `${name} (Vibeport draft)`,
     qaEngine: ['playwright', 'headed', 'chrome'].includes(text(body.qaEngine, 20)) ? text(body.qaEngine, 20) : 'playwright',
     rebuiltRoutes,
     appVersion: text(body.appVersion, 40) || null,

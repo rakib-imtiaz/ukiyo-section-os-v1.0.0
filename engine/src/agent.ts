@@ -17,6 +17,7 @@ import type { Emitter } from './events';
 import { BETAS, capTier, resolveModel, worstCaseRates, type ModelSpec, type Tier } from './models';
 import type { Permissions } from './permissions';
 import { subAgentPrompt, systemPrompt, type PromptEnv } from './prompt';
+import type { BrowserHub, BrowserSession } from './tools/browser-session';
 import { apiTools, runTool, toolsFor, type ToolDef } from './tools/index';
 import type { AgentRequest, Todo, ToolContext, ToolResult } from './tools/types';
 
@@ -51,6 +52,8 @@ export interface SessionOptions {
   env?: NodeJS.ProcessEnv;
   date?: string;
   fetchImpl?: typeof fetch;
+  /** The engine's headless browser (--chrome): every agent gets the browser tools and a tab of its own. */
+  browser?: BrowserHub | null;
 }
 
 /** Rough upper estimate of tokens in request content (images counted flat, not by their base64). */
@@ -120,7 +123,7 @@ export class Session {
   }
 
   /** The main agent's tool names (for the init line). */
-  mainToolNames(): string[] { return toolsFor(this.options.permissions.tools, 'main').map((tool) => tool.name); }
+  mainToolNames(): string[] { return toolsFor(this.options.permissions.tools, 'main', { browser: Boolean(this.options.browser) }).map((tool) => tool.name); }
 
   run(prompt: string): Promise<AgentOutcome> {
     return this.loop({ kind: 'main', tier: this.options.tier, prompt, description: 'main', parentToolUseId: null, maxTurns: this.options.maxTurns ?? 1500 });
@@ -194,10 +197,20 @@ export class Session {
 
   // ---- the loop ---------------------------------------------------------------------------------
 
+  /** One agent, start to finish; its browser tab (if it opened one) closes when it is done. */
   private async loop(agent: AgentSpec): Promise<AgentOutcome> {
+    const browser = this.options.browser?.session(agent.kind === 'main' ? 'main' : agent.description) ?? null;
+    try {
+      return await this.agentLoop(agent, browser);
+    } finally {
+      await browser?.close();
+    }
+  }
+
+  private async agentLoop(agent: AgentSpec, browser: BrowserSession | null): Promise<AgentOutcome> {
     const { options } = this;
     const spec = resolveModel(agent.tier, options.env);
-    const tools: ToolDef[] = toolsFor(options.permissions.tools, agent.kind);
+    const tools: ToolDef[] = toolsFor(options.permissions.tools, agent.kind, { browser: Boolean(browser) });
     const toolDefs = apiTools(tools);
     const env = { ...this.promptEnv, toolNames: tools.map((tool) => tool.name) };
     const systemText = agent.kind === 'main'
@@ -211,6 +224,7 @@ export class Session {
       runAgent: agent.kind === 'main' ? (request) => this.subAgent(request, agent) : undefined,
       summarize: (text, prompt, url) => this.summarize(text, prompt, url, agent.parentToolUseId),
       fetchImpl: options.fetchImpl,
+      ...(browser ? { browser } : {}),
     };
 
     let turns = 0;

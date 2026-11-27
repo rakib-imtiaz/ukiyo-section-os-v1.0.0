@@ -2,7 +2,7 @@ import { rename } from 'node:fs/promises';
 import path from 'node:path';
 import { db } from '../db';
 import { buildsBlockedReason } from '../cloud-client';
-import { driveJob, type DriveControl, type RunMode } from './convergence';
+import { driveJob, finishBuildNow, type DriveControl, type RunMode } from './convergence';
 import { getFactorySettings } from './settings';
 import { ACTIVE_STATUSES } from './types';
 
@@ -29,6 +29,17 @@ export class FactoryScheduler {
   private async saveModes() { await db.setSetting('factory_run_modes', JSON.stringify(Object.fromEntries(this.modes))).catch(() => {}); }
 
   constructor(private driver: Driver = driveJob) {}
+
+  /** Told when a job stops running (its run ended, or it was stopped before it started) — hosted
+   *  mode settles the run's credits then (server/hosted/billing.ts). */
+  private idleListeners = new Set<(jobId: string) => void>();
+  onIdle(listener: (jobId: string) => void): () => void {
+    this.idleListeners.add(listener);
+    return () => { this.idleListeners.delete(listener); };
+  }
+  private notifyIdle(jobId: string) {
+    for (const listener of this.idleListeners) { try { listener(jobId); } catch { /* a listener's problem */ } }
+  }
 
   /** Best-effort clone-project mirror update for statuses set outside the driver (pause/cancel/retry/boot). */
   private async syncMirror(jobId: string) {
@@ -120,7 +131,7 @@ export class FactoryScheduler {
       .catch(() => {})
       // Only free OUR slot: a stopped run can finish after a resumed run of the same job took the
       // slot, and deleting that one would hide the new run and let a tick launch the job twice.
-      .finally(() => { if (this.running.get(jobId) === slot) this.running.delete(jobId); if (this.modes.get(jobId) === mode) { this.modes.delete(jobId); void this.saveModes(); } void this.tick(); });
+      .finally(() => { if (this.running.get(jobId) === slot) this.running.delete(jobId); if (this.modes.get(jobId) === mode) { this.modes.delete(jobId); void this.saveModes(); } if (!this.closing) this.notifyIdle(jobId); void this.tick(); });
   }
 
   private pauseQueueOnUsageLimit() {
@@ -167,14 +178,30 @@ export class FactoryScheduler {
     if (mode && status === 'paused') {
       await db.updateFactoryJob(jobId, { status: 'checked', status_detail: `Stopped by you — ${mode.kind === 'check' ? 'check' : 'fix rounds'} not finished` });
       await this.syncMirror(jobId);
+      if (!slot) this.notifyIdle(jobId); // stopped while waiting: no run will end to say so
       void this.tick();
       return;
     }
     await db.updateFactoryJob(jobId, {
-      status, status_detail: status === 'paused' ? 'Paused by user — press Retry to resume' : 'Canceled by user',
+      // The stop shows as "<build>: Stopped by you" with this line under it (one toast, one spelling).
+      status, status_detail: status === 'paused' ? 'Paused by user — press Retry to resume' : 'Anything already built on the draft theme is kept.',
       ...(status === 'canceled' ? { finished_at: new Date().toISOString() } : {}),
     });
     await this.syncMirror(jobId);
+    if (!slot) this.notifyIdle(jobId);
+    void this.tick();
+  }
+
+  /** "Finish now": stop the build where it is (waiting until its session has wound down, so nothing
+   *  writes behind it) and mark it finished — what is built stays on the draft theme. */
+  async finishNow(jobId: string, finish: (jobId: string) => Promise<void> = finishBuildNow) {
+    const slot = this.running.get(jobId);
+    if (slot) { slot.abort.abort(); void slot.kill?.('killed'); this.running.delete(jobId); this.trackWindDown(jobId, slot); }
+    this.modes.delete(jobId); void this.saveModes();
+    await this.afterWindDown(jobId, 30_000);
+    await finish(jobId);
+    await this.syncMirror(jobId);
+    if (!slot) this.notifyIdle(jobId);
     void this.tick();
   }
 

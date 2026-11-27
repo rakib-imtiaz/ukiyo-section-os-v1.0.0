@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vibeport</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=DM+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="app.css">
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.min.js","three/addons/":"../vendor/three/addons/"}}</script>
+<script type="module" src="app.js"></script>
+</head>
+<body data-theme="light" data-motion="on" data-area="home">
+<!-- The concertina: one folded strip of card. Each leaf is an area of the app. -->
+<div id="desk"><main id="strip" aria-label="Vibeport"></main></div>
+<!-- Start screen, "server unreachable" and the loading state take the place of the strip. -->
+<div id="full" hidden></div>
+<!-- The AI engine insert slides down from the index tabs. -->
+<div id="scrim" data-act="engine.close" hidden></div>
+<div id="insert" hidden></div>
+<div id="modal" hidden></div>
+<div id="toasts"></div>
+<div id="splash"></div>
+</body>
+</html>

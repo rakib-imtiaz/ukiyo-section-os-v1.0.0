@@ -6,7 +6,7 @@
 //   errorHandler     — CloudError → { code, message, ...details }; anything else → generic 500
 import { createPublicKey, type KeyObject } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
-import { accountUsable } from './accounts';
+import { accountUsable, desktopIncluded, desktopNotIncluded } from './accounts';
 import { CloudError, type CloudContext } from './context';
 import { secureEqual } from './crypto';
 import type { AccountRow, DeviceRow } from './db';
@@ -83,6 +83,8 @@ export function requirePass(ctx: CloudContext) {
     const device = ctx.db.deviceById(check.payload.dev);
     if (!account || !device || device.account_id !== account.id || device.signed_out_at != null) { next(SIGNED_OUT()); return; }
     if (!accountUsable(account, now)) { next(new CloudError(403, 'ACCOUNT_INACTIVE', 'Your ThemeBot plan is not active.')); return; }
+    // Passes are for the desktop app only (hosted web builds never use them): a web-only plan is refused at once.
+    if (!desktopIncluded(account)) { next(desktopNotIncluded()); return; }
     // The seat was handed back (or went quiet) after this pass was issued: the next heartbeat must
     // claim a seat again before this computer can use the Cloud. Same code as an expired pass, so
     // the app simply heartbeats and retries.

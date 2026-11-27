@@ -3,7 +3,8 @@
 // cards, re-checked every few seconds only while some picture is still being taken. Ready
 // pictures use a versioned URL, so the browser keeps them and switching tabs shows them instantly.
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { ImageOff, RefreshCw } from 'lucide-react';
+import { ImageOff, LayoutTemplate, RefreshCw } from 'lucide-react';
+import { isHosted } from './hosted/mode';
 
 type ThumbStatus = { status: 'ready'; v: number; busy?: boolean } | { status: 'pending' } | { status: 'failed' };
 
@@ -22,6 +23,7 @@ const listeners = new Set<() => void>();
 const emit = () => { for (const listener of listeners) listener(); };
 
 async function refreshStatuses() {
+  if (isHosted()) return; // online builds have no homepage pictures (yet)
   if (inflight) return inflight;
   inflight = (async () => {
     try {
@@ -54,6 +56,7 @@ async function retake(path: string) {
 
 export function ProjectThumb({ path, name }: { path: string; name: string }) {
   const all = useSyncExternalStore(subscribe, snapshot);
+  if (isHosted()) return <div className="proj-thumb is-failed"><span className="proj-thumb__none"><LayoutTemplate size={26} /><em>{name}</em></span></div>;
   const entry: ThumbStatus = all[keyOf(path)] ?? (loaded ? { status: 'failed' } : { status: 'pending' });
   const src = entry.status === 'ready' ? `/api/workspace/thumb?path=${encodeURIComponent(path)}&v=${entry.v}` : null;
   // The <img> fades in once decoded; a cached one decodes instantly, so no skeleton flash.

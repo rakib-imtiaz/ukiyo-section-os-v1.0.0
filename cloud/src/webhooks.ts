@@ -31,12 +31,17 @@
 // - A fully refunded one-time order (order_refunded) makes its account inactive — subscribe the
 //   webhook to order_refunded too. Lemon Squeezy has no chargeback/dispute webhook: it settles a
 //   chargeback by refunding the order in full, which arrives here as order_refunded.
+// - Credit packs (hosted mode): an order for a variant in the variant → USD credit mapping
+//   (LEMONSQUEEZY_VARIANT_CREDITS + the admin `variantCredits` setting) adds credits to the buyer's
+//   account (created if needed) once per order, and its full refund takes them back. Credit packs
+//   never change plan, seats or dates, and their mapping is their allowlist.
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import express, { Router } from 'express';
 import { accountUsable } from './accounts';
 import { CloudError, handle, iso, normalizeEmail, type CloudContext } from './context';
 import type { AccountPatch, AccountRow, AccountStatus } from './db';
 import { limitByIp } from './rate-limit';
+import { addCredits, creditsForVariant } from './credits';
 
 const RENEWAL_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
 const ACTIVE_STATUSES = ['on_trial', 'active', 'past_due', 'cancelled'];
@@ -251,8 +256,12 @@ function heldEntries(ctx: CloudContext, accountId: string) {
  */
 export function openConflicts(ctx: CloudContext, account: AccountRow, now: number): HeldEntry[] {
   const { latest, dismissed, subscriptionOrders } = heldEntries(ctx, account.id);
+  // Held Stripe purchases share this list (src/billing): a subscription by its sub_… id, a one-time
+  // license by its Checkout Session id (kind 'order'). Their ids never look like Lemon Squeezy ids.
   return [...latest.values()].filter((entry) => !dismissed.has(entry.source)
-    && (entry.kind === 'subscription' ? account.ls_subscription_id !== entry.id : account.ls_order_id !== entry.id && !subscriptionOrders.has(entry.id))
+    && (entry.kind === 'subscription'
+      ? account.ls_subscription_id !== entry.id && account.stripe_subscription_id !== entry.id
+      : account.ls_order_id !== entry.id && account.stripe_session_id !== entry.id && !subscriptionOrders.has(entry.id))
     && grantsAccess(entry.candidate, now));
 }
 
@@ -290,14 +299,14 @@ export function resolveConflict(ctx: CloudContext, account: AccountRow, source: 
 }
 
 /** The account's own purchase has ended: the best held subscription that still gives access takes over. */
-function failover(ctx: CloudContext, account: AccountRow, now: number): AccountRow | null {
+export function failover(ctx: CloudContext, account: AccountRow, now: number, actor = 'lemonsqueezy'): AccountRow | null {
   if (accountUsable(account, now)) return null;
   const best = openConflicts(ctx, account, now)
     .filter((entry) => entry.kind === 'subscription')
     .sort((a, b) => endOf(b.candidate.expires_at) - endOf(a.candidate.expires_at) || (b.candidate.seats ?? 0) - (a.candidate.seats ?? 0))[0];
   if (!best) return null;
   const updated = ctx.db.updateAccount(account.id, best.candidate, now);
-  ctx.db.audit(now, 'lemonsqueezy', 'billing.conflict_resolved', account.id, { source: best.source, resolution: 'adopted', by: 'failover' });
+  ctx.db.audit(now, actor, 'billing.conflict_resolved', account.id, { source: best.source, resolution: 'adopted', by: 'failover' });
   return updated;
 }
 
@@ -373,6 +382,34 @@ function applyRefund(ctx: CloudContext, orderId: string, a: Attributes, now: num
   return { action: 'updated', account: account.id, reason: switched ? 'refunded; a held subscription took over' : undefined };
 }
 
+/**
+ * Credit packs (hosted mode): a paid one-time order for a variant in the credit mapping
+ * (LEMONSQUEEZY_VARIANT_CREDITS / the admin variantCredits setting) adds that many dollars of
+ * credits to the buyer's account — created if the email has none — once per order. It never
+ * touches the account's plan, seats or end date.
+ */
+function applyCreditOrder(ctx: CloudContext, orderId: string, a: Attributes, usd: number, now: number): WebhookOutcome {
+  if (a.status !== 'paid') return { action: 'ignored', reason: `order ${String(a.status)}` };
+  const email = normalizeEmail(a.user_email);
+  if (!email) return { action: 'ignored', reason: 'no customer email' };
+  let account = ctx.db.accountByEmail(email);
+  const created = !account;
+  if (!account) account = ctx.db.createAccount(email, { plan: 'web', seats: 1, status: 'active', source: 'lemonsqueezy', ls_customer_id: text(a.customer_id) }, now);
+  const item = objectOf(a.first_order_item);
+  const applied = addCredits(ctx, account.id, usd, { kind: 'purchase', ref: `ls-order:${orderId}`, note: `Credit pack${item.product_name ? `: ${String(item.product_name).slice(0, 80)}` : ''}` });
+  if (!applied) return { action: 'ignored', account: account.id, reason: 'credit pack already applied' };
+  return { action: created ? 'created' : 'updated', account: account.id, reason: `credit pack +$${usd.toFixed(2)}` };
+}
+
+/** A fully refunded credit pack takes its credits back (once). The balance may go below zero. */
+function applyCreditRefund(ctx: CloudContext, orderId: string, a: Attributes, usd: number): WebhookOutcome {
+  if (a.refunded !== true && a.status !== 'refunded') return { action: 'ignored', reason: 'partial refund' };
+  const purchase = ctx.db.sql.prepare('SELECT account_id FROM credit_ledger WHERE ref = ?').get(`ls-order:${orderId}`) as { account_id: string } | undefined;
+  if (!purchase) return { action: 'ignored', reason: 'credit pack was never applied' };
+  const applied = addCredits(ctx, purchase.account_id, -usd, { kind: 'refund', ref: `ls-refund:${orderId}`, note: 'Credit pack refunded' });
+  return applied ? { action: 'updated', account: purchase.account_id, reason: `credit pack refunded −$${usd.toFixed(2)}` } : { action: 'ignored', account: purchase.account_id, reason: 'refund already applied' };
+}
+
 export function applyLemonSqueezyEvent(ctx: CloudContext, name: string, event: LsEvent, now: number): WebhookOutcome {
   const data = event.data ?? {};
   const attributes = (data.attributes ?? {}) as Attributes;
@@ -382,6 +419,11 @@ export function applyLemonSqueezyEvent(ctx: CloudContext, name: string, event: L
     return { action: 'ignored', reason: 'test mode (production accepts it only with LEMONSQUEEZY_ALLOW_TEST_MODE=1)', replayable: true };
   }
   if (data.id == null) return { action: 'ignored', reason: 'no object id' };
+  // Credit packs first: the credit mapping is their own allowlist (no seats, no plan).
+  if (name === 'order_created' || name === 'order_refunded') {
+    const pack = creditsForVariant(ctx, text(objectOf(attributes.first_order_item).variant_id));
+    if (pack != null) return name === 'order_created' ? applyCreditOrder(ctx, String(data.id), attributes, pack, now) : applyCreditRefund(ctx, String(data.id), attributes, pack);
+  }
   if (ctx.config.production && GRANTING_EVENTS.includes(name) && !productAllowlist(ctx).configured) {
     ctx.log.warn(`Lemon Squeezy ${name} ignored: ${NO_ALLOWLIST}`, { object: String(data.id) });
     return { action: 'ignored', reason: NO_ALLOWLIST, replayable: true };

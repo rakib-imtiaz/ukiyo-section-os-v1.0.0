@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { recordBuild, recordStage } from './engines';
-import { access, appendFile, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { access, appendFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { config } from '../config';
 import { db, type FactoryJobRecord } from '../db';
@@ -9,10 +9,10 @@ import { decrypt } from '../security';
 import { CloudPassError, CloudRequestError, cloudFetch, cloudRequired } from '../cloud-client';
 import { runQa } from './qa';
 import { QaCaptureError, runQaViaCloud } from './qa-cloud';
-import { buildSpawnEnv, clearSignalFiles, cloneBlockerSignals, effectiveModel, modelCapNote, noteActivity, removeWorkspaceTranscripts, spawnClone, spawnFix, spawnStep, stepSignalPath, type CloudStep, type RunHandle } from './runner';
+import { buildSpawnEnv, clearSignalFiles, cloneBlockerSignals, effectiveModel, forgetCloneSession, modelCapNote, noteActivity, removeWorkspaceTranscripts, resumableCloneSession, spawnClone, spawnFix, spawnStep, stepSignalPath, type CloudStep, type RunHandle } from './runner';
 import { trustWorkspace } from './scaffolder';
 import { getFactorySettings } from './settings';
-import { readLocalBuild, readStepProgress, stepsDir, writeLocalBuild, writeStepProgress, type LocalBuild, type StepEntry, type StepProgress } from './progress';
+import { pageProgress, readLocalBuild, readStepProgress, stepsDir, writeLocalBuild, writeStepProgress, type LocalBuild, type StepEntry, type StepProgress } from './progress';
 import type { FactorySettings, RunResult } from './types';
 import { resourcePath } from '../runtime-paths';
 import { killTree, ownProcessGroup } from '../platform/proc';
@@ -295,7 +295,21 @@ async function runLocalClone(job: FactoryJobRecord, settings: FactorySettings, c
   await clearSignalFiles(cloneBlockerSignals(job));
   await transition(job.id, 'cloning', 'Headless /clone-theme run in progress', { started_at: job.started_at ?? new Date().toISOString() });
   const iterationRow = await recordIteration(job, 0, 'clone', path.join('factory', 'logs', 'clone-0.log'));
-  const outcome = await awaitRun(spawnClone(job, settings.secretScrub, { inactivityMs: min(settings.inactivityTimeoutMin), wallClockMs: min(settings.cloneTimeoutMin) }, settings.cloneModel), control);
+  const timeouts = { inactivityMs: min(settings.inactivityTimeoutMin), wallClockMs: min(settings.cloneTimeoutMin) };
+  // An interrupted build (a restart, Pause → Resume, a stuck session restarted) carries on in its
+  // own AI session, so the work already done isn't paid for again. Claude Code only: ThemeBot
+  // Engine keeps no session to resume.
+  const resumeId = settings.buildEngine !== 'themebot' ? await resumableCloneSession(job) : null;
+  if (resumeId) await noteActivity(job.workspace_path, 'Carrying on in the same AI session, from where the build stopped', 'clone-0', 'step');
+  let handle = spawnClone(job, settings.secretScrub, timeouts, settings.cloneModel, resumeId ? { sessionId: resumeId } : undefined);
+  let outcome = await awaitRun(handle, control);
+  // That session could not be continued (it never started): a fresh one instead.
+  if (resumeId && outcome.outcome === 'exit' && !handle.sessionId() && !control.signal.aborted) {
+    await forgetCloneSession(job);
+    await noteActivity(job.workspace_path, 'The earlier AI session could not be continued — starting a fresh one', 'clone-0', 'step');
+    handle = spawnClone(job, settings.secretScrub, timeouts, settings.cloneModel);
+    outcome = await awaitRun(handle, control);
+  }
 
   if (outcome.outcome === 'spawn_error') {
     await db.finishFactoryIteration(iterationRow.id, 'failed');
@@ -315,7 +329,8 @@ async function runLocalClone(job: FactoryJobRecord, settings: FactorySettings, c
   }
   if (outcome.outcome === 'usage_limit') {
     await db.finishFactoryIteration(iterationRow.id, 'failed');
-    await transition(job.id, 'blocked', 'Usage limit reached — retry later');
+    // "AI plan limit reached — resets at <time>" when the plan said when; the panel shows the time.
+    await transition(job.id, 'blocked', outcome.detail?.startsWith('AI plan limit') ? outcome.detail : 'Usage limit reached — retry later');
     control.onUsageLimit?.();
     return false;
   }
@@ -339,8 +354,47 @@ async function runLocalClone(job: FactoryJobRecord, settings: FactorySettings, c
     return false;
   }
   await db.finishFactoryIteration(iterationRow.id, 'succeeded', { report_path: path.join('qa', 'reports', 'final.md') });
+  await forgetCloneSession(job);
   await setAsideEarlierChecks(job);
   return true;
+}
+
+/** The status line of a build finished with "Finish now". */
+export const FINISHED_EARLY = 'Finished early by you — the build’s last checks didn’t run. Press Run check (free) to see how well it matches.';
+
+/**
+ * "Finish now": the build stops where it is and counts as finished. Runs once its session has
+ * stopped (scheduler.finishNow). Everything built stays on the draft theme. Unless the build wrote
+ * its own final report, a short one says it was finished early and which pages are built. A blocker
+ * note from before is set aside (renamed, not deleted), or the build would count as unfinished.
+ */
+export async function finishBuildNow(jobId: string) {
+  const job = await db.getFactoryJob(jobId);
+  if (!job) return;
+  const reports = path.join(job.workspace_path, 'qa', 'reports');
+  const finalPath = path.join(reports, 'final.md');
+  const stamp = new Date().toISOString();
+  for (const blocker of cloneBlockerSignals(job)) {
+    if (await fileExists(blocker)) await rename(blocker, blocker.replace(/\.md$/, `-before-finish-${stamp.replace(/[:.]/g, '-')}.md`)).catch(() => {});
+  }
+  if (!(await fileExists(finalPath))) {
+    const { pages } = await pageProgress(job.workspace_path).catch(() => ({ pages: [] as Awaited<ReturnType<typeof pageProgress>>['pages'] }));
+    const rows = pages.map((page) => `| ${page.name} | ${page.built >= page.planned ? 'built' : page.hasTemplate ? 'started' : 'not built'} | ${page.built}/${page.planned} |`);
+    await mkdir(reports, { recursive: true });
+    await writeFile(finalPath, [
+      `# ${job.name} — finished early`,
+      '',
+      `**Status:** finished early by you on ${stamp.slice(0, 10)}. The build stopped before writing its own final report.`,
+      '',
+      `Everything built so far is on the draft theme "${job.dev_theme_name}", which is not published. Your current theme stays live until you publish.`,
+      '',
+      ...(rows.length ? ['## Pages', '', '| Page | State | Sections |', '|---|---|---|', ...rows, ''] : []),
+      'The build’s own last checks did not all run. Press **Run check** (free) in the app to see how well the draft theme matches your website.',
+      '',
+    ].join('\n'));
+  }
+  await forgetCloneSession(job);
+  await transition(job.id, 'converged', FINISHED_EARLY, { finished_at: stamp });
 }
 
 // --- Stage 1 with ThemeBot Cloud: the recipe one step at a time ----------------------------------
@@ -558,7 +612,7 @@ async function runCloudBuild(job: FactoryJobRecord, settings: FactorySettings, c
     if (control.signal.aborted) { notStarted(step); return; }
     const model = effectiveModel(step.model, settings.cloneModel);
     // The user's model setting caps every step; say so once (per model it lowered) in the activity.
-    const capNote = notedCaps.has(String(step.model)) ? null : modelCapNote(step.model, settings.cloneModel, step.kind === 'page' && step.model === 'opus' ? 'complex pages' : 'some steps');
+    const capNote = notedCaps.has(String(step.model)) || config.hosted ? null : modelCapNote(step.model, settings.cloneModel, step.kind === 'page' && step.model === 'opus' ? 'complex pages' : 'some steps');
     if (capNote) { notedCaps.add(String(step.model)); await noteActivity(workspace, capNote); }
     const handle = spawnStep(job, step, model, settings.secretScrub, { inactivityMs: min(settings.inactivityTimeoutMin), wallClockMs: min(settings.cloneTimeoutMin) });
     running.set(step.id, { step, handle, ended: handle.result.then((result) => ({ id: step.id, result })) });
@@ -858,8 +912,9 @@ async function runFixSession(job: FactoryJobRecord, iteration: number, summaryPa
   // Clear a prior run's sentinel so this fix session isn't instantly re-settled by it.
   await clearSignalFiles([path.join(job.workspace_path, 'qa', 'reports', `fix-complete-${iteration}.md`)]);
   const fixRow = await recordIteration(job, iteration, 'fix', path.join('factory', 'logs', `fix-${iteration}.log`));
-  const fixModel = cloudFix ? effectiveModel(cloudFix.model, settings.cloneModel) : settings.cloneModel;
-  const capNote = cloudFix ? modelCapNote(cloudFix.model, settings.cloneModel, 'fix rounds') : null;
+  const fixCap = settings.fixModel ?? settings.cloneModel;
+  const fixModel = cloudFix ? effectiveModel(cloudFix.model, fixCap) : fixCap;
+  const capNote = cloudFix && !config.hosted ? modelCapNote(cloudFix.model, fixCap, 'fix rounds') : null;
   if (capNote) await noteActivity(job.workspace_path, capNote, `fix-${iteration}`);
   const outcome = await awaitRun(spawnFix(job, iteration, settings.secretScrub, { inactivityMs: min(settings.inactivityTimeoutMin), wallClockMs: min(settings.fixTimeoutMin) }, fixModel, cloudFix?.prompt), control);
   if (cloudFix) {

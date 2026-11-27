@@ -9,7 +9,8 @@ import { StoreCheckCard } from './StoreCheckCard';
 import { RightsCheck } from './RightsCheck';
 import { WatchVideoButton } from '../SetupVideo';
 import { BrowserQaSetup, QaChoice } from './QaChoice';
-import { FRAMEWORK_LABEL, type EasyRun, type EasyStatus, type FactorySettings, type PreviewRun, type ProjectInfo, type QaEngine } from './types';
+import { FRAMEWORK_LABEL, chromeSetupNeeded, engineHasBrowser, type EasyRun, type EasyStatus, type FactorySettings, type PreviewRun, type ProjectInfo, type QaEngine } from './types';
+import { brand, isHosted } from '../hosted/mode';
 
 /** The one "Build a new store" flow. Four short screens:
  *   1. About your website — name, optional website link, project .zip (or folder). The only
@@ -22,38 +23,62 @@ import { FRAMEWORK_LABEL, type EasyRun, type EasyStatus, type FactorySettings, t
 
 const DRAFT_KEY = 'factory-easy-draft';
 type SetupMode = 'script' | 'manual';
-interface EasyDraft { step: number; storeName: string; siteUrl: string; intakeId: string | null; reactFilesPath: string; info: ProjectInfo | null; sourceKind: 'zip' | 'folder'; confirmed: boolean; qaEngine: QaEngine; setupMode: SetupMode; shop?: string | null }
+interface EasyDraft { step: number; storeName: string; siteUrl: string; intakeId: string | null; reactFilesPath: string; info: ProjectInfo | null; sourceKind: 'zip' | 'folder'; confirmed: boolean; qaEngine: QaEngine; setupMode: SetupMode; shop?: string | null; previewId?: string | null }
 const loadDraft = (): Partial<EasyDraft> | null => { try { const raw = localStorage.getItem(DRAFT_KEY); return raw ? JSON.parse(raw) as Partial<EasyDraft> : null; } catch { return null; } };
-export function getEasyDraft(): { name: string; step: number } | null {
+/** The saved draft, raw: its screen (0–3) and whether the store is set up by hand. NewJobWizard turns
+ *  that into the stepper's "step N of 3" (it knows the store screens' own step). */
+export function getEasyDraft(): { name: string; step: number; manual: boolean } | null {
   const draft = loadDraft();
   if (!draft) return null;
   if (!(draft.storeName ?? '').trim() && !(draft.siteUrl ?? '').trim() && !draft.reactFilesPath) return null;
-  return { name: (draft.storeName ?? '').trim() || 'New store', step: Math.min((draft.step ?? 0) + 1, STEPS.length) };
+  return { name: (draft.storeName ?? '').trim() || 'New store', step: draft.step ?? 0, manual: isHosted() || draft.setupMode === 'manual' };
 }
 export function clearEasyDraft() { localStorage.removeItem(DRAFT_KEY); }
 
 const STEPS = ['About your website', 'Is this your website?', 'Set up the store', 'Ready to go'];
 
-function Stepper({ step, labels = STEPS }: { step: number; labels?: string[] }) {
+/** The one stepper of the whole flow (Matchmark's four-part ruler): 01 Website (details + picture),
+ *  02 Store (pick or set it up), 03 Permissions (the app keys and their check), 04 the final screen —
+ *  "Review & start", or "Ready to go" when the desktop's setup script makes the store and its keys. */
+export function stepperLabels(hosted: boolean, manual: boolean): string[] {
+  return ['Website', 'Store', 'Permissions', hosted || manual ? 'Review & start' : 'Ready to go'];
+}
+/** Screen → phase (0–3). easyStep: 0 about, 1 picture, 2 store choice (desktop), 3 the rest; storeStep:
+ *  NewJobWizard's own screen when the store is set up by hand (0 store, 1 keys, 2 review). The setup
+ *  script goes from Store to the final screen: it grants the permissions itself, after Start. */
+export function wizardPhase(easyStep: number, manual: boolean, storeStep = 0): number {
+  if (easyStep <= 1) return 0;
+  if (easyStep === 2) return 1;
+  if (!manual) return 3;
+  return storeStep <= 0 ? 1 : storeStep === 1 ? 2 : 3;
+}
+
+/** The four-part ruler. Done parts from `minJump` on can be clicked to go back (when onJump is
+ *  given). `auto` parts are done for you (the setup script's permissions): never shown as checked.
+ *  On a phone only the current part is named, so it stays one line. */
+export function WizardStepper({ step, labels, onJump, minJump = 0, auto }: { step: number; labels: string[]; onJump?: (index: number) => void; minJump?: number; auto?: number[] }) {
   return (
-    <div className="flex flex-wrap items-center gap-y-3">
-      {labels.map((label, index) => (
-        <Fragment key={label}>
-          {index > 0 && (
-            <div className="mx-3 h-0.5 w-8 overflow-hidden rounded-full bg-border sm:w-12" aria-hidden>
-              <div className={`h-full origin-left bg-primary transition-transform duration-500 ease-out ${index <= step ? 'scale-x-100' : 'scale-x-0'}`} />
-            </div>
-          )}
-          <div className="flex items-center gap-2.5 px-1 py-0.5" aria-current={index === step ? 'step' : undefined}>
-            <span className={`flex size-9 items-center justify-center rounded-full text-[14px] font-bold transition-all duration-300 ${index < step ? 'bg-primary text-primary-foreground' : index === step ? 'bg-primary text-primary-foreground shadow-md ring-4 ring-primary/15' : 'bg-muted text-muted-foreground'}`}>
-              {index < step ? <Check className="size-4.5" /> : index + 1}
-            </span>
-            <span className={`text-[14px] font-bold ${index === step ? 'text-foreground' : 'text-muted-foreground'}`}>{label}</span>
-          </div>
-        </Fragment>
-      ))}
-      <span className="ml-auto hidden text-[13px] font-semibold text-muted-foreground sm:block">Step {step + 1} of {STEPS.length}</span>
-    </div>
+    <ol className="mm-steps" aria-label={`Step ${step + 1} of ${labels.length}`} style={{ ['--parts' as string]: labels.length }}>
+      {labels.map((label, index) => {
+        const state = index < step ? (auto?.includes(index) ? 'auto' : 'done') : index === step ? 'current' : 'todo';
+        const jump = Boolean(onJump) && state === 'done' && index >= minJump;
+        return (
+          <li key={label} className={`mm-step is-${state}`}>
+            <button
+              type="button" onClick={() => { if (jump) onJump?.(index); }} tabIndex={jump ? 0 : -1} aria-disabled={!jump || undefined}
+              aria-current={state === 'current' ? 'step' : undefined}
+              aria-label={`Step ${index + 1} of ${labels.length}: ${label}${state === 'done' ? ' (done)' : state === 'auto' ? ' (done for you when the build starts)' : ''}`}
+              title={jump ? `Back to ${label}` : state === 'auto' ? 'Done for you when the build starts' : undefined}
+            >
+              <span className="mm-step__n">{String(index + 1).padStart(2, '0')}</span>
+              <span className="mm-step__label">{label}</span>
+              {state === 'done' && <span className="mm-step__check" aria-hidden><Check /></span>}
+              {state === 'auto' && <span className="mm-step__auto" aria-hidden>at start</span>}
+            </button>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -74,7 +99,7 @@ function ProjectDrop({ info, reactFilesPath, sourceKind, onUploaded, onClear, on
   const [folderBusy, setFolderBusy] = useState(false);
 
   const upload = async (file: File) => {
-    if (!/\.zip$/i.test(file.name)) { setError('Please choose a .zip file (right-click your project folder → Compress / Send to → Compressed folder).'); return; }
+    if (!/\.zip$/i.test(file.name)) { setError(isHosted() ? 'Please choose a .zip file of your project.' : 'Please choose a .zip file (right-click your project folder → Compress / Send to → Compressed folder).'); return; }
     setError(null); setPhase('uploading'); setProgress(0);
     try {
       const result = await api.uploadProject(file, (fraction) => { setProgress(fraction); if (fraction >= 1) setPhase('unpacking'); });
@@ -105,7 +130,8 @@ function ProjectDrop({ info, reactFilesPath, sourceKind, onUploaded, onClear, on
             <p className="mt-1 text-[13px] font-medium leading-relaxed text-muted-foreground">
               Built with <b className="text-foreground">{FRAMEWORK_LABEL[info.framework]}</b>
               {info.pages.length > 0 ? <> · {info.pages.length} page{info.pages.length === 1 ? '' : 's'} found ({info.pages.slice(0, 6).join(', ')}{info.pages.length > 6 ? ', …' : ''})</> : null}
-              {!info.devScript && <span className="text-warning"> · This project has no start command, so ThemeBot will not be able to run it for the preview.</span>}
+              {/* Online the project is never run for the preview (the picture comes from the link). */}
+              {!info.devScript && !isHosted() && <span className="text-warning"> · This project has no start command, so Manasites will not be able to run it for the preview.</span>}
             </p>
           </div>
           <Button variant="ghost" size="sm" onClick={onClear}>Change</Button>
@@ -148,9 +174,9 @@ function ProjectDrop({ info, reactFilesPath, sourceKind, onUploaded, onClear, on
         </div>
       )}
       {error && <p className="text-[13px] font-semibold text-destructive">{error}</p>}
-      <button type="button" onClick={() => { setFolderMode((value) => !value); setError(null); }} className="self-start text-[12.5px] font-bold text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
+      {!isHosted() && <button type="button" onClick={() => { setFolderMode((value) => !value); setError(null); }} className="self-start text-[12.5px] font-bold text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
         {folderMode ? 'Upload a .zip instead' : 'The project is already a folder on this computer'}
-      </button>
+      </button>}
     </div>
   );
 }
@@ -166,7 +192,7 @@ const PREVIEW_PHASE_TEXT: Record<PreviewRun['phase'], string> = {
 };
 
 /** Step 2: run the project (or open the link), show the landing page, ask for a yes/no. */
-function PreviewConfirm({ reactFilesPath, siteUrl, canRun, onYes, onNo, onSkip }: { reactFilesPath: string; siteUrl: string; canRun: boolean; onYes: () => void; onNo: () => void; onSkip: () => void }) {
+function PreviewConfirm({ reactFilesPath, siteUrl, canRun, onYes, onNo, onSkip }: { reactFilesPath: string; siteUrl: string; canRun: boolean; onYes: (previewId: string) => void; onNo: () => void; onSkip: () => void }) {
   const [run, setRun] = useState<PreviewRun | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -199,7 +225,7 @@ function PreviewConfirm({ reactFilesPath, siteUrl, canRun, onYes, onNo, onSkip }
     <Card className="rise-in">
       <CardHeader>
         <CardTitle>Is this your website?</CardTitle>
-        <CardDescription>{reactFilesPath && canRun ? 'ThemeBot is running the project you uploaded and taking a picture of its home page, so you can make sure it is the right one.' : 'ThemeBot is opening the link you gave and taking a picture of the home page, so you can make sure it is the right one.'}</CardDescription>
+        <CardDescription>{reactFilesPath && canRun ? 'Manasites is running the project you uploaded and taking a picture of its home page, so you can make sure it is the right one.' : `${brand()} is opening the link you gave and taking a picture of the home page, so you can make sure it is the right one.`}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {error && (
@@ -231,7 +257,7 @@ function PreviewConfirm({ reactFilesPath, siteUrl, canRun, onYes, onNo, onSkip }
         )}
         {run && <ActivityFeed events={events} live={Boolean(busy)} />}
         <div className="flex flex-wrap items-center gap-2">
-          <Button size="lg" onClick={onYes} disabled={!run || run.phase !== 'done'}><ThumbsUp /> Yes, that's my website</Button>
+          <Button size="lg" onClick={() => { if (run) onYes(run.id); }} disabled={!run || run.phase !== 'done'}><ThumbsUp /> Yes, that's my website</Button>
           <Button variant="outline" size="lg" onClick={onNo}><ThumbsDown /> No, wrong one</Button>
           {run?.phase === 'failed' && (
             <>
@@ -268,7 +294,7 @@ function EasyProgress({ status, onDone, onCancel, onDismiss }: { status: EasySta
     finally { setResuming(false); }
   };
 
-  const headline = run.phase === 'running' ? 'ThemeBot is setting everything up…'
+  const headline = run.phase === 'running' ? 'Manasites is setting everything up…'
     : run.phase === 'needs_login' ? 'One thing first: your Chrome needs to be ready'
     : run.phase === 'done' ? 'All set — your theme is being built'
     : run.phase === 'canceled' ? 'Setup stopped'
@@ -280,7 +306,7 @@ function EasyProgress({ status, onDone, onCancel, onDismiss }: { status: EasySta
         <CardTitle>{headline}</CardTitle>
         <CardDescription>
           {run.phase === 'running' ? `Store "${run.storeName}". A Chrome window opens on this computer and the bot works in it — hands off. If Shopify asks for a sign-in, log in there and the bot carries on by itself.`
-            : run.phase === 'needs_login' ? (run.method === 'llm' ? 'The AI bot works inside your own Chrome through its browser extension. It needs Chrome, the extension, and your Shopify sign-in there.' : 'Please sign in to Shopify in the ThemeBot window, then press Continue.')
+            : run.phase === 'needs_login' ? (run.method === 'llm' ? 'The AI bot works inside your own Chrome through its browser extension. It needs Chrome, the extension, and your Shopify sign-in there.' : 'Please sign in to Shopify in the Manasites window, then press Continue.')
             : run.phase === 'done' ? `Your store ${run.shop ?? ''} is connected and the build has started. Follow it on the Dashboard.`
             : run.phase === 'canceled' ? 'You stopped the setup. Nothing else was changed — pick up where it left off whenever you like.'
             : run.error ?? 'The setup stopped before finishing.'}
@@ -313,7 +339,7 @@ function EasyProgress({ status, onDone, onCancel, onDismiss }: { status: EasySta
             {run.method === 'llm'
               ? <p className="w-full text-[13px] font-medium leading-relaxed text-muted-foreground">Open Shopify in Chrome, log in like you normally would, then press <b className="text-foreground">Continue</b>. If the Chrome setup was never confirmed, go back and finish it first.</p>
               : <ol className="w-full list-decimal pl-5 text-[13px] font-medium leading-relaxed text-muted-foreground">
-                  <li>Press <b className="text-foreground">Open the sign-in window</b> — a normal Chrome window opens (ThemeBot's own profile, nothing is controlling it).</li>
+                  <li>Press <b className="text-foreground">Open the sign-in window</b> — a normal Chrome window opens (Manasites' own profile, nothing is controlling it).</li>
                   <li>Sign in to Shopify there the way you always do — Google sign-in works.</li>
                   <li><b className="text-foreground">Close that window</b>, then press <b className="text-foreground">I've signed in — continue</b>. You only do this once.</li>
                 </ol>}
@@ -335,7 +361,10 @@ function EasyProgress({ status, onDone, onCancel, onDismiss }: { status: EasySta
   );
 }
 
-export interface ManualHandoff { name: string; reactUrl: string; reactFilesPath: string; onBack: () => void }
+/** `steps`: the flow's stepper labels — the manual store screens draw the same one stepper. */
+export interface ManualHandoff { name: string; reactUrl: string; reactFilesPath: string; steps: string[]; onBack: () => void;
+  /** The confirmed picture of the website's home page, and the pages an uploaded project has (if known). */
+  previewId?: string | null; pages?: string[] }
 
 export function EasyFlow({ onCreated, onCancel, renderManual }: {
   onCreated: () => void; onCancel: () => void; onOpenBrowser?: () => void;
@@ -343,8 +372,12 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
   renderManual?: (handoff: ManualHandoff) => ReactNode;
 }) {
   const toast = useToast();
+  // Online (hosted mode) there is no store-creating bot: the store is always one the customer
+  // connects, so the "how should the store be set up?" choice is skipped.
+  const hosted = isHosted();
   const [stored] = useState(loadDraft);
-  const [step, setStep] = useState(stored?.step ?? 0);
+  const [step, setStepRaw] = useState(() => (hosted && stored?.step === 2 ? 3 : stored?.step ?? 0));
+  const setStep = (value: number | ((current: number) => number)) => setStepRaw((current) => { const next = typeof value === 'function' ? value(current) : value; return hosted && next === 2 ? 3 : next; });
   const [storeName, setStoreName] = useState(stored?.storeName ?? '');
   const [siteUrl, setSiteUrl] = useState(stored?.siteUrl ?? '');
   const [intakeId, setIntakeId] = useState<string | null>(stored?.intakeId ?? null);
@@ -353,7 +386,7 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
   const [sourceKind, setSourceKind] = useState<'zip' | 'folder'>(stored?.sourceKind ?? 'zip');
   const [confirmed, setConfirmed] = useState(stored?.confirmed ?? false);
   const [qaEngine, setQaEngine] = useState<QaEngine>(stored?.qaEngine ?? 'playwright');
-  const [setupMode, setSetupMode] = useState<SetupMode>(stored?.setupMode === 'manual' ? 'manual' : 'script');
+  const [setupMode, setSetupMode] = useState<SetupMode>(hosted || stored?.setupMode === 'manual' ? 'manual' : 'script');
   // A store an earlier attempt already created — Start then skips store creation (never a duplicate).
   const [knownShop, setKnownShop] = useState<string | null>(stored?.shop ?? null);
   // Reusing a store needs a one-click "yes, that's the right one" (never persisted — asked each time).
@@ -365,11 +398,13 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
   const [starting, setStarting] = useState(false);
   const [status, setStatus] = useState<EasyStatus | null>(null);
   const [discardConfirm, setDiscardConfirm] = useState(false);
+  // The picture the owner confirmed ("Yes, that's my website"): the review screen shows it again.
+  const [previewId, setPreviewId] = useState<string | null>(stored?.previewId ?? null);
 
   useEffect(() => {
-    const draft: EasyDraft = { step, storeName, siteUrl, intakeId, reactFilesPath, info, sourceKind, confirmed, qaEngine, setupMode, shop: knownShop };
+    const draft: EasyDraft = { step, storeName, siteUrl, intakeId, reactFilesPath, info, sourceKind, confirmed, qaEngine, setupMode, shop: knownShop, previewId };
     localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
-  }, [step, storeName, siteUrl, intakeId, reactFilesPath, info, sourceKind, confirmed, qaEngine, setupMode, knownShop]);
+  }, [step, storeName, siteUrl, intakeId, reactFilesPath, info, sourceKind, confirmed, qaEngine, setupMode, knownShop, previewId]);
   useEffect(() => { void api.settings().then((response) => setSettings(response.settings)).catch(() => {}); }, []);
   useEffect(() => {
     if (step !== 3 || knownShop || newStore || storeName.trim().length < 2) return;
@@ -380,6 +415,7 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
 
   // Re-attach to a server-side run (page reload, tab switch) and poll while it works.
   useEffect(() => {
+    if (hosted) return; // no easy-mode runs online
     let alive = true;
     const tick = () => api.easyStatus().then((next) => { if (alive) setStatus(next.run ? next : null); }).catch(() => { /* server unreachable — keep the last state */ });
     void tick();
@@ -388,14 +424,17 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
   }, []);
 
   const urlValid = !siteUrl.trim() || (() => { try { const url = new URL(siteUrl.trim()); return /^https?:$/.test(url.protocol); } catch { return false; } })();
-  const hasSource = Boolean(siteUrl.trim()) || Boolean(reactFilesPath);
+  // Online the link is required: every build is compared against it (the files are optional).
+  const hasSource = hosted ? Boolean(siteUrl.trim()) : Boolean(siteUrl.trim()) || Boolean(reactFilesPath);
   const step1Ready = storeName.trim().length >= 2 && urlValid && hasSource;
-  const canRunProject = Boolean(reactFilesPath && info?.devScript);
+  // Online, an uploaded project only runs inside its build — the picture comes from the link.
+  const canRunProject = !hosted && Boolean(reactFilesPath && info?.devScript);
   const canPreview = canRunProject || Boolean(siteUrl.trim());
   // Both the store creation and the optional Chrome QA ride on the same one-time Chrome setup.
   // The setup itself runs in ThemeBot's own browser window — the Chrome + Claude setup is only
-  // needed when the user picks "Check in my Chrome with Claude" for the build checks.
-  const chromeSetupMissing = qaEngine === 'chrome' && !settings?.browserQaSetup?.done;
+  // needed when the user picks "Check in my Chrome with Claude" for the build checks, and only on
+  // Claude Code: ThemeBot Engine checks in its own browser.
+  const chromeSetupMissing = qaEngine === 'chrome' && chromeSetupNeeded(settings);
 
   const goNext = () => {
     if (step === 0) {
@@ -410,7 +449,7 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
 
   const reset = () => {
     localStorage.removeItem(DRAFT_KEY);
-    setStep(0); setStoreName(''); setSiteUrl(''); setIntakeId(null); setReactFilesPath(''); setInfo(null); setSourceKind('zip'); setConfirmed(false); setAttempted(false); setSetupMode('script'); setKnownShop(null); setNewStore(false);
+    setStep(0); setStoreName(''); setSiteUrl(''); setIntakeId(null); setReactFilesPath(''); setInfo(null); setSourceKind('zip'); setConfirmed(false); setAttempted(false); setSetupMode(hosted ? 'manual' : 'script'); setKnownShop(null); setNewStore(false); setPreviewId(null);
   };
   const dirty = Boolean(storeName || siteUrl || reactFilesPath || step > 0);
 
@@ -431,7 +470,7 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
       <div className="relative mx-auto flex w-full max-w-2xl flex-col gap-6">
         <div className="rise-in">
           <h2 className="text-2xl font-bold tracking-tight">Setting up "{status.run.storeName}"</h2>
-          <p className="mt-1 text-[14.5px] font-medium leading-relaxed text-muted-foreground">Sit back — ThemeBot does the store, the connection, and the build. It only stops if it needs you to sign in.</p>
+          <p className="mt-1 text-[14.5px] font-medium leading-relaxed text-muted-foreground">Sit back — Manasites does the store, the connection, and the build. It only stops if it needs you to sign in.</p>
         </div>
         <EasyProgress
           status={status}
@@ -443,39 +482,48 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
     );
   }
 
+  const stepLabels = stepperLabels(hosted, setupMode === 'manual');
+  const manualScreens = step === 3 && setupMode === 'manual';
+
   return (
     <div className="relative mx-auto flex w-full max-w-2xl flex-col gap-6">
       <div className="rise-in">
-        <h2 className="text-2xl font-bold tracking-tight">Build a Shopify store from your website</h2>
-        <p className="mt-1 text-[14.5px] font-medium leading-relaxed text-muted-foreground">Give your project a name and your website. Then ThemeBot sets up the Shopify store for you — or you connect one yourself — and builds the theme.</p>
-        <div className="mt-4"><WatchVideoButton label="Watch how it works" /></div>
+        <h2 className="text-2xl font-bold tracking-tight">{hosted ? 'Build a Shopify theme from your website' : 'Build a Shopify store from your website'}</h2>
+        <p className="mt-1 text-[14.5px] font-medium leading-relaxed text-muted-foreground">{hosted ? 'Give your project a name and your website’s link, pick the store you connected, and Manasites builds the theme there as a draft.' : 'Give your project a name and your website. Then Manasites sets up the Shopify store for you — or you connect one yourself — and builds the theme.'}</p>
+        {/* The setup video shows the desktop's own flow, not the web's. */}
+        {!hosted && <div className="mt-4"><WatchVideoButton label="Watch how it works" /></div>}
       </div>
 
-      <Stepper step={step} labels={setupMode === 'manual' ? [...STEPS.slice(0, 3), 'Connect your store'] : STEPS} />
+      {/* The manual store screens draw this same stepper themselves (one stepper for the whole flow). */}
+      {!manualScreens && <WizardStepper step={wizardPhase(step, setupMode === 'manual')} labels={stepLabels} auto={setupMode === 'script' ? [2] : undefined} />}
 
       {step === 0 && (
         <Card key="easy-0" className="rise-in">
           <CardHeader>
             <CardTitle>About your website</CardTitle>
-            <CardDescription>The only thing you have to fill in. You choose how the Shopify store is set up in a moment.</CardDescription>
+            <CardDescription>{hosted ? 'Then you pick the store it goes into.' : 'The only thing you have to fill in. You choose how the Shopify store is set up in a moment.'}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-6">
-            <Field label="What should the store be called?" icon={<Store />} error={attempted && storeName.trim().length < 2 ? 'Give your store a name.' : null} help="This becomes the name of your Shopify store and of this project.">
+            <Field label={hosted ? 'Name this project' : 'What should the store be called?'} icon={<Store />} error={attempted && storeName.trim().length < 2 ? (hosted ? 'Give the project a name.' : 'Give your store a name.') : null} help={hosted ? 'Any name you like — it names the build and its draft theme.' : 'This becomes the name of your Shopify store and of this project.'}>
               <Input value={storeName} onChange={(event) => setStoreName(event.target.value)} placeholder="Wild & Sacred" autoFocus aria-invalid={attempted && storeName.trim().length < 2 || undefined} />
             </Field>
-            <Field label="Link to your website (optional)" icon={<Globe />} error={siteUrl && !urlValid ? 'That does not look like a web address — it should start with https://' : null} help="If the website is already online somewhere, paste its address. ThemeBot compares its work against it.">
-              <Input value={siteUrl} onChange={(event) => setSiteUrl(event.target.value)} placeholder="https://my-website.vercel.app" inputMode="url" aria-invalid={(!!siteUrl && !urlValid) || undefined} />
+            <Field
+              label={hosted ? 'Link to your website' : 'Link to your website (optional)'} icon={<Globe />}
+              error={siteUrl && !urlValid ? 'That does not look like a web address — it should start with https://' : hosted && attempted && !siteUrl.trim() ? 'Paste your website’s address — Manasites compares the new theme with it.' : null}
+              help={hosted ? 'Where your website is online now. Manasites compares the new theme with it.' : 'If the website is already online somewhere, paste its address. Manasites compares its work against it.'}
+            >
+              <Input value={siteUrl} onChange={(event) => setSiteUrl(event.target.value)} placeholder="https://my-website.vercel.app" inputMode="url" aria-invalid={(!!siteUrl && !urlValid) || (hosted && attempted && !siteUrl.trim()) || undefined} />
             </Field>
             <div className="flex flex-col gap-2">
-              <p className="flex items-center gap-2 text-[13px] font-bold leading-none tracking-tight text-foreground"><FileArchive className="size-4 text-muted-foreground" /> Your website's files{siteUrl.trim() ? ' (optional)' : ''}</p>
+              <p className="flex items-center gap-2 text-[13px] font-bold leading-none tracking-tight text-foreground"><FileArchive className="size-4 text-muted-foreground" /> Your website's files{hosted || siteUrl.trim() ? ' (optional)' : ''}</p>
               <ProjectDrop
                 info={info} reactFilesPath={reactFilesPath} sourceKind={sourceKind}
                 onUploaded={(result) => { setIntakeId(result.intakeId); setReactFilesPath(result.reactFilesPath); setInfo(result.info); setSourceKind('zip'); setConfirmed(false); }}
                 onFolder={(path, projectInfo) => { setIntakeId(null); setReactFilesPath(path); setInfo(projectInfo); setSourceKind('folder'); setConfirmed(false); }}
                 onClear={() => { setIntakeId(null); setReactFilesPath(''); setInfo(null); setConfirmed(false); }}
               />
-              {attempted && !hasSource && <p className="text-[13px] font-semibold text-destructive">Add a website link or upload your project files (or both).</p>}
-              {!attempted && <p className="text-[13px] font-medium leading-relaxed text-muted-foreground">ThemeBot runs your project on this computer to see exactly how it should look.</p>}
+              {!hosted && attempted && !hasSource && <p className="text-[13px] font-semibold text-destructive">Add a website link or upload your project files (or both).</p>}
+              {(hosted || !attempted) && <p className="text-[13px] font-medium leading-relaxed text-muted-foreground">{hosted ? 'With your project’s files, Manasites builds a more exact copy.' : 'Manasites runs your project on this computer to see exactly how it should look.'}</p>}
             </div>
           </CardContent>
         </Card>
@@ -484,13 +532,13 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
       {step === 1 && (
         <PreviewConfirm
           reactFilesPath={reactFilesPath} siteUrl={siteUrl.trim()} canRun={canRunProject}
-          onYes={() => { setConfirmed(true); setStep(2); }}
+          onYes={(id) => { setConfirmed(true); setPreviewId(id); setStep(2); }}
           onNo={() => { setConfirmed(false); setStep(0); toast.push({ title: 'No problem', detail: 'Upload the right project (or fix the link) and try again.', variant: 'default' }); }}
           onSkip={() => { setConfirmed(false); setStep(2); }}
         />
       )}
 
-      {step === 2 && (
+      {step === 2 && !hosted && (
         <Card key="easy-choice" className="rise-in">
           <CardHeader>
             <CardTitle>How should the Shopify store be set up?</CardTitle>
@@ -500,8 +548,8 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
             <div className="setup-choice grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="How should the store be set up?">
               <button type="button" role="radio" aria-checked={setupMode === 'script'} onClick={() => setSetupMode('script')} className={`setup-choice__card${setupMode === 'script' ? ' is-on' : ''}`}>
                 <span className="setup-choice__top"><span className="setup-choice__icon"><Sparkles className="size-5" /></span><em>Recommended</em></span>
-                <b>Let ThemeBot do it</b>
-                <span>ThemeBot opens its own browser window, creates a new Shopify store called <strong>{storeName.trim() || 'your store'}</strong>, connects it and saves the keys. You only sign in to Shopify once.</span>
+                <b>Let Manasites do it</b>
+                <span>Manasites opens its own browser window, creates a new Shopify store called <strong>{storeName.trim() || 'your store'}</strong>, connects it and saves the keys. You only sign in to Shopify once.</span>
                 <ul><li><Check className="size-3.5" /> No store yet? No problem.</li><li><Check className="size-3.5" /> No card, no technical steps.</li></ul>
               </button>
               <button type="button" role="radio" aria-checked={setupMode === 'manual'} onClick={() => setSetupMode('manual')} className={`setup-choice__card${setupMode === 'manual' ? ' is-on' : ''}`}>
@@ -515,17 +563,17 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
         </Card>
       )}
 
-      {step === 3 && setupMode === 'manual' && renderManual?.({ name: storeName.trim(), reactUrl: siteUrl.trim(), reactFilesPath, onBack: () => setStep(2) })}
+      {manualScreens && renderManual?.({ name: storeName.trim(), reactUrl: siteUrl.trim(), reactFilesPath, steps: stepLabels, previewId: confirmed ? previewId : null, pages: info?.pages ?? [], onBack: () => setStepRaw(hosted ? (canPreview ? 1 : 0) : 2) })}
 
       {step === 3 && setupMode === 'script' && (
         <Card key="easy-2" className="rise-in">
           <CardHeader>
             <CardTitle>Ready to go</CardTitle>
-            <CardDescription>Press Start and ThemeBot does the rest in its own browser window. The first time only, sign in to Shopify when it asks.</CardDescription>
+            <CardDescription>Press Start and Manasites does the rest in its own browser window. The first time only, sign in to Shopify when it asks.</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-5">
             <QaChoice value={qaEngine} onChange={setQaEngine} settings={settings} onSettingsChange={setSettings} hideSetup />
-            {qaEngine === 'chrome' && <BrowserQaSetup settings={settings} onSettingsChange={setSettings} />}
+            {qaEngine === 'chrome' && !engineHasBrowser(settings) && <BrowserQaSetup settings={settings} onSettingsChange={setSettings} />}
             {knownShop && (
               <StoreCheckCard
                 shop={knownShop}
@@ -540,7 +588,7 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
               <ol className="next-steps">
                 {[
                   { icon: <Store />, text: knownShop ? <>Use your store <b>{knownShop}</b></> : <>Create the store <b>{storeName.trim() || '…'}</b></> },
-                  { icon: <KeyRound />, text: 'Connect ThemeBot to it' },
+                  { icon: <KeyRound />, text: 'Connect Manasites to it' },
                   { icon: <CheckCircle2 />, text: 'Test the connection' },
                   { icon: <Globe />, text: 'Compare with your website' },
                   { icon: <LayoutTemplate />, text: 'Build your Shopify theme' },
@@ -574,7 +622,7 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
       <ConfirmDialog
         open={discardConfirm}
         title="Throw away what you entered?"
-        description="The store name, link, and uploaded project are cleared. You can start again any time."
+        description={`The ${hosted ? 'project' : 'store'} name, link, and uploaded project are cleared. You can start again any time.`}
         confirmLabel="Throw it away" destructive
         onCancel={() => setDiscardConfirm(false)}
         onConfirm={() => { setDiscardConfirm(false); reset(); onCancel(); }}

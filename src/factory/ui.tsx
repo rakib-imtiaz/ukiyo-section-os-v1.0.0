@@ -9,6 +9,7 @@ import {
 import { cva, type VariantProps } from 'class-variance-authority';
 import { Check, CheckCircle2, ChevronDown, Info, TriangleAlert, X, XCircle } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { brandText } from '../hosted/mode';
 
 // ---------- Presence (mount/unmount transitions) ----------
 
@@ -178,7 +179,7 @@ export function Slider({ value, onValueChange, min, max, step = 1, disabled, for
 
 // ---------- Badge ----------
 
-const badgeVariants = cva('inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold leading-5', {
+const badgeVariants = cva('inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-semibold leading-5', {
   variants: {
     variant: {
       default: 'border-transparent bg-primary text-primary-foreground',
@@ -187,8 +188,8 @@ const badgeVariants = cva('inline-flex items-center gap-1.5 rounded-full border 
       success: 'border-success/25 bg-success/10 text-success',
       warning: 'border-warning/25 bg-warning/10 text-warning',
       destructive: 'border-destructive/25 bg-destructive/10 text-destructive',
-      /* "info" (in-progress) renders MONOCHROME — no blue on this surface */
-      info: 'border-foreground/20 bg-foreground/[0.06] text-foreground',
+      /* "info" (in progress): soft blue, Matchmark's "selected / active" colour */
+      info: 'border-transparent bg-accent text-[var(--mm-blue-text)]',
     },
   },
   defaultVariants: { variant: 'default' },
@@ -208,7 +209,7 @@ export function Progress({ value, className, active }: { value: number; classNam
   return (
     <div className={cn('h-2.5 w-full overflow-hidden rounded-full bg-secondary', className)} role="progressbar" aria-valuenow={Math.round(value * 100)} aria-valuemin={0} aria-valuemax={100}>
       <div
-        className={cn('h-full rounded-full bg-primary transition-all duration-700 ease-out', active && 'progress-shine')}
+        className={cn('mm-progress h-full rounded-full bg-primary transition-all duration-700 ease-out', active && 'is-active')}
         style={{ width: `${Math.min(100, Math.max(0, value * 100))}%` }}
       />
     </div>
@@ -309,10 +310,10 @@ export function ConfirmDialog({ open, title, description, confirmLabel = 'Confir
   const total = content.busy ? Math.max(1, content.busy.steps.length) : 1;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="dialog-overlay absolute inset-0 bg-black/50 backdrop-blur-[2px]" data-state={state} onClick={guardedCancel} aria-hidden="true" />
+      <div className="dialog-overlay absolute inset-0" data-state={state} onClick={guardedCancel} aria-hidden="true" />
       <div role="alertdialog" aria-modal="true" aria-label={content.title} aria-busy={locked} data-state={state}
         className="dialog-panel relative z-10 w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-2xl">
-        <h2 className="text-[17px] font-bold tracking-tight">{content.title}</h2>
+        <h2 className="mm-head text-[18px] font-semibold tracking-tight">{content.title}</h2>
         {content.busy ? (
           <div className="busy-steps mt-4" aria-live="polite">
             <ul className="flex flex-col gap-2.5">
@@ -348,7 +349,7 @@ export function ConfirmDialog({ open, title, description, confirmLabel = 'Confir
 
 // ---------- Sheet (right-side panel) ----------
 
-export function Sheet({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; wide?: boolean }) {
+export function Sheet({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; wide?: boolean | 'full' }) {
   const { mounted, state } = usePresence(open, 340);
   const panelRef = useRef<HTMLDivElement>(null);
   // Freeze content while the exit transition plays so the panel doesn't flash
@@ -366,10 +367,10 @@ export function Sheet({ open, onClose, title, children, wide }: { open: boolean;
   if (!mounted) return null;
   return (
     <div className="fixed inset-0 z-40">
-      <div className="sheet-overlay absolute inset-0 bg-black/45 backdrop-blur-[2px]" data-state={state} onClick={onClose} />
+      <div className="sheet-overlay absolute inset-0" data-state={state} onClick={onClose} />
       <div
         ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" data-state={state}
-        className={cn('sheet-panel absolute inset-y-0 right-0 flex w-full flex-col border-l border-border bg-background shadow-2xl outline-none', wide ? 'max-w-3xl' : 'max-w-xl')}
+        className={cn('sheet-panel absolute inset-y-0 right-0 flex w-full flex-col border-l border-border bg-background shadow-2xl outline-none', wide === 'full' ? 'sheet-panel--full max-w-[1400px]' : wide ? 'max-w-3xl' : 'max-w-xl')}
       >
         <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
           <div className="min-w-0 flex-1 text-[15px] font-bold">{content.title}</div>
@@ -441,33 +442,58 @@ const toastIcon: Record<Toast['variant'], ReactNode> = {
   warning: <TriangleAlert className="size-4.5 text-warning" />,
 };
 
+/** How long a toast stays: problems stay long enough to read (and have ×), the rest go after 5 s. */
+const TOAST_MS: Record<Toast['variant'], number> = { default: 5000, success: 5000, warning: 10_000, destructive: 12_000 };
+
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [toasts, setToasts] = useState<Toast[]>([]);
-  const push = (toast: Omit<Toast, 'id'>) => {
+  const [toasts, setToasts] = useState<Array<Toast & { leaving?: boolean }>>([]);
+  const remove = useCallback((id: number) => {
+    // Out in 140 ms, then gone; the others close the gap.
+    setToasts((current) => current.map((entry) => (entry.id === id ? { ...entry, leaving: true } : entry)));
+    setTimeout(() => setToasts((current) => current.filter((entry) => entry.id !== id)), 140);
+  }, []);
+  const push = useCallback((toast: Omit<Toast, 'id'>) => {
     const id = Date.now() + Math.random();
     setToasts((current) => [...current.slice(-4), { ...toast, id }]);
-    setTimeout(() => setToasts((current) => current.filter((entry) => entry.id !== id)), 5000);
-  };
-  const dismiss = (id: number) => setToasts((current) => current.filter((entry) => entry.id !== id));
+  }, []);
   return (
     <ToastContext.Provider value={{ push }}>
       {children}
-      <div className="pointer-events-none fixed bottom-5 right-5 z-[60] flex w-[22rem] flex-col gap-2.5">
-        {toasts.map((toast) => (
-          <div key={toast.id} className="toast-in pointer-events-auto flex items-start gap-3 rounded-xl border border-border bg-card p-4 shadow-xl">
-            <span className="mt-0.5 shrink-0">{toastIcon[toast.variant]}</span>
-            <div className="min-w-0 flex-1">
-              <p className="text-[14px] font-bold leading-snug text-foreground">{toast.title}</p>
-              {toast.detail && <p className="mt-1 text-[13px] font-medium leading-relaxed text-muted-foreground">{toast.detail}</p>}
-            </div>
-            <button type="button" onClick={() => dismiss(toast.id)} aria-label="Dismiss notification"
-              className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
-              <X className="size-3.5" />
-            </button>
-          </div>
-        ))}
+      <div className="pointer-events-none fixed bottom-5 right-5 z-[60] flex w-[22rem] max-w-[calc(100vw-2.5rem)] flex-col gap-2.5" role="status" aria-live="polite">
+        {toasts.map((toast) => <ToastItem key={toast.id} toast={toast} onDone={remove} />)}
       </div>
     </ToastContext.Provider>
+  );
+}
+
+/** One toast. Its life runs out on a hairline (problems stay longer); hovering or focusing it pauses
+ *  the countdown, so it never vanishes while someone is reading it. */
+function ToastItem({ toast, onDone }: { toast: Toast & { leaving?: boolean }; onDone: (id: number) => void }) {
+  const life = TOAST_MS[toast.variant] ?? 5000;
+  const [paused, setPaused] = useState(false);
+  const left = useRef(life);
+  useEffect(() => {
+    if (paused || toast.leaving) return;
+    const started = Date.now();
+    const timer = setTimeout(() => onDone(toast.id), left.current);
+    return () => { clearTimeout(timer); left.current = Math.max(400, left.current - (Date.now() - started)); };
+  }, [paused, toast.id, toast.leaving, onDone]);
+  return (
+    <div role={toast.variant === 'destructive' || toast.variant === 'warning' ? 'alert' : undefined}
+      className={cn('mm-toast toast-in pointer-events-auto relative flex items-start gap-3 overflow-hidden rounded-xl border border-border bg-card p-4 shadow-xl', toast.leaving && 'is-leaving', paused && 'is-paused')}
+      style={{ ['--life' as string]: `${life}ms` }}
+      onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
+      <span className="mt-0.5 shrink-0">{toastIcon[toast.variant]}</span>
+      <div className="min-w-0 flex-1">
+        <p className="text-[14px] font-semibold leading-snug text-foreground">{brandText(toast.title)}</p>
+        {toast.detail && <p className="mt-1 text-[13px] font-medium leading-relaxed text-muted-foreground">{brandText(toast.detail)}</p>}
+      </div>
+      <button type="button" onClick={() => onDone(toast.id)} aria-label="Dismiss notification"
+        className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+        <X className="size-3.5" />
+      </button>
+      <span className={cn('mm-toast__life', `mm-toast__life--${toast.variant}`)} aria-hidden />
+    </div>
   );
 }
 
@@ -475,10 +501,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
 export function EmptyState({ icon, title, description, action }: { icon: ReactNode; title: string; description: string; action?: ReactNode }) {
   return (
-    <div className="dot-grid relative flex flex-col items-center justify-center gap-2.5 overflow-hidden rounded-xl border border-dashed border-border py-20 text-center">
-      <div className="absolute inset-0" style={{ background: 'radial-gradient(closest-side, transparent, var(--background))' }} aria-hidden />
-      <div className="rise-in relative flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-foreground shadow-sm [&_svg]:size-8 [&_svg]:stroke-[1.5]">{icon}</div>
-      <h3 className="relative mt-3 text-[17px] font-bold tracking-tight">{title}</h3>
+    <div className="mm-empty relative flex flex-col items-center justify-center gap-2.5 overflow-hidden rounded-xl border border-border bg-card py-20 text-center">
+      <div className="mm-corners rise-in relative flex size-16 items-center justify-center rounded-xl bg-accent text-primary [&_svg]:size-8 [&_svg]:stroke-[1.5]">{icon}</div>
+      <h3 className="mm-head relative mt-3 text-[19px] font-semibold tracking-tight">{title}</h3>
       <p className="relative max-w-md text-[14px] font-medium leading-relaxed text-muted-foreground">{description}</p>
       {action && <div className="relative mt-4">{action}</div>}
     </div>

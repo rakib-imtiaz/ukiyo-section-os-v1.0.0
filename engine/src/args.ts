@@ -7,7 +7,7 @@
 //   --max-budget-usd <n>          the WHOLE BUILD's cap in USD (shared through --ledger)
 //   --ledger <file>               the build's spend ledger (one JSON line per priced response)
 //   --max-turns <n>               turns per agent (safety net; the runner's clock is the real limit)
-//   --chrome                      accepted; Chrome checks are not available on the engine yet
+//   --chrome                      gives every agent the engine's browser tools (a headless Chromium, tools/browser.ts)
 //   --output-format, --verbose, --no-session-persistence   accepted and ignored (always stream-json, never persisted)
 import { tierOf, type Tier } from './models';
 

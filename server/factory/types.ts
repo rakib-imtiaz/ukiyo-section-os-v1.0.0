@@ -63,6 +63,8 @@ export interface FactorySettings {
   engineBudgetUsd: number;
   /** Model for clone + fix sessions (the heavy theme work). */
   cloneModel: BotModel;
+  /** Cap for fix rounds when it differs from cloneModel (THEMEBOT_FIX_MODEL; hosted mode: opus). */
+  fixModel?: BotModel;
   /** Model for the key-collector Chrome bot. Opus recommended — smaller models tend to refuse the mission. */
   collectorModel: BotModel;
   concurrency: number;

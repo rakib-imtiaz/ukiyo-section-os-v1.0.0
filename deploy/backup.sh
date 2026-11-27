@@ -110,6 +110,9 @@ backup_command() {
   local label="${1:-nightly}"
   if [[ "$(id -u)" -eq 0 ]] && id "$SERVICE_USER" >/dev/null 2>&1; then
     if runuser -u "$SERVICE_USER" -- test -r "$SELF"; then
+      # Start from / : the caller's folder (e.g. /root during a deploy) is not readable by the
+      # service user, and `find` (the old-backup cleanup) fails when it can't return to it.
+      cd /
       exec runuser -u "$SERVICE_USER" -- env CLOUD_DATA_DIR="$DATA_DIR" CLOUD_DB_FILE="$DB" \
         BACKUP_DIR="$BACKUP_DIR" KEEP_DAYS="$KEEP_DAYS" OFFSITE_REMOTE="$OFFSITE_REMOTE" \
         bash "$SELF" backup "$label"

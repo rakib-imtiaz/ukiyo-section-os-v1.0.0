@@ -8,6 +8,7 @@ import { createPrivateKey, generateKeyPairSync, randomBytes, type KeyObject } fr
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseCatalog, type Catalog } from './billing/catalog';
 
 export interface CloudConfig {
   production: boolean;
@@ -27,7 +28,25 @@ export interface CloudConfig {
    * warning, not a refusal: the admin setting can fill it at runtime). allowTestMode: production
    * applies test-mode events only when LEMONSQUEEZY_ALLOW_TEST_MODE=1 (dev always does).
    */
-  lemonSqueezy: { webhookSecret: string; storeId: number | null; variantSeats: Record<string, number>; productIds: string[]; defaultSeats: number; allowTestMode: boolean };
+  lemonSqueezy: { webhookSecret: string; storeId: number | null; variantSeats: Record<string, number>; productIds: string[]; defaultSeats: number; allowTestMode: boolean; variantCredits: Record<string, number> };
+  /**
+   * Stripe (src/billing). secretKey: STRIPE_SECRET_KEY (empty = card checkout off). webhookSecrets:
+   * STRIPE_WEBHOOK_SECRET, comma-separated during a secret roll (empty = the webhook answers 503).
+   * catalog: STRIPE_CATALOG (format in billing/catalog.ts; the admin stripeCatalog setting wins per
+   * key); catalogErrors: entries left out, printed at start. allowTestMode: production applies
+   * test-mode payments only with STRIPE_ALLOW_TEST_MODE=1 (dev always does). successUrl/cancelUrl:
+   * where Checkout sends the buyer back. siteOrigins: pages allowed to call the billing API from a
+   * browser (CORS; default: the origins of those two URLs).
+   */
+  stripe: { secretKey: string; webhookSecrets: string[]; catalog: Catalog; catalogErrors: string[]; allowTestMode: boolean; successUrl: string; cancelUrl: string; siteOrigins: string[] };
+  /**
+   * Hosted mode (the ThemeBot web app run as a service, src/web.ts). serviceToken: the secret the
+   * hosted app server presents on /v1/web/* (empty = those routes answer 503). signup: 'open' lets
+   * any email create an account at its first web sign-in; 'closed' only signs in existing accounts.
+   * signupCreditsUsd: what a new web account starts with. markup: engine cost × markup is what a
+   * build charges (the admin creditMarkup setting wins). sessionDays: web session lifetime.
+   */
+  hosted: { serviceToken: string; signup: 'open' | 'closed'; signupCreditsUsd: number; markup: number; sessionDays: number };
   /** Empty = admin API off. */
   adminToken: string;
   /** Fallback when the admin hasn't set one (settings table wins). */
@@ -83,9 +102,58 @@ export function parseVariantSeats(raw: string): Record<string, number> {
   return out;
 }
 
+/** "12345:25,67890:100.5" → { '12345': 25, '67890': 100.5 } (credit packs, USD). */
+export function parseVariantCredits(raw: string): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const part of raw.split(',')) {
+    const [variant, usd] = part.split(':').map((piece) => piece.trim());
+    const amount = Number(usd);
+    if (variant && Number.isFinite(amount) && amount > 0 && amount <= 100_000) out[variant] = Math.round(amount * 100) / 100;
+  }
+  return out;
+}
+
 /** "123, 456 789" → ['123', '456', '789'] */
 export function parseIdList(raw: string): string[] {
   return [...new Set(raw.split(/[\s,]+/).map((id) => id.trim()).filter(Boolean))];
+}
+
+/** The URL as given if it is http(s), else null. */
+function httpUrl(raw: string): string | null {
+  try { const url = new URL(raw); return url.protocol === 'https:' || url.protocol === 'http:' ? raw : null; } catch { return null; }
+}
+
+/**
+ * Stripe settings. Production sends buyers back to getvibeport.com; dev to the local landing page
+ * (npm run site:dev), so a local test purchase returns to the page that knows the local Cloud.
+ */
+function loadStripe(env: NodeJS.ProcessEnv, production: boolean): CloudConfig['stripe'] {
+  const site = production ? 'https://getvibeport.com' : 'http://127.0.0.1:5199';
+  const parsed = parseCatalog(value(env, 'STRIPE_CATALOG'));
+  const catalogErrors = parsed.errors.map((error) => `STRIPE_CATALOG ${error}`);
+  const url = (name: string, fallback: string) => {
+    const given = value(env, name);
+    if (given && !httpUrl(given)) catalogErrors.push(`${name} is not an http(s) URL; using ${fallback}`);
+    return (given && httpUrl(given)) || fallback;
+  };
+  const successUrl = url('STRIPE_SUCCESS_URL', `${site}/thanks.html?session_id={CHECKOUT_SESSION_ID}`);
+  const cancelUrl = url('STRIPE_CANCEL_URL', `${site}/#pricing`);
+  let siteOrigins = parseIdList(value(env, 'STRIPE_SITE_ORIGINS')).filter((origin) => httpUrl(origin)).map((origin) => new URL(origin).origin);
+  if (!siteOrigins.length) {
+    siteOrigins = [new URL(successUrl).origin, new URL(cancelUrl).origin];
+    // Local preview: the same page opened as localhost or 127.0.0.1.
+    if (!production) siteOrigins.push(...siteOrigins.map((origin) => origin.replace('//127.0.0.1', '//localhost')), ...siteOrigins.map((origin) => origin.replace('//localhost', '//127.0.0.1')));
+  }
+  return {
+    secretKey: value(env, 'STRIPE_SECRET_KEY'),
+    webhookSecrets: parseIdList(value(env, 'STRIPE_WEBHOOK_SECRET')),
+    catalog: parsed.catalog,
+    catalogErrors,
+    allowTestMode: ['1', 'true'].includes(value(env, 'STRIPE_ALLOW_TEST_MODE').toLowerCase()),
+    successUrl,
+    cancelUrl,
+    siteOrigins: [...new Set(siteOrigins)],
+  };
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): CloudConfig {
@@ -100,6 +168,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): CloudConfig {
   let adminToken = value(env, 'ADMIN_TOKEN');
   if (production && adminToken && adminToken.length < 24) throw new Error('ADMIN_TOKEN must be at least 24 characters.');
   if (!adminToken && !production) adminToken = persisted(dataDir, 'admin-token', () => `tba_${randomBytes(24).toString('base64url')}`);
+
+  const serviceToken = value(env, 'HOSTED_SERVICE_TOKEN');
+  if (production && serviceToken && serviceToken.length < 32) throw new Error('HOSTED_SERVICE_TOKEN must be at least 32 characters.');
+  const number = (name: string, fallback: number, min: number, max: number) => {
+    const parsed = Number(value(env, name, String(fallback)));
+    return Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
+  };
 
   const trustRaw = value(env, 'CLOUD_TRUST_PROXY', 'false');
   const trustProxy = trustRaw === 'true' ? true : trustRaw === 'false' ? false : /^\d+$/.test(trustRaw) ? Number(trustRaw) : trustRaw;
@@ -120,6 +195,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): CloudConfig {
       productIds: parseIdList(value(env, 'LEMONSQUEEZY_PRODUCT_IDS')),
       defaultSeats: Math.max(1, Number(value(env, 'LEMONSQUEEZY_DEFAULT_SEATS', '3')) || 3),
       allowTestMode: ['1', 'true'].includes(value(env, 'LEMONSQUEEZY_ALLOW_TEST_MODE').toLowerCase()),
+      variantCredits: parseVariantCredits(value(env, 'LEMONSQUEEZY_VARIANT_CREDITS')),
+    },
+    stripe: loadStripe(env, production),
+    hosted: {
+      serviceToken,
+      signup: value(env, 'CLOUD_WEB_SIGNUP', 'open').toLowerCase() === 'closed' ? 'closed' : 'open',
+      signupCreditsUsd: Math.round(number('CLOUD_SIGNUP_CREDITS_USD', 0, 0, 1000) * 100) / 100,
+      markup: number('CLOUD_CREDIT_MARKUP', 2, 1, 20),
+      sessionDays: Math.round(number('CLOUD_WEB_SESSION_DAYS', 30, 1, 365)),
     },
     adminToken,
     minAppVersion: value(env, 'MIN_APP_VERSION', '0.0.0'),

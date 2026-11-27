@@ -1,0 +1,124 @@
+// /api/hosted — sign-in, account, credits and settings for the hosted web app.
+//
+//   GET  /me              { signedIn, account, credits, settings, demo }   (signedIn: false, never 401)
+//   POST /auth/start      { email }        → a 6-digit code is emailed (dev: printed by the Cloud)
+//   POST /auth/verify     { email, code }  → sets the session cookie; { account, credits, settings }
+//   POST /auth/signout                     → ends the session (Cloud + cookie)
+//   GET  /credits                          → { credits, ledger }
+//   GET  /settings, PUT /settings { budgetUsd }   "Budget per build" (credits); the engine is fixed
+//   GET  /admin/usage, /admin/usage.csv, PUT /admin/limits   the owner's Usage page (see below)
+import { Router, type NextFunction, type Request, type Response } from 'express';
+import { MAX_BUDGET_USD, hostedConfig } from './config';
+import { HostedCloudError, hostedCloud } from './cloud';
+import { hostedSettings, saveHostedSettings } from './accounts';
+import { clearSessionCookie, clientIp, currentAccount, forgetSession, rememberCredits, rememberSession, requireHostedAccount, resolveSession, sessionToken, setSessionCookie } from './session';
+import type { CloudCredits } from './cloud';
+import { isAdminEmail, saveSpendLimits, usageCsv, usageDashboard, usageWindow } from './usage';
+
+type AsyncHandler = (request: Request, response: Response, next: NextFunction) => Promise<unknown>;
+const handle = (handler: AsyncHandler) => (request: Request, response: Response, next: NextFunction) => handler(request, response, next).catch(next);
+
+/** A Cloud refusal, as the browser should see it (a wrong service token is our fault: 503). */
+function cloudAnswer(response: Response, error: unknown) {
+  if (error instanceof HostedCloudError) {
+    const status = error.status === 401 && error.code === 'UNAUTHORIZED' ? 503 : error.status;
+    response.status(status).json({ error: error.message, code: error.code, ...error.details });
+    return;
+  }
+  response.status(500).json({ error: error instanceof Error ? error.message : 'Something went wrong.' });
+}
+
+const settingsView = async (accountId: string, credits: CloudCredits | undefined) => ({
+  ...(await hostedSettings(accountId)), maxBudgetUsd: MAX_BUDGET_USD, markup: credits?.markup ?? null, engine: 'themebot' as const,
+});
+
+export function createHostedRouter() {
+  const router = Router();
+
+  router.get('/me', handle(async (request, response) => {
+    let session;
+    try { session = await resolveSession(request, request.query.fresh === '1'); }
+    // cloudError = "the account service didn't answer", not "signed out": the app keeps a signed-in user in.
+    catch (error) { response.json({ signedIn: false, demo: hostedConfig.demo, cloudError: error instanceof Error ? error.message : 'Vibeport can’t reach its account service.' }); return; }
+    if (!session) { response.json({ signedIn: false, demo: hostedConfig.demo }); return; }
+    response.json({ signedIn: true, demo: hostedConfig.demo, account: session.account, credits: session.credits, settings: await settingsView(session.account.id, session.credits), isOwner: isAdminEmail(session.account.email) });
+  }));
+
+  router.post('/auth/start', handle(async (request, response) => {
+    const email = String(request.body?.email ?? '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) { response.status(422).json({ error: 'Enter a valid email address.', code: 'BAD_REQUEST' }); return; }
+    try { await hostedCloud.startSignIn(email, clientIp(request)); response.json({ ok: true }); }
+    catch (error) { cloudAnswer(response, error); }
+  }));
+
+  router.post('/auth/verify', handle(async (request, response) => {
+    const email = String(request.body?.email ?? '').trim();
+    const code = String(request.body?.code ?? '').replace(/\s+/g, '');
+    if (!/^\d{6}$/.test(code)) { response.status(400).json({ error: 'The code is the 6 digits from the email.', code: 'INVALID_CODE' }); return; }
+    try {
+      const answer = await hostedCloud.verifySignIn(email, code, clientIp(request), String(request.headers['user-agent'] ?? '').slice(0, 200) || null);
+      forgetSession(sessionToken(request)); // signing in as someone else replaces the old session here
+      setSessionCookie(response, answer.sessionToken, answer.expiresAt);
+      const account = { id: answer.account.id, email: answer.account.email };
+      rememberSession(answer.sessionToken, account, answer.credits);
+      response.json({ account, credits: answer.credits, settings: await settingsView(account.id, answer.credits) });
+    } catch (error) { cloudAnswer(response, error); }
+  }));
+
+  router.post('/auth/signout', handle(async (request, response) => {
+    const token = sessionToken(request);
+    if (token) await hostedCloud.signOut(token).catch(() => { /* the cookie goes anyway */ });
+    forgetSession(token);
+    clearSessionCookie(response);
+    response.status(204).end();
+  }));
+
+  router.get('/credits', requireHostedAccount, handle(async (_request, response) => {
+    const account = currentAccount(response)!;
+    try {
+      const answer = await hostedCloud.credits(account.id, 30);
+      rememberCredits(account.id, answer.credits);
+      response.json(answer);
+    } catch (error) { cloudAnswer(response, error); }
+  }));
+
+  router.get('/settings', requireHostedAccount, handle(async (_request, response) => {
+    const account = currentAccount(response)!;
+    response.json(await settingsView(account.id, response.locals.credits as CloudCredits | undefined));
+  }));
+
+  router.put('/settings', requireHostedAccount, handle(async (request, response) => {
+    const account = currentAccount(response)!;
+    const budget = Number(request.body?.budgetUsd);
+    if (!Number.isFinite(budget) || budget < 1 || budget > MAX_BUDGET_USD) { response.status(422).json({ error: `Budget per build must be between $1 and $${MAX_BUDGET_USD}.` }); return; }
+    await saveHostedSettings(account.id, { budgetUsd: budget });
+    response.json(await settingsView(account.id, response.locals.credits as CloudCredits | undefined));
+  }));
+
+  // ---- the owner's Usage page (THEMEBOT_ADMIN_EMAILS only) -------------------------------------
+  //   GET /admin/usage?from=&to=   everything the page shows (usage.ts usageDashboard)
+  //   GET /admin/usage.csv         every AI call in the window, one row per priced response
+  //   PUT /admin/limits            { dailyUsd, monthlyUsd } (null = no limit)
+  const requireOwner = (request: Request, response: Response, next: NextFunction) => {
+    if (!isAdminEmail(currentAccount(response)?.email)) { response.status(404).json({ error: 'Not found.' }); return; }
+    next();
+  };
+  router.get('/admin/usage', requireHostedAccount, requireOwner, handle(async (request, response) => {
+    const window = usageWindow(request.query as Record<string, unknown>);
+    if (!window) { response.status(422).json({ error: 'from and to must be dates like 2026-10-20, at most 400 days apart.' }); return; }
+    response.setHeader('Cache-Control', 'no-store');
+    response.json(await usageDashboard(window.from, window.to));
+  }));
+  router.get('/admin/usage.csv', requireHostedAccount, requireOwner, handle(async (request, response) => {
+    const window = usageWindow(request.query as Record<string, unknown>);
+    if (!window) { response.status(422).json({ error: 'from and to must be dates like 2026-10-20.' }); return; }
+    response.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    response.setHeader('Content-Disposition', `attachment; filename="ai-usage-${new Date(window.from).toISOString().slice(0, 10)}.csv"`);
+    response.send(await usageCsv(window.from, window.to));
+  }));
+  router.put('/admin/limits', requireHostedAccount, requireOwner, handle(async (request, response) => {
+    response.json({ limits: await saveSpendLimits({ dailyUsd: request.body?.dailyUsd, monthlyUsd: request.body?.monthlyUsd }) });
+  }));
+
+  return router;
+}

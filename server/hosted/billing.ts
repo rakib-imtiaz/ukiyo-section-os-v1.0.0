@@ -1,0 +1,153 @@
+// Credits around builds in hosted mode.
+//
+//   start a run   (new build, Start, Resume/Retry, Rebuild, Fix)  → placeRunHold: the Cloud holds
+//                 "Budget per build" minus what this build was already charged; refused (402) when
+//                 the account's free balance is smaller. The engine may spend hold ÷ markup.
+//   run ends      (the scheduler goes idle for the job: done, blocked, paused, cancelled, failed)
+//                 → settleRun: the Cloud charges the run's engine cost × markup (never more than
+//                 the hold) and frees the rest.
+//   safety net    a sweep every minute settles holds whose build is no longer running.
+//
+// "Check" runs use no AI and hold nothing.
+import { ledgerTotal } from '../../engine/src/cost';
+import { db, type FactoryJobRecord } from '../db';
+import { engineLedgerPath } from '../factory/runner';
+import { factoryScheduler } from '../factory/scheduler';
+import { ACTIVE_STATUSES } from '../factory/types';
+import { hostedSettings } from './accounts';
+import { HostedCloudError, hostedCloud } from './cloud';
+import { addCharge, holdFor, readCharges, readHolds, writeHold, type RunHold } from './holds';
+import { rememberCredits } from './session';
+import { SpendLimitReached, assertSpendAllowed } from './usage';
+
+export class BillingError extends Error {
+  constructor(readonly status: number, readonly code: string, message: string, readonly details: Record<string, unknown> = {}) { super(message); }
+}
+
+const round2 = (value: number) => Math.round(value * 100) / 100;
+/** The least budget (credits) a run may start with. */
+const MIN_RUN_USD = 1;
+
+/** Engine dollars this build has spent, all runs (ThemeBot Engine's ledger for the job). */
+export const engineSpent = (jobId: string) => ledgerTotal(engineLedgerPath(jobId));
+
+/** BillingError / HostedCloudError → an HTTP answer for the routes. */
+export function billingAnswer(error: unknown): { status: number; payload: Record<string, unknown> } {
+  if (error instanceof SpendLimitReached) return { status: error.status, payload: { error: error.message, code: error.code } };
+  if (error instanceof BillingError || error instanceof HostedCloudError) {
+    return { status: error.status === 401 ? 503 : error.status, payload: { error: error.message, code: error.code, ...error.details } };
+  }
+  return { status: 500, payload: { error: error instanceof Error ? error.message : 'Credits could not be checked.' } };
+}
+
+/** Before a new build is created: is there enough free balance for one "Budget per build"? */
+export async function precheckCredits(accountId: string): Promise<void> {
+  await assertSpendAllowed();
+  const [{ credits }, settings] = await Promise.all([hostedCloud.credits(accountId, 1), hostedSettings(accountId)]);
+  if (credits.availableUsd + 1e-9 < settings.budgetUsd) {
+    throw new BillingError(402, 'INSUFFICIENT_CREDITS', `A build needs up to $${settings.budgetUsd.toFixed(2)} of credits ("Budget per build") and $${Math.max(0, credits.availableUsd).toFixed(2)} is free. Lower "Budget per build" in Settings, or ask Vibeport support to add credits.`, { neededUsd: settings.budgetUsd, availableUsd: credits.availableUsd });
+  }
+}
+
+/** Holds the credits for one run of this build (see the file comment). Throws BillingError / HostedCloudError (402 when short). */
+export async function placeRunHold(job: FactoryJobRecord): Promise<RunHold> {
+  if (!job.account_id) throw new BillingError(500, 'NO_ACCOUNT', 'This build does not belong to an account.');
+  await settleRun(job.id, { force: true }); // an earlier run of this build that wasn't settled yet
+  await assertSpendAllowed();
+  const [{ credits }, settings, spent, charges] = await Promise.all([hostedCloud.credits(job.account_id, 1), hostedSettings(job.account_id), engineSpent(job.id), readCharges()]);
+  const charged = charges[job.id]?.totalUsd ?? 0;
+  const amount = round2(settings.budgetUsd - charged);
+  if (amount < 0.01) throw new BillingError(402, 'BUDGET_USED', `This build has used its whole budget ($${settings.budgetUsd.toFixed(2)} of credits). Raise "Budget per build" in Settings, then press Resume.`, { budgetUsd: settings.budgetUsd, chargedUsd: charged });
+  // A few cents can't pay for one AI step: the run would start and stop again at once.
+  if (amount < MIN_RUN_USD) throw new BillingError(402, 'BUDGET_USED', `This build has only $${amount.toFixed(2)} of its budget left, not enough for its next step. Raise "Budget per build" in Settings, then press Resume.`, { budgetUsd: settings.budgetUsd, chargedUsd: charged });
+  const run = (charges[job.id]?.runs ?? 0) + 1;
+  const ref = `job-${job.id}-run-${run}`;
+  await addCharge(job.id, 0, run); // the run number is used even if the hold is refused (refs are never reused)
+  const answer = await hostedCloud.hold(job.account_id, ref, amount, job.name.slice(0, 120));
+  rememberCredits(job.account_id, answer.credits);
+  const hold: RunHold = { ref, accountId: job.account_id, jobName: job.name, budgetUsd: settings.budgetUsd, markup: credits.markup, amountUsd: amount, ledgerBefore: spent, at: new Date().toISOString() };
+  await writeHold(job.id, hold);
+  return hold;
+}
+
+const settling = new Map<string, Promise<void>>();
+
+/**
+ * Charges what the run cost and frees the rest of its hold — once the build no longer runs (or
+ * at once with `force`). Failures (Cloud unreachable) keep the hold for the next sweep.
+ */
+export function settleRun(jobId: string, options: { force?: boolean } = {}): Promise<void> {
+  const previous = settling.get(jobId) ?? Promise.resolve();
+  const next = previous.then(() => settleNow(jobId, options)).catch(() => { /* kept for the sweep */ });
+  settling.set(jobId, next);
+  void next.finally(() => { if (settling.get(jobId) === next) settling.delete(jobId); });
+  return next;
+}
+
+async function settleNow(jobId: string, options: { force?: boolean }) {
+  const hold = await holdFor(jobId);
+  if (!hold) return;
+  if (!options.force) {
+    if (factoryScheduler.isRunning(jobId)) return;
+    const job = await db.getFactoryJob(jobId);
+    if (job && (job.status === 'queued' || (ACTIVE_STATUSES as string[]).includes(job.status))) return;
+  }
+  const engineUsd = Math.max(0, (await engineSpent(jobId)) - hold.ledgerBefore);
+  let charged = 0;
+  try {
+    const answer = await hostedCloud.settle(hold.accountId, hold.ref, Math.round(engineUsd * 1e6) / 1e6);
+    rememberCredits(hold.accountId, answer.credits);
+    charged = answer.hold.chargedUsd ?? 0;
+  } catch (error) {
+    // The Cloud no longer knows this hold (or the account): nothing to charge, forget it.
+    if (!(error instanceof HostedCloudError && error.status === 404)) throw error;
+  }
+  await addCharge(jobId, charged);
+  await writeHold(jobId, null);
+}
+
+/** The run never started (the scheduler refused it): give the whole hold back. */
+export async function releaseRun(jobId: string): Promise<void> {
+  const hold = await holdFor(jobId);
+  if (!hold) return;
+  try { const answer = await hostedCloud.release(hold.accountId, hold.ref); rememberCredits(hold.accountId, answer.credits); }
+  catch (error) { if (!(error instanceof HostedCloudError && error.status === 404)) throw error; }
+  await writeHold(jobId, null);
+}
+
+export interface JobCost {
+  /** Credits this build has cost so far (charged runs + the running run's cost at the markup). */
+  creditsUsd: number;
+  /** The budget the current (or next) run works within. */
+  budgetUsd: number;
+  /** A run holds credits right now. */
+  live: boolean;
+}
+
+/** Live cost of each build, for the build list and the progress card. */
+export async function jobCosts(jobs: FactoryJobRecord[], budgetUsd: number): Promise<Map<string, JobCost>> {
+  const [holds, charges] = await Promise.all([readHolds(), readCharges()]);
+  const out = new Map<string, JobCost>();
+  await Promise.all(jobs.map(async (job) => {
+    const hold = holds[job.id];
+    const charged = charges[job.id]?.totalUsd ?? 0;
+    const live = hold ? Math.min(hold.amountUsd, Math.max(0, (await engineSpent(job.id)) - hold.ledgerBefore) * hold.markup) : 0;
+    out.set(job.id, { creditsUsd: round2(charged + live), budgetUsd: hold?.budgetUsd ?? budgetUsd, live: Boolean(hold) });
+  }));
+  return out;
+}
+
+let sweepTimer: NodeJS.Timeout | null = null;
+let unsubscribe: (() => void) | null = null;
+
+/** Settle every run as its build goes idle, plus a sweep every minute for anything missed. */
+export function startBilling(): () => void {
+  if (!unsubscribe) unsubscribe = factoryScheduler.onIdle((jobId) => { void settleRun(jobId); });
+  if (!sweepTimer) {
+    const sweep = async () => { for (const jobId of Object.keys(await readHolds().catch(() => ({})))) await settleRun(jobId); };
+    void sweep();
+    sweepTimer = setInterval(() => { void sweep(); }, 60_000);
+    sweepTimer.unref?.();
+  }
+  return () => { unsubscribe?.(); unsubscribe = null; if (sweepTimer) clearInterval(sweepTimer); sweepTimer = null; };
+}

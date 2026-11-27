@@ -1,0 +1,49 @@
+/* Hosted web app additions — built only from the existing glass tokens (glass.css). */
+/* The top bar stays at the top while the page scrolls: it gets its own backing so text never runs
+   under the pills. */
+.hosted-topbar { gap: 10px; flex-wrap: wrap; background: #f6f9fd; border-bottom: 1px solid var(--g-line); }
+:root[data-app-theme='dark'] .hosted-topbar { background: #1a1b1f; }
+.glass-shell[data-hosted] .glass-page { padding-top: 28px; }
+.hosted-credits { cursor: pointer; }
+.hosted-credits b { font-variant-numeric: tabular-nums; }
+.hosted-credits:hover { border-color: var(--g-blue); }
+.hosted-held { color: var(--g-ink-2); font-weight: 500; }
+.hosted-email { color: var(--g-ink-2); font-weight: 500; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.hosted-demo { color: var(--g-blue); }
+.hosted-offline { color: var(--g-amber); border-color: var(--g-amber-line); }
+.hosted-signout { height: 34px; }
+@media (max-width: 720px) {
+  .hosted-email { display: none; }
+}
+
+/* Phone: the rail is replaced by the bottom tab bar (Sidebar.tsx MobileTabBar, matchmark.css). */
+@media (max-width: 900px) {
+  .glass-shell[data-hosted] .glass-page { padding-top: 20px; }
+}
+@media (max-width: 560px) {
+  .hosted-signout span { display: none; }
+  .hosted-signout { width: 34px; min-height: 34px; padding: 0; justify-content: center; }
+  .hosted-topbar { gap: 8px; }
+}
+
+/* Owner's Usage page: chart series tokens (validated: dataviz validate_palette, light #fff / dark #141a24). */
+.usage-page { --u-s1: #2a78d6; --u-s2: #eb6834; --u-grid: rgba(15, 23, 42, 0.08); --u-axis: rgba(15, 23, 42, 0.55); --u-warn: #b45309; --u-bad: #b91c1c; }
+[data-theme='dark'] .usage-page { --u-s1: #3987e5; --u-s2: #d95926; --u-grid: rgba(226, 232, 240, 0.10); --u-axis: rgba(226, 232, 240, 0.6); --u-warn: #f59e0b; --u-bad: #f87171; }
+.usage-page .u-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; }
+.usage-page .u-s1 { background: var(--u-s1); }
+.usage-page .u-s2 { background: var(--u-s2); }
+.usage-page .u-meter { height: 6px; border-radius: 999px; background: var(--u-grid); overflow: hidden; }
+.usage-page .u-meter > i { display: block; height: 100%; border-radius: 999px; background: var(--u-s1); }
+.usage-page .u-meter[data-level='warn'] > i { background: var(--u-warn); }
+.usage-page .u-meter[data-level='over'] > i { background: var(--u-bad); }
+.usage-page .u-chart { position: relative; }
+.usage-page .u-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.usage-page .u-chart .u-bar-hit { fill: transparent; cursor: default; }
+.usage-page .u-tip { position: absolute; pointer-events: none; z-index: 5; min-width: 150px; padding: 8px 10px; border-radius: 10px; font-size: 12px; line-height: 1.45;
+  background: var(--card, #fff); color: var(--foreground, #0f172a); border: 1px solid var(--border, rgba(15,23,42,.12)); box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16); transform: translate(-50%, calc(-100% - 10px)); white-space: nowrap; }
+.usage-page table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.usage-page th { text-align: left; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted-foreground, #64748b); padding: 8px 10px; border-bottom: 1px solid var(--border, rgba(15,23,42,.12)); white-space: nowrap; }
+.usage-page td { padding: 9px 10px; border-bottom: 1px solid var(--border, rgba(15,23,42,.08)); vertical-align: top; }
+.usage-page td.num, .usage-page th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.usage-page .u-table-wrap { overflow-x: auto; }
+.usage-page .u-chip { display: inline-block; margin: 0 4px 3px 0; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--u-grid); white-space: nowrap; }

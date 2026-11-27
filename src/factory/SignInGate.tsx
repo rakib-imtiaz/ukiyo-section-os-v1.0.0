@@ -61,10 +61,10 @@ export function SignInGate({ onOpenBrowser, onStatus, autoCheck = true }: {
           </p>
           <p className="mt-1 text-[13px] font-medium leading-relaxed text-muted-foreground">
             {status?.signedIn
-              ? 'ThemeBot will use this sign-in to create your store and connect it. You will not be asked for it again.'
+              ? 'Manasites will use this sign-in to create your store and connect it. You will not be asked for it again.'
               : status && !status.browserAvailable
                 ? status.detail
-                : 'ThemeBot works inside its own built-in browser. Sign in there once, and it can create the store, connect it, and build the theme for you. Nothing starts until you are signed in.'}
+                : 'Manasites works inside its own built-in browser. Sign in there once, and it can create the store, connect it, and build the theme for you. Nothing starts until you are signed in.'}
           </p>
           {error && <p className="mt-2 text-[13px] font-semibold text-destructive">{error}</p>}
           <div className="mt-3 flex flex-wrap items-center gap-2">

@@ -6,8 +6,12 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     port: 5173,
+    // Never watch build output or local data: running builds write (and lock) thousands of files
+    // there, and a locked file (EBUSY on Windows) crashed the dev server mid-build.
+    watch: { ignored: ['**/.hosted-dev/**', '**/release/**', '**/build/**', '**/_deliverables/**', '**/_qa/**', '**/extension/**'] },
     proxy: {
-      '/api': 'http://localhost:8787',
+      // THEMEBOT_API_TARGET: another app server (npm run hosted:dev points it at the hosted one).
+      '/api': process.env.THEMEBOT_API_TARGET || 'http://localhost:8787',
       // WebSocket proxy for the integrated PTY terminal.
       '/terminal': { target: 'ws://localhost:8787', ws: true },
       // WebSocket proxy for the integrated browser (screencast + input).

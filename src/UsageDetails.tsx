@@ -83,7 +83,7 @@ export function UsageDetails({ onClose }: { onClose: () => void }) {
         <header className="ud-head">
           <div>
             <h2>AI usage</h2>
-            <p>Everything ThemeBot's builds used, by day, model, build and session.</p>
+            <p>Everything Manasites' builds used, by day, model, build and session.</p>
           </div>
           <div className="ud-head__tools">
             <div className="ud-range" role="group" aria-label="Range">

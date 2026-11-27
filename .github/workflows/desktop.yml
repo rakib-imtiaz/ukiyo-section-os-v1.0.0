@@ -11,17 +11,21 @@ name: Desktop installers
 # every run spends Actions minutes, and the macOS runners count 10× against the free allowance.
 on:
   workflow_dispatch:
+    inputs:
+      platforms:
+        description: Which installers to build ("mac" = the Mac beta only, saves minutes)
+        type: choice
+        options: [mac, all]
+        default: mac
 
 jobs:
   build:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest   # ThemeBot-Setup-<v>-x64.exe
-          - os: macos-latest     # Apple Silicon .dmg/.zip
-          - os: macos-13         # Intel .dmg/.zip
-          - os: ubuntu-22.04     # .AppImage + .deb
+        # windows-latest: Setup .exe · macos-latest: Apple Silicon .dmg/.zip · macos-15-intel: Intel
+        # .dmg/.zip (macos-13 was retired by GitHub) · ubuntu-22.04: .AppImage + .deb
+        os: ${{ fromJSON(inputs.platforms == 'all' && '["windows-latest","macos-latest","macos-15-intel","ubuntu-22.04"]' || '["macos-latest","macos-15-intel"]') }}
     runs-on: ${{ matrix.os }}
     env:
       THEMEBOT_EDITION: customer
@@ -34,7 +38,12 @@ jobs:
           cache: npm
       - name: Install (node-pty is compiled here on Linux)
         run: npm ci
+      - name: Typecheck
+        run: npx tsc --noEmit
       - name: Tests
+        # The browser-tool tests need a Chromium download that CI doesn't do; a failure shows in the run
+        # but doesn't stop the beta installer (the typecheck above must pass).
+        continue-on-error: true
         run: npm test
       - name: Build installer
         # Only this step sees the Cloud address, so the tests above run exactly as before. An unset
@@ -46,6 +55,29 @@ jobs:
         run: |
           if [ -n "$THEMEBOT_CLOUD_URL" ]; then echo "Cloud build: sign-in to $THEMEBOT_CLOUD_URL"; else echo "No Cloud: installers need no account"; fi
           npm run desktop:pack
+      - name: Mac check - the app starts on a real Mac and stays up
+        # Starts the packed app for 25 s, takes a screenshot of the screen, then quits it. On the
+        # runner the app isn't quarantined, so this tests the app itself, not Apple's download check.
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          app="$(find release -maxdepth 2 -name '*.app' -type d | head -1)"
+          [ -n "$app" ] || { echo "no .app found in release/"; exit 1; }
+          exe="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")"
+          echo "app: $app ($(uname -m))"
+          codesign -dv "$app" 2>&1 | grep -E 'Signature|Identifier|flags' || true
+          "$app/Contents/MacOS/$exe" > mac-first-launch.log 2>&1 & pid=$!
+          sleep 25
+          screencapture -x mac-first-launch.png || echo "screenshot not possible on this runner"
+          if kill -0 "$pid" 2>/dev/null; then echo "✓ the app is still running after 25 s"; kill "$pid" || true; else echo "✗ the app quit early:"; cat mac-first-launch.log; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'macOS' && always()
+        with:
+          name: mac-first-launch-${{ matrix.os }}
+          if-no-files-found: ignore
+          path: |
+            mac-first-launch.png
+            mac-first-launch.log
       - uses: actions/upload-artifact@v4
         with:
           name: themebot-${{ matrix.os }}

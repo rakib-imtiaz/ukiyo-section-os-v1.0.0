@@ -1,26 +1,73 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, ArrowRight, ChevronDown, Code2, LayoutGrid, MoreHorizontal, Square, Store, Ban, Bug, CheckCircle2, CircleDashed, Columns2, ExternalLink, FileText, FolderOpen, Globe, Hammer, ImageOff, Images, LayoutDashboard, Palette, Pause, Play, RotateCcw, ScanSearch, ScrollText, ShoppingBag, TerminalSquare, XCircle } from 'lucide-react';
+import { Activity, Code2, LayoutGrid, MoreHorizontal, Square, Store, Bug, CheckCircle2, CircleDashed, Columns2, ExternalLink, FileText, FolderOpen, Globe, Hammer, LayoutDashboard, Palette, Pause, Play, RotateCcw, ScanSearch, ScrollText, TerminalSquare, XCircle } from 'lucide-react';
 import { Badge, Button, ConfirmDialog, DropdownMenu, Progress, Select, Sheet, Skeleton, Tabs, useToast } from './ui';
-import { ScoreRing, Sparkline } from './fx';
 import { api, usePoll } from './api';
 import { ActivityFeed } from './ActivityFeed';
 import { LiveCode } from './LiveCode';
 import { BuildProgressCard } from './BuildProgressCard';
 import { CheckPanel } from './CheckPanel';
+import { CompareView } from './CompareView';
+import { MatchRuler } from './MatchRuler';
 import {
-  STATUS_META, TERMINAL, issueKindMeta,
-  type InteractionsReport, type Iteration, type Job, type QaIssue, type QaSubscores, type SectionsReport, blockedHint, plainDetail, plainRoundStatus, isDeveloperMode } from './types';
+  STATUS_META, issueKindMeta,
+  type InteractionsReport, type Iteration, type Job, type QaIssue, type QaSubscores, type SectionsReport, blockedHint, buildActions, isBuilding, plainDetail, plainRoundStatus, rebuildText, isDeveloperMode } from './types';
 import { openTerminalSession } from '../TerminalPane';
 import { openBrowserCompare } from '../BrowserPane';
+import { brand, isHosted, money } from '../hosted/mode';
 
 /** Best-available Shopify preview URL for a job: prefer an explicit preview URL or dev theme id
  * if the job detail payload carries one (backend-dependent), else the store URL as-is. */
-function shopifyPreviewUrl(job: Job): string {
+function shopifyPreviewUrl(job: Job, themeId?: number | null): string {
   const extras = job as Job & Partial<{ preview_url: string; dev_theme_id: number | string; preview_theme_id: number | string }>;
   if (typeof extras.preview_url === 'string' && extras.preview_url) return extras.preview_url;
-  const devThemeId = extras.dev_theme_id ?? extras.preview_theme_id;
+  const devThemeId = themeId ?? extras.dev_theme_id ?? extras.preview_theme_id;
   if (devThemeId == null || devThemeId === '') return job.store_url;
   return `${job.store_url.replace(/\/+$/, '')}/?preview_theme_id=${encodeURIComponent(String(devThemeId))}`;
+}
+
+const host = (url: string) => url.replace(/^https?:\/\//, '').replace(/\/+$/, '');
+
+/** Online, the first tab opens on this: where the build is, what it has cost, and what (if anything)
+ *  to do. Builds that stopped or finished get their own box underneath instead of a "what to do" line. */
+function BuildSummary({ job }: { job: Job }) {
+  const meta = STATUS_META[job.status] ?? { label: job.status, tone: 'secondary' as const };
+  // A build that stopped says why in its own box right under this one.
+  const detail = ['failed', 'blocked', 'aborted'].includes(job.status) ? '' : plainDetail(job.status_detail);
+  const todo = job.status === 'draft' ? 'Press Start when you are ready.'
+    : job.status === 'queued' ? 'Nothing — it starts by itself as soon as there is room.'
+    : isBuilding(job) ? 'Nothing — it keeps going even if you close this page.'
+    : job.status === 'paused' ? 'Press Resume to carry on from where it stopped.'
+    : job.status === 'canceled' ? 'Press Rebuild to start it again, or delete the build.'
+    : null;
+  return (
+    <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-2 rounded-xl border border-border bg-card p-4 text-[13.5px] font-medium">
+      <dt className="text-[11.5px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Status</dt>
+      <dd className="flex flex-wrap items-center gap-2"><Badge variant={meta.tone}>{meta.label}</Badge>{detail && <span className="text-muted-foreground">{detail}</span>}</dd>
+      {job.cost && <>
+        <dt className="text-[11.5px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Credits</dt>
+        <dd><b className="tabular-nums">{money(job.cost.creditsUsd)}</b> used of the {money(job.cost.budgetUsd)} budget{job.cost.live ? ' · updating live' : ''}</dd>
+      </>}
+      {todo && <>
+        <dt className="text-[11.5px] font-bold uppercase tracking-[0.08em] text-muted-foreground">What to do</dt>
+        <dd>{todo}</dd>
+      </>}
+    </dl>
+  );
+}
+
+/** Finished builds: how to look at the draft theme, and that publishing happens in Shopify. */
+function NextSteps({ job, themeId, onThemes }: { job: Job; themeId: number | null; onThemes: () => void }) {
+  return (
+    <div className="rounded-xl border border-success/30 bg-success/5 p-4 text-[13.5px] font-medium leading-6">
+      <p className="font-bold">{job.status === 'exhausted' ? 'The match stopped short of its goal — Differences shows what is still off. You can look at the draft theme as it is.' : 'Your draft theme is ready to look at.'}</p>
+      <ol className="mt-1.5 list-decimal pl-5 text-muted-foreground">
+        <li>{themeId
+          ? <>Preview it on your store: <button type="button" className="font-semibold text-foreground underline underline-offset-2" onClick={() => window.open(shopifyPreviewUrl(job, themeId), '_blank', 'noopener')}>Preview the draft theme <ExternalLink className="inline size-3.5" /></button></>
+          : <>Preview it in Shopify: Online Store → Themes, then Preview on “{job.dev_theme_name}”.</>}</li>
+        <li>When you’re happy, publish it in Shopify under Online Store → Themes. Your current theme stays live until you publish. <button type="button" className="font-semibold text-foreground underline underline-offset-2" onClick={onThemes}>Open Themes <ExternalLink className="inline size-3.5" /></button></li>
+      </ol>
+    </div>
+  );
 }
 
 function iterationIcon(iteration: Iteration) {
@@ -133,7 +180,7 @@ function IssuesTab({ jobId, reports }: { jobId: string; reports: string[] }) {
         api.reportJson<InteractionsReport>(jobId, `factory/interactions-${iteration}.json`).catch(() => null),
       ]);
       if (!alive) return;
-      if (!sections && !interactions) { setError('The issue reports for this iteration could not be loaded yet.'); return; }
+      if (!sections && !interactions) { setError('The differences for this round could not be loaded yet.'); return; }
       const issues: FlaggedIssue[] = [
         ...(sections?.issues ?? []).map((issue) => ({ ...issue, informational: false })),
         ...(interactions?.issues ?? []).map((issue) => ({ ...issue, informational: false })),
@@ -145,7 +192,7 @@ function IssuesTab({ jobId, reports }: { jobId: string; reports: string[] }) {
   }, [jobId, iteration]);
 
   if (!iterations.length) {
-    return <p className="text-[14px] font-medium text-muted-foreground">No issue reports yet — the QA pass writes <code className="rounded bg-muted px-1 py-0.5 text-[12px]">sections-&lt;iter&gt;.json</code> and <code className="rounded bg-muted px-1 py-0.5 text-[12px]">interactions-&lt;iter&gt;.json</code> after its first comparison.</p>;
+    return <p className="text-[14px] font-medium text-muted-foreground">No differences yet — they show up here after the first check compares the draft theme with your website.</p>;
   }
   if (error) return <p className="text-[14px] font-medium text-muted-foreground">{error}</p>;
   if (!state || state.iteration !== iteration) return <Skeleton className="h-40 w-full" />;
@@ -228,7 +275,7 @@ function LiveActivity({ jobId, running }: { jobId: string; running: boolean }) {
         </div>
         <button type="button" role="switch" aria-checked={on} aria-label="Show live activity" onClick={toggle} className={`gs-switch${on ? ' is-on' : ''}`}><b /></button>
       </div>
-      {on && <ActivityFeed events={data?.events ?? []} live={running} title="What the build is doing" emptyText={error ? 'Live activity is not available yet — it switches on the next time ThemeBot restarts (restarting now would stop this build). The build keeps working in the meantime.' : running ? 'Waiting for the build to write its first files…' : 'No activity recorded for this build.'} />}
+      {on && <ActivityFeed events={data?.events ?? []} live={running} title="What the build is doing" emptyText={error ? (isHosted() ? 'Live activity is not available for this build right now. The build keeps working in the meantime.' : 'Live activity is not available yet — it switches on the next time Manasites restarts (restarting now would stop this build). The build keeps working in the meantime.') : running ? 'Waiting for the build to write its first files…' : 'No activity recorded for this build.'} />}
       {on && data && !data.streaming && running && <p className="text-[12px] font-medium text-muted-foreground">This build started before step-by-step streaming was switched on, so only the files it writes are shown. New builds show every step.</p>}
     </div>
   );
@@ -312,126 +359,46 @@ function Reports({ jobId, reports }: { jobId: string; reports: string[] }) {
   );
 }
 
-// QA writes screenshots as factory/<iter>/<route-slug>/{react,shopify}-{desktop,mobile}.png
-// (section-compare.mjs; slug is the route with '/'→'_', '/' itself → '_home').
-interface ParsedShot { name: string; iter: number; slug: string; side: 'react' | 'shopify'; viewport: string }
-
-function parseShot(name: string): ParsedShot | null {
-  const match = name.match(/^factory\/(\d+)\/(.+)\/(react|shopify)-(desktop|mobile)\.(?:png|jpe?g|webp)$/i);
-  if (!match) return null;
-  return { name, iter: Number(match[1]), slug: match[2], side: match[3].toLowerCase() as 'react' | 'shopify', viewport: match[4].toLowerCase() };
-}
-
-const routeFromSlug = (slug: string) => slug === '_home' ? '/' : slug.replace(/_/g, '/');
-
-function ShotSide({ jobId, name, label }: { jobId: string; name: string | null; label: string }) {
-  return (
-    <div className="flex min-w-0 flex-col">
-      <span className="px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground">{label}</span>
-      {name ? (
-        <a href={api.screenshotUrl(jobId, name)} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-lg border border-border bg-muted transition-shadow hover:shadow-md">
-          <img src={api.screenshotUrl(jobId, name)} alt={`${label}: ${name}`} loading="lazy" className="block max-h-96 w-full object-cover object-top" />
-        </a>
-      ) : (
-        <div className="flex h-32 flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-border text-muted-foreground">
-          <ImageOff className="size-5" />
-          <span className="text-[12px] font-semibold">Not captured</span>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Screenshots({ jobId }: { jobId: string }) {
-  const { data, loading, error } = usePoll(() => api.listScreenshots(jobId), 5000, [jobId]);
-  const shots = data?.screenshots ?? [];
-  const [selectedIter, setSelectedIter] = useState<number | null>(null);
-
-  const parsed = useMemo(() => shots.map(parseShot).filter((shot): shot is ParsedShot => shot != null), [shots]);
-  const unpaired = useMemo(() => shots.filter((name) => !parseShot(name)), [shots]);
-  const iterations = useMemo(() => [...new Set(parsed.map((shot) => shot.iter))].sort((a, b) => a - b), [parsed]);
-  const iteration = selectedIter != null && iterations.includes(selectedIter) ? selectedIter : iterations[iterations.length - 1];
-
-  if (loading && !data) return <Skeleton className="h-40 w-full" />;
-  if (error) return <p className="text-[14px] font-medium text-muted-foreground">Screenshots could not be loaded: {error}</p>;
-  if (!shots.length) return <p className="text-[14px] font-medium text-muted-foreground">No screenshots yet — QA captures them after the first comparison pass.</p>;
-
-  // Pair React vs Shopify per route + viewport for the selected iteration.
-  const pairs = new Map<string, { slug: string; viewport: string; react: string | null; shopify: string | null }>();
-  for (const shot of parsed) {
-    if (shot.iter !== iteration) continue;
-    const key = `${shot.slug}|${shot.viewport}`;
-    const entry = pairs.get(key) ?? { slug: shot.slug, viewport: shot.viewport, react: null, shopify: null };
-    entry[shot.side] = shot.name;
-    pairs.set(key, entry);
-  }
-  const ordered = [...pairs.values()].sort((a, b) =>
-    a.slug.localeCompare(b.slug) || (a.viewport === b.viewport ? 0 : a.viewport === 'desktop' ? -1 : 1));
-
-  return (
-    <div className="flex flex-col gap-4">
-      {iterations.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3">
-          {iterations.length > 1 && (
-            <Select value={String(iteration)} onChange={(event) => setSelectedIter(Number(event.target.value))} className="h-9 w-44 text-[13px]">
-              {iterations.map((entry) => <option key={entry} value={entry}>Round {entry}</option>)}
-            </Select>
-          )}
-          <span className="text-[13px] font-semibold text-muted-foreground">React (source of truth) vs Shopify (clone), per route and viewport.</span>
-        </div>
-      )}
-
-      <div className="stagger flex flex-col gap-4">
-        {ordered.map((pair) => (
-          <div key={`${pair.slug}|${pair.viewport}`} className="rise-in rounded-xl border border-border bg-card p-3.5">
-            <div className="mb-2 flex flex-wrap items-center gap-2">
-              <code className="rounded bg-muted px-1.5 py-0.5 text-[12.5px] font-bold">{routeFromSlug(pair.slug)}</code>
-              <Badge variant="outline">{pair.viewport}</Badge>
-            </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <ShotSide jobId={jobId} name={pair.react} label="React · source" />
-              <ShotSide jobId={jobId} name={pair.shopify} label="Shopify · clone" />
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {unpaired.length > 0 && (
-        <>
-          <p className="text-xs font-bold uppercase tracking-[0.1em] text-muted-foreground">Other captures</p>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {unpaired.map((name) => (
-              <a key={name} href={api.screenshotUrl(jobId, name)} target="_blank" rel="noreferrer" className="rise-in overflow-hidden rounded-xl border border-border bg-card transition-shadow hover:shadow-md">
-                <img src={api.screenshotUrl(jobId, name)} alt={name} loading="lazy" className="block w-full bg-muted" />
-                <span className="block truncate px-3 py-2 text-[12px] font-semibold text-muted-foreground">{name}</span>
-              </a>
-            ))}
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
 export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null; onClose: () => void; onNavigate?: (view: 'terminal' | 'browser') => void }) {
   const { data, refresh } = usePoll(() => jobId ? api.getJob(jobId) : Promise.resolve(null), 3000, [jobId]);
   const toast = useToast();
   const [tab, setTab] = useState('timeline');
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [confirmRebuild, setConfirmRebuild] = useState(false);
+  const [confirmFinish, setConfirmFinish] = useState(false);
   const devMode = isDeveloperMode();
-  useEffect(() => { setTab('timeline'); setConfirmCancel(false); }, [jobId]);
+  const hosted = isHosted();
+  // The draft theme's id, once the match card has looked it up (it powers the preview link).
+  const [themeId, setThemeId] = useState<number | null>(null);
+  useEffect(() => { setTab('timeline'); setConfirmCancel(false); setConfirmFinish(false); setThemeId(null); }, [jobId]);
   const job: Job | undefined = data?.job;
+  // Once per opened build: a build that has been checked opens on Compare (design 04's centre).
+  const openedOn = useRef<string | null>(null);
+  useEffect(() => {
+    if (!job || openedOn.current === job.id) return;
+    openedOn.current = job.id;
+    if (job.last_score != null && !isBuilding(job)) setTab('compare');
+  }, [job]);
   const meta = job ? STATUS_META[job.status] : null;
 
+  // Online, the open panel is in the address bar as "#builds/<id>", so a build can be linked to and a
+  // reload comes back to it. Replaced, not pushed: page history (#builds, #store, …) is the app shell's.
+  useEffect(() => {
+    if (!jobId || !hosted) return;
+    const target = `#builds/${encodeURIComponent(jobId)}`;
+    if (window.location.hash !== target && /^#builds(\/|$)/.test(window.location.hash)) window.history.replaceState(window.history.state, '', target);
+    return () => { if (window.location.hash === target) window.history.replaceState(window.history.state, '', '#builds'); };
+  }, [jobId, hosted]);
+
   // One command at a time: the buttons lock while a request is in flight, so a double press can
-  // never send Pause/Resume twice (the server also guards against it).
+  // never send Pause/Resume twice (the server also guards against it). `done` null: no toast on
+  // success, because the build list announces the new status itself (Stop).
   const [acting, setActing] = useState(false);
-  const act = async (label: string, action: () => Promise<unknown>) => {
+  const act = async (done: string | null, failed: string, action: () => Promise<unknown>) => {
     if (acting) return;
     setActing(true);
-    try { await action(); toast.push({ title: label, variant: 'default' }); await refresh(); }
-    catch (error) { toast.push({ title: `${label} failed`, detail: error instanceof Error ? error.message : undefined, variant: 'destructive' }); }
+    try { await action(); if (done) toast.push({ title: done, variant: 'default' }); await refresh(); }
+    catch (error) { toast.push({ title: failed, detail: error instanceof Error ? error.message : undefined, variant: 'destructive' }); }
     finally { setActing(false); }
   };
 
@@ -439,17 +406,44 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
   // owns the store (the user's everyday Chrome may be on another account).
   const openAdmin = async (adminPath: string) => {
     if (!job) return;
+    // Online: the customer's own browser (it is signed in to their Shopify) — never a window on the server.
+    if (isHosted()) { const handle = job.store_url.replace(/^https?:\/\//, '').replace(/\.myshopify\.com.*$/i, ''); window.open(`https://admin.shopify.com/store/${handle}${adminPath}`, '_blank', 'noopener'); return; }
     try { await api.easySigninWindow(undefined, job.store_url, adminPath); }
     catch (error) { toast.push({ title: 'Could not open the store admin', detail: error instanceof Error ? error.message : undefined, variant: 'destructive' }); }
   };
 
   // Same state rules as the Dashboard card menu (mirrors the server's checks).
-  const canStart = job?.status === 'draft';
-  const canPause = Boolean(job && (job.running || job.status === 'queued'));
-  const canRetry = Boolean(job && ['blocked', 'paused', 'exhausted', 'failed', 'aborted'].includes(job.status));
-  const canCancel = Boolean(job && !TERMINAL.includes(job.status));
-  // Finished or cancelled builds can start over (Resume covers paused/blocked ones).
-  const canRebuild = Boolean(job && !job.running && ['canceled', 'converged', 'exhausted', 'failed', 'aborted', 'checked'].includes(job.status));
+  const can = job ? buildActions(job) : null;
+  const running = job ? isBuilding(job) : false;
+  // A build (not a check / fix run) that is building, waiting to start or paused: it can be finished now.
+  const canFinish = job ? ['queued', 'scaffolding', 'cloning', 'blocked', 'paused'].includes(job.status) : false;
+  const progressOnTop = running || canFinish || job?.status === 'draft';
+  const progressCard = job ? (
+    <BuildProgressCard jobId={job.id} running={running} actions={{
+      canFinish,
+      busy: acting,
+      onFinishNow: () => setConfirmFinish(true),
+      onRestart: () => { void act('Carrying on in the same session', 'Could not restart the build', () => api.restartSession(job.id)); },
+    }} />
+  ) : null;
+
+  // What went wrong and what to do — or, once it has finished, how to see the draft theme and where
+  // to publish it (in Shopify: there is no publish button here).
+  const nextBox = (current: Job) => {
+    if (['failed', 'blocked', 'aborted'].includes(current.status)) {
+      // Stopped at its budget, and the budget has been raised since: say what is left now.
+      const left = current.cost ? current.cost.budgetUsd - current.cost.creditsUsd : 0;
+      const raised = current.status === 'blocked' && /budget/i.test(current.status_detail ?? '') && left >= 0.5;
+      return (
+        <div className={`rounded-xl border p-4 text-[13.5px] font-semibold leading-6 ${current.status === 'blocked' ? 'border-warning/40 bg-warning/10 text-warning' : 'border-destructive/40 bg-destructive/10 text-destructive'}`}>
+          <p>{plainDetail(current.status_detail) || 'The build stopped.'}</p>
+          <p className="mt-1 font-medium text-muted-foreground">{raised ? `"Budget per build" is now ${money(current.cost!.budgetUsd)}, so ${money(left)} is left for this build. Press Resume to carry on. Everything built so far is kept.` : current.status === 'blocked' ? blockedHint(current.status_detail) : 'Press Retry to try again. Anything already built on the draft theme is kept.'}</p>
+        </div>
+      );
+    }
+    if (['converged', 'checked', 'exhausted'].includes(current.status) && !isBuilding(current)) return <NextSteps job={current} themeId={themeId} onThemes={() => void openAdmin('/themes')} />;
+    return null;
+  };
 
   // Issue count for the tab label — the latest QA iteration's breakdown carries it.
   const latestQa = data?.iterations
@@ -458,39 +452,55 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
   const issueCount = latestQa ? (latestQa.breakdown as { issues?: number }).issues : undefined;
 
   return (
-    <Sheet open={Boolean(jobId)} onClose={onClose} wide title={
-      job ? (
-        <div className="flex items-center gap-2.5">
-          <span className="truncate">{job.name}</span>
-          {meta && <span className={`jd-pill jd-pill--${meta.tone}`}>{job.status === 'paused' ? <Pause /> : job.running ? <CircleDashed className="animate-spin" /> : job.status === 'converged' ? <CheckCircle2 /> : null}{meta.label}</span>}
-          {job.last_score != null && <span className="text-[13px] font-semibold tabular-nums text-muted-foreground">{(job.last_score * 100).toFixed(1)}%</span>}
-        </div>
-      ) : 'Loading…'
-    }>
+    <Sheet open={Boolean(jobId)} onClose={onClose} wide="full" title={job ? <span className="mm-jd-name">{job.name}</span> : 'Loading…'}>
       {!job ? <Skeleton className="h-40 w-full" /> : (
-        <div className="flex h-full flex-col gap-5">
-          {/* Big actions */}
+        <div className="mm-jd flex h-full flex-col gap-5">
+          {/* Header (design 04): website → store, status, draft badge, the match ruler, the actions. */}
+          <header className="mm-jd-head">
+            <div className="mm-jd-head__who">
+              <h2 className="mm-jd-route"><span>{host(job.react_url)}</span><span className="mm-jd-route__arrow" aria-label="to">→</span><span>{host(job.store_url)}</span></h2>
+              <div className="mm-jd-tags">
+                {meta && <span className={`jd-pill jd-pill--${meta.tone}`}>{job.status === 'paused' ? <Pause /> : job.running ? <CircleDashed className="animate-spin" /> : job.status === 'converged' ? <CheckCircle2 /> : null}{meta.label}{(job.status === 'qa_running' || job.status === 'fixing') && job.iteration > 0 ? ` · round ${job.iteration}` : ''}</span>}
+                <span className="mm-tag mm-tag--draft" title={`Builds go to the unpublished theme “${job.dev_theme_name}”. Your current theme stays live until you publish.`}>Draft theme</span>
+              </div>
+              {/* Store / Shopify admin / Themes: small links under the route (design 04 keeps the header slim). */}
+              <div className="jd-links">
+                <button type="button" className="jd-link" title="The live store, as shoppers see it" onClick={() => window.open(job.store_url, '_blank', 'noopener')}>
+                  <Store className="jd-link__icon" />
+                  <span><small>Store</small><b>Storefront <ExternalLink className="size-3.5" /></b></span>
+                </button>
+                <button type="button" className="jd-link" title={hosted ? "The store's Shopify admin, in a new tab" : "The store's Shopify admin — opens in the Manasites window, signed in to the account that owns it"} onClick={() => void openAdmin('')}>
+                  <LayoutGrid className="jd-link__icon" />
+                  <span><small>Shopify</small><b>Admin</b></span>
+                </button>
+                <button type="button" className="jd-link" title={`The store's themes — the draft theme ${brand()} builds shows up here, ready to preview and publish`} onClick={() => void openAdmin('/themes')}>
+                  <Palette className="jd-link__icon" />
+                  <span><small>Theme</small><b>Themes</b></span>
+                </button>
+              </div>
+            </div>
+            <MatchRuler className="mm-jd-head__match" value={job.last_score} target={job.score_threshold} history={job.score_history.map((entry) => entry.score)} />
           <div className="jd-actions">
-            {canStart && <button type="button" disabled={acting} className="jd-btn jd-btn--primary" onClick={() => { setTab('code'); void act('Build started', () => api.start(job.id)); }}><Play /> Start</button>}
-            {canPause && <button type="button" disabled={acting} className="jd-btn jd-btn--outline" title="Pause the build — you can resume it later" onClick={() => act('Build paused', () => api.pause(job.id))}><Pause /> Pause</button>}
-            {canRetry && (
-              <button type="button" disabled={acting} className="jd-btn jd-btn--primary" title="Carry on from where it stopped" onClick={() => { setTab('code'); void act(job.status === 'paused' || job.status === 'blocked' ? 'Build resumed' : 'Build restarted', () => api.retry(job.id)); }}>
-                {job.status === 'paused' || job.status === 'blocked' ? <><Play /> Resume</> : <><RotateCcw /> Retry</>}
+            {can?.start && <button type="button" disabled={acting} className="jd-btn jd-btn--primary" onClick={() => { setTab('code'); void act('Build started', 'Could not start the build', () => api.start(job.id)); }}><Play /> Start</button>}
+            {can?.pause && <button type="button" disabled={acting} className="jd-btn jd-btn--outline" title="Pause the build — you can resume it later" onClick={() => act('Build paused', 'Could not pause the build', () => api.pause(job.id))}><Pause /> Pause</button>}
+            {(can?.resume || can?.retry) && (
+              <button type="button" disabled={acting} className="jd-btn jd-btn--primary" title="Carry on from where it stopped" onClick={() => { setTab('code'); void act(can.resume ? 'Build resumed' : 'Retrying the build', can.resume ? 'Could not resume the build' : 'Could not retry the build', () => api.retry(job.id)); }}>
+                {can.resume ? <><Play /> Resume</> : <><RotateCcw /> Retry</>}
               </button>
             )}
-            {canRebuild && (
+            {can?.rebuild && (
               <button type="button" disabled={acting} className="jd-btn jd-btn--primary" title="Start this build again from the first step, on the same store" onClick={() => setConfirmRebuild(true)}>
                 <Hammer /> Rebuild
               </button>
             )}
-            {canCancel && <button type="button" disabled={acting} className="jd-btn jd-btn--danger" title="Cancel this build" onClick={() => setConfirmCancel(true)}><Square /> Cancel</button>}
+            {can?.stop && <button type="button" disabled={acting} className="jd-btn jd-btn--danger" title="Stop this build" onClick={() => setConfirmCancel(true)}><Square /> Stop</button>}
             <DropdownMenu
               label="More actions"
               triggerClassName="jd-more"
               trigger={<MoreHorizontal className="size-4" />}
               items={[
                 { label: 'Open your website', icon: <Globe />, title: job.react_url, onSelect: () => window.open(job.react_url, '_blank', 'noopener') },
-                { label: 'Open project folder', icon: <FolderOpen />, title: job.workspace_path, onSelect: () => void fetch('/api/workspace/open-folder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: job.workspace_path }) }) },
+                ...(isHosted() ? [] : [{ label: 'Open project folder', icon: <FolderOpen />, title: job.workspace_path, onSelect: () => void fetch('/api/workspace/open-folder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: job.workspace_path }) }) }]),
                 ...(devMode ? [
                   { label: 'Compare side by side', icon: <Columns2 />, onSelect: () => { openBrowserCompare({ reactUrl: job.react_url, shopifyUrl: shopifyPreviewUrl(job) }); onNavigate?.('browser'); } },
                   { label: 'Terminal in project', icon: <TerminalSquare />, onSelect: () => { openTerminalSession({ cwd: job.workspace_path, label: job.slug }); onNavigate?.('terminal'); } },
@@ -498,46 +508,36 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
               ]}
             />
           </div>
+          </header>
 
-          {/* Store / Environment / Theme */}
-          <div className="jd-links">
-            <button type="button" className="jd-link" title="The live store, as shoppers see it" onClick={() => window.open(job.store_url, '_blank', 'noopener')}>
-              <Store className="jd-link__icon" />
-              <span><small>Store</small><b>Storefront <ExternalLink className="size-3.5" /></b></span>
-            </button>
-            <button type="button" className="jd-link" title="The store's Shopify admin — opens in the ThemeBot window, signed in to the account that owns it" onClick={() => void openAdmin('')}>
-              <LayoutGrid className="jd-link__icon" />
-              <span><small>Environment</small><b>Admin</b></span>
-            </button>
-            <button type="button" className="jd-link" title="The store's themes — the theme ThemeBot builds shows up here" onClick={() => void openAdmin('/themes')}>
-              <Palette className="jd-link__icon" />
-              <span><small>Theme</small><b>Themes</b></span>
-            </button>
-          </div>
 
-          <BuildProgressCard jobId={job.id} running={Boolean(job.running) || ['scaffolding', 'cloning', 'qa_running', 'fixing'].includes(job.status)} />
+          {/* While it builds (or can still be finished) the progress card leads; once it has ended, it
+              moves into Overview so the match and the Compare view come first (design 04). */}
+          {progressOnTop && progressCard}
 
           {/* Match + check / fix controls */}
-          <CheckPanel job={job} running={Boolean(job.running) || ['scaffolding', 'cloning', 'qa_running', 'fixing'].includes(job.status)} busy={acting} onChanged={() => { setTab('timeline'); void refresh(); }} />
+          <CheckPanel job={job} running={running} busy={acting} onChanged={() => { setTab('timeline'); void refresh(); }} onDraftTheme={setThemeId} />
 
-          {['failed', 'blocked', 'aborted'].includes(job.status) && (
-            <div className={`rounded-xl border p-4 text-[13.5px] font-semibold leading-6 ${job.status === 'blocked' ? 'border-warning/40 bg-warning/10 text-warning' : 'border-destructive/40 bg-destructive/10 text-destructive'}`}>
-              <p>{plainDetail(job.status_detail) || 'The build stopped.'}</p>
-              <p className="mt-1 font-medium text-muted-foreground">{job.status === 'blocked' ? blockedHint(job.status_detail) : 'Press Retry to try again. Anything already built on the draft theme is kept.'}</p>
-            </div>
-          )}
-
+          {/* What to do now (desktop: here; online: at the top of the first tab, with status and cost). */}
+          {!hosted && nextBox(job)}
 
           <Tabs className="job-tabs job-tabs--line" value={tab} onChange={setTab} tabs={[
-            { id: 'timeline', label: <><Activity className="size-4" /> Activity</> },
-            { id: 'code', label: <><Code2 className="size-4" /> Live code{(Boolean(job.running) || ['scaffolding', 'cloning', 'qa_running', 'fixing'].includes(job.status)) && <span className="tab-live" title="Building now — watch it live" aria-label="live" />}</> },
+            { id: 'timeline', label: hosted ? <><LayoutDashboard className="size-4" /> Overview</> : <><Activity className="size-4" /> Activity</> },
+            { id: 'compare', label: <><Columns2 className="size-4" /> Compare</> },
             { id: 'issues', label: <><Bug className="size-4" /> Differences{issueCount != null ? <Badge variant="secondary">{issueCount}</Badge> : null}</> },
-            { id: 'screenshots', label: <><Images className="size-4" /> Pictures</> },
+            { id: 'code', label: <><Code2 className="size-4" /> Live code{running && <span className="tab-live" title="Building now — watch it live" aria-label="live" />}</> },
             ...(devMode ? [{ id: 'log', label: <><ScrollText className="size-4" /> Log</> }, { id: 'reports', label: <><FileText className="size-4" /> Reports</> }] : []),
           ]} />
 
-          {tab === 'code' && <LiveCode jobId={job.id} running={Boolean(job.running) || ['scaffolding', 'cloning', 'qa_running', 'fixing'].includes(job.status)} />}
-          {tab === 'timeline' && <LiveActivity jobId={job.id} running={Boolean(job.running) || ['scaffolding', 'cloning', 'qa_running', 'fixing'].includes(job.status)} />}
+          {tab === 'code' && <LiveCode jobId={job.id} running={running} />}
+          {tab === 'timeline' && hosted && (
+            <div className="mb-5 flex flex-col gap-3">
+              <BuildSummary job={job} />
+              {nextBox(job)}
+            </div>
+          )}
+          {tab === 'timeline' && !progressOnTop && progressCard}
+          {tab === 'timeline' && <LiveActivity jobId={job.id} running={running} />}
 
           {tab === 'timeline' && (
             <div className="stagger flex flex-col">
@@ -545,8 +545,7 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
               {data!.iterations.map((raw, index) => {
                 // Only the newest round of a running build can still be in progress; older "running"
                 // rows were cut off by a restart or a pause.
-                const live = Boolean(job.running) || ['scaffolding', 'cloning', 'qa_running', 'fixing'].includes(job.status);
-                const iteration = raw.status === 'running' && !(live && index === data!.iterations.length - 1) ? { ...raw, status: 'interrupted' } as Iteration : raw;
+                const iteration = raw.status === 'running' && !(running && index === data!.iterations.length - 1) ? { ...raw, status: 'interrupted' } as Iteration : raw;
                 return (
                 <div key={iteration.id} className={`jd-row jd-row--${iteration.status}`}>
                   <span className="jd-row__time">{new Date(iteration.started_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>
@@ -575,24 +574,32 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
           {tab === 'issues' && <IssuesTab jobId={job.id} reports={data!.reports} />}
           {tab === 'log' && <div className="min-h-0 flex-1"><LiveLog jobId={job.id} iterations={data!.iterations} /></div>}
           {tab === 'reports' && <Reports jobId={job.id} reports={data!.reports} />}
-          {tab === 'screenshots' && <Screenshots jobId={job.id} />}
+          {tab === 'compare' && <CompareView jobId={job.id} reports={data!.reports} threshold={job.score_threshold} reactUrl={job.react_url} />}
         </div>
       )}
       <ConfirmDialog
         open={confirmRebuild}
-        title={`Rebuild "${job?.name ?? ''}"?`}
-        description="ThemeBot starts this build again from the first step, on the same store with the same connection. The last run's reports are kept in the project folder; its rounds are cleared from this timeline."
+        title={`Rebuild “${job?.name ?? ''}”?`}
+        description={rebuildText()}
         confirmLabel="Rebuild"
         onCancel={() => setConfirmRebuild(false)}
-        onConfirm={() => { setConfirmRebuild(false); if (job) { setTab('code'); void act('Rebuilding', () => api.rebuild(job.id)); } }}
+        onConfirm={() => { setConfirmRebuild(false); if (job) { setTab('code'); void act('Rebuilding', 'Could not start the rebuild', () => api.rebuild(job.id)); } }}
+      />
+      <ConfirmDialog
+        open={confirmFinish}
+        title={`Finish “${job?.name ?? ''}” now?`}
+        description="The build stops where it is and counts as finished. Everything built so far stays on the draft theme, which is not published. The build’s remaining checks don’t run — press Run check (free) afterwards to see how well it matches."
+        confirmLabel="Finish now"
+        onCancel={() => setConfirmFinish(false)}
+        onConfirm={() => { setConfirmFinish(false); if (job) void act('Build finished', 'Could not finish the build', () => api.finishNow(job.id)); }}
       />
       <ConfirmDialog
         open={confirmCancel}
-        title={`Cancel "${job?.name ?? ''}"?`}
-        description="ThemeBot stops working on this store. Anything already built on the draft theme is kept, and you can delete the build afterwards."
-        confirmLabel="Cancel build" destructive
+        title={`Stop “${job?.name ?? ''}”?`}
+        description={`${brand()} stops working on this store. Anything already built on the draft theme is kept, and you can delete the build afterwards.`}
+        confirmLabel="Stop build" destructive
         onCancel={() => setConfirmCancel(false)}
-        onConfirm={() => { setConfirmCancel(false); if (job) void act('Job canceled', () => api.cancel(job.id)); }}
+        onConfirm={() => { setConfirmCancel(false); if (job) void act(null, 'Could not stop the build', () => api.cancel(job.id)); }}
       />
     </Sheet>
   );

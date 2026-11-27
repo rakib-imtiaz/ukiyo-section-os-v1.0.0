@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { engineCommand, providerKey, recordLimit, recordUsage } from './engines';
 import { createWriteStream, type WriteStream } from 'node:fs';
-import { access, appendFile, mkdir, readdir, realpath, rm } from 'node:fs/promises';
+import { access, appendFile, mkdir, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -14,6 +14,8 @@ import { claudeEnv } from '../claude-connect';
 import { killTree, ownProcessGroup } from '../platform/proc';
 import { resourcePath } from '../runtime-paths';
 import { ledgerTotal } from '../../engine/src/cost';
+import { hostedEngineCap } from '../hosted/holds';
+import { openLiveSession } from './live-status';
 
 const SECRET_PATTERNS = [/shpat_[a-zA-Z0-9]+/g, /shpss_[a-zA-Z0-9]+/g, /shpca_[a-zA-Z0-9]+/g, /vso_live_[a-zA-Z0-9]+/g, /sk-ant-[\w-]+/g];
 // Narrowly scoped so ordinary prose like "respects rate limits" does not false-positive:
@@ -122,6 +124,9 @@ interface RunSpec {
   rawLog?: boolean;
   /** Prefixed to every readable event (which page a concurrent step is working on). */
   eventPrefix?: string;
+  /** Where the session's id is saved as soon as the stream reports it, so an interrupted build can
+   *  carry on in the same session (`--resume`) instead of starting over. */
+  sessionFile?: string;
 }
 
 // TEST HOOK — only for the automated tests' fake Claude CLI (tests/fixtures/fake-claude.mjs).
@@ -141,8 +146,10 @@ function claudeLaunch(args: string[]): { command: string; args: string[] } {
 // everything below treats both engines alike. On top: the build's budget cap (--max-budget-usd, shared
 // by every session of the build through its ledger) and the 'budget' outcome when it is reached.
 
-/** Which engine runs sessions now, and the per-build cap. Any failure reading settings → Claude Code. */
-async function buildEngineSelection(): Promise<{ engine: BuildEngine; budgetUsd: number }> {
+/** Which engine runs sessions now, and the per-build cap. Any failure reading settings → Claude Code.
+ *  Hosted mode: always ThemeBot Engine, capped by the build run's credit hold (server/hosted/holds.ts). */
+async function buildEngineSelection(jobId?: string): Promise<{ engine: BuildEngine; budgetUsd: number }> {
+  if (config.hosted) return { engine: 'themebot', budgetUsd: await hostedEngineCap(jobId).catch(() => 0) };
   try {
     const settings = await getFactorySettings();
     return { engine: settings.buildEngine, budgetUsd: settings.engineBudgetUsd };
@@ -155,6 +162,13 @@ async function buildEngineSelection(): Promise<{ engine: BuildEngine; budgetUsd:
  *  folder (a Rebuild, a cleanup) can reset what the build has spent. */
 export function engineLedgerPath(jobId: string): string {
   return path.join(config.factory.workspaceRoot, '.factory', 'engine-ledger', `${jobId.replace(/[^\w-]/g, '_')}.jsonl`);
+}
+
+/** The server-wide AI usage log: every priced AI response of every ThemeBot Engine session (builds,
+ *  fix rounds, store setup, anything else), tagged with what it was for. Read by the usage dashboard
+ *  and the spend limits (server/hosted/usage.ts). THEMEBOT_ENGINE_USAGE_LOG moves it. */
+export function aiUsageLogPath(): string {
+  return process.env.THEMEBOT_ENGINE_USAGE_LOG?.trim() || path.join(config.factory.workspaceRoot, '.factory', 'ai-usage.jsonl');
 }
 
 /** How to start ThemeBot Engine: the bundled engine.mjs in the desktop app, else its source via tsx. */
@@ -171,6 +185,8 @@ export function engineLaunch(args: string[]): { command: string; args: string[] 
 async function engineApiKey(): Promise<string | null> {
   const fromEnv = process.env.THEMEBOT_ENGINE_API_KEY?.trim();
   if (fromEnv) return fromEnv;
+  // Hosted mode bills ThemeBot's own key only — never a key someone saved in an operator screen.
+  if (config.hosted) return null;
   const saved = await providerKey('anthropic').catch(() => null);
   if (saved) return saved;
   return (await claudeEnv().catch(() => ({} as Record<string, string>))).ANTHROPIC_API_KEY ?? null;
@@ -201,11 +217,15 @@ const shortPath = (value: unknown, cwd: string) => {
   return rel.length > 90 ? `…${rel.slice(-88)}` : rel;
 };
 
+/** The CLI's wording when a command is not on the workspace's permission list (headless runs can't ask). */
+export const PERMISSION_REFUSAL = /requires? (explicit )?approval|Permission to use \w+ has been denied|haven't granted it yet|requested permissions to (use|edit|write|read)/i;
+
 /** Turn one stream-json object into zero or more readable events (never the raw payloads). */
 export function describeStreamEvent(message: Record<string, unknown>, cwd: string): Array<Omit<BuildEvent, 'at'>> {
   const out: Array<Omit<BuildEvent, 'at'>> = [];
   const type = message.type;
-  if (type === 'system' && message.subtype === 'init') out.push({ kind: 'step', text: message.engine === 'themebot' ? `Session started (ThemeBot Engine · ${String(message.model ?? 'claude')})` : `Session started (${String(message.model ?? 'claude')})` });
+  // Online, customers see "AI engine", never a model name (it is in the owner's Usage page).
+  if (type === 'system' && message.subtype === 'init') out.push({ kind: 'step', text: config.hosted ? 'Session started (AI engine)' : message.engine === 'themebot' ? `Session started (ThemeBot Engine · ${String(message.model ?? 'claude')})` : `Session started (${String(message.model ?? 'claude')})` });
   // ThemeBot Engine's own notes (progress between tool calls, helpers starting, budget). Claude Code never sends these.
   if (type === 'system' && message.subtype === 'themebot_progress' && typeof message.text === 'string' && message.text.trim()) {
     const kind = message.kind === 'step' || message.kind === 'err' ? message.kind : 'info';
@@ -240,11 +260,22 @@ export function describeStreamEvent(message: Record<string, unknown>, cwd: strin
     const content = ((message.message as { content?: unknown[] } | undefined)?.content ?? []) as Array<Record<string, unknown>>;
     for (const block of content) if (block.type === 'tool_result' && block.is_error) {
       const text = Array.isArray(block.content) ? (block.content as Array<{ text?: string }>).map((part) => part.text ?? '').join(' ') : String(block.content ?? '');
-      out.push({ kind: 'err', text: text.replace(/\s+/g, ' ').slice(0, 200) || 'A step failed' });
+      // A refused command is not a failure of the build: say so plainly instead of showing the CLI's permission text.
+      if (PERMISSION_REFUSAL.test(text)) out.push({ kind: 'err', text: 'A command was outside the build\'s allowed list, so it was skipped. The AI engine carries on another way.' });
+      else out.push({ kind: 'err', text: text.replace(/\s+/g, ' ').slice(0, 200) || 'A step failed' });
     }
   }
-  if (type === 'result') out.push({ kind: message.is_error ? 'err' : 'ok', text: message.is_error ? 'Session ended with an error' : 'Session finished' });
+  if (type === 'result') {
+    const budget = (message.themebot as { status?: string } | undefined)?.status === 'budget';
+    out.push({ kind: message.is_error ? 'err' : 'ok', text: !message.is_error ? 'Session finished' : budget ? 'Session stopped at the build budget' : 'Session ended with an error' });
+  }
   return out;
+}
+
+/** The session's last line, once the run's outcome is known: a session that wrote its completion
+ *  file did its work, even when the engine stopped right after (budget) — that is not an error. */
+export function finalSessionLine(line: Omit<BuildEvent, 'at'>, outcome: RunResult['outcome']): Omit<BuildEvent, 'at'> {
+  return line.kind === 'err' && (outcome === 'final' || outcome === 'sentinel') ? { kind: 'ok', text: 'Session finished' } : line;
 }
 
 
@@ -282,7 +313,7 @@ function run(spec: RunSpec): RunHandle {
     log.on('error', () => {});
     const writeLog = (text: string) => { if (!logClosed) { try { log.write(text); } catch { /* stream ended */ } } };
     // Which engine runs this session: Claude Code unless the factory settings opted into ThemeBot Engine.
-    const selection = await buildEngineSelection();
+    const selection = await buildEngineSelection(spec.usageTag?.jobId);
     useEngine = selection.engine === 'themebot';
     program = useEngine ? 'ThemeBot Engine' : config.factory.claudePath;
     writeLog(`\n[factory ${new Date().toISOString()}] spawn ${program} ${spec.args.join(' ')}${spec.stdin !== undefined ? ' (prompt on stdin)' : ''}\n`);
@@ -303,7 +334,8 @@ function run(spec: RunSpec): RunHandle {
         const scripted = Boolean(process.env.THEMEBOT_ENGINE_FAKE_SCRIPT);
         const key = scripted ? null : await engineApiKey();
         if (!scripted && !key) return stopBeforeStart('spawn_error', 'ThemeBot Engine needs an Anthropic API key: add one in Settings → AI engines (Anthropic), or set THEMEBOT_ENGINE_API_KEY.');
-        env = buildSpawnEnv({ ...engineEnv(), ...(key ? { ANTHROPIC_API_KEY: key } : {}), CLAUDE_FACTORY_JOB: '1' });
+        const tags = spec.usageTag ? { job: spec.usageTag.jobId, jobName: spec.usageTag.jobName.slice(0, 120), purpose: spec.usageTag.kind } : { purpose: 'internal' };
+        env = buildSpawnEnv({ ...engineEnv(), ...(key ? { ANTHROPIC_API_KEY: key } : {}), CLAUDE_FACTORY_JOB: '1', THEMEBOT_ENGINE_USAGE_LOG: aiUsageLogPath(), THEMEBOT_ENGINE_USAGE_TAGS: JSON.stringify(tags) });
         launch = engineLaunch([...spec.args, '--max-budget-usd', String(selection.budgetUsd), ...(ledger ? ['--ledger', ledger] : [])]);
       } else {
         // claudeEnv(): an API key the user connected in the app (otherwise the CLI's own sign-in).
@@ -347,6 +379,11 @@ function run(spec: RunSpec): RunHandle {
     };
     child.stdout?.on('data', onData('out'));
     child.stderr?.on('data', onData('err'));
+    // The build panel's "what is it doing now" (live-status.ts) reads every stream-json message below.
+    const live = spec.usageTag ? openLiveSession(spec.usageTag.jobId) : null;
+    child.on('close', () => live?.close());
+    // When the AI plan said no (rate_limit_event "rejected"): when its window opens again.
+    let limitResetsAt: number | null = null;
 
     // Live usage. Every AI reply carries its token counts, so keep a running total per model and
     // save what's new every 2 minutes and when the session ends. A paused, cancelled or restarted
@@ -387,10 +424,23 @@ function run(spec: RunSpec): RunHandle {
     const usageTimer = setInterval(() => { if (!resultSeen) saveUsage(replyTotals(), { partial: true }); }, 120_000);
     child.on('close', () => { clearInterval(usageTimer); if (!resultSeen) saveUsage(replyTotals(), { partial: true, is_error: true }); });
 
+    let finishEvents = (_outcome: RunResult['outcome']) => {};
     // Stream-json → readable events file (line-buffered; bad lines are skipped, never fatal).
     if (spec.eventsPath) {
       const events = createWriteStream(spec.eventsPath, { flags: 'a' });
       events.on('error', () => {});
+      const writeEvent = (entry: Omit<BuildEvent, 'at'>) => {
+        const text = spec.eventPrefix ? `${spec.eventPrefix} ${clean(entry.text)}` : clean(entry.text);
+        try { events.write(JSON.stringify({ at: Date.now(), kind: entry.kind, text }) + '\n'); } catch { /* ended */ }
+        if (!rawLog) writeLog(`[${new Date().toISOString().slice(11, 19)}] ${entry.kind.padEnd(4)} ${text}\n`);
+      };
+      // The "result" line waits for the outcome (see finalSessionLine), then the file is closed.
+      let held: Array<Omit<BuildEvent, 'at'>> = [];
+      finishEvents = (outcome) => {
+        for (const entry of held) writeEvent(finalSessionLine(entry, outcome));
+        held = [];
+        try { events.end(); } catch { /* already ended */ }
+      };
       let buffer = '';
       child.stdout?.on('data', (chunk: Buffer) => {
         buffer += chunk.toString('utf8');
@@ -400,7 +450,18 @@ function run(spec: RunSpec): RunHandle {
           if (!line.startsWith('{')) continue;
           try {
             const message = JSON.parse(line) as Record<string, unknown>;
-            if (typeof message.session_id === 'string') sessionId = message.session_id;
+            live?.feed(message);
+            if (typeof message.session_id === 'string' && message.session_id !== sessionId) {
+              sessionId = message.session_id;
+              if (spec.sessionFile) void writeFile(spec.sessionFile, JSON.stringify({ sessionId, at: new Date().toISOString() })).catch(() => {});
+            }
+            if (message.type === 'rate_limit_event') {
+              const info = (message.rate_limit_info ?? {}) as { status?: string; resetsAt?: number };
+              if (info.status === 'rejected') {
+                limitResetsAt = Number(info.resetsAt) ? Number(info.resetsAt) * 1000 : limitResetsAt;
+                if (!usageLimitSeen) { usageLimitSeen = true; void recordLimit('AI plan usage limit reached'); }
+              }
+            }
             if (message.type === 'assistant') {
               const reply = message.message as { id?: string; model?: string; usage?: Record<string, number>; content?: unknown[] } | undefined;
               if (reply?.id && reply.usage) {
@@ -435,15 +496,12 @@ function run(spec: RunSpec): RunHandle {
               if (status === 'budget') budgetStop = clean(String(message.result ?? 'Build budget reached.')).split('\n')[0].slice(0, 300);
               else if (message.is_error) engineError = clean(String(message.result ?? '')).replace(/\s+/g, ' ').trim().slice(0, 300) || null;
             }
-            for (const entry of describeStreamEvent(message, spec.cwd)) {
-              const text = spec.eventPrefix ? `${spec.eventPrefix} ${clean(entry.text)}` : clean(entry.text);
-              try { events.write(JSON.stringify({ at: Date.now(), kind: entry.kind, text }) + '\n'); } catch { /* ended */ }
-              if (!rawLog) writeLog(`[${new Date().toISOString().slice(11, 19)}] ${entry.kind.padEnd(4)} ${text}\n`);
-            }
+            const described = describeStreamEvent(message, spec.cwd);
+            if (message.type === 'result') held.push(...described);
+            else for (const entry of described) writeEvent(entry);
           } catch { /* partial / non-JSON line */ }
         }
       });
-      child.on('close', () => { try { events.end(); } catch { /* already ended */ } });
     }
 
     const startedAt = Date.now();
@@ -496,7 +554,7 @@ function run(spec: RunSpec): RunHandle {
           }
           if (killedReason) { settle({ outcome: killedReason === 'timeout' ? 'timeout' : killedReason === 'inactivity' ? 'inactivity' : 'killed', exitCode: code }); return; }
           if (budgetStop) { settle({ outcome: 'budget', exitCode: code, detail: `${budgetStop} Raise "Budget per build" in Settings, then press Resume.` }); return; }
-          if (usageLimitSeen) { settle({ outcome: 'usage_limit', exitCode: code, detail: 'CLI output mentioned a usage/rate limit' }); return; }
+          if (usageLimitSeen) { settle({ outcome: 'usage_limit', exitCode: code, detail: limitResetsAt ? `AI plan limit reached — resets at ${new Date(limitResetsAt).toISOString()}` : 'CLI output mentioned a usage/rate limit' }); return; }
           settle({ outcome: 'exit', exitCode: code, ...(engineError ? { detail: `ThemeBot Engine: ${engineError}` } : {}) });
         })();
       });
@@ -504,6 +562,7 @@ function run(spec: RunSpec): RunHandle {
 
     // Let any final buffered stdout flush, then stop writing before we end the stream.
     await new Promise((wait) => setTimeout(wait, 250));
+    finishEvents(outcome.outcome);
     writeLog(`\n[factory ${new Date().toISOString()}] outcome=${outcome.outcome} exit=${outcome.exitCode ?? 'n/a'}${outcome.detail ? ` detail=${outcome.detail}` : ''}\n`);
     logClosed = true;
     log.end();
@@ -528,13 +587,29 @@ function rebuildNote(job: FactoryJobRecord): string[] {
   return ['--append-system-prompt', `THIS IS A REBUILD. Before building anything, read ${file}. Every page under "pages" already has its template and all planned sections on disk from an earlier run: do not rewrite those files. Check each of them quickly (renders, no missing section, pushed to the dev theme) and fix only real problems. Spend your effort on "still_to_build" and on anything the checks find broken. Reuse existing snippets, assets and settings instead of recreating them.`];
 }
 
-export function spawnClone(job: FactoryJobRecord, scrub = true, timeouts: RunTimeouts = {}, model: BotModel = 'opus'): RunHandle {
+/** Where the build session's id is kept (inside factory/logs, so a Rebuild moves it aside with the logs). */
+export function cloneSessionFile(job: Pick<FactoryJobRecord, 'workspace_path'>): string {
+  return path.join(job.workspace_path, 'factory', 'logs', 'clone-session.json');
+}
+
+/** What an interrupted build session is told when it carries on (`--resume`). */
+export const RESUME_NOTE = 'This /clone-theme run was interrupted (the app restarted, or the session was stopped). Nothing is wrong with the work so far. Carry on from exactly where you stopped: check qa/state/progress.json, the reports in qa/reports/ and what is already on the dev theme, and do not redo finished pages or checks. A background job you were waiting on may have ended with the interruption: run it again only if its result is missing. The headless rules (job.json) still apply. Finish by writing qa/reports/final.md.';
+
+/** The CLI arguments of the build session: a fresh /clone-theme run, or (resume) the same session carrying on. */
+export function cloneArgs(job: FactoryJobRecord, model: BotModel, resume?: { sessionId: string; note?: string }): string[] {
+  // qa_engine 'chrome': give the session the Claude-in-Chrome tools so it can verify its work
+  // in the user's own, already-signed-in Chrome (the one-time extension setup in the wizard).
+  const chrome = job.qa_engine === 'chrome' ? ['--chrome'] : [];
+  if (resume) return ['-p', resume.note ?? RESUME_NOTE, '--resume', resume.sessionId, '--model', model, ...chrome, ...STREAM_ARGS];
+  return ['-p', '/clone-theme', '--model', model, ...chrome, ...rebuildNote(job), ...STREAM_ARGS];
+}
+
+export function spawnClone(job: FactoryJobRecord, scrub = true, timeouts: RunTimeouts = {}, model: BotModel = 'opus', resume?: { sessionId: string; note?: string }): RunHandle {
   const reports = path.join(job.workspace_path, 'qa', 'reports');
   return run({
     cwd: job.workspace_path,
-    // qa_engine 'chrome': give the session the Claude-in-Chrome tools so it can verify its work
-    // in the user's own, already-signed-in Chrome (the one-time extension setup in the wizard).
-    args: ['-p', '/clone-theme', '--model', model, ...(job.qa_engine === 'chrome' ? ['--chrome'] : []), ...rebuildNote(job), ...STREAM_ARGS],
+    args: cloneArgs(job, model, resume),
+    sessionFile: cloneSessionFile(job),
     logPath: path.join(job.workspace_path, 'factory', 'logs', 'clone-0.log'),
     eventsPath: path.join(job.workspace_path, 'factory', 'logs', 'clone-0.events.jsonl'),
     usageTag: { jobId: job.id, jobName: job.name, kind: 'build', model },
@@ -697,6 +772,26 @@ async function folderSpellings(workspace: string): Promise<string[]> {
     }
   }
   return [...spellings];
+}
+
+/**
+ * The build session an interrupted build can carry on in: its saved id (cloneSessionFile), when
+ * Claude Code still has that session's transcript for this workspace. Null → start a fresh session.
+ */
+export async function resumableCloneSession(job: Pick<FactoryJobRecord, 'workspace_path'>, env: NodeJS.ProcessEnv = process.env): Promise<string | null> {
+  let id: string | null = null;
+  try { id = (JSON.parse(await readFile(cloneSessionFile(job), 'utf8')) as { sessionId?: string }).sessionId ?? null; } catch { return null; }
+  if (!id || !/^[A-Za-z0-9-]{8,80}$/.test(id)) return null;
+  const projects = claudeProjectsDir(env);
+  for (const folder of await folderSpellings(job.workspace_path)) {
+    if (existsSync(path.join(projects, transcriptFolderName(folder), `${id}.jsonl`))) return id;
+  }
+  return null;
+}
+
+/** Forget the saved build session (it could not be resumed, or the build finished). */
+export async function forgetCloneSession(job: Pick<FactoryJobRecord, 'workspace_path'>) {
+  await rm(cloneSessionFile(job), { force: true }).catch(() => {});
 }
 
 /**

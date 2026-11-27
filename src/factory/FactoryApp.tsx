@@ -8,6 +8,7 @@ import { NewJobWizard } from './NewJobWizard';
 import { JobDetail } from './JobDetail';
 import { SettingsPanel } from './SettingsPanel';
 import { STATUS_META, TERMINAL, type FactorySettings, type Job } from './types';
+import { brand, isHosted } from '../hosted/mode';
 
 /** Views the factory surface can hand off to (terminal "open here", browser compare). */
 export type FactoryNavigate = (view: 'terminal' | 'browser') => void;
@@ -57,7 +58,7 @@ function FactoryInner({ onNavigate, tab, onTabChange, focusJobId }: {
             <div className="glass-heading">
               <div>
                 <h2>Builds</h2>
-                <p>Every store ThemeBot is building or has built.</p>
+                <p>Every store {brand()} is building or has built.</p>
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
                 {data?.scheduler && (
@@ -66,12 +67,13 @@ function FactoryInner({ onNavigate, tab, onTabChange, focusJobId }: {
                     {runningCount > 0 ? `${runningCount} building now` : 'Nothing building'}{data.scheduler.queuePaused ? ' · queue paused' : ''}
                   </span>
                 )}
-                {data?.scheduler && jobs.length > 0 && (
+                {/* The queue is shared by every customer online — only the operator's own app can pause it. */}
+                {data?.scheduler && jobs.length > 0 && !isHosted() && (
                   <Button size="sm" variant="outline" aria-pressed={data.scheduler.queuePaused} onClick={() => { const paused = data.scheduler.queuePaused; void (paused ? api.resumeQueue() : api.pauseQueue()).then(() => { toast.push({ title: paused ? 'Queue resumed' : 'Queue paused', variant: 'default' }); void refresh(); }).catch((error) => toast.push({ title: 'Could not change the queue', detail: error instanceof Error ? error.message : undefined, variant: 'destructive' })); }}>
                     {data.scheduler.queuePaused ? <><Play className="size-3.5" /> Resume queue</> : <><Pause className="size-3.5" /> Pause queue</>}
                   </Button>
                 )}
-                <Button onClick={() => onTabChange('new')}><Plus /> Build a new store</Button>
+                <Button onClick={() => onTabChange('new')}><Plus /> {isHosted() ? 'New build' : 'Build a new store'}</Button>
               </div>
             </div>
             <Dashboard jobs={jobs} scheduler={data?.scheduler ?? null} loading={loading} refresh={refresh} onOpen={setOpenJobId} onNew={() => onTabChange('new')} />
@@ -80,7 +82,7 @@ function FactoryInner({ onNavigate, tab, onTabChange, focusJobId }: {
         {tab === 'new' && <NewJobWizard defaults={defaults} onCreated={() => { onTabChange('dashboard'); refresh(); }} onCancel={() => onTabChange('dashboard')} onOpenBrowser={onNavigate ? () => onNavigate('browser') : undefined} />}
         {tab === 'settings' && (
           <>
-            <div className="glass-heading"><div><h2>Settings</h2><p>How ThemeBot builds, checks, and keeps things safe.</p></div></div>
+            <div className="glass-heading"><div><h2>Settings</h2><p>How {brand()} builds, checks, and keeps things safe.</p></div></div>
             <SettingsPanel jobs={jobs} refreshFleet={refresh} />
           </>
         )}

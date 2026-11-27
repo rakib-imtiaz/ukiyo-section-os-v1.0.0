@@ -1,0 +1,187 @@
+[
+  {
+    "content": [
+      {
+        "type": "text",
+        "text": "Reading your website and planning the pages: Home and About."
+      },
+      {
+        "type": "tool_use",
+        "id": "w1",
+        "name": "Write",
+        "input": {
+          "file_path": "qa/state/inventory.json",
+          "content": "{\n  \"pages\": [\n    {\n      \"route\": \"/\",\n      \"name\": \"Home\",\n      \"react_file\": \"index.html\",\n      \"shopify_template\": \"index.json\",\n      \"band_count\": 3\n    },\n    {\n      \"route\": \"/about\",\n      \"name\": \"About\",\n      \"react_file\": \"about.html\",\n      \"shopify_template\": \"page.about.json\",\n      \"band_count\": 2\n    }\n  ]\n}\n"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 24000,
+      "output_tokens": 1800
+    },
+    "delayMs": 2200
+  },
+  {
+    "content": [
+      {
+        "type": "text",
+        "text": "Building the home page hero."
+      },
+      {
+        "type": "tool_use",
+        "id": "w2",
+        "name": "Write",
+        "input": {
+          "file_path": "sections/demo-hero.liquid",
+          "content": "{%- comment -%} hero — written by the local demo's scripted model {%- endcomment -%}\n<section class=\"demo-hero\">\n  <h2>{{ section.settings.heading }}</h2>\n  <p>{{ section.settings.text }}</p>\n</section>\n{% schema %}\n{\n  \"name\": \"Bread worth getting up for\",\n  \"settings\": [\n    { \"type\": \"text\", \"id\": \"heading\", \"label\": \"Heading\", \"default\": \"Bread worth getting up for\" },\n    { \"type\": \"textarea\", \"id\": \"text\", \"label\": \"Text\", \"default\": \"Sourdough, croissants and seasonal tarts.\" }\n  ],\n  \"presets\": [{ \"name\": \"Bread worth getting up for\" }]\n}\n{% endschema %}\n"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 38000,
+      "output_tokens": 3200
+    },
+    "delayMs": 2200
+  },
+  {
+    "content": [
+      {
+        "type": "text",
+        "text": "Home page: the three features and the call to action."
+      },
+      {
+        "type": "tool_use",
+        "id": "w3",
+        "name": "Write",
+        "input": {
+          "file_path": "sections/demo-features.liquid",
+          "content": "{%- comment -%} features — written by the local demo's scripted model {%- endcomment -%}\n<section class=\"demo-features\">\n  <h2>{{ section.settings.heading }}</h2>\n  <p>{{ section.settings.text }}</p>\n</section>\n{% schema %}\n{\n  \"name\": \"What we bake\",\n  \"settings\": [\n    { \"type\": \"text\", \"id\": \"heading\", \"label\": \"Heading\", \"default\": \"What we bake\" },\n    { \"type\": \"textarea\", \"id\": \"text\", \"label\": \"Text\", \"default\": \"Slow sourdough, butter croissants, seasonal tarts.\" }\n  ],\n  \"presets\": [{ \"name\": \"What we bake\" }]\n}\n{% endschema %}\n"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "w4",
+        "name": "Write",
+        "input": {
+          "file_path": "sections/demo-cta.liquid",
+          "content": "{%- comment -%} cta — written by the local demo's scripted model {%- endcomment -%}\n<section class=\"demo-cta\">\n  <h2>{{ section.settings.heading }}</h2>\n  <p>{{ section.settings.text }}</p>\n</section>\n{% schema %}\n{\n  \"name\": \"Fresh at 7am, every day\",\n  \"settings\": [\n    { \"type\": \"text\", \"id\": \"heading\", \"label\": \"Heading\", \"default\": \"Fresh at 7am, every day\" },\n    { \"type\": \"textarea\", \"id\": \"text\", \"label\": \"Text\", \"default\": \"Order for pickup.\" }\n  ],\n  \"presets\": [{ \"name\": \"Fresh at 7am, every day\" }]\n}\n{% endschema %}\n"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 46000,
+      "output_tokens": 4200
+    },
+    "delayMs": 2200
+  },
+  {
+    "content": [
+      {
+        "type": "text",
+        "text": "Putting the home page together."
+      },
+      {
+        "type": "tool_use",
+        "id": "w5",
+        "name": "Write",
+        "input": {
+          "file_path": "templates/index.json",
+          "content": "{\n  \"sections\": {\n    \"hero\": {\n      \"type\": \"demo-hero\",\n      \"settings\": {}\n    },\n    \"features\": {\n      \"type\": \"demo-features\",\n      \"settings\": {}\n    },\n    \"cta\": {\n      \"type\": \"demo-cta\",\n      \"settings\": {}\n    }\n  },\n  \"order\": [\n    \"hero\",\n    \"features\",\n    \"cta\"\n  ]\n}\n"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 52000,
+      "output_tokens": 900
+    },
+    "delayMs": 2200
+  },
+  {
+    "content": [
+      {
+        "type": "text",
+        "text": "Building the About page: the story and the team."
+      },
+      {
+        "type": "tool_use",
+        "id": "w6",
+        "name": "Write",
+        "input": {
+          "file_path": "sections/demo-about-story.liquid",
+          "content": "{%- comment -%} about-story — written by the local demo's scripted model {%- endcomment -%}\n<section class=\"demo-about-story\">\n  <h2>{{ section.settings.heading }}</h2>\n  <p>{{ section.settings.text }}</p>\n</section>\n{% schema %}\n{\n  \"name\": \"Our story\",\n  \"settings\": [\n    { \"type\": \"text\", \"id\": \"heading\", \"label\": \"Heading\", \"default\": \"Our story\" },\n    { \"type\": \"textarea\", \"id\": \"text\", \"label\": \"Text\", \"default\": \"Two bakers and a wood-fired oven since 2014.\" }\n  ],\n  \"presets\": [{ \"name\": \"Our story\" }]\n}\n{% endschema %}\n"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "w7",
+        "name": "Write",
+        "input": {
+          "file_path": "sections/demo-team.liquid",
+          "content": "{%- comment -%} team — written by the local demo's scripted model {%- endcomment -%}\n<section class=\"demo-team\">\n  <h2>{{ section.settings.heading }}</h2>\n  <p>{{ section.settings.text }}</p>\n</section>\n{% schema %}\n{\n  \"name\": \"The bakers\",\n  \"settings\": [\n    { \"type\": \"text\", \"id\": \"heading\", \"label\": \"Heading\", \"default\": \"The bakers\" },\n    { \"type\": \"textarea\", \"id\": \"text\", \"label\": \"Text\", \"default\": \"Mara and Tomas.\" }\n  ],\n  \"presets\": [{ \"name\": \"The bakers\" }]\n}\n{% endschema %}\n"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 58000,
+      "output_tokens": 3900
+    },
+    "delayMs": 2200
+  },
+  {
+    "content": [
+      {
+        "type": "text",
+        "text": "Putting the About page together."
+      },
+      {
+        "type": "tool_use",
+        "id": "w8",
+        "name": "Write",
+        "input": {
+          "file_path": "templates/page.about.json",
+          "content": "{\n  \"sections\": {\n    \"about-story\": {\n      \"type\": \"demo-about-story\",\n      \"settings\": {}\n    },\n    \"team\": {\n      \"type\": \"demo-team\",\n      \"settings\": {}\n    }\n  },\n  \"order\": [\n    \"about-story\",\n    \"team\"\n  ]\n}\n"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 61000,
+      "output_tokens": 800
+    },
+    "delayMs": 2200
+  },
+  {
+    "content": [
+      {
+        "type": "text",
+        "text": "Writing the final report."
+      },
+      {
+        "type": "tool_use",
+        "id": "w9",
+        "name": "Write",
+        "input": {
+          "file_path": "qa/reports/final.md",
+          "content": "# Final report\n\nStatus: done\n\nLocal demo build: 2 pages (Home, About), 5 sections, written by the scripted demo model. Nothing was pushed to a store.\n"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 63000,
+      "output_tokens": 700
+    },
+    "delayMs": 2200
+  },
+  {
+    "content": [
+      {
+        "type": "text",
+        "text": "Done — 2 pages and 5 sections are built. (Local demo: a scripted stand-in for the AI; no store was contacted.)"
+      }
+    ],
+    "usage": {
+      "input_tokens": 64000,
+      "output_tokens": 120
+    },
+    "delayMs": 800
+  }
+]

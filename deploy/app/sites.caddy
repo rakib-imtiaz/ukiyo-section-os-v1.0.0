@@ -1,0 +1,76 @@
+# Vibeport landing page + web app. setup-app.sh writes this to /etc/caddy/sites/vibeport.caddy with
+# @DOMAIN@ replaced (e.g. getvibeport.com); the main Caddyfile imports /etc/caddy/sites/*.caddy.
+# The Cloud (api.@DOMAIN@) is the {$CLOUD_DOMAIN} block in the main Caddyfile.
+
+(vibeport_headers) {
+	header {
+		Strict-Transport-Security "max-age=63072000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+		-X-Powered-By
+		defer
+	}
+}
+
+# Landing page (static files; a new version is a new folder + the `current` link moved).
+@DOMAIN@ {
+	import vibeport_headers
+	header X-Frame-Options "DENY"
+	root * /opt/vibeport-site/current
+	encode zstd gzip
+	@assets path /img/* /fonts/*
+	header @assets Cache-Control "public, max-age=604800"
+	@code path /styles.css /main.js
+	header @code Cache-Control "public, max-age=3600"
+	file_server
+	log {
+		output file /var/log/caddy/vibeport-site-access.log {
+			roll_size 20MiB
+			roll_keep 5
+		}
+		format filter {
+			wrap json
+			fields {
+				request>headers delete
+				resp_headers delete
+			}
+		}
+	}
+}
+
+www.@DOMAIN@ {
+	redir https://@DOMAIN@{uri} permanent
+}
+
+# Web app: the UI and its API, served by the Node app on 127.0.0.1:8797.
+app.@DOMAIN@ {
+	import vibeport_headers
+	encode zstd gzip
+	# The app accepts site uploads up to 200 MB (it enforces the exact limit itself).
+	request_body {
+		max_size 210MiB
+	}
+	reverse_proxy 127.0.0.1:8797 {
+		# Live build progress streams: pass data through as it arrives.
+		flush_interval -1
+		transport http {
+			dial_timeout 5s
+			response_header_timeout 300s
+		}
+	}
+	log {
+		output file /var/log/caddy/vibeport-app-access.log {
+			roll_size 50MiB
+			roll_keep 10
+		}
+		format filter {
+			wrap json
+			fields {
+				request>headers delete
+				resp_headers delete
+			}
+		}
+	}
+}

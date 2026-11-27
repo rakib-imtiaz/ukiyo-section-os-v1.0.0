@@ -21,6 +21,21 @@ export function envEngineBudget(env: NodeJS.ProcessEnv = process.env): number | 
   const value = raw ? Number(raw) : NaN;
   return Number.isFinite(value) && value >= 0 ? Math.min(value, MAX_ENGINE_BUDGET_USD) : null;
 }
+/**
+ * THEMEBOT_BUILD_MODEL=opus|sonnet|haiku caps every build step (and locks the setting);
+ * THEMEBOT_FIX_MODEL caps the fix rounds (unset: they follow the build model). In hosted mode we pay
+ * for the AI, so builds default to Sonnet (helpers on Haiku) and only the fix rounds may use Opus.
+ */
+export function envModels(env: NodeJS.ProcessEnv = process.env): { build: BotModel | null; fix: BotModel | null } {
+  const pick = (name: string) => {
+    const value = env[name]?.trim().toLowerCase();
+    return BOT_MODELS.includes(value as BotModel) ? value as BotModel : null;
+  };
+  return {
+    build: pick('THEMEBOT_BUILD_MODEL') ?? (config.hosted ? 'sonnet' : null),
+    fix: pick('THEMEBOT_FIX_MODEL') ?? (config.hosted ? 'opus' : null),
+  };
+}
 export const DEFAULT_ENGINE_BUDGET_USD = 25;
 const MAX_ENGINE_BUDGET_USD = 2000;
 
@@ -59,6 +74,7 @@ export const lockedFields = () => ({
   qaTimeoutMin: ENV_LOCKED.has('FACTORY_QA_TIMEOUT_MIN'),
   buildEngine: envBuildEngine() !== null,
   engineBudgetUsd: envEngineBudget() !== null,
+  cloneModel: envModels().build !== null,
 });
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -106,7 +122,11 @@ async function storedSettings(): Promise<FactorySettings> {
 function withEnvOverrides(settings: FactorySettings): FactorySettings {
   const engine = envBuildEngine();
   const budget = envEngineBudget();
-  return { ...settings, ...(engine ? { buildEngine: engine } : {}), ...(budget !== null ? { engineBudgetUsd: budget } : {}) };
+  const models = envModels();
+  return {
+    ...settings, ...(engine ? { buildEngine: engine } : {}), ...(budget !== null ? { engineBudgetUsd: budget } : {}),
+    ...(models.build ? { cloneModel: models.build } : {}), ...(models.fix ? { fixModel: models.fix } : {}),
+  };
 }
 
 export async function getFactorySettings(): Promise<FactorySettings> {

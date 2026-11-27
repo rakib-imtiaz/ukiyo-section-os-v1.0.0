@@ -100,6 +100,6 @@ describe('the engine process', () => {
 
   it('expands /clone-theme from the workspace and names it in the init line', async () => {
     const { lines } = await runEngine(['-p', '/clone-theme https://site.example.com', '--model', 'haiku']);
-    expect(lines[0]).toMatchObject({ subtype: 'init', command: 'clone-theme', model: 'claude-haiku-4-5-20251001' });
+    expect(lines[0]).toMatchObject({ subtype: 'init', command: 'clone-theme', model: 'claude-haiku-5-5' });
   }, 60_000);
 });

@@ -63,8 +63,8 @@ export default function ConnectionsPage(props: Props) {
   const removeStore = async (store: FactoryStore) => {
     const name = store.label || handleOf(store.shop_domain);
     const ok = await props.confirm({
-      title: `Remove ${name} from ThemeBot?`,
-      body: `ThemeBot forgets this store's keys, so it can no longer update its theme. The store itself stays on Shopify, untouched. To delete the store, do that in Shopify.`,
+      title: `Remove ${name} from Manasites?`,
+      body: `Manasites forgets this store's keys, so it can no longer update its theme. The store and its themes stay on Shopify. To delete the store, do that in Shopify.`,
       confirmLabel: 'Remove', danger: true,
     });
     if (!ok) return;
@@ -83,12 +83,12 @@ export default function ConnectionsPage(props: Props) {
 
   return (
     <section className="page-pad settings-page">
-      <div className="glass-heading"><div><h2>Connections</h2><p>What ThemeBot is signed in to, and what each one is used for.</p></div></div>
+      <div className="glass-heading"><div><h2>Connections</h2><p>What Manasites is signed in to, and what each one is used for.</p></div></div>
       <div className="settings-grid conn-grid">
-        {props.account && <ConnCard wide icon={<Sparkles size={18} />} title="ThemeBot account" usedFor="your ThemeBot plan. New builds start only while ThemeBot can check it, so stay online while you build."
-          pill={<Pill ok={props.account.signedIn}>{props.account.signedIn ? 'Signed in' : 'Can’t reach ThemeBot'}</Pill>}>
+        {props.account && <ConnCard wide icon={<Sparkles size={18} />} title="Manasites account" usedFor="your Manasites plan. New builds start only while Manasites can check it, so stay online while you build."
+          pill={<Pill ok={props.account.signedIn}>{props.account.signedIn ? 'Signed in' : 'Can’t reach Manasites'}</Pill>}>
           <div className="conn-facts"><span>Signed in as</span><b>{props.account.email ?? 'Checking…'}</b></div>
-          <p className="conn-empty">To use ThemeBot on another computer, sign out here first: Help → Sign out of this PC.</p>
+          <p className="conn-empty">To use Manasites on another computer, sign out here first: Help → Sign out of this PC.</p>
         </ConnCard>}
 
         <ConnCard icon={<Cpu size={18} />} title="AI engine" usedFor="the AI that builds your themes and checks them against your website. See which one is connected, sign in, or add API keys under Manage."
@@ -100,7 +100,7 @@ export default function ConnectionsPage(props: Props) {
           </div>
         </ConnCard>
 
-        <ConnCard icon={<Chrome size={18} />} title="ThemeBot browser" usedFor="signing in to Shopify (and Google) to create your stores and connect them. It's a separate window: your everyday Chrome is never touched."
+        <ConnCard icon={<Chrome size={18} />} title="Manasites browser" usedFor="signing in to Shopify (and Google) to create your stores and connect them. It's a separate window: your everyday Chrome is never touched."
           pill={<Pill ok={profile == null ? null : profile.exists}>{profile == null ? (profileFailed ? 'Status unknown' : 'Checking…') : profile.inUse ? 'In use now' : profile.exists ? 'Signed in' : 'Not signed in yet'}</Pill>}>
           {browserError && <p className="conn-error">{browserError}</p>}
           <div className="conn-actions">
@@ -120,21 +120,21 @@ export default function ConnectionsPage(props: Props) {
                   <span className="conn-stores__keys"><KeyRound size={12} /> Keys saved</span>
                   <a className="glink" href={`https://admin.shopify.com/store/${handleOf(store.shop_domain)}`} target="_blank" rel="noreferrer">Store admin <ExternalLink size={12} /></a>
                   <button type="button" className="conn-stores__remove" disabled={removing != null || busyShops.has(handleOf(store.shop_domain))}
-                    title={busyShops.has(handleOf(store.shop_domain)) ? 'A build is using this store right now' : 'Remove from ThemeBot'}
+                    title={busyShops.has(handleOf(store.shop_domain)) ? 'A build is using this store right now' : 'Remove from Manasites'}
                     aria-label={`Remove ${store.label || store.shop_domain}`} onClick={() => void removeStore(store)}>
                     <Trash2 size={14} />
                   </button>
                 </li>
               ))}
             </ul>
-          ) : stores && <p className="conn-empty">No stores yet. When you build one, ThemeBot connects it here automatically.</p>}
+          ) : stores && <p className="conn-empty">No stores yet. When you build one, Manasites connects it here automatically.</p>}
           {storeError && <p className="conn-error">{storeError}</p>}
           <div className="conn-actions">
             <button type="button" className="gbtn gbtn--outline" onClick={props.onNewBuild}><Factory size={14} /> Build a new store</button>
           </div>
         </ConnCard>
 
-        {props.showDeveloperTools !== false && <ConnCard wide icon={<TerminalSquare size={18} />} title="Developer tools" usedFor="fixing ThemeBot itself. Adds Terminal and Browser to the sidebar. You don't need them to build stores."
+        {props.showDeveloperTools !== false && <ConnCard wide icon={<TerminalSquare size={18} />} title="Developer tools" usedFor="fixing Manasites itself. Adds Terminal and Browser to the sidebar. You don't need them to build stores."
           pill={<Pill ok={props.developerMode}>{props.developerMode ? 'Shown' : 'Hidden'}</Pill>}>
           <label className="settings-toggle"><input type="checkbox" checked={props.developerMode} onChange={(event) => props.onDeveloperMode(event.target.checked)} /> Show developer tools</label>
         </ConnCard>}

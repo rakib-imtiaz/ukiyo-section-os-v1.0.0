@@ -45,9 +45,9 @@ function layout(heading: string, body: string) {
 export function loginCodeEmail(to: string, code: string): MailMessage {
   return {
     to,
-    subject: `${code} is your ThemeBot sign-in code`,
-    text: `Your ThemeBot sign-in code is ${code}\n\nEnter it in the ThemeBot app within 10 minutes.\n\nIf you didn't ask for this, you can ignore this email.`,
-    html: layout('Your ThemeBot sign-in code', `<p style="margin:0 0 8px">Enter this code in the ThemeBot app:</p>
+    subject: `${code} is your Vibeport sign-in code`,
+    text: `Your Vibeport sign-in code is ${code}\n\nEnter it in the Vibeport app within 10 minutes.\n\nIf you didn't ask for this, you can ignore this email.`,
+    html: layout('Your Vibeport sign-in code', `<p style="margin:0 0 8px">Enter this code in the Vibeport app:</p>
 <p style="margin:0 0 8px;font:600 30px/1.2 ui-monospace,Menlo,monospace;letter-spacing:6px">${escapeHtml(code)}</p>
 <p style="margin:0;color:#6b7690">It works for 10 minutes.</p>`),
   };
@@ -57,8 +57,8 @@ export function loginCodeEmail(to: string, code: string): MailMessage {
 export function inactiveAccountEmail(to: string): MailMessage {
   return {
     to,
-    subject: 'Your ThemeBot plan is not active',
-    text: 'Someone (hopefully you) tried to sign in to ThemeBot with this email, but the plan on this account is not active.\n\nRenew your plan to keep using ThemeBot, or contact whoever sold you ThemeBot.',
-    html: layout('Your ThemeBot plan is not active', '<p style="margin:0">Someone (hopefully you) tried to sign in to ThemeBot with this email, but the plan on this account is not active. Renew your plan to keep using ThemeBot, or contact whoever sold you ThemeBot.</p>'),
+    subject: 'Your Vibeport plan is not active',
+    text: 'Someone (hopefully you) tried to sign in to Vibeport with this email, but the plan on this account is not active.\n\nRenew your plan to keep using Vibeport, or contact whoever sold you Vibeport.',
+    html: layout('Your Vibeport plan is not active', '<p style="margin:0">Someone (hopefully you) tried to sign in to Vibeport with this email, but the plan on this account is not active. Renew your plan to keep using Vibeport, or contact whoever sold you Vibeport.</p>'),
   };
 }

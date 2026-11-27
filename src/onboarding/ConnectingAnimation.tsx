@@ -11,7 +11,7 @@ const FPS = 30;
 const LOOP = 150; // 5 s
 const TAU = Math.PI * 2;
 
-const A = { x: 150, y: 128 }; // ThemeBot
+const A = { x: 150, y: 128 }; // Manasites
 const B = { x: 490, y: 128 }; // the AI
 const UP = { x: 320, y: 30 }; // control point of the outgoing arc
 const DOWN = { x: 320, y: 226 }; // control point of the return arc
@@ -110,7 +110,7 @@ function ConnectingScene() {
         {[58, 70].map((s) => { const r = ripple(s); return r > 0 && r < 1 ? <circle key={s} cx={B.x} cy={B.y} r={40 + r * 60} fill="none" stroke="#7c5cd6" strokeWidth={2} opacity={(1 - r) * 0.5} /> : null; })}
         {[132, 140].map((s) => { const r = ripple(s); return r > 0 && r < 1 ? <circle key={s} cx={A.x} cy={A.y} r={40 + r * 60} fill="none" stroke="#15a36b" strokeWidth={2} opacity={(1 - r) * 0.5} /> : null; })}
 
-        {/* ThemeBot */}
+        {/* Manasites */}
         <g transform={`translate(${A.x} ${A.y}) scale(${tbScale}) rotate(${tilt})`}>
           <rect x={-38} y={-38} width={76} height={76} rx={20} fill="url(#tb)" />
           <rect x={-38} y={-38} width={76} height={38} rx={20} fill="#fff" opacity={0.12} />

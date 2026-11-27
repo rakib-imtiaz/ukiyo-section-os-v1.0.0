@@ -1,0 +1,17 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Apps — Dev Dashboard</title><link rel="stylesheet" href="/__fixture/style.css"></head>
+<body>
+  <!-- Imitates dev.shopify.com/dashboard/{ORG}/apps: the Create app button shows at once, the list
+       renders a moment later (client-side), like the real single-page app. -->
+  <header><h1>Apps</h1><a id="new" role="button">Create app</a></header>
+  <main id="list"><p>Loading…</p></main>
+  <script>
+    const data = /*DATA*/null;
+    document.getElementById('new').href = `/dashboard/${data.org}/apps/new`;
+    setTimeout(() => {
+      const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+      document.getElementById('list').innerHTML = data.apps.length
+        ? data.apps.map((a) => `<a class="row" href="/dashboard/${data.org}/apps/${a.id}"><span class="name">${esc(a.name)}</span> · <span class="meta">${a.installs} installs</span></a>`).join('')
+        : '<p>No apps yet</p>';
+    }, 600);
+  </script>
+</body></html>

@@ -1,8 +1,8 @@
 // Operator API (Authorization: Bearer ADMIN_TOKEN): accounts and their devices, comp/test
 // accounts, revoke/restore, freeing a seat, billing conflicts (another purchase under an account's
-// email, held by the webhook), and settings (minimum app version, variant seats).
+// email, held by the webhook), and settings (minimum app version, variant seats, the Stripe catalog).
 import { Router } from 'express';
-import { accountUsable } from './accounts';
+import { accountUsable, desktopIncluded } from './accounts';
 import { CloudError, bodyOf, handle, iso, normalizeEmail, type CloudContext } from './context';
 import type { AccountPatch, AccountRow } from './db';
 import { deviceActive, minAppVersion, signOutDevice } from './devices';
@@ -11,15 +11,21 @@ import { limitByIp } from './rate-limit';
 import { recordSecurityEvent } from './security/events';
 import { isVersion } from './version';
 import { accountsWithConflicts, conflictView, openConflicts, productAllowlist, resolveConflict } from './webhooks';
+import { keyMode, mergeCatalogs, parseCatalog, stripeCatalog } from './billing';
+import { addCredits, creditLedger, creditMarkup, creditSummary, usageCsv, usageReport, usageWindow, variantCredits } from './credits';
 
 function adminAccount(ctx: CloudContext, account: AccountRow) {
   const now = ctx.now();
   return {
     id: account.id, email: account.email, plan: account.plan, seats: account.seats,
-    status: account.status, usable: accountUsable(account, now), expiresAt: iso(account.expires_at), source: account.source,
+    status: account.status, usable: accountUsable(account, now), desktop: desktopIncluded(account), expiresAt: iso(account.expires_at), source: account.source,
     lemonSqueezy: { customerId: account.ls_customer_id, subscriptionId: account.ls_subscription_id, orderId: account.ls_order_id, variantId: account.ls_variant_id, status: account.ls_status },
+    /** sessionId: the checkout the plan came from (a one-time license follows it); paidThrough: last paid period end. */
+    stripe: { customerId: account.stripe_customer_id, subscriptionId: account.stripe_subscription_id, sessionId: account.stripe_session_id, priceId: account.stripe_price_id, status: account.stripe_status, paidThrough: iso(account.stripe_period_end) },
     /** Other purchases under this email that still give access but the account doesn't follow. */
     billingConflicts: openConflicts(ctx, account, now).map(conflictView),
+    /** Hosted-mode credits (USD): balance, what running builds hold, what is free. */
+    credits: creditSummary(ctx, account.id),
     createdAt: iso(account.created_at), updatedAt: iso(account.updated_at),
     devices: ctx.db.devicesForAccount(account.id).map((device) => ({
       id: device.id, name: device.name, platform: device.platform, appVersion: device.app_version,
@@ -113,6 +119,40 @@ export function adminRouter(ctx: CloudContext) {
     response.json({ account: adminAccount(ctx, resolveConflict(ctx, account, body.source, body.action)) });
   }));
 
+  /** GET /v1/admin/accounts/:id/credits → { credits, ledger } (hosted mode). */
+  router.get('/accounts/:id/credits', handle((request, response) => {
+    const account = accountOr404(String(request.params.id));
+    response.json({ credits: creditSummary(ctx, account.id), ledger: creditLedger(ctx, account.id, Number(request.query.limit) || 100) });
+  }));
+
+  /**
+   * POST /v1/admin/accounts/:id/credits { amountUsd, note? } — grants credits (negative = takes
+   * them back, e.g. a goodwill grant made by mistake). Up to $10,000 per call.
+   */
+  router.post('/accounts/:id/credits', handle((request, response) => {
+    const account = accountOr404(String(request.params.id));
+    const body = bodyOf(request);
+    const amount = Number(body.amountUsd);
+    if (!Number.isFinite(amount) || amount === 0 || Math.abs(amount) > 10_000) throw new CloudError(400, 'BAD_REQUEST', 'amountUsd must be a non-zero number of dollars, at most 10000.');
+    const note = typeof body.note === 'string' ? body.note.trim().slice(0, 200) : null;
+    const now = ctx.now();
+    addCredits(ctx, account.id, amount, { kind: amount > 0 ? 'grant' : 'adjust', note: note || (amount > 0 ? 'Credits added by Vibeport' : 'Credits adjusted by Vibeport') });
+    ctx.db.audit(now, 'admin', 'credits.granted', account.id, { amountUsd: Math.round(amount * 100) / 100, note });
+    response.json({ credits: creditSummary(ctx, account.id), ledger: creditLedger(ctx, account.id, 20) });
+  }));
+
+  /**
+   * GET /v1/admin/usage?from=YYYY-MM-DD&to=YYYY-MM-DD[&format=csv]: every build run in the window
+   * (UTC days, `to` inclusive; default this month so far) with its real AI cost, what it charged and
+   * the margin, plus totals by day and by account and the credits added. CSV: one row per run.
+   */
+  router.get('/usage', handle((request, response) => {
+    const { from, to } = usageWindow(request.query as Record<string, unknown>, ctx.now());
+    const report = usageReport(ctx, from, to);
+    if (request.query.format === 'csv') { response.setHeader('Content-Type', 'text/csv; charset=utf-8'); response.send(usageCsv(report)); return; }
+    response.json(report);
+  }));
+
   /** Signs a device out (frees its seat now); that computer must sign in again. */
   router.post('/devices/:id/release', handle((request, response) => {
     const device = ctx.db.deviceById(String(request.params.id));
@@ -129,12 +169,24 @@ export function adminRouter(ctx: CloudContext) {
       minAppVersion: minAppVersion(ctx), variantSeats, defaultSeats: ctx.config.lemonSqueezy.defaultSeats, envVariantSeats: ctx.config.lemonSqueezy.variantSeats,
       // Which purchases grant access (configured: false in production = none do).
       productAllowlist: productAllowlist(ctx), allowTestMode: !ctx.config.production || ctx.config.lemonSqueezy.allowTestMode,
+      // Hosted mode: what a build charges (engine cost × markup) and the credit packs (variant → USD).
+      creditMarkup: creditMarkup(ctx), variantCredits: variantCredits(ctx), envVariantCredits: ctx.config.lemonSqueezy.variantCredits,
+      // Stripe (no secrets): is checkout on, which key mode, the catalog in force (env + stripeCatalog).
+      stripe: (() => {
+        const merged = stripeCatalog(ctx);
+        const s = ctx.config.stripe;
+        return {
+          configured: Boolean(s.secretKey), keyMode: s.secretKey ? keyMode(s.secretKey) : null, webhook: s.webhookSecrets.length > 0,
+          allowTestMode: !ctx.config.production || s.allowTestMode, successUrl: s.successUrl, cancelUrl: s.cancelUrl, siteOrigins: s.siteOrigins,
+          catalog: merged.catalog, envCatalog: s.catalog, catalogErrors: [...s.catalogErrors, ...merged.errors],
+        };
+      })(),
     };
   };
 
   router.get('/settings', handle((_request, response) => { response.json(settings()); }));
 
-  /** POST /v1/admin/settings { minAppVersion?, variantSeats?: { "<variantId>": seats } } */
+  /** POST /v1/admin/settings { minAppVersion?, variantSeats?: { "<variantId>": seats }, creditMarkup?, variantCredits?, stripeCatalog? } */
   router.post('/settings', handle((request, response) => {
     const body = bodyOf(request);
     const now = ctx.now();
@@ -149,7 +201,32 @@ export function adminRouter(ctx: CloudContext) {
       for (const [variant, seats] of Object.entries(raw)) clean[variant] = parseSeats(seats) as number;
       ctx.db.setSetting('variantSeats', JSON.stringify(clean), now);
     }
-    ctx.db.audit(now, 'admin', 'settings.updated', null, { minAppVersion: body.minAppVersion ?? null, variantSeats: body.variantSeats ?? null });
+    if (body.creditMarkup !== undefined) {
+      const markup = Number(body.creditMarkup);
+      if (!Number.isFinite(markup) || markup < 1 || markup > 20) throw new CloudError(400, 'BAD_REQUEST', 'creditMarkup must be a number from 1 to 20.');
+      ctx.db.setSetting('creditMarkup', String(markup), now);
+    }
+    if (body.variantCredits !== undefined) {
+      const raw = body.variantCredits;
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new CloudError(400, 'BAD_REQUEST', 'variantCredits must be an object like {"12345": 25}.');
+      const clean: Record<string, number> = {};
+      for (const [variant, usd] of Object.entries(raw)) {
+        const amount = Number(usd);
+        if (!Number.isFinite(amount) || amount <= 0 || amount > 100_000) throw new CloudError(400, 'BAD_REQUEST', `variantCredits["${variant}"] must be a positive number of dollars.`);
+        clean[variant] = Math.round(amount * 100) / 100;
+      }
+      ctx.db.setSetting('variantCredits', JSON.stringify(clean), now);
+    }
+    if (body.stripeCatalog !== undefined) {
+      // Same format as STRIPE_CATALOG; wins per key, null removes an env key, {} clears the override.
+      if (body.stripeCatalog === null || typeof body.stripeCatalog !== 'object' || Array.isArray(body.stripeCatalog)) throw new CloudError(400, 'BAD_REQUEST', 'stripeCatalog must be an object like {"starter":{"price":"price_…","credits":100}}.');
+      const parsed = parseCatalog(body.stripeCatalog);
+      const merged = mergeCatalogs(ctx.config.stripe.catalog, body.stripeCatalog);
+      const errors = [...parsed.errors, ...merged.errors.filter((error) => !error.startsWith('admin stripeCatalog'))];
+      if (errors.length) throw new CloudError(400, 'BAD_REQUEST', `stripeCatalog: ${errors.join('; ')}`, { errors });
+      ctx.db.setSetting('stripeCatalog', JSON.stringify(body.stripeCatalog), now);
+    }
+    ctx.db.audit(now, 'admin', 'settings.updated', null, { minAppVersion: body.minAppVersion ?? null, variantSeats: body.variantSeats ?? null, creditMarkup: body.creditMarkup ?? null, variantCredits: body.variantCredits ?? null, stripeCatalog: body.stripeCatalog ?? null });
     response.json(settings());
   }));
 

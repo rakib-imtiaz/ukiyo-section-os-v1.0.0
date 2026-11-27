@@ -1,0 +1,56 @@
+# Vibeport (ThemeBot) — working notes for Claude
+
+The product turns AI-built ("vibe-coded") React sites into editable Shopify themes. WordPress and
+Squarespace come later. It is being renamed from **ThemeBot** to **Vibeport** (getvibeport.com); the
+code and UI still say ThemeBot. This folder is the desktop app, the web version (hosted mode), the
+Cloud, the AI engine and the landing page. Branch: `desktop-electron`.
+
+## Shared checklist: TODO.md (always)
+
+`TODO.md` in this folder is the one checklist the owner and Claude work from.
+
+- **Start of a session:** read `TODO.md` before starting work, so you know what's open and who owns it.
+- **When a task is finished:** tick it in `TODO.md` straight away, with the date (`- [x] … (YYYY-MM-DD)`),
+  and move it to **Done** once the section gets long. Update **Last updated**.
+- **When new work appears** (the owner asks for something, or a task turns up a follow-up): add it to
+  the right section with an owner, **You** or **Claude**. Don't keep a separate list anywhere else.
+- **"Where are we?" / status questions:** answer from `TODO.md` (done, in progress, next, waiting on
+  the owner), then update it if anything changed.
+- Don't tick something as done that wasn't verified (tests run, page checked, or deploy confirmed).
+
+## Records
+
+- `docs/PROJECT-LOG.md`: plain-language dated entries (newest first) for decisions, infrastructure,
+  costs and deploys. Add one whenever any of these change.
+- `docs/launch-setup/`: launch records (domain, DNS, email, server, deploys, cost tracking). Keep them
+  current; the owner uses them for reports.
+- `docs/HOSTED.md`: how the web version works; settings table.
+- `docs/UI_CONTEXT.md`: every page and option of the web app, for redesigns.
+
+## Hard rules
+
+- **Deploy only when the owner says "deploy"** in that message, for that change. Build and test
+  locally first. Deploy commands (from this folder):
+  `HOST=179.197.243.215 SSH_KEY=~/.ssh/themebot_vps_ed25519 ./deploy/deploy.sh` (Cloud) and
+  `… ./deploy/app/deploy-app.sh [--site|--app|--status|--logs]` (landing page / web app). Record each
+  deploy in `docs/launch-setup/06-deploy.md` and the project log.
+- **No secrets in the repo or the docs.** Server secrets: `/etc/themebot-cloud/cloud.env`,
+  `/etc/vibeport-app/app.env`. The owner's local copy of the AI key is in
+  `%USERPROFILE%\.vibeport\secrets.env`, outside every project folder.
+- **Every AI call must be visible on the Usage page.** App calls are logged automatically. If you call
+  the AI by hand with the product's key (tests, checks), add an "internal" line to
+  `/var/lib/vibeport-app/builds/.factory/ai-usage.jsonl` on the server (format: see
+  `docs/launch-setup/07-cost-tracking.md`).
+- **No real paid builds and no real Shopify stores** without the owner's go-ahead. Never use the
+  client stores in `shopify_works/_shopctl`. Test builds use a development store the owner provides.
+- **Commits:** the owner runs `git commit` (Claude's commits are blocked). Remind them when a lot of
+  work is uncommitted.
+- Never work in the main `ukiyo-section-os-v1.0.0` folder; it is a different project.
+- **UI wording:** say "AI engine", not "Claude". Keep copy truthful: no fake testimonials, stats or logos.
+  Never say "your store is untouched"; say the current theme stays live until the owner publishes.
+
+## Checks before saying "done"
+
+- `npx tsc --noEmit` and `npx vitest run`: all must pass.
+- UI changes: look at the page (local demo: `npm run hosted:dev`, sign in as `owner@themebot.test`;
+  the code is in `.hosted-dev/dev.log`). After a deploy, check the live page in the owner's Chrome.

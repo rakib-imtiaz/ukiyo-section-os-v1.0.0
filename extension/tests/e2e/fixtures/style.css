@@ -1,0 +1,6 @@
+body { font: 14px/1.4 system-ui, sans-serif; margin: 24px; }
+[role="dialog"] { position: fixed; inset: 20% 25%; background: #fff; border: 1px solid #999; padding: 16px; }
+[hidden] { display: none !important; }
+label { display: block; margin-top: 8px; }
+textarea { width: 400px; height: 60px; }
+a.row { display: block; padding: 6px 0; }

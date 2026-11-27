@@ -1,0 +1,27 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Install app — Shopify admin</title><link rel="stylesheet" href="/__fixture/style.css"></head>
+<body>
+  <!-- Imitates the store's install screen: a cross-org banner, Install disabled without a plan, and
+       Install disabled for a moment while it installs. -->
+  <h1 id="title"></h1>
+  <p id="banner"></p>
+  <p>This app will be able to read and write your themes, files and pages.</p>
+  <button type="button" id="install">Install app</button>
+  <script>
+    const data = /*DATA*/null;
+    const $ = (id) => document.getElementById(id);
+    $('title').textContent = `Install ${data.appName}`;
+    if (data.crossOrg) {
+      $('banner').textContent = 'This app can only be installed on stores that are part of the same organization.';
+      $('install').remove();
+    } else if (!data.plan) {
+      $('install').disabled = true;
+      $('banner').textContent = 'Select a plan to install apps on this store.';
+    }
+    $('install')?.addEventListener('click', async () => {
+      $('install').disabled = true;
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      await fetch('/__fixture/api/install', { method: 'POST', body: JSON.stringify({ store: data.handle, app: data.appId }) });
+      location.assign(`/store/${data.handle}/apps/${data.appSlug}`);
+    });
+  </script>
+</body></html>

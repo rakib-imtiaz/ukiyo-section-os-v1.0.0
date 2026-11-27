@@ -12,11 +12,11 @@ const SOURCE = `(function(){
     return {id:(t.match(/\\b[0-9a-f]{32}\\b/i)||[])[0],sec:(t.match(/\\bshpss_[A-Za-z0-9_-]+\\b/)||[])[0]};
   }
   function finish(g){
-    if(!g.id){alert("ThemeBot: no Client ID found. Open the app's Settings / API credentials page, then click again.");return;}
+    if(!g.id){alert("Grab keys: no Client ID found. Open the app's Settings / API credentials page, then click again.");return;}
     var p="themebot|"+g.id+"|"+(g.sec||"");
     if(navigator.clipboard&&navigator.clipboard.writeText){
-      navigator.clipboard.writeText(p).then(function(){alert("ThemeBot: keys copied"+(g.sec?"":" (Client ID only — click Reveal on the Secret, then run this again)")+". Go back to ThemeBot and paste.");},function(){window.prompt("ThemeBot: copy this, then paste into ThemeBot:",p);});
-    }else{window.prompt("ThemeBot: copy this, then paste into ThemeBot:",p);}
+      navigator.clipboard.writeText(p).then(function(){alert("Grab keys: keys copied"+(g.sec?"":" (Client ID only — click Reveal on the Secret, then run this again)")+". Go back to the app and press Paste keys.");},function(){window.prompt("Grab keys: copy this, then paste it into the app:",p);});
+    }else{window.prompt("Grab keys: copy this, then paste it into the app:",p);}
   }
   var g=grab();
   if(!g.sec){

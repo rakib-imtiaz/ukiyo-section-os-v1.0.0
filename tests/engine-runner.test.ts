@@ -107,6 +107,22 @@ describe('choosing the engine', () => {
     expect(settings.sanitizeSettings({ engineBudgetUsd: 1e9 }, base).engineBudgetUsd).toBe(2000);
     await settings.updateFactorySettings({ buildEngine: 'claude-code', engineBudgetUsd: settings.DEFAULT_ENGINE_BUDGET_USD });
   });
+
+  it('THEMEBOT_BUILD_MODEL / THEMEBOT_FIX_MODEL cap the build steps and the fix rounds separately', async () => {
+    expect(settings.envModels({})).toEqual({ build: null, fix: null }); // desktop: the user's setting
+    expect(settings.envModels({ THEMEBOT_BUILD_MODEL: 'Sonnet', THEMEBOT_FIX_MODEL: 'opus' })).toEqual({ build: 'sonnet', fix: 'opus' });
+    expect(settings.envModels({ THEMEBOT_BUILD_MODEL: 'gpt-5' })).toEqual({ build: null, fix: null });
+    process.env.THEMEBOT_BUILD_MODEL = 'sonnet';
+    process.env.THEMEBOT_FIX_MODEL = 'opus';
+    try {
+      expect(await settings.getFactorySettings()).toMatchObject({ cloneModel: 'sonnet', fixModel: 'opus' });
+      expect(settings.lockedFields().cloneModel).toBe(true);
+      // A complex page asks for Opus and gets Sonnet; a fix round keeps Opus.
+      expect(runner.effectiveModel('opus', 'sonnet')).toBe('sonnet');
+      expect(runner.effectiveModel('opus', 'opus')).toBe('opus');
+    } finally { delete process.env.THEMEBOT_BUILD_MODEL; delete process.env.THEMEBOT_FIX_MODEL; }
+    expect((await settings.getFactorySettings()).fixModel).toBeUndefined();
+  });
 });
 
 describe('a session on ThemeBot Engine', () => {

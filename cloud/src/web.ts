@@ -1,0 +1,194 @@
+// Hosted mode: the routes the hosted ThemeBot web app server calls on behalf of its browsers.
+// Accounts stay here (one source of truth); the web app keeps only an opaque session token in an
+// httpOnly cookie and asks this API who it belongs to.
+//
+// Every call carries the service token (Authorization: Bearer HOSTED_SERVICE_TOKEN) — only our
+// web app server can create sessions or move credits. It also forwards the browser's address in
+// X-ThemeBot-Client-IP (rate limits count per browser, not per app server) and, where a signed-in
+// person is needed, their session in X-ThemeBot-Session.
+//
+//   POST /v1/web/auth/start   { email }                 → { ok, expiresInSec }   (same answer for any email)
+//   POST /v1/web/auth/verify  { email, code, userAgent? } → { sessionToken, expiresAt, account, credits }
+//   GET  /v1/web/session                                 → { account, credits, expiresAt }
+//   POST /v1/web/signout                                 → { ok }
+//   GET  /v1/web/accounts/:id/credits                    → { credits, ledger }
+//   POST /v1/web/accounts/:id/credits/hold    { ref, amountUsd, note? } → { hold, credits }  (402 INSUFFICIENT_CREDITS)
+//   POST /v1/web/accounts/:id/credits/settle  { ref, engineUsd }       → { hold, credits }
+//   POST /v1/web/accounts/:id/credits/release { ref }                  → { hold, credits }
+//
+// Mounted before the app-wide per-IP limiter (which would count every customer as the app
+// server's one address) and parses its own small JSON bodies after the service check.
+import { isIP } from 'node:net';
+import express, { Router, type Express, type NextFunction, type Request, type Response } from 'express';
+import { accountUsable } from './accounts';
+import { checkSignInCode, parseCode, sendSignInCode, CODE_TTL_MS } from './auth';
+import { CloudError, bodyOf, handle, iso, normalizeEmail, type CloudContext } from './context';
+import { addCredits, creditLedger, creditSummary, holdView, placeHold, releaseHold, settleHold, usageReport, usageWindow } from './credits';
+import { hashSecret, newId, secureEqual } from './crypto';
+import { randomBytes } from 'node:crypto';
+import type { AccountRow } from './db';
+import { clientKey, limitByIp } from './rate-limit';
+
+const WINDOW_MS = 15 * 60_000;
+
+interface WebSessionRow { id: string; token_hash: string; account_id: string; created_at: number; expires_at: number; last_seen_at: number; revoked_at: number | null; user_agent: string | null }
+
+const newSessionToken = () => `tbw_${randomBytes(32).toString('base64url')}`;
+const sessionHash = (ctx: CloudContext, token: string) => hashSecret(ctx.config.pepper, 'web-session', token);
+
+/** The account as the web app sees it. */
+export function webAccount(account: AccountRow, now: number) {
+  return { id: account.id, email: account.email, plan: account.plan, usable: accountUsable(account, now) };
+}
+
+/** The browser's address the web app forwarded (a valid IP), else the caller's own. */
+function clientIp(request: Request): string {
+  const forwarded = (request.header('x-themebot-client-ip') ?? '').trim();
+  return isIP(forwarded) ? forwarded : request.ip ?? 'unknown';
+}
+
+function limitByClient(ctx: CloudContext, name: string, limit: number, windowMs: number) {
+  return (request: Request, _response: Response, next: NextFunction) => {
+    try { ctx.limiter.enforce(`client:${name}:${clientKey(clientIp(request))}`, limit, windowMs); next(); } catch (error) { next(error); }
+  };
+}
+
+function requireService(ctx: CloudContext) {
+  return (request: Request, _response: Response, next: NextFunction) => {
+    const expected = ctx.config.hosted.serviceToken;
+    if (!expected) { next(new CloudError(503, 'NOT_CONFIGURED', 'Hosted mode is not configured on this server.')); return; }
+    const header = request.header('authorization') ?? '';
+    const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+    if (!token || !secureEqual(token, expected)) {
+      try { ctx.limiter.enforce(`ip:web-service-fail:${clientKey(request.ip)}`, 20, WINDOW_MS); } catch (error) { next(error); return; }
+      next(new CloudError(401, 'UNAUTHORIZED', 'Service token missing or wrong.'));
+      return;
+    }
+    next();
+  };
+}
+
+const SIGNED_OUT = () => new CloudError(401, 'SIGNED_OUT', 'You are signed out. Sign in again.');
+
+/** The signed-in person behind X-ThemeBot-Session: an unexpired, unrevoked session of a usable account. */
+function requireWebSession(ctx: CloudContext, request: Request): { session: WebSessionRow; account: AccountRow } {
+  const token = (request.header('x-themebot-session') ?? '').trim();
+  if (!/^tbw_[A-Za-z0-9_-]{20,100}$/.test(token)) throw SIGNED_OUT();
+  const now = ctx.now();
+  const session = ctx.db.sql.prepare('SELECT * FROM web_sessions WHERE token_hash = ?').get(sessionHash(ctx, token)) as WebSessionRow | undefined;
+  if (!session || session.revoked_at != null || session.expires_at <= now) throw SIGNED_OUT();
+  const account = ctx.db.accountById(session.account_id);
+  if (!account) throw SIGNED_OUT();
+  if (!accountUsable(account, now)) throw new CloudError(403, 'ACCOUNT_INACTIVE', 'This Vibeport account is not active.');
+  if (now - session.last_seen_at > 5 * 60_000) ctx.db.sql.prepare('UPDATE web_sessions SET last_seen_at = ? WHERE id = ?').run(now, session.id);
+  return { session, account };
+}
+
+/** Credit routes name the account in the path; it must exist (the service token is the authority). */
+function accountParam(ctx: CloudContext, request: Request): AccountRow {
+  const account = ctx.db.accountById(String(request.params.id));
+  if (!account) throw new CloudError(404, 'NOT_FOUND', 'No such account.');
+  return account;
+}
+
+function refOf(value: unknown): string {
+  if (typeof value !== 'string' || !/^[A-Za-z0-9:._-]{1,120}$/.test(value)) throw new CloudError(400, 'BAD_REQUEST', 'ref must be 1-120 letters, digits or :._-');
+  return value;
+}
+
+export function registerWebRoutes(app: Express, ctx: CloudContext) {
+  const router = Router();
+  // The transport itself (all web traffic comes from a handful of app servers): a generous cap.
+  router.use(limitByIp(ctx, 'web-transport', 20_000, 5 * 60_000), requireService(ctx));
+  router.use(express.json({ limit: '16kb' }));
+  router.use(limitByClient(ctx, 'web', 1200, 5 * 60_000));
+
+  router.post('/auth/start', limitByClient(ctx, 'web-auth-start', 20, WINDOW_MS), handle((request, response) => {
+    const email = normalizeEmail(bodyOf(request).email);
+    if (!email) throw new CloudError(400, 'BAD_REQUEST', 'Enter a valid email address.');
+    sendSignInCode(ctx, email, clientIp(request), { allowNew: ctx.config.hosted.signup === 'open' });
+    response.json({ ok: true, expiresInSec: CODE_TTL_MS / 1000 });
+  }));
+
+  router.post('/auth/verify', limitByClient(ctx, 'web-auth-verify', 30, WINDOW_MS), handle((request, response) => {
+    const body = bodyOf(request);
+    const email = normalizeEmail(body.email);
+    if (!email) throw new CloudError(400, 'BAD_REQUEST', 'Enter a valid email address.');
+    const code = parseCode(body.code);
+    ctx.limiter.enforce(`email:auth-verify:${email}`, 20, WINDOW_MS);
+    const row = checkSignInCode(ctx, email, code);
+    const existing = ctx.db.accountByEmail(email);
+    if (!existing && ctx.config.hosted.signup !== 'open') throw new CloudError(400, 'INVALID_CODE', 'That code has expired. Ask for a new one.', { expired: true });
+    const now = ctx.now();
+    if (existing && !accountUsable(existing, now)) throw new CloudError(403, 'ACCOUNT_INACTIVE', 'This Vibeport account is not active.');
+    const userAgent = typeof body.userAgent === 'string' ? body.userAgent.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 200) : null;
+    const token = newSessionToken();
+    const expiresAt = now + ctx.config.hosted.sessionDays * 24 * 60 * 60_000;
+    const account = ctx.db.transaction(() => {
+      let target = existing;
+      if (!target) {
+        target = ctx.db.createAccount(email, { plan: 'web', seats: 1, status: 'active', source: 'web' }, now);
+        ctx.db.audit(now, 'user', 'account.created', target.id, { source: 'web' });
+        if (ctx.config.hosted.signupCreditsUsd > 0) addCredits(ctx, target.id, ctx.config.hosted.signupCreditsUsd, { kind: 'signup', ref: `signup:${target.id}`, note: 'Welcome credits' });
+      }
+      ctx.db.sql.prepare('INSERT INTO web_sessions (id, token_hash, account_id, created_at, expires_at, last_seen_at, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(newId('ws'), sessionHash(ctx, token), target.id, now, expiresAt, now, userAgent);
+      ctx.db.sql.prepare('UPDATE login_codes SET used_at = ? WHERE id = ?').run(now, row.id);
+      ctx.db.audit(now, 'user', 'auth.web_signed_in', target.id, { ip: clientIp(request) });
+      return target;
+    });
+    response.json({ sessionToken: token, expiresAt: iso(expiresAt), account: webAccount(account, now), credits: creditSummary(ctx, account.id) });
+  }));
+
+  router.get('/session', handle((request, response) => {
+    const { session, account } = requireWebSession(ctx, request);
+    response.json({ account: webAccount(account, ctx.now()), credits: creditSummary(ctx, account.id), expiresAt: iso(session.expires_at) });
+  }));
+
+  router.post('/signout', handle((request, response) => {
+    const token = (request.header('x-themebot-session') ?? '').trim();
+    if (token) {
+      const now = ctx.now();
+      const session = ctx.db.sql.prepare('SELECT * FROM web_sessions WHERE token_hash = ?').get(sessionHash(ctx, token)) as WebSessionRow | undefined;
+      if (session && session.revoked_at == null) {
+        ctx.db.sql.prepare('UPDATE web_sessions SET revoked_at = ? WHERE id = ?').run(now, session.id);
+        ctx.db.audit(now, 'user', 'auth.web_signed_out', session.account_id, {});
+      }
+    }
+    response.json({ ok: true });
+  }));
+
+  router.get('/accounts/:id/credits', handle((request, response) => {
+    const account = accountParam(ctx, request);
+    response.json({ credits: creditSummary(ctx, account.id), ledger: creditLedger(ctx, account.id, Number(request.query.limit) || 50) });
+  }));
+
+  router.post('/accounts/:id/credits/hold', handle((request, response) => {
+    const account = accountParam(ctx, request);
+    if (!accountUsable(account, ctx.now())) throw new CloudError(403, 'ACCOUNT_INACTIVE', 'This Vibeport account is not active.');
+    const body = bodyOf(request);
+    const hold = placeHold(ctx, account.id, refOf(body.ref), Number(body.amountUsd), typeof body.note === 'string' ? body.note : null);
+    response.json({ hold: holdView(hold), credits: creditSummary(ctx, account.id) });
+  }));
+
+  router.post('/accounts/:id/credits/settle', handle((request, response) => {
+    const account = accountParam(ctx, request);
+    const body = bodyOf(request);
+    const hold = settleHold(ctx, account.id, refOf(body.ref), Number(body.engineUsd));
+    response.json({ hold: holdView(hold), credits: creditSummary(ctx, account.id) });
+  }));
+
+  router.post('/accounts/:id/credits/release', handle((request, response) => {
+    const account = accountParam(ctx, request);
+    const hold = releaseHold(ctx, account.id, refOf(bodyOf(request).ref));
+    response.json({ hold: hold ? holdView(hold) : null, credits: creditSummary(ctx, account.id) });
+  }));
+
+  /** The owner's usage dashboard on the app server: every build run's AI cost, charge and margin. */
+  router.get('/usage', handle((request, response) => {
+    const { from, to } = usageWindow(request.query as Record<string, unknown>, ctx.now());
+    response.json(usageReport(ctx, from, to));
+  }));
+
+  app.use('/v1/web', router);
+}

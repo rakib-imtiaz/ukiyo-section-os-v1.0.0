@@ -1,0 +1,105 @@
+// Browser sessions in hosted mode. The cookie (tb_session: httpOnly, SameSite=Lax, Secure in
+// production) holds only the opaque ThemeBot Cloud web-session token; the Cloud says whose it is.
+// Answers are cached for 15 seconds, so a sign-out or a revoked account takes effect within that.
+import type { NextFunction, Request, Response } from 'express';
+import { config } from '../config';
+import { parseCookies } from '../security';
+import { hostedConfig } from './config';
+import { HostedCloudError, hostedCloud, type CloudCredits } from './cloud';
+
+export interface HostedAccount { id: string; email: string }
+interface CachedSession { account: HostedAccount; credits: CloudCredits; at: number }
+
+const CACHE_MS = 15_000;
+const MAX_CACHED = 10_000;
+const cache = new Map<string, CachedSession>();
+
+/** The browser's address (Express resolves X-Forwarded-For per `trust proxy`). */
+export function clientIp(request: Request): string | null {
+  return request.ip ?? request.socket.remoteAddress ?? null;
+}
+
+export function sessionToken(request: Request): string | null {
+  const token = parseCookies(request)[hostedConfig.cookieName];
+  return typeof token === 'string' && /^tbw_[A-Za-z0-9_-]{20,100}$/.test(token) ? token : null;
+}
+
+const secureCookies = () => config.production || config.appUrl.startsWith('https://');
+
+export function setSessionCookie(response: Response, token: string, expiresAt: string | null) {
+  const until = expiresAt ? Date.parse(expiresAt) : NaN;
+  response.cookie(hostedConfig.cookieName, token, {
+    httpOnly: true, secure: secureCookies(), sameSite: 'lax', path: '/',
+    maxAge: Number.isFinite(until) ? Math.max(60_000, until - Date.now()) : 30 * 24 * 60 * 60_000,
+  });
+}
+
+export function clearSessionCookie(response: Response) {
+  response.clearCookie(hostedConfig.cookieName, { httpOnly: true, secure: secureCookies(), sameSite: 'lax', path: '/' });
+}
+
+export function forgetSession(token: string | null) { if (token) cache.delete(token); }
+
+/** Remembers what the Cloud just said about a session (sign-in answers, credit changes). */
+export function rememberSession(token: string, account: HostedAccount, credits: CloudCredits) {
+  if (cache.size >= MAX_CACHED) cache.delete(cache.keys().next().value as string);
+  cache.set(token, { account, credits, at: Date.now() });
+}
+
+/** Updates the cached balance of every cached session of this account (after a hold or a charge). */
+export function rememberCredits(accountId: string, credits: CloudCredits) {
+  for (const entry of cache.values()) if (entry.account.id === accountId) entry.credits = credits;
+}
+
+/** Who is signed in on this request, or null. Throws HostedCloudError when the Cloud can't be reached. */
+export async function resolveSession(request: Request, fresh = false): Promise<CachedSession | null> {
+  const token = sessionToken(request);
+  if (!token) return null;
+  const cached = cache.get(token);
+  if (!fresh && cached && Date.now() - cached.at < CACHE_MS) return cached;
+  try {
+    const answer = await hostedCloud.session(token, clientIp(request));
+    const entry = { account: { id: answer.account.id, email: answer.account.email }, credits: answer.credits, at: Date.now() };
+    rememberSession(token, entry.account, entry.credits);
+    return entry;
+  } catch (error) {
+    if (error instanceof HostedCloudError && (error.status === 401 || error.status === 403)) { cache.delete(token); return null; }
+    throw error;
+  }
+}
+
+/** The signed-in account for routes behind requireHostedAccount. */
+export function currentAccount(response: Response): HostedAccount | null {
+  return (response.locals.account as HostedAccount | undefined) ?? null;
+}
+
+/** 401 unless someone is signed in; puts the account on response.locals (and keys rate limits by it). */
+export async function requireHostedAccount(request: Request, response: Response, next: NextFunction) {
+  let session: CachedSession | null;
+  try { session = await resolveSession(request); }
+  catch (error) {
+    response.status(503).json({ error: error instanceof Error ? error.message : 'Vibeport can’t reach its account service right now.', code: 'CLOUD_UNAVAILABLE' });
+    return;
+  }
+  if (!session) { response.status(401).json({ error: 'Sign in to continue.', code: 'SIGNIN_REQUIRED' }); return; }
+  response.locals.account = session.account;
+  response.locals.credits = session.credits;
+  response.locals.apiKeyId = `account:${session.account.id}`; // server/security.ts rateLimit keys by this
+  next();
+}
+
+/**
+ * Cookies ride along with cross-site form posts only when SameSite allows it (Lax doesn't for POST);
+ * on top, a browser request that changes something must come from this app's own origin.
+ */
+export function requireSameOrigin(request: Request, response: Response, next: NextFunction) {
+  if (request.method === 'GET' || request.method === 'HEAD' || request.method === 'OPTIONS') { next(); return; }
+  const origin = request.headers.origin;
+  if (!origin) { next(); return; }
+  let host: string;
+  try { host = new URL(origin).host.toLowerCase(); } catch { response.status(403).json({ error: 'Cross-site request refused.', code: 'BAD_ORIGIN' }); return; }
+  const allowed = new Set<string>([String(request.headers.host ?? '').toLowerCase()]);
+  for (const entry of [config.appUrl, ...hostedConfig.extraOrigins]) { try { allowed.add(new URL(entry).host.toLowerCase()); } catch { /* not a URL */ } }
+  if (!allowed.has(host)) { response.status(403).json({ error: 'Cross-site request refused.', code: 'BAD_ORIGIN' }); return; }
+  next();
+}

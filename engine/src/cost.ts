@@ -61,7 +61,8 @@ export function priceWith(rates: Rates, tokens: Omit<UsagePart, 'kind' | 'model'
 }
 
 export function pricePart(entry: UsagePart): { usd: number; known: boolean } {
-  const { rates, known } = ratesFor(entry.model);
+  // Each part is one request, so its prompt length picks the rate card (Haiku 5.5 has two).
+  const { rates, known } = ratesFor(entry.model, entry.input + entry.cacheRead + entry.cacheWrite5m + entry.cacheWrite1h);
   return { usd: priceWith(rates, entry), known };
 }
 
@@ -104,12 +105,20 @@ export interface MeterOptions {
   /** The build's shared ledger; null = this session only. */
   ledgerPath?: string | null;
   sessionId: string;
+  /**
+   * The server-wide AI usage log (every priced response of every session, build or not), read by the
+   * owner's usage dashboard and the spend limits. Lines carry `tags` (build id/name, kind of session).
+   */
+  usageLogPath?: string | null;
+  tags?: Record<string, string>;
 }
 
 export class CostMeter {
   readonly capUsd: number | null;
   readonly ledgerPath: string | null;
   readonly sessionId: string;
+  readonly usageLogPath: string | null;
+  readonly tags: Record<string, string>;
   /** What THIS session (all its agents) has spent. */
   sessionUsd = 0;
   readonly byModel = new Map<string, ModelTotals>();
@@ -118,6 +127,7 @@ export class CostMeter {
   private readonly reserved = new Map<number, number>();
   private nextId = 1;
   private ledgerChain: Promise<void> = Promise.resolve();
+  private usageChain: Promise<void> = Promise.resolve();
   /** Spend whose ledger append failed (still counted). */
   private unrecordedUsd = 0;
   /** reserveFor calls waiting for an in-flight request to settle. */
@@ -127,6 +137,8 @@ export class CostMeter {
     this.capUsd = options.capUsd != null && Number.isFinite(options.capUsd) ? Math.max(0, options.capUsd) : null;
     this.ledgerPath = options.ledgerPath ?? null;
     this.sessionId = options.sessionId;
+    this.usageLogPath = options.usageLogPath ?? null;
+    this.tags = options.tags ?? {};
   }
 
   /** Spent by the whole build so far (all sessions in the ledger; this session alone without one). */
@@ -210,6 +222,16 @@ export class CostMeter {
         this.unrecordedUsd += usd;
       });
       await this.ledgerChain;
+    }
+    if (this.usageLogPath && lines.length) {
+      // Best effort: the usage log is for reporting; the build ledger above is what enforces the cap.
+      const file = this.usageLogPath;
+      const text = lines.map((line) => JSON.stringify({ ...line, ...this.tags })).join('\n') + '\n';
+      this.usageChain = this.usageChain.then(async () => {
+        await mkdir(path.dirname(file), { recursive: true });
+        await appendFile(file, text);
+      }).catch(() => {});
+      await this.usageChain;
     }
     this.release(reservation);
     return usd;

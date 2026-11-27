@@ -14,6 +14,10 @@ const serverDir = path.dirname(fileURLToPath(import.meta.url));
 
 export const desktop = process.env.THEMEBOT_DESKTOP === '1';
 
+/** Hosted mode (THEMEBOT_HOSTED=1): the web app run as a multi-customer service — see server/hosted/
+ *  and docs/HOSTED.md. Off by default: the desktop app and the internal edition never set it. */
+export const hosted = process.env.THEMEBOT_HOSTED === '1';
+
 export const resourceRoot = process.env.THEMEBOT_RESOURCES?.trim()
   ? path.resolve(process.env.THEMEBOT_RESOURCES.trim())
   : path.resolve(serverDir, '..');

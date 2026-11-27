@@ -1,7 +1,9 @@
 // The engine's tool set and how a tool call is run.
 //
 // Tool names and inputs mirror Claude Code's (Read, Write, Edit, Glob, Grep, Bash, WebFetch, Agent,
-// TodoWrite) so the build recipe — written for Claude Code — needs no changes. Each tool's zod schema
+// TodoWrite) so the build recipe — written for Claude Code — needs no changes. With --chrome the
+// engine adds its own browser tools (browser.ts: BrowserNavigate, BrowserScreenshot, …), the
+// counterpart of the Chrome tools Claude Code gets with that flag. Each tool's zod schema
 // is the single source for both the JSON schema sent to the API and the validation of what comes back:
 // tools stream their input eagerly (`eager_input_streaming`), so the API no longer validates it and
 // the engine must.
@@ -9,6 +11,7 @@ import type { BetaTool } from '@anthropic-ai/sdk/resources/beta/messages/message
 import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import { bashTool } from './bash';
+import { BROWSER_TOOLS } from './browser';
 import { editTool, globTool, grepTool, readTool, writeTool } from './fs';
 import { fail, ok, type Todo, type ToolContext, type ToolDef, type ToolResult } from './types';
 import { webFetchTool } from './web';
@@ -35,7 +38,7 @@ export const todoTool: ToolDef<typeof todoSchema> = {
 const agentSchema = z.object({
   description: z.string().describe('A short (3-5 word) label for the task.'),
   prompt: z.string().describe('The complete task for the sub-agent. It sees only this text — include every file path, format, rule and credential step it needs, and what to report back.'),
-  subagent_type: z.string().optional().describe('"general-purpose" (default; all tools except Agent) or "Explore" (read-only: Read, Glob, Grep, WebFetch).'),
+  subagent_type: z.string().optional().describe('"general-purpose" (default; all tools except Agent) or "Explore" (read-only: Read, Glob, Grep, WebFetch). Both get the browser tools when this session has them, each in a tab of its own.'),
   model: z.string().optional().describe('"haiku" for mechanical work (HTTP calls, diffs), "sonnet" for moderate reasoning and vision checks, "opus" only for the hardest judgment. Never above this session\'s own tier.'),
   run_in_background: z.boolean().optional().describe('Ignored: to run sub-agents at the same time, call Agent several times in one response.'),
 });
@@ -53,14 +56,18 @@ export const agentTool: ToolDef<typeof agentSchema> = {
 export const ALL_TOOLS: ToolDef[] = [readTool, writeTool, editTool, globTool, grepTool, bashTool, webFetchTool, todoTool, agentTool] as ToolDef[];
 const READ_ONLY = new Set(['Read', 'Glob', 'Grep', 'WebFetch', 'TodoWrite']);
 
-/** The tools an agent gets: what the project's settings allow, minus Agent inside sub-agents. */
-export function toolsFor(allowed: Set<string>, kind: 'main' | 'general-purpose' | 'explore'): ToolDef[] {
-  return ALL_TOOLS.filter((tool) => {
+/**
+ * The tools an agent gets: what the project's settings allow, minus Agent inside sub-agents — plus,
+ * when the session has a browser (--chrome), the browser tools for every agent (each has its own tab).
+ */
+export function toolsFor(allowed: Set<string>, kind: 'main' | 'general-purpose' | 'explore', options: { browser?: boolean } = {}): ToolDef[] {
+  const tools = ALL_TOOLS.filter((tool) => {
     if (!allowed.has(tool.name)) return false;
     if (kind === 'main') return true;
     if (tool.name === 'Agent') return false;
     return kind === 'explore' ? READ_ONLY.has(tool.name) : true;
   });
+  return options.browser ? [...tools, ...BROWSER_TOOLS] : tools;
 }
 
 /** API tool definitions, in a fixed order (a changing tools list would break the prompt cache). */
@@ -105,3 +112,4 @@ export async function runTool(tools: ToolDef[], name: string, input: unknown, co
 }
 
 export { type ToolContext, type ToolDef, type ToolResult } from './types';
+export { BROWSER_TOOLS } from './browser';

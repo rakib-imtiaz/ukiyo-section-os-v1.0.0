@@ -1,0 +1,112 @@
+# 06 — The deploy (2026-10-16)
+
+The owner said **"deploy"** on 2026-10-16. What went live and how it was done:
+
+| Step | Command (run from the `themebot-desktop` folder on the PC) | Result |
+|---|---|---|
+| 1. Server setup for the web app | `HOST=179.197.243.215 SSH_KEY=~/.ssh/themebot_vps_ed25519 ./deploy/app/deploy-app.sh --setup` | PostgreSQL 16, user `vibeport-app`, app settings with fresh secrets, Caddy sites for the 3 addresses, Cloud moved to api.getvibeport.com |
+| 2. Email settings for the Cloud | set `RESEND_API_KEY` and `MAIL_FROM` in `/etc/themebot-cloud/cloud.env` | done (values not shown here) |
+| 3. Cloud | `HOST=179.197.243.215 SSH_KEY=~/.ssh/themebot_vps_ed25519 ./deploy/deploy.sh` | release `20261015-184335-6968beaf6351` live; smoke test passed (14 checks) |
+| 4. Landing page + web app | `HOST=179.197.243.215 SSH_KEY=~/.ssh/themebot_vps_ed25519 ./deploy/app/deploy-app.sh` | landing `20261015-184359-6968bea`, web app `20261015-184359-6968bea` live |
+
+(Release names use server time, so they show 2026-10-15 UTC evening; it was 2026-10-16 in Bangladesh.)
+
+## Checks after the deploy
+
+| Address | Answer |
+|---|---|
+| https://getvibeport.com | 200, Vibeport landing page; all images present |
+| https://www.getvibeport.com | 301 → https://getvibeport.com |
+| https://app.getvibeport.com | 200, sign-in page ("Email me a code") |
+| https://api.getvibeport.com/v1/health | 200 `{"ok":true}` |
+| HTTPS certificates | Valid (Let's Encrypt, renewed automatically by Caddy) |
+| Services | `vibeport-app`, `themebot-cloud`, `caddy`, `postgresql` all active |
+| Database | 11 tables created by the app's migrations |
+| Server memory after deploy | ~730 MB used of 7.8 GB |
+
+## Update 2026-10-20: cost tracking + Usage page (owner said "deploy")
+
+| Step | Result |
+|---|---|
+| Cloud: `./deploy/deploy.sh` | First try stopped safely: the pre-deploy backup's cleanup failed when started from `/root` (the backup user can't enter it). Fixed `deploy/backup.sh` (start from `/`), installed the fix on the server and checked a backup from `/root`. Second try: release `20261019-191121-6968beaf6351` live, database upgraded (schema 5: AI cost per build run), backed up just before |
+| Owner + limits in `/etc/vibeport-app/app.env` | `THEMEBOT_ADMIN_EMAILS=m.noman2112@gmail.com`, limits $20/day, $100/month |
+| Manual call recorded | The 2026-10-20 key test was added to the usage log as an internal call |
+| Web app: `./deploy/app/deploy-app.sh --app` | Release `20261019-191149-6968bea` live |
+| Checks | All 4 services active; the Usage route answers 401 to anyone not signed in; the Cloud usage report answers; the live Usage page opens in the owner's Chrome with the limits and the internal test call |
+
+## Update 2026-11-19: new pricing on the landing page (owner asked to host it on Hostinger)
+
+| Step | Result |
+|---|---|
+| What changed | `site/` only. The pricing section has two groups:<br>• **Vibeport Desktop:** 7-day free trial, Solo $79/month ($63 yearly), Studio $199/month for 3 computers ($159 yearly), all marked "Coming soon".<br>• **Web credits:** Starter $99 / Growth $299 / Agency $899, with a per-build cost guide by site size.<br>Also a new FAQ ("Desktop or web") and the phone bar now says "Credits from $99". |
+| Landing page: `./deploy/app/deploy-app.sh --site` | Release `20261119-101735-6968bea` live; `https://getvibeport.com/` → 200 |
+| Checks | Headless Chrome before the deploy: desktop and phone, light and dark, no sideways scroll. Owner's Chrome after: the live page shows the six plans with the right prices, and the web buttons go to app.getvibeport.com |
+| Not changed | The web app and the Cloud. The app still charges AI cost × 2 with a $10 default budget per build. The ×3 markup and the higher default budget need an app change and a deploy (see TODO) |
+
+## Update 2026-11-19: desktop entitlement on the Cloud (owner said "deploy")
+
+| Step | Result |
+|---|---|
+| What changed | A `web` plan can no longer sign in to the desktop app, get passes from the heartbeat, or call the recipe/check routes (`DESKTOP_NOT_INCLUDED`). Other plans are unchanged. The admin view shows `desktop`. The release also carries the 2026-10-22 Cloud wording (Vibeport name in emails and messages) |
+| Cloud: `./deploy/deploy.sh` | Build + local smoke test passed; database backed up (`cloud-20261119T105539Z-pre-deploy-…sqlite.gz`); release `20261119-105532-6968beaf6351` live (was `20261019-191121-6968beaf6351`); healthy |
+| Owner account | Was the only account, plan `web`. Moved to `desktop_studio` with 3 seats through the admin API, so the desktop app keeps working for the owner. Credits unchanged ($20 free) |
+| Checks | getvibeport.com, app.getvibeport.com and api.getvibeport.com/v1/health all 200; `themebot-cloud`, `caddy`, `postgresql` active |
+| Not changed | The web app (still release `20261019-191149`), so the 2026-10-22 polish and the cheaper model mix are still not live there |
+
+## Update 2026-11-26: manasites.com live + new landing page (owner said "deploy")
+
+| Step | Result |
+|---|---|
+| Backup | `/root/caddy-backups/caddy-20261126-074848.tgz` (all of `/etc/caddy`) and `vibeport.caddy.before-redirect` |
+| Caddy: new names | `deploy/app/manasites.caddy` → `/etc/caddy/sites/manasites.caddy`: `manasites.com` (landing page), `www` (301 → manasites.com), `app` (web app, 8797), `api` (Cloud, 8800, same rules as api.getvibeport.com). Validated, reloaded; certificates issued in ~5 s |
+| Landing page | `DOMAIN=manasites.com ./deploy/app/deploy-app.sh --site` → release `20261126-074947-6968bea` (Manasites "Matchmark" page; links to app./api.manasites.com; `site/v2` draft left out). Prices = the proposals in `pricing-config`, not approved yet |
+| Old name | `getvibeport.com` and `www` → **302** to `https://manasites.com{uri}` (temporary until the name is settled). `app.getvibeport.com` and `api.getvibeport.com` unchanged (installed desktop apps and open sessions use them) |
+| Checks | manasites.com 200 (title, fonts, links, no console errors in Chrome); www 301; app.manasites.com 200 (sign-in); api.manasites.com/v1/health 200; getvibeport.com 302; app./api.getvibeport.com 200; Manahouse sites unaffected |
+| Not changed | The web app (still the old ThemeBot look and name; the Matchmark restyle is local only), the Cloud, sign-in emails (still "Vibeport", from getvibeport.com), Stripe (not live: `/v1/billing/catalog` 404, so checkout buttons show "Coming soon") |
+| Undo | Restore the tgz above into `/etc/caddy` and `systemctl reload caddy`; landing page: point `/opt/vibeport-site/current` at `releases/20261119-101735-6968bea` |
+
+## Update 2026-11-26 (later): two landing page deploys (owner said "deploy" each time)
+
+| Step | Result |
+|---|---|
+| Guarantee fix | The live page showed the unbuilt "Free re-run or no charge" promise (`pricing-config` had `"show": true`). Set to false; release `20261126-101521-6968bea`; checked live: not visible |
+| New design, first part | Owner: "deploy". A frozen copy of `site-next/` (new dark hero with the 3D scene, the zoom-in scroll story, the new nav) in `_qa/deploy-snapshot/`, with the floating capsule and the scroll number switched off (owner rejected both). Old lower sections still below. `SITE_DIR=_qa/deploy-snapshot ./deploy/app/deploy-app.sh --site` → release `20261126-102112-6968bea` |
+| Checks | manasites.com 200; promise not visible; no sideways scroll at 1440/390; loads in Chrome. Only console message: the checkout price request to api.manasites.com (Stripe not live, the Cloud's 404 has no CORS header); the page shows "Coming soon" as planned |
+| Backup | Previous page in `_backups/2026-11-26_site-matchmark-v1/`; the server keeps the last 3 releases |
+| Full new design | Owner: "fix and deploy". `site-next/` finished (8 dark sections, 1,378 → 558 words live, 21 → 11 phone screens, slim sticky bar, looping final mark; desktop bar button always visible). `SITE_DIR=site-next ./deploy/app/deploy-app.sh --site` → release `20261126-103116-6968bea`. Checked live: promise not visible, no sideways scroll at 1440/390, only the Stripe price request in the console |
+| Folders | `site-next/` is now `site/`; the old `site/` (with the `v2` draft) moved to `_backups/2026-11-26_site-matchmark-v1-final/` |
+| New logo | Owner: "go with B and deploy". Bold M with a yellow "match point" in the V tip (`#4055E8` on light, `#5B6EFF` on dark). New `favicon.ico` (16/32/48), `apple-touch-icon.png`, `icon-192/512.png`, `site.webmanifest`; navbar, footer and the final section's loop use it. Also: dark text on the yellow difference badges (was about 1:1). Release `20261126-104958-6968bea`; all icon files answer 200; no page errors at 1440/390 |
+
+## Update 2026-11-27: pricing wording + new final logo loop (owner said "deploy")
+
+| Step | Result |
+|---|---|
+| What changed | `site/` only. Desktop plans by **users** ("1 user / 3 users / 10 users", "One user = one computer signed in at a time"), no site count. Web card: **"Coming soon"**, sizes without prices, no button into the app (prices wait for measured AI costs). Thanks page says users. Final section: new 8 s "Measure → Rebuild → Match" instrument loop (old falling/squashing point removed) |
+| Before | Headless Chrome at 1440 and 390: no page errors, no sideways scroll; pricing JSON valid; guarantee still hidden |
+| Landing page | `DOMAIN=manasites.com ./deploy/app/deploy-app.sh --site` → release `20261127-064224-6968bea`; `https://manasites.com/` → 200 |
+| Checks | Live `next.css` = local; old squash keyframes gone; no page errors at 1440/390 (headless); owner's Chrome with a fresh load: web card "Coming soon", desktop "1 user / 3 users / 10 users", final loop running, guarantee hidden |
+| Found | Returning visitors can see the old page for hours: the page and `next.css` have no Cache-Control (browser guesses), `main.js` has 1 hour. Fix prepared in `deploy/app/manasites.caddy` (`no-cache` for everything except images and fonts); not applied, waits for the owner's OK |
+| Undo | Point `/opt/vibeport-site/current` at the previous release (the server keeps 3) |
+| Broken mix found | The owner saw the new page with yesterday's `next.css` (black M, unstyled "MeasureRebuildMatch" label): the browser kept the old stylesheet |
+| Fix (owner said "deploy" again) | Version tags: the pages link `file?v=dev`; `deploy-app.sh --site` now packs a copy with `?v=<release stamp>` in every `.html` and `.js` (and stops if a `?v=dev` is left). `next.js` passes its tag to the scene modules; `story3d.js` imports `scene3d.js?v=…`, so one copy loads. Release `20261127-064751-6968bea` |
+| Checks | All CSS/JS and scene modules load with the release tag; no page errors at 1440/390; owner's Chrome after a hard refresh: new logo loop styled, web "Coming soon", old ruler gone. A browser that still holds yesterday's page shows that whole old page (not a mix) until its copy expires, at most a few hours. The Caddy `no-cache` fix (prepared) would end that too; not applied, waits for the owner's OK |
+
+## How to update later
+
+- **Landing page only:** `HOST=… SSH_KEY=… ./deploy/app/deploy-app.sh --site`
+- **Web app only:** `HOST=… SSH_KEY=… ./deploy/app/deploy-app.sh --app`. It builds, installs, switches,
+  checks health, and switches back automatically if the new version doesn't answer.
+- **Cloud:** `HOST=… SSH_KEY=… ./deploy/deploy.sh` (or `--rollback`, `--status`, `--logs`)
+- **What's running:** `./deploy/app/deploy-app.sh --status`; app log: `./deploy/app/deploy-app.sh --logs`
+- The server keeps the last 3 versions of the site and the app (5 of the Cloud).
+
+Every deploy still needs the owner's explicit "deploy".
+
+## What the deploy deliberately did NOT do
+
+- **No AI key** on the server, so builds can't start. That avoids paying for anything and avoids running
+  builds before the sandboxes exist.
+- **New accounts get $0 credits.** Credits are only given by hand (admin) to trusted testers.
+- **No payments:** the price buttons lead to the web app; the Lemon Squeezy links come later.
+- **The web app still says "ThemeBot"** inside; renaming it is on the list.
+- **No Privacy/Terms pages yet.** Needed before inviting strangers.

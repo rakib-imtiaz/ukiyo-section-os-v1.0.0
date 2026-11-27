@@ -174,6 +174,9 @@ export interface ScaffoldInput { job: FactoryJobRecord; clientId: string; client
 let trustChain: Promise<void> = Promise.resolve();
 export function trustWorkspace(workspacePath: string) {
   if (process.env.VITEST) return Promise.resolve(); // tests must never edit the real user config
+  // Hosted builds run on ThemeBot Engine only, which reads .claude/settings.json itself and never
+  // looks at Claude Code's trust list — so the server's own ~/.claude.json is left alone.
+  if (config.hosted) return Promise.resolve();
   const run = async () => {
     const configPath = path.join(homedir(), '.claude.json');
     try {
@@ -312,9 +315,9 @@ export async function ensureWorkspaceRoot() {
   return config.factory.workspaceRoot;
 }
 
-/** Resolve a unique workspace path for a new job (auto-suffix _2, _3 on collision). */
-export async function resolveWorkspacePath(slug: string) {
-  const base = config.factory.workspaceRoot;
+/** Resolve a unique workspace path for a new job (auto-suffix _2, _3 on collision). `base` is the
+ *  folder it goes in: the builds folder, or (hosted mode) the account's own folder. */
+export async function resolveWorkspacePath(slug: string, base = config.factory.workspaceRoot) {
   let candidate = slug;
   for (let attempt = 2; await isNonEmptyDir(path.join(base, candidate)); attempt++) {
     candidate = `${slug}_${attempt}`;

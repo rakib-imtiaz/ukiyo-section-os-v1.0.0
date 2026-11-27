@@ -1,0 +1,411 @@
+// Manasites landing page: behaviour. Links to the web app, the price cards (drawn from the pricing config),
+// card checkout links, the menu, the phone dock, and the page's demos (compare, publish, edit, seats).
+// Motion lives in motion.js. The page reads fine without this file. thanks.html loads it too, so every
+// part checks that its elements exist.
+(() => {
+  const root = document.documentElement;
+  const $ = (sel, el = document) => el.querySelector(sel);
+  const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
+  const motionOn = () => root.classList.contains('motion');
+
+  // The web app's address lives on <html data-app-url> and the Cloud's on data-api-url. Previewed on this
+  // computer (npm run site:dev): use the local demo app and the local Cloud instead.
+  const local = ['127.0.0.1', 'localhost'].includes(location.hostname);
+  const appUrl = local ? 'http://127.0.0.1:5187/' : root.dataset.appUrl;
+  const apiUrl = (local ? 'http://127.0.0.1:8800' : root.dataset.apiUrl || '').replace(/\/+$/, '');
+  const linkApp = (scope = document) => { if (appUrl) for (const link of $$('[data-app]', scope)) link.href = appUrl; };
+  for (const node of $$('[data-year]')) node.textContent = String(new Date().getFullYear());
+
+  // Small DOM builder: h('p', { class: 'x' }, 'text', child)
+  const h = (tag, attrs = {}, ...kids) => {
+    const el = document.createElement(tag);
+    for (const [key, value] of Object.entries(attrs)) {
+      if (value == null || value === false) continue;
+      if (key === 'class') el.className = value; else if (key === 'text') el.textContent = value; else el.setAttribute(key, value === true ? '' : value);
+    }
+    for (const kid of kids.flat()) if (kid != null) el.append(kid);
+    return el;
+  };
+
+  // ---------- Match ruler: one helper for every ruler on the page (motion.js uses it too) ----------
+  // Moves the fill and the needle from the current value to `to`. The number reads the needle's position
+  // every frame, so number and bar never disagree. Crossing the target flashes the target marker once.
+  function setRuler(ruler, to, { from, duration = 1200, readout, animate = motionOn(), onHit } = {}) {
+    if (!ruler) return;
+    const target = Number(ruler.dataset.target || 92);
+    const start = from ?? Number(ruler.style.getPropertyValue('--v') || ruler.dataset.value || 0);
+    const outs = [readout, ruler.dataset.readout && $(ruler.dataset.readout), ...$$('[data-reading]', ruler)].filter(Boolean);
+    const write = (value) => { for (const out of outs) out.textContent = String(Math.round(value)); };
+    const hit = () => { ruler.classList.remove('is-hit'); void ruler.offsetWidth; ruler.classList.add('is-hit'); onHit?.(); };
+    ruler.dataset.value = String(to);
+    if (animate) ruler.dataset.done = '1';
+    ruler.style.setProperty('--v', String(to));
+    const fill = $('.ruler__fill', ruler);
+    const needle = $('.ruler__needle', ruler);
+    if (!animate || start === to || !fill?.animate) { write(to); if (start < target && to >= target) hit(); return; }
+    const timing = { duration, easing: 'cubic-bezier(.16,1,.3,1)' };
+    fill.animate([{ transform: `scaleX(${start / 100})` }, { transform: `scaleX(${to / 100})` }], timing);
+    const move = needle.animate([{ transform: `translateX(${start - 100}%)` }, { transform: `translateX(${to - 100}%)` }], timing);
+    const width = needle.offsetWidth || 1;
+    let crossed = start >= target;
+    const frame = () => {
+      let value = to;
+      try { value = (new DOMMatrixReadOnly(getComputedStyle(needle).transform).m41 / width) * 100 + 100; } catch { /* keep final */ }
+      write(value);
+      if (!crossed && value >= target - 0.01) { crossed = true; hit(); }
+      if (move.playState === 'running') requestAnimationFrame(frame);
+      else { write(to); if (!crossed && to >= target) hit(); }
+    };
+    requestAnimationFrame(frame);
+  }
+  window.Manasites = { setRuler, motionOn };
+
+  // ---------- Pricing: drawn from the one config block (PENDING CLIENT APPROVAL) ----------
+  let pricing = null;
+  try { pricing = JSON.parse($('#pricing-config')?.textContent || 'null'); } catch { pricing = null; }
+
+  function renderPricing(cfg) {
+    const box = $('[data-prices]');
+    if (!box || !cfg) return;
+    const heading = $('[data-price="heading"]');
+    if (heading && cfg.heading) heading.textContent = cfg.heading;
+    const fine = $('[data-fineprint]');
+    if (fine) fine.textContent = cfg.fineprint || '';
+    for (const node of $$('[data-from-label]')) node.textContent = cfg.fromLabel || '';
+    const guarantee = Boolean(cfg.guarantee?.show);
+    for (const node of $$('[data-guarantee]')) node.hidden = !guarantee;
+
+    // site-next: the web plans as one row; the desktop app for agencies as one row whose plans open with
+    // "Compare plans". Every price and line still comes from the config block.
+    // web.soon: no prices yet (the per-site prices wait for measured AI costs from test builds), so the
+    // card shows a "Coming soon" tag, the sizes without prices, and no button into the app.
+    const webSoon = Boolean(cfg.web?.soon);
+    const web = cfg.web && h('div', { class: 'prow prow--web' },
+      h('div', { class: 'prow__head' },
+        h('h3', {}, cfg.web.title, ' ', webSoon ? h('span', { class: 'ex mono', text: 'Coming soon' }) : null),
+        h('p', { class: 'mono', text: cfg.web.meta })),
+      h('ol', { class: 'prow__plans' }, (cfg.web.plans || []).map((plan) => h('li', {},
+        h('span', { class: 'prow__name', text: plan.name }),
+        plan.price ? h('p', { class: 'prow__price' }, h('strong', { text: plan.price }), h('span', { text: plan.per || '' })) : null,
+        h('small', { text: plan.size || '' })))),
+      guarantee ? h('p', { class: 'prow__note', 'data-guarantee-line': true, text: cfg.guarantee.text }) : null,
+      cfg.web.note ? h('p', { class: 'prow__note', text: cfg.web.note }) : null,
+      webSoon
+        ? h('span', { class: 'btn btn--soon prow__cta', 'aria-disabled': 'true', text: 'Coming soon' })
+        : h('a', { class: 'btn btn--primary prow__cta', href: '#pricing', 'data-app': true, 'data-cta': true, text: cfg.web.button || 'Start a build' }));
+
+    const desk = cfg.desktop && h('details', { class: 'prow prow--desk' },
+      h('summary', {},
+        h('span', { class: 'prow__head' },
+          h('h3', {}, cfg.desktop.title, ' ', h('span', { class: 'ex mono', 'data-soon-desktop': true, text: 'Coming soon' })),
+          h('span', { class: 'mono', text: cfg.desktop.meta })),
+        h('span', { class: 'prow__toggle', text: 'Compare plans' })),
+      h('ol', { class: 'prow__plans prow__plans--desk' }, (cfg.desktop.plans || []).map((plan) => h('li', {},
+        h('span', { class: 'prow__name', text: plan.name }),
+        h('p', { class: 'prow__price' }, h('strong', { text: plan.price }), h('span', { text: plan.per || '' })),
+        h('small', { text: [plan.seatsLabel, plan.sites].filter(Boolean).join(' · ') }),
+        h('div', { class: 'pcard__buy', 'data-buy': true },
+          h('span', { class: 'btn btn--soon btn--block', 'aria-disabled': 'true', 'data-soon': true, text: 'Coming soon' }),
+          plan.checkout ? h('a', { class: 'btn btn--primary btn--block', href: '#pricing', hidden: true, 'data-checkout': plan.checkout, 'data-buy-label': plan.buyLabel || null, text: plan.buyLabel || 'Subscribe' }) : null,
+          plan.yearly?.checkout ? h('a', { class: 'pcard__alt', href: '#pricing', hidden: true, 'data-checkout': plan.yearly.checkout, text: plan.yearly.label || 'Pay yearly' }) : null)))),
+      cfg.desktop.note ? h('p', { class: 'prow__note', text: cfg.desktop.note }) : null);
+
+    box.replaceChildren(...[web, desk].filter(Boolean));
+    linkApp(box);
+    renderSeats(cfg.desktop?.plans || []);
+  }
+
+  // Agencies section: pick a desktop plan and see its users (from the same config).
+  function renderSeats(plans) {
+    const host = $('[data-seats]');
+    if (!host || !plans.length) return;
+    const grid = h('div', { class: 'seats__grid', 'aria-hidden': 'true' });
+    const count = h('p', { class: 'seats__count', 'aria-live': 'polite' });
+    const show = (plan, animate) => {
+      const n = Math.max(1, Math.min(24, Number(plan.seats) || 1));
+      const before = grid.children.length;
+      grid.replaceChildren(...Array.from({ length: n }, (_, i) => h('span', { class: `pc${animate && i >= before ? ' is-new' : ''}`, style: `--i:${Math.max(0, i - before)}` })));
+      count.textContent = `${plan.name}: ${plan.seatsLabel || (n === 1 ? '1 user' : `${n} users`)} on one account`;
+    };
+    const pick = h('div', { class: 'seats__pick', role: 'radiogroup', 'aria-label': 'Desktop plan' }, plans.map((plan, i) => {
+      const input = h('input', { type: 'radio', name: 'seats', value: String(i), checked: i === Math.min(1, plans.length - 1) });
+      input.addEventListener('change', () => show(plan, true));
+      return h('label', {}, input, h('span', { text: plan.name }));
+    }));
+    host.replaceChildren(pick, grid, count);
+    show(plans[Math.min(1, plans.length - 1)], false);
+  }
+
+  // ---------- Card checkout (Stripe, through the Cloud) ----------
+  // The Cloud says which catalog keys are on sale; each element with that data-checkout key becomes a
+  // link to GET /v1/billing/checkout/<key>, which opens Stripe Checkout. No answer (Cloud down, billing
+  // not set up) = the page stays as written ("Coming soon"; web prices open the app).
+  async function enableCheckout() {
+    const buttons = $$('[data-checkout]');
+    if (!buttons.length || !apiUrl) return;
+    let catalog;
+    try {
+      const response = await fetch(`${apiUrl}/v1/billing/catalog`, { headers: { Accept: 'application/json' } });
+      if (!response.ok) return;
+      catalog = await response.json();
+    } catch { return; }
+    const items = (catalog && catalog.enabled && catalog.items) || {};
+    let desktop = false;
+    let any = false;
+    for (const link of buttons) {
+      const item = items[link.dataset.checkout];
+      if (!item) continue;
+      any = true;
+      if (item.kind !== 'credits') desktop = true;
+      link.href = `${apiUrl}/v1/billing/checkout/${encodeURIComponent(link.dataset.checkout)}`;
+      if (link.dataset.buyLabel) link.textContent = link.dataset.buyLabel;
+      link.hidden = false;
+      link.closest('[data-buy]')?.querySelector('[data-soon]')?.setAttribute('hidden', '');
+    }
+    if (desktop) for (const tag of $$('[data-soon-desktop]')) tag.hidden = true;
+    if (any) {
+      for (const node of $$('[data-soon-checkout]')) node.hidden = true;
+      for (const node of $$('[data-checkout-note]')) node.hidden = false;
+    }
+  }
+
+  renderPricing(pricing);
+  linkApp();
+  enableCheckout();
+
+  // ---------- Menu (phone and tablet): toggle; close on a link, outside tap, Escape or scroll ----------
+  const nav = $('[data-nav]') || $('.nav');
+  const toggle = $('.nav__toggle');
+  const menu = $('#menu');
+  const setOpen = (open) => { nav?.classList.toggle('is-open', open); toggle?.setAttribute('aria-expanded', String(open)); };
+  toggle?.addEventListener('click', () => setOpen(!nav.classList.contains('is-open')));
+  menu?.addEventListener('click', (event) => { if (event.target.closest('a')) setOpen(false); });
+  document.addEventListener('click', (event) => { if (nav?.classList.contains('is-open') && !nav.contains(event.target)) setOpen(false); });
+  document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && nav?.classList.contains('is-open')) { setOpen(false); toggle?.focus(); } });
+  let lastY = scrollY;
+  const onScroll = () => {
+    nav?.classList.toggle('is-scrolled', scrollY > 8);
+    if (nav?.classList.contains('is-open') && Math.abs(scrollY - lastY) > 40) setOpen(false);
+    lastY = scrollY;
+  };
+  addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  if ('IntersectionObserver' in window) {
+    // Phone dock: "Start a build" once the hero buttons scroll away; hidden again over Pricing and the
+    // closing band, which have their own buttons. inert while hidden.
+    const dock = $('[data-dock]');
+    const hero = $('#hero-actions');
+    const hideOver = [$('#pricing'), $('[data-final]'), $('[data-story]')].filter(Boolean); // site-next: also hidden over the dark scroll story
+    if (dock && hero) {
+      dock.hidden = false;
+      dock.inert = true;
+      const seen = new Map();
+      const update = () => {
+        const show = seen.get(hero) === false && !hideOver.some((node) => seen.get(node));
+        dock.classList.toggle('is-on', show);
+        dock.inert = !show;
+      };
+      const watch = new IntersectionObserver((entries) => { for (const entry of entries) seen.set(entry.target, entry.isIntersecting); update(); });
+      for (const node of [hero, ...hideOver]) watch.observe(node);
+    }
+
+    // Header: mark the section being read.
+    const links = $$('.nav__links > a[href^="#"]');
+    const spy = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        for (const link of links) link.setAttribute('aria-current', String(link.getAttribute('href') === `#${entry.target.id}`));
+      }
+    }, { rootMargin: '-45% 0px -50% 0px' });
+    for (const link of links) { const section = $(link.getAttribute('href')); if (section) spy.observe(section); }
+  }
+
+  // ---------- 05 Compare widget: Side by side / Overlay (slider) / Differences, rounds 1-3 (example data) ----------
+  const compare = $('[data-compare]');
+  if (compare) {
+    // Example rounds: [match, sections present, text match, buttons and links]. Match = 50/30/20 weighted mix.
+    const ROUNDS = { 1: [85, 90, 80, 80], 2: [91, 100, 90, 70], 3: [94, 100, 90, 85] };
+    const stage = $('[data-stage]', compare);
+    const range = $('[data-slider-input]', compare);
+    const scoreRuler = $('[data-score-ruler]', compare);
+    const scoreOut = $('[data-score]', compare);
+    const stateOut = $('[data-score-state]', compare);
+    const live = $('[data-compare-live]', compare);
+    const ghosts = $('.ruler__ghosts', compare);
+    let mode = compare.dataset.mode || 'side';
+    let round = Number(compare.dataset.round || 3);
+    let pos = 50;
+    let swept = false;
+    let sweep = 0;
+
+    const setPos = (value) => {
+      pos = Math.max(0, Math.min(100, value));
+      compare.style.setProperty('--pos', pos.toFixed(2));
+      if (range) { range.value = String(Math.round(pos)); range.setAttribute('aria-valuetext', `${Math.round(100 - pos)}% draft shown, ${Math.round(pos)}% original`); }
+    };
+    const stopSweep = () => { if (sweep) cancelAnimationFrame(sweep); sweep = 0; };
+    // First visit to Overlay: the handle sweeps 50 -> 22 -> 78 -> 50 once, so people see what it does.
+    const playSweep = () => {
+      if (swept || !motionOn()) return;
+      swept = true;
+      const keys = [50, 22, 78, 50];
+      const t0 = performance.now();
+      const step = (now) => {
+        const p = Math.min(1, (now - t0) / 1600) * 3;
+        const i = Math.min(2, Math.floor(p));
+        const local = p - i;
+        const eased = local < .5 ? 2 * local * local : 1 - (-2 * local + 2) ** 2 / 2;
+        setPos(keys[i] + (keys[i + 1] - keys[i]) * eased);
+        sweep = p < 3 ? requestAnimationFrame(step) : 0;
+      };
+      sweep = requestAnimationFrame(step);
+    };
+
+    const setMode = (next, focus = false) => {
+      mode = next;
+      compare.dataset.mode = next;
+      for (const button of $$('[data-mode-btn]', compare)) {
+        const on = button.dataset.modeBtn === next;
+        button.setAttribute('aria-checked', String(on));
+        button.tabIndex = on ? 0 : -1;
+        if (on && focus) button.focus();
+      }
+      if (range) range.hidden = next !== 'overlay';
+      if (next === 'overlay') playSweep(); else stopSweep();
+    };
+
+    const setRound = (next, { animate = motionOn(), focus = false, announce = true } = {}) => {
+      const previous = round;
+      round = next;
+      compare.dataset.round = String(next);
+      for (const button of $$('[data-round-btn]', compare)) {
+        const on = Number(button.dataset.roundBtn) === next;
+        button.setAttribute('aria-checked', String(on));
+        button.tabIndex = on ? 0 : -1;
+        if (on && focus) button.focus();
+      }
+      for (const patch of $$('.patch', compare)) patch.classList.toggle('is-fixed', Number(patch.dataset.fixedIn) <= next);
+      let open = 0;
+      for (const box of $$('.dbox', compare)) box.classList.toggle('is-open', Number(box.dataset.fixedIn) > next);
+      for (const item of $$('[data-diffs] li', compare)) {
+        const fixedIn = Number(item.dataset.fixedIn);
+        const fixed = fixedIn <= next;
+        if (!fixed) open += 1;
+        item.classList.toggle('is-fixed', fixed);
+        const status = $('[data-status]', item);
+        if (status) status.textContent = fixed ? 'Fixed' : 'Open';
+      }
+      const openOut = $('[data-open-count]', compare);
+      if (openOut) openOut.textContent = `(${open} open)`;
+      const [score, sections, text, interactions] = ROUNDS[next];
+      const reached = score >= Number(scoreRuler?.dataset.target || 92);
+      if (stateOut) { stateOut.textContent = reached ? 'Target reached' : 'Under the 92% target'; stateOut.classList.toggle('is-under', !reached); }
+      // A ghost tick stays where the reading was in the round before.
+      if (ghosts && animate && previous !== next) {
+        const old = ROUNDS[previous][0];
+        if (!$(`i[data-at="${old}"]`, ghosts)) ghosts.append(h('i', { 'data-at': String(old), style: `--at:${old}` }));
+      }
+      setRuler(scoreRuler, score, { readout: scoreOut, duration: 600, animate });
+      $$('.sub', compare).forEach((sub, i) => {
+        const value = [sections, text, interactions][i];
+        sub.style.setProperty('--v', String(value));
+        const out = $('[data-sub-val]', sub);
+        if (out) out.textContent = String(value);
+      });
+      if (announce && live) live.textContent = `Example, round ${next}: match ${score}%, ${reached ? 'target reached' : 'under the 92% target'}. ${open} difference${open === 1 ? '' : 's'} open.`;
+    };
+
+    // Radio groups: click, and arrow keys move between options (roving tabindex).
+    const radios = (selector, read, apply) => {
+      const buttons = $$(selector, compare);
+      buttons.forEach((button, i) => {
+        button.tabIndex = button.getAttribute('aria-checked') === 'true' ? 0 : -1;
+        button.addEventListener('click', () => apply(read(button), false));
+        button.addEventListener('keydown', (event) => {
+          const move = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+          if (!move) return;
+          event.preventDefault();
+          apply(read(buttons[(i + move + buttons.length) % buttons.length]), true);
+        });
+      });
+    };
+    radios('[data-mode-btn]', (b) => b.dataset.modeBtn, (value, focus) => setMode(value, focus));
+    radios('[data-round-btn]', (b) => Number(b.dataset.roundBtn), (value, focus) => setRound(value, { focus }));
+
+    // Slider: drag anywhere on the picture (pointer capture), or use the arrow keys on the range input.
+    let dragging = false;
+    const fromPointer = (event) => { const box = stage.getBoundingClientRect(); setPos(((event.clientX - box.left) / box.width) * 100); };
+    stage?.addEventListener('pointerdown', (event) => {
+      if (mode !== 'overlay' || event.button > 0) return;
+      event.preventDefault(); // no native image drag or text selection
+      stopSweep();
+      dragging = true;
+      stage.setPointerCapture?.(event.pointerId);
+      fromPointer(event);
+    });
+    stage?.addEventListener('pointermove', (event) => { if (dragging) fromPointer(event); });
+    const endDrag = () => { dragging = false; };
+    stage?.addEventListener('pointerup', endDrag);
+    stage?.addEventListener('pointercancel', endDrag);
+    range?.addEventListener('input', () => { stopSweep(); setPos(Number(range.value)); });
+    range?.addEventListener('focus', () => compare.classList.add('is-focus'));
+    range?.addEventListener('blur', () => compare.classList.remove('is-focus'));
+
+    // Point at a difference in the list: its box on the picture lights up (and the other way round).
+    for (const item of $$('[data-diffs] li', compare)) {
+      const box = $(`.dbox[data-issue="${item.dataset.issue}"]`, compare);
+      const on = (value) => { item.classList.toggle('is-hot', value); box?.classList.toggle('is-hot', value); };
+      item.addEventListener('pointerenter', () => on(true));
+      item.addEventListener('pointerleave', () => on(false));
+    }
+
+    setPos(50);
+    setMode(mode);
+    setRound(round, { animate: false, announce: false });
+  }
+
+  // ---------- 07 Publish demo: the draft and the live theme swap places (FLIP), and back ----------
+  const lib = $('[data-publish]');
+  if (lib) {
+    const list = $('[data-lib-rows]', lib);
+    const current = $('[data-lib-row="current"]', lib);
+    const draft = $('[data-lib-row="draft"]', lib);
+    const button = $('[data-publish-btn]', lib);
+    const sees = $('[data-lib-sees]', lib);
+    const live = $('[data-publish-live]', lib);
+    let published = false;
+    const setTag = (row, text, tone) => { const tag = $('[data-lib-tag]', row); tag.textContent = text; tag.className = `tag tag--${tone}`; };
+    const setSub = (row, text) => { $('[data-lib-sub]', row).textContent = text; };
+    button?.addEventListener('click', () => {
+      published = !published;
+      const rows = [current, draft];
+      const before = new Map(rows.map((row) => [row, row.getBoundingClientRect().top]));
+      list.prepend(published ? draft : current);
+      setTag(draft, published ? 'Live' : 'Draft', published ? 'live' : 'draft');
+      setTag(current, published ? 'In library' : 'Live', published ? 'plain' : 'live');
+      setSub(draft, published ? 'What customers see now' : 'Draft from Manasites');
+      setSub(current, published ? 'Kept in your theme library' : 'What customers see now');
+      draft.classList.toggle('is-live', published);
+      sees.textContent = published ? 'Golden Crumb' : 'Current theme';
+      button.textContent = published ? 'Show the draft again' : 'Publish (example)';
+      live.textContent = published ? 'Example: the draft is now the live theme.' : 'Example: the current theme is live again, and the draft waits in the library.';
+      if (!motionOn()) return;
+      for (const row of rows) {
+        const dy = before.get(row) - row.getBoundingClientRect().top;
+        if (dy) row.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: published ? 520 : 400, easing: 'cubic-bezier(.65,0,.35,1)' });
+      }
+    });
+  }
+
+  // ---------- 06 Edit demo: type a heading, switch the button ----------
+  const edit = $('[data-editdemo]');
+  if (edit) {
+    const input = $('[data-edit-heading]', edit);
+    const out = $('[data-edit-out]', edit);
+    const toggleBtn = $('[data-edit-button]', edit);
+    const btn = $('[data-edit-btn]', edit);
+    input?.addEventListener('input', () => { out.textContent = input.value.trim() || 'Your heading'; });
+    toggleBtn?.addEventListener('change', () => btn.classList.toggle('is-off', !toggleBtn.checked));
+  }
+})();

@@ -7,6 +7,7 @@ import {
   Info, KeyRound, Loader, Lock, RefreshCw, Sparkles, TerminalSquare,
 } from 'lucide-react';
 import { desktopBridge } from '../desktop-bridge';
+import { BrandAside, BrandLockup } from '../brand/Logo';
 
 // Remotion animation for the sign-in check — loaded only when it's shown.
 const ConnectingAnimation = lazy(() => import('./ConnectingAnimation'));
@@ -24,12 +25,7 @@ async function postJson<T>(url: string, body?: unknown): Promise<{ ok: boolean; 
 
 function IllustrationPanel({ theme }: { theme: 'light' | 'dark' }) {
   return (
-    <aside className="ob-aside" aria-hidden>
-      <div className="ob-aside__glow" />
-      <img className="ob-aside__art" src={theme === 'dark' ? '/onboarding/crystal-dark.png' : '/onboarding/crystal.png'} alt="" draggable={false} />
-      <div className="ob-aside__sparks">{[0, 1, 2, 3, 4].map((i) => <i key={i} style={{ ['--d' as string]: `${i * 0.8}s`, ['--x' as string]: `${(i - 2) * 20}px` }} />)}</div>
-      <div className="ob-aside__caption"><b>Clone React sites into Shopify.</b><span>Design, QA, and ship — from one cockpit.</span></div>
-    </aside>
+    <BrandAside title="Rebuild websites as Shopify themes." line="Measured section by section against the original." />
   );
 }
 
@@ -91,7 +87,7 @@ export default function OnboardingGate({ onComplete }: { onComplete: () => void 
       <div className="ob-shell">
         <IllustrationPanel theme={theme} />
         <div className="ob-main">
-          <div className="ob-brand"><span className="ob-brand__mark"><Sparkles size={15} /></span> THEMEBOT</div>
+          <div className="ob-brand"><BrandLockup size={26} /></div>
           <ol className="ob-steps">
             {steps.map((entry, index) => (
               <li key={entry.id} className={`ob-step${index === stepIndex ? ' is-active' : ''}${index < stepIndex ? ' is-done' : ''}`}>
@@ -130,9 +126,9 @@ function ConnectStep({ claude, busy, setBusy, error, setError, onRefresh, lines 
     return (
       <div className="ob-panel">
         <h2>AI engine not found</h2>
-        <p>ThemeBot builds with an AI engine that runs on this computer (today: Claude Code). Install it with the command below, sign in once, then press Re-check.</p>
+        <p>Manasites builds with an AI engine that runs on this computer (today: Claude Code). Install it with the command below, sign in once, then press Re-check.</p>
         <pre className="ob-code">{claudeInstallCommand}</pre>
-        <p className="ob-muted">{/win/i.test(navigator.platform) ? 'Run it in PowerShell.' : 'Run it in Terminal.'} ThemeBot looks for it at <code>{claude.claudePath}</code>.</p>
+        <p className="ob-muted">{/win/i.test(navigator.platform) ? 'Run it in PowerShell.' : 'Run it in Terminal.'} Manasites looks for it at <code>{claude.claudePath}</code>.</p>
         <button className="ob-btn" onClick={() => void onRefresh(true)}><RefreshCw size={15} /> Re-check</button>
       </div>
     );
@@ -162,7 +158,7 @@ function ConnectStep({ claude, busy, setBusy, error, setError, onRefresh, lines 
   return (
     <div className="ob-panel">
       <h2>Connect your AI</h2>
-      <p>ThemeBot needs an AI account to build your stores. Sign in with the one you use — more providers are coming.</p>
+      <p>Manasites needs an AI account to build your stores. Sign in with the one you use — more providers are coming.</p>
       {claude.reason && !claude.loginActive && <div className="ob-hint"><span><Info size={16} /> {claude.reason}</span><HelpCircle size={16} className="ob-hint__help" /></div>}
 
       {claude.loginActive ? (
@@ -187,11 +183,11 @@ function ConnectStep({ claude, busy, setBusy, error, setError, onRefresh, lines 
           {pending === 'cli' && (
             <div className="ob-connecting" role="status">
               <Suspense fallback={<div className="ob-connecting__stage" />}><div className="ob-connecting__stage"><ConnectingAnimation /></div></Suspense>
-              <p className="ob-muted ob-muted--center">ThemeBot is sending a tiny test message to your Claude account and waiting for the reply. This takes a few seconds.</p>
+              <p className="ob-muted ob-muted--center">Manasites is sending a tiny test message to your Claude account and waiting for the reply. This takes a few seconds.</p>
             </div>
           )}
           <button className="ob-btn ob-btn--lg" disabled={busy} onClick={() => setMode('api')}><KeyRound size={17} /> Use an API key instead</button>
-          {claude.cliCredentialsPresent && <p className="ob-muted ob-muted--center">You're already signed in to the Claude CLI on this machine — ThemeBot won't use it until you choose to here.</p>}
+          {claude.cliCredentialsPresent && <p className="ob-muted ob-muted--center">You're already signed in to the Claude CLI on this machine — Manasites won't use it until you choose to here.</p>}
         </div>
       ) : (
         <div className="ob-actions">
@@ -242,7 +238,7 @@ function WorkspaceStep({ busy, setBusy, onBack, onSelected }: { busy: boolean; s
   return (
     <div className="ob-panel">
       <h2>Choose a working directory</h2>
-      <p>ThemeBot initializes and remembers this folder. Existing clone projects inside it are discovered automatically{desktopBridge ? ', and new builds are saved here' : ''}.</p>
+      <p>Manasites initializes and remembers this folder. Existing clone projects inside it are discovered automatically{desktopBridge ? ', and new builds are saved here' : ''}.</p>
 
       {desktopBridge && (
         <div className="ob-row" style={{ marginBottom: 12 }}>
@@ -310,7 +306,7 @@ function InitStep({ lines, onComplete }: { lines: ProgressLine[]; onComplete: ()
       <h2>Setting up your workspace</h2>
       <p>Discovering and indexing projects with a quick AI scan. This continues in the background — you can enter now.</p>
       <ProgressStream lines={lines} />
-      <button className="ob-btn ob-btn--accent ob-enter" disabled={!ready} onClick={onComplete}>{ready ? <><Sparkles size={16} /> Enter ThemeBot</> : <><Loader className="spin" size={15} /> Preparing…</>}</button>
+      <button className="ob-btn ob-btn--accent ob-enter" disabled={!ready} onClick={onComplete}>{ready ? <><Sparkles size={16} /> Enter Manasites</> : <><Loader className="spin" size={15} /> Preparing…</>}</button>
     </div>
   );
 }

@@ -16,23 +16,32 @@ describe('the model table', () => {
   it('maps the three tiers to the ids and list prices verified against the claude-api skill', () => {
     expect(MODELS.opus).toMatchObject({ id: 'claude-opus-5-5', rates: { input: 4, output: 20, cacheRead: 0.2, cacheWrite5m: 5, cacheWrite1h: 8 } });
     expect(MODELS.sonnet).toMatchObject({ id: 'claude-sonnet-5-5', rates: { input: 2, output: 10, cacheRead: 0.2, cacheWrite5m: 2.5, cacheWrite1h: 4 } });
-    expect(MODELS.haiku).toMatchObject({ id: 'claude-haiku-4-5-20251001', rates: { input: 1, output: 5, cacheRead: 0.1, cacheWrite5m: 1.25, cacheWrite1h: 2 } });
+    expect(MODELS.haiku).toMatchObject({ id: 'claude-haiku-5-5', rates: { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite5m: 0.125, cacheWrite1h: 0.2 } });
+    expect(MODELS.haiku.longPrompt).toEqual({ over: 100_000, rates: { input: 0.5, output: 2.5, cacheRead: 0.05, cacheWrite5m: 0.625, cacheWrite1h: 1 } });
   });
 
-  it('never sends what a model rejects: no effort or thinking to Haiku 4.5, effort always set on the 5.5 models', () => {
-    expect(MODELS.haiku.effort).toBeNull();
-    expect(MODELS.haiku.thinking).toBe('off');
-    expect(MODELS.haiku.fallbacks).toBeNull();
-    expect(MODELS.opus.effort).toBeTruthy(); // Opus 5.5 defaults to medium when effort is omitted
-    expect(MODELS.sonnet.effort).toBeTruthy();
+  it('never sends what a model rejects: effort always set, no refusal fallback or progress notes on Haiku 5.5', () => {
+    for (const spec of Object.values(MODELS)) expect([spec.id, spec.thinking, Boolean(spec.effort)]).toEqual([spec.id, 'adaptive', true]);
+    expect(MODELS.haiku.fallbacks).toBeNull();      // Haiku 5.5 has no server-side fallback
+    expect(MODELS.haiku.progressUpdates).toBe(false);
+    expect(MODELS.haiku.maxOutput).toBe(128_000);
   });
 
   it('agrees with the usage dashboard\'s price list for every tier (one source, no drift)', () => {
-    const tokens = { input: 1_000_000, output: 1_000_000, cacheRead: 1_000_000, cacheWrite: 1_000_000 };
+    // Under 100K prompt tokens: the dashboard can only use Haiku 5.5's short-prompt card.
+    const tokens = { input: 20_000, output: 1_000_000, cacheRead: 20_000, cacheWrite: 20_000 };
     for (const spec of Object.values(MODELS)) {
       const ours = priceParts([{ kind: 'message', model: spec.id, input: tokens.input, output: tokens.output, cacheRead: tokens.cacheRead, cacheWrite5m: tokens.cacheWrite, cacheWrite1h: 0 }]);
       expect(estimateUsd(spec.id, tokens), spec.id).toBeCloseTo(ours, 6);
     }
+  });
+
+  it('bills a Haiku 5.5 request over 100K prompt tokens (input + cache) at the long-prompt card', () => {
+    const at = (input: number, cacheRead: number) => priceParts([{ kind: 'message', model: 'claude-haiku-5-5', input, output: 1_000_000, cacheRead, cacheWrite5m: 0, cacheWrite1h: 0 }]);
+    expect(at(100_000, 0)).toBeCloseTo((100_000 * 0.1 + 1_000_000 * 0.5) / 1e6, 9);            // exactly 100K: short card
+    expect(at(50_000, 60_000)).toBeCloseTo((50_000 * 0.5 + 60_000 * 0.05 + 1_000_000 * 2.5) / 1e6, 9); // 110K: long card
+    expect(worstCaseRates(MODELS.haiku)).toEqual(MODELS.haiku.longPrompt!.rates); // budgeting assumes the dearer card
+    expect(ratesFor('claude-haiku-4-5-20251001')).toEqual({ rates: { input: 1, output: 5, cacheRead: 0.1, cacheWrite5m: 1.25, cacheWrite1h: 2 }, known: true }); // old ledgers
   });
 
   it('prices fallback targets and dated ids, and bills unknown models at the highest rates', () => {
@@ -46,18 +55,18 @@ describe('the model table', () => {
 
   it('budgets an Opus request at the dearer fallback rates', () => {
     expect(worstCaseRates(MODELS.opus).output).toBe(25);
-    expect(worstCaseRates(MODELS.haiku)).toEqual(MODELS.haiku.rates);
+    expect(worstCaseRates(MODELS.sonnet).output).toBe(10);
   });
 
   it('resolves aliases and ids, caps sub-agent tiers, and honours operator overrides', () => {
     expect(tierOf('sonnet')).toBe('sonnet');
-    expect(tierOf('claude-haiku-4-5-20251001')).toBe('haiku');
+    expect(tierOf('claude-haiku-5-5')).toBe('haiku');
     expect(tierOf('gpt-5')).toBeNull();
     expect(capTier('opus', 'sonnet')).toBe('sonnet');
     expect(capTier('haiku', 'opus')).toBe('haiku');
     expect(resolveModel('opus', { THEMEBOT_ENGINE_EFFORT_OPUS: 'xhigh' }).effort).toBe('xhigh');
     expect(resolveModel('opus', { THEMEBOT_ENGINE_EFFORT_OPUS: 'turbo' }).effort).toBe(MODELS.opus.effort);
-    expect(resolveModel('haiku', { THEMEBOT_ENGINE_EFFORT_HAIKU: 'high' }).effort).toBeNull();
+    expect(resolveModel('haiku', { THEMEBOT_ENGINE_EFFORT_HAIKU: 'low' }).effort).toBe('low');
     const plain = resolveModel('sonnet', { THEMEBOT_ENGINE_BETAS: 'off' });
     expect([plain.fallbacks, plain.progressUpdates, plain.compaction]).toEqual([null, false, false]);
     expect(MODELS.sonnet.fallbacks).toBe('default'); // the table itself is untouched
@@ -133,6 +142,15 @@ describe('the build budget', () => {
     await expect(broke.reserveFor(size, 0.3)).rejects.toBeInstanceOf(BudgetExceeded);
   });
 
+  it('also writes every priced response to the server-wide usage log, tagged with what it was for', async () => {
+    const usageLog = path.join(tmp, 'usage', 'ai-usage.jsonl');
+    const meter = new CostMeter({ capUsd: 5, ledgerPath: path.join(tmp, 'tagged-ledger.jsonl'), sessionId: 's-tag', usageLogPath: usageLog, tags: { job: 'job-9', jobName: 'Bakery', purpose: 'fix' } });
+    await meter.settle(null, [{ kind: 'message', model: 'claude-sonnet-5-5', input: 1000, output: 100, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 }]);
+    const lines = (await readFile(usageLog, 'utf8')).trim().split('\n').map((line) => JSON.parse(line));
+    expect(lines).toEqual([expect.objectContaining({ session: 's-tag', model: 'claude-sonnet-5-5', kind: 'message', input: 1000, output: 100, job: 'job-9', jobName: 'Bakery', purpose: 'fix' })]);
+    expect(lines[0].usd).toBeCloseTo((1000 * 2 + 100 * 10) / 1e6, 9);
+  });
+
   it('reads a ledger it cannot fully parse and counts spend whose ledger write failed', async () => {
     const ledger = path.join(tmp, 'torn.jsonl');
     await writeFile(ledger, '{"usd":0.25}\n{"usd":0.1\nnot json\n{"usd":0.05}\n');
@@ -140,7 +158,7 @@ describe('the build budget', () => {
     expect(await ledgerTotal(path.join(tmp, 'missing.jsonl'))).toBe(0);
     // A ledger "file" that is a folder: the append fails, the spend still counts.
     const meter = new CostMeter({ capUsd: 10, ledgerPath: tmp, sessionId: 's' });
-    await meter.settle(null, [{ kind: 'message', model: 'claude-haiku-4-5-20251001', input: 1_000_000, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 }]);
+    await meter.settle(null, [{ kind: 'message', model: 'claude-haiku-4-5-20251001', input: 1_000_000, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 }]); // an old-ledger id, $1/MTok
     expect(meter.sessionUsd).toBeCloseTo(1, 9);
   });
 

@@ -1,0 +1,125 @@
+# Manasites names (added 2026-11-26), next to the getvibeport.com names.
+# Installed by hand as /etc/caddy/sites/manasites.caddy (the main Caddyfile imports /etc/caddy/sites/*.caddy).
+# See docs/launch-setup/09-manasites-domain.md.
+#
+# The old names stay on purpose:
+#   api.getvibeport.com  installed desktop apps call it (the {$CLOUD_DOMAIN} block in the main Caddyfile)
+#   app.getvibeport.com  open web-app sessions (vibeport.caddy)
+#   getvibeport.com      sends visitors to manasites.com (vibeport.caddy)
+#
+# The blocks below serve the same files and the same two Node services as the old names:
+#   landing page  /opt/vibeport-site/current
+#   web app       127.0.0.1:8797
+#   the Cloud     127.0.0.1:8800
+#
+# Check before reload:  caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile  (with /etc/caddy/themebot.env loaded)
+# Apply:                systemctl reload caddy
+
+(manasites_headers) {
+	header {
+		Strict-Transport-Security "max-age=63072000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+		-X-Powered-By
+		defer
+	}
+}
+
+(manasites_log) {
+	log {
+		output file /var/log/caddy/manasites-{args[0]}-access.log {
+			roll_size 50MiB
+			roll_keep 10
+		}
+		format filter {
+			wrap json
+			fields {
+				request>headers delete
+				resp_headers delete
+			}
+		}
+	}
+}
+
+# Landing page (static files; a new version is a new folder + the `current` link moved by deploy-app.sh --site).
+manasites.com {
+	import manasites_headers
+	header X-Frame-Options "DENY"
+	root * /opt/vibeport-site/current
+	encode zstd gzip
+	@assets path /img/* /fonts/*
+	header @assets Cache-Control "public, max-age=604800"
+	# Pages, scripts and styles: the browser asks the server every time (a short 304 when nothing changed).
+	# A new release then shows at once, and a page never runs with a script from an older release.
+	# (2026-11-27: without this, Chrome kept the old page for hours and main.js for 1 hour after a deploy.)
+	@fresh not path /img/* /fonts/*
+	header @fresh Cache-Control "no-cache"
+	file_server
+	import manasites_log site
+}
+
+www.manasites.com {
+	redir https://manasites.com{uri} permanent
+}
+
+# Web app: the UI and its API, served by the Node app on 127.0.0.1:8797. The app accepts the request's
+# own host for its same-origin check, so this name works next to app.getvibeport.com.
+app.manasites.com {
+	import manasites_headers
+	encode zstd gzip
+	# The app accepts site uploads up to 200 MB (it enforces the exact limit itself).
+	request_body {
+		max_size 210MiB
+	}
+	reverse_proxy 127.0.0.1:8797 {
+		# Live build progress streams: pass data through as it arrives.
+		flush_interval -1
+		transport http {
+			dial_timeout 5s
+			response_header_timeout 300s
+		}
+	}
+	import manasites_log app
+}
+
+# The Cloud: the same rules as the {$CLOUD_DOMAIN} block in the main Caddyfile (keep the two in step).
+api.manasites.com {
+	@qa path /v1/qa /v1/qa/*
+	request_body @qa {
+		max_size 10MiB
+	}
+	@medium path /v1/admin/security /v1/admin/security/* /v1/webhooks /v1/webhooks/*
+	request_body @medium {
+		max_size 2MiB
+	}
+	@small not path /v1/qa /v1/qa/* /v1/admin/security /v1/admin/security/* /v1/webhooks /v1/webhooks/*
+	request_body @small {
+		max_size 64KiB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+		-X-Powered-By
+		defer
+	}
+
+	# Everything the Cloud serves is under /v1/. Anything else (scanners, bots) stops here.
+	@not_api not path /v1/*
+	respond @not_api 404
+
+	reverse_proxy 127.0.0.1:8800 {
+		transport http {
+			dial_timeout 5s
+			response_header_timeout 120s
+		}
+	}
+	import manasites_log api
+}

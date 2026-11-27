@@ -18,8 +18,12 @@ import { attachBrowser, browserManager } from './browser';
 import { installWsHub } from './ws-hub';
 import { resourcePath } from './runtime-paths';
 import { buildsBlockedReason, cloudStatus, handleHostMessage, onCloudChange } from './cloud-client';
+import { validateHostedConfig } from './hosted/config';
+import { mountHostedApi } from './hosted/mount';
+import { startBilling } from './hosted/billing';
 
 validateProductionConfig();
+validateHostedConfig();
 await db.init();
 
 if(config.shopify.legacyShop&&config.shopify.legacyToken){
@@ -62,13 +66,19 @@ const setupVideoPath=resourcePath('video','setup-guide','out','setup-guide.mp4')
 app.get('/api/setup-video',(_request,response)=>{
   response.sendFile(setupVideoPath,(error)=>{if(error&&!response.headersSent)response.status(404).json({error:'The setup video has not been rendered on this machine.'});});
 });
-app.use('/api',createOnboardingRouter()); // claude/workspace/onboarding — localhost-only, before the session-gated router
-app.use('/api/factory',createFactoryRouter());
-app.use('/api',createApiRouter());
-// Local MCP browser tools — localhost-only, no API key (see browser-mcp.ts).
-const rejectMcpMethod=(_request:express.Request,response:express.Response)=>{response.status(405).json({jsonrpc:'2.0',error:{code:-32000,message:'Method not allowed.'},id:null});};
-app.post('/mcp-local',requireLocalMcp,handleLocalMcp);
-app.get('/mcp-local',rejectMcpMethod);app.delete('/mcp-local',rejectMcpMethod);
+if(config.hosted){
+  // Hosted mode: sign-in, account-scoped builds and credits only (server/hosted/mount.ts) — no
+  // onboarding, workspace, Claude-connection or local-MCP routes on a multi-customer server.
+  mountHostedApi(app);
+}else{
+  app.use('/api',createOnboardingRouter()); // claude/workspace/onboarding — localhost-only, before the session-gated router
+  app.use('/api/factory',createFactoryRouter());
+  app.use('/api',createApiRouter());
+  // Local MCP browser tools — localhost-only, no API key (see browser-mcp.ts).
+  const rejectMcpMethod=(_request:express.Request,response:express.Response)=>{response.status(405).json({jsonrpc:'2.0',error:{code:-32000,message:'Method not allowed.'},id:null});};
+  app.post('/mcp-local',requireLocalMcp,handleLocalMcp);
+  app.get('/mcp-local',rejectMcpMethod);app.delete('/mcp-local',rejectMcpMethod);
+}
 
 // The built UI: served in production and by the desktop app (its window loads this server's own
 // origin, so every relative /api call, WebSocket and localhost-only check works unchanged).
@@ -80,7 +90,7 @@ app.use((error:unknown,_request:express.Request,response:express.Response,_next:
   const message=error instanceof Error?error.message:'Unexpected server error.';if(!config.production)console.error(error);response.status(500).json({error:config.production?'The request could not be completed.':message});
 });
 
-if(config.factory.enabled){await ensureWorkspaceRoot();await factoryScheduler.boot();}
+if(config.factory.enabled){await ensureWorkspaceRoot();await factoryScheduler.boot();if(config.hosted)startBilling();}
 
 const server=app.listen(config.port,config.host,()=>{
   console.log(`ThemeBot listening on ${config.appUrl} (bound to ${config.host}:${config.port})`);

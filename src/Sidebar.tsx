@@ -1,10 +1,11 @@
-// SIDEBAR — glass navigation rail. Four destinations (Home, Builds, Projects, Connections),
-// developer tools only when developer mode is on, and Settings + a light/dark switch pinned
-// to the bottom. Server health lives in the top-bar status pill (useHealth below).
-import { useEffect, useState } from 'react';
-import { Moon, Settings, Sun } from 'lucide-react';
+// SIDEBAR — the Manasites rail (Matchmark design 04): the lockup, a WORKSPACE group and a SETTINGS
+// group, the dark-mode switch and the "New build" button at the bottom. On a phone the rail is
+// hidden and MobileTabBar (bottom tabs + More) takes over. Server health lives in the top-bar status
+// pill (useHealth below). The desktop app and the web app share this rail with their own items.
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Moon, MoreHorizontal, Plus, Sun, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { EngineCard } from './EngineCard';
+import { BrandLockup } from './brand/Logo';
 
 export interface SidebarNavItem<V extends string> {
   id: V;
@@ -12,10 +13,15 @@ export interface SidebarNavItem<V extends string> {
   icon: LucideIcon;
 }
 
+/** One rail or tab entry: a link (web app: every page is a history entry) or a button. */
+export interface NavEntry { id: string; label: string; icon: LucideIcon; active?: boolean; href?: string; onSelect?: () => void }
+/** A rail group. An entry can also be a ready-made node (the desktop's AI engine card). */
+export interface NavGroup { label: string; entries: Array<NavEntry | { key: string; node: ReactNode }> }
+
 interface Health { ok: boolean; version: string; database: string; uptimeSec: number; cloud?: { required: boolean; signedIn: boolean; offline: boolean } }
 
 /** Live server health for the top-bar status pill — polls every 30s, pauses when hidden.
- *  cloudOffline: a desktop build that needs ThemeBot's servers can't reach them (builds wait). */
+ *  cloudOffline: a desktop build that needs the Manasites servers can't reach them (builds wait). */
 export function useHealth() {
   const [health, setHealth] = useState<Health | null>(null);
   const [state, setState] = useState<'checking' | 'online' | 'offline'>('checking');
@@ -36,45 +42,99 @@ export function useHealth() {
   return { health, state, cloudOffline: state === 'online' && Boolean(health?.cloud?.required && health.cloud.offline) };
 }
 
-export default function Sidebar<V extends string>({ items, view, onNavigate, settingsActive, onOpenSettings, dark, onToggleTheme }: {
-  items: ReadonlyArray<SidebarNavItem<V>>;
-  view: V;
-  onNavigate: (view: V) => void;
-  settingsActive: boolean;
-  onOpenSettings: () => void;
+function Entry({ entry, className = 'mm-nav__item' }: { entry: NavEntry; className?: string }) {
+  const Icon = entry.icon;
+  const body = <><Icon size={18} strokeWidth={1.7} aria-hidden /><span>{entry.label}</span></>;
+  const cls = `${className}${entry.active ? ' is-active' : ''}`;
+  return entry.href
+    ? <a href={entry.href} className={cls} aria-current={entry.active ? 'page' : undefined} onClick={entry.onSelect}>{body}</a>
+    : <button type="button" className={cls} aria-current={entry.active ? 'page' : undefined} onClick={entry.onSelect}>{body}</button>;
+}
+
+function ThemeSwitch({ dark, onToggle, className = 'mm-nav__item mm-theme' }: { dark: boolean; onToggle: () => void; className?: string }) {
+  return (
+    <button type="button" role="switch" aria-checked={dark} aria-label="Dark mode" className={className} onClick={onToggle}>
+      {dark ? <Moon size={18} strokeWidth={1.7} aria-hidden /> : <Sun size={18} strokeWidth={1.7} aria-hidden />}
+      <span>Dark mode</span>
+      <i className={`gs-switch${dark ? ' is-on' : ''}`} aria-hidden><b /></i>
+    </button>
+  );
+}
+
+export default function Sidebar({ groups, dark, onToggleTheme, newBuild, className }: {
+  groups: NavGroup[];
   dark: boolean;
   onToggleTheme: () => void;
+  /** The rail's main action. `active` while the wizard is open. */
+  newBuild: { href?: string; onSelect?: () => void; active?: boolean };
+  className?: string;
 }) {
+  const newBody = <><Plus size={18} strokeWidth={2.2} aria-hidden /><span>New build</span></>;
   return (
-    <aside className="gs-sidebar">
-      <div className="gs-brand">
-        <span className="gs-brand__mark" aria-hidden><span /></span>
-        <strong>ThemeBot</strong>
-      </div>
-      <nav className="gs-nav" aria-label="Primary">
-        {items.map((item) => {
-          const Icon = item.icon;
-          const active = view === item.id && !settingsActive;
-          return (
-            <button key={item.id} type="button" className={`gs-nav__item${active ? ' is-active' : ''}`} aria-current={active ? 'page' : undefined} onClick={() => onNavigate(item.id)}>
-              <Icon size={17} strokeWidth={1.8} />
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
+    <aside className={`mm-side${className ? ` ${className}` : ''}`}>
+      <div className="mm-side__brand"><BrandLockup size={30} /></div>
+      <nav className="mm-side__nav" aria-label="Primary">
+        {groups.map((group) => (
+          <div key={group.label} className="mm-side__group" role="group" aria-label={group.label}>
+            {group.label && <p className="mm-side__label" aria-hidden>{group.label}</p>}
+            {group.entries.map((entry) => ('node' in entry ? <div key={entry.key} className="mm-side__node">{entry.node}</div> : <Entry key={entry.id} entry={entry} />))}
+          </div>
+        ))}
       </nav>
-      <div className="gs-sidebar__bottom">
-        <EngineCard />
-        <button type="button" className={`gs-nav__item${settingsActive ? ' is-active' : ''}`} aria-current={settingsActive ? 'page' : undefined} onClick={onOpenSettings}>
-          <Settings size={17} strokeWidth={1.8} />
-          <span>Settings</span>
-        </button>
-        <button type="button" role="switch" aria-checked={dark} className="gs-nav__item gs-theme" onClick={onToggleTheme}>
-          {dark ? <Moon size={17} strokeWidth={1.8} /> : <Sun size={17} strokeWidth={1.8} />}
-          <span>Dark mode</span>
-          <i className={`gs-switch${dark ? ' is-on' : ''}`} aria-hidden><b /></i>
-        </button>
+      <div className="mm-side__bottom">
+        <ThemeSwitch dark={dark} onToggle={onToggleTheme} />
+        {newBuild.href
+          ? <a href={newBuild.href} className={`mm-side__new gbtn gbtn--primary${newBuild.active ? ' is-active' : ''}`} aria-current={newBuild.active ? 'page' : undefined} onClick={newBuild.onSelect}>{newBody}</a>
+          : <button type="button" className={`mm-side__new gbtn gbtn--primary${newBuild.active ? ' is-active' : ''}`} aria-current={newBuild.active ? 'page' : undefined} onClick={newBuild.onSelect}>{newBody}</button>}
       </div>
     </aside>
+  );
+}
+
+/** Phone: bottom tabs (two each side of the New build button) and a More sheet for the rest. */
+export function MobileTabBar({ tabs, more, dark, onToggleTheme, newBuild, moreExtra }: {
+  tabs: [NavEntry, NavEntry, NavEntry];
+  more: NavEntry[];
+  dark: boolean;
+  onToggleTheme: () => void;
+  newBuild: { href?: string; onSelect?: () => void; active?: boolean };
+  moreExtra?: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const sheet = useRef<HTMLDivElement>(null);
+  const moreActive = more.some((entry) => entry.active);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };
+    window.addEventListener('keydown', onKey);
+    requestAnimationFrame(() => sheet.current?.querySelector<HTMLElement>('a, button')?.focus());
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+  const close = (entry: NavEntry): NavEntry => ({ ...entry, onSelect: () => { setOpen(false); entry.onSelect?.(); } });
+  const plus = <><span className="mm-tabs__plus" aria-hidden><Plus size={22} strokeWidth={2.4} /></span><span>New build</span></>;
+  return (
+    <>
+      <nav className="mm-tabs" aria-label="Primary">
+        <Entry entry={tabs[0]} className="mm-tabs__item" />
+        <Entry entry={tabs[1]} className="mm-tabs__item" />
+        {newBuild.href
+          ? <a href={newBuild.href} className={`mm-tabs__item mm-tabs__new${newBuild.active ? ' is-active' : ''}`} onClick={newBuild.onSelect}>{plus}</a>
+          : <button type="button" className={`mm-tabs__item mm-tabs__new${newBuild.active ? ' is-active' : ''}`} onClick={newBuild.onSelect}>{plus}</button>}
+        <Entry entry={tabs[2]} className="mm-tabs__item" />
+        <button type="button" className={`mm-tabs__item${moreActive || open ? ' is-active' : ''}`} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((value) => !value)}>
+          <MoreHorizontal size={18} strokeWidth={1.7} aria-hidden /><span>More</span>
+        </button>
+      </nav>
+      {open && (
+        <div className="mm-more" onClick={() => setOpen(false)}>
+          <div ref={sheet} className="mm-more__sheet" role="dialog" aria-modal="true" aria-label="More" onClick={(event) => event.stopPropagation()}>
+            <div className="mm-more__head"><b>More</b><button type="button" className="mm-more__close" onClick={() => setOpen(false)} aria-label="Close"><X size={16} /></button></div>
+            {more.map((entry) => <Entry key={entry.id} entry={close(entry)} />)}
+            {moreExtra}
+            <ThemeSwitch dark={dark} onToggle={onToggleTheme} />
+          </div>
+        </div>
+      )}
+    </>
   );
 }

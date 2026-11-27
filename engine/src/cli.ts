@@ -17,6 +17,7 @@ import { MODELS } from './models';
 import { loadPermissions } from './permissions';
 import { expandSlashCommand } from './prompt';
 import { commandEnv, findBash } from './tools/bash';
+import { BrowserHub } from './tools/browser-session';
 
 async function readStdin(): Promise<string> {
   if (process.stdin.isTTY) return '';
@@ -60,15 +61,29 @@ async function main(): Promise<number> {
   const abort = new AbortController();
   for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) process.on(signal, () => abort.abort());
 
+  // --chrome: one headless browser for the whole process, launched on the first browser tool call.
+  let browser: BrowserHub | null = null;
+  let browserNote: string | null = null;
+  if (args.chrome) {
+    const hub = new BrowserHub({ workspace });
+    if (hub.available) {
+      browser = hub;
+      abort.signal.addEventListener('abort', () => { void hub.close(); }, { once: true });
+    } else {
+      browserNote = 'Browser checks are not available: Playwright was not found next to ThemeBot Engine — verify with the project\'s own scripts and screenshots.';
+    }
+  }
+
   const permissions = await loadPermissions(workspace);
-  const meter = new CostMeter({ capUsd: args.budgetUsd, ledgerPath: args.ledger, sessionId });
+  const meter = new CostMeter({ capUsd: args.budgetUsd, ledgerPath: args.ledger, sessionId, usageLogPath: process.env.THEMEBOT_ENGINE_USAGE_LOG?.trim() || null, tags: usageTags(process.env.THEMEBOT_ENGINE_USAGE_TAGS) });
   const bashPath = findBash();
   const session = new Session({
     client, workspace, tier: args.tier, meter, emitter, permissions, bashPath, commandEnv: commandEnv(process.env), signal: abort.signal,
-    appendSystemPrompt: args.appendSystemPrompt ?? undefined, maxTurns: args.maxTurns ?? undefined,
+    appendSystemPrompt: args.appendSystemPrompt ?? undefined, maxTurns: args.maxTurns ?? undefined, browser,
   });
   emitter.init(MODELS[args.tier].id, workspace, session.mainToolNames(), { tier: args.tier, budget_usd: args.budgetUsd, command: task.command });
-  if (args.chrome) emitter.progress('Checking in Chrome is not available on ThemeBot Engine yet — verify with the project\'s own scripts and screenshots.');
+  if (browserNote) emitter.progress(browserNote, 'err');
+  else if (browser) emitter.progress('Browser checks: a headless Chromium starts on the first browser tool call (React site, store and localhost only).');
   if (meter.capUsd != null) emitter.progress(`Build budget: $${(await meter.buildSpentUsd()).toFixed(2)} of $${meter.capUsd.toFixed(2)} used so far.`);
 
   let outcome: AgentOutcome;
@@ -76,6 +91,8 @@ async function main(): Promise<number> {
     outcome = await session.run(task.text);
   } catch (error) {
     outcome = { status: 'error', text: '', turns: 0, detail: error instanceof Error ? error.message : String(error) };
+  } finally {
+    await browser?.close();
   }
 
   const totals = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
@@ -106,3 +123,14 @@ main().then(
     process.exit(1);
   },
 );
+
+/** THEMEBOT_ENGINE_USAGE_TAGS: a JSON object of short strings the server adds to every usage-log line. */
+function usageTags(raw: string | undefined): Record<string, string> {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const out: Record<string, string> = {};
+    for (const [key, value] of Object.entries(parsed ?? {})) if (/^[a-zA-Z]{1,20}$/.test(key) && typeof value === 'string') out[key] = value.slice(0, 200);
+    return out;
+  } catch { return {}; }
+}

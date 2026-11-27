@@ -30,6 +30,12 @@ Detail reports (per-section diffs, per-interaction diffs, screenshot paths) are 
 4. The React site is the source of truth — when the report says a section is missing or text drifted, match the React side exactly.
 5. Never write to the published (MAIN) theme. All pushes target the dev theme in `qa/state/theme.json`.
 6. If a finding is impossible to fix (e.g. requires a missing Shopify scope), note it in the completion file instead of guessing.
+7. **Shell commands: the permission list is strict, and nobody can approve a blocked command.** A refused command wastes a turn, and several in a row stall the build.
+   - Run every command from the project root (your current folder). **Never `cd`.** Use paths relative to the project root (`qa/state/theme.json`, `react_files/src`), never absolute or `/c/...` paths for project files.
+   - **One simple command per Bash call.** No `&&`, `;`, `||`, `$(...)`, `for` loops, or pipes. For several steps, filtering or a loop, write a small Node script in `qa/scratch/` and run it with `node qa/scratch/<name>.mjs`.
+   - Allowed commands: `node`, `npx`, `npm run`, `npm install`, `ls`, `dir`, `cat`, `type`, `head`, `tail`, `wc`, `grep`, `find`, `diff`, `cmp`, `sort`, `uniq`, `cut`, `tr`, `sed -n`, `echo`, `printf`, `stat`, `file`, `mkdir`, `cp`, `copy`, `curl`, `pwd`, `date`. Anything else is refused. Prefer the Read, Glob, Grep, Edit and Write tools to read, search and change files.
+   - Stay inside the project root. Never read or edit files elsewhere (for example `~/.claude/...` or other projects); those requests are refused.
+   - Copy these shell rules into every sub-agent prompt.
 {{REGRESSION_BANNER}}
 
 ## Completion signal (mandatory)

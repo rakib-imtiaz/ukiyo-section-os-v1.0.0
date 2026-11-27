@@ -232,6 +232,9 @@ const PRICES: Array<[string, number, number, number, number]> = [
   ['claude-opus-4', 15, 75, 1.5, 18.75],
   ['claude-sonnet-5', 2, 10, 0.2, 2.5],
   ['claude-sonnet-4', 3, 15, 0.3, 3.75],
+  // Haiku 5.5 bills $0.50 / $2.50 (cache 0.05 / 0.625) for prompts over 100K tokens; session totals
+  // can't tell which requests those were, so this estimate uses the short-prompt card.
+  ['claude-haiku-5-5', 0.1, 0.5, 0.01, 0.125],
   ['claude-haiku-4-5', 1, 5, 0.1, 1.25],
   ['claude-3-5-haiku', 0.8, 4, 0.08, 1],
 ];

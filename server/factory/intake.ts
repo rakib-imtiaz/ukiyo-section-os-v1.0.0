@@ -13,6 +13,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { config } from '../config';
 import { browserManager } from '../browser';
+import { isolatedProbe } from '../hosted/probe';
 import { buildSpawnEnv } from './runner';
 import { ingestReactSource } from './scaffolder';
 import { killTree, ownProcessGroup } from '../platform/proc';
@@ -136,10 +137,11 @@ export async function inspectProject(folder: string): Promise<ProjectInfo> {
   return { root, name: pkg.name ?? null, framework, devScript, pages: await listRoutes(root), hasNodeModules };
 }
 
-/** Persist an uploaded zip under _intake/<id>/ and extract it into react_files/. */
-export async function ingestUpload(buffer: Buffer, originalName: string): Promise<{ intakeId: string; dir: string; reactFilesPath: string; info: ProjectInfo }> {
+/** Persist an uploaded zip under _intake/<id>/ and extract it into react_files/. `root`: where uploads
+ *  go (hosted mode: the account's own _intake folder). */
+export async function ingestUpload(buffer: Buffer, originalName: string, root = INTAKE_ROOT()): Promise<{ intakeId: string; dir: string; reactFilesPath: string; info: ProjectInfo }> {
   const intakeId = randomUUID();
-  const dir = path.join(INTAKE_ROOT(), intakeId);
+  const dir = path.join(root, intakeId);
   await mkdir(dir, { recursive: true });
   const safeName = (originalName || 'upload.zip').replace(/[^a-z0-9._-]+/gi, '_').replace(/^\.+/, '') || 'upload.zip';
   const zipPath = path.join(dir, /\.zip$/i.test(safeName) ? safeName : `${safeName}.zip`);
@@ -174,6 +176,8 @@ export interface PreviewRun {
   finishedAt: number | null;
   child: ChildProcess | null;
   projectRoot: string | null;
+  /** Hosted mode: the account that asked for it (only that account may read it). */
+  owner: string | null;
 }
 
 /** step = a stage began, cmd = a command we ran, net = a network call, out = raw program output,
@@ -382,8 +386,8 @@ async function waitUntilReady(url: string, timeoutMs: number, run?: PreviewRun) 
   throw new Error(`The site at ${url} never answered (${lastError}).`);
 }
 
-export function startPreview(source: { path?: string; url?: string }, keepAlive = false): PreviewRun {
-  const run: PreviewRun = { id: randomUUID(), phase: 'queued', source, keepAlive, url: null, screenshotPath: null, log: [], events: [], stages: newStages(source), error: null, startedAt: Date.now(), finishedAt: null, child: null, projectRoot: null };
+export function startPreview(source: { path?: string; url?: string }, keepAlive = false, owner: string | null = null): PreviewRun {
+  const run: PreviewRun = { id: randomUUID(), phase: 'queued', source, keepAlive, url: null, screenshotPath: null, log: [], events: [], stages: newStages(source), error: null, startedAt: Date.now(), finishedAt: null, child: null, projectRoot: null, owner };
   runs.set(run.id, run);
   void (async () => {
     try {
@@ -421,7 +425,10 @@ export function startPreview(source: { path?: string; url?: string }, keepAlive 
       enterStage(run, 'capture', 'Taking a picture of the landing page');
       event(run, 'cmd', `Opening a hidden Chrome window → ${run.url}`);
       const shotStarted = Date.now();
-      const shot = await browserManager.probe(run.url, { timeoutMs: 40_000, screenshot: true, settleMs: 1500 });
+      // Hosted mode: a throw-away browser per picture — never the managed browser's signed-in profile.
+      const shot = config.hosted
+        ? await isolatedProbe(run.url, { timeoutMs: 40_000, screenshot: true, settleMs: 1500 })
+        : await browserManager.probe(run.url, { timeoutMs: 40_000, screenshot: true, settleMs: 1500 });
       event(run, 'ok', `Page loaded${shot.title ? ` — "${shot.title}"` : ''} · ${((Date.now() - shotStarted) / 1000).toFixed(1)}s`);
       if (shot.finalUrl && shot.finalUrl.replace(/\/$/, '') !== run.url.replace(/\/$/, '')) event(run, 'info', `Redirected to ${shot.finalUrl}`);
       if (!shot.screenshot) throw new Error('The page loaded but could not be captured.');
@@ -459,7 +466,7 @@ export function stopPreview(id: string) {
 }
 
 export function publicPreview(run: PreviewRun) {
-  const { child: _child, ...rest } = run;
+  const { child: _child, owner: _owner, ...rest } = run;
   return { ...rest, elapsedSec: Math.round(((run.finishedAt ?? Date.now()) - run.startedAt) / 1000), hasScreenshot: Boolean(run.screenshotPath) };
 }
 

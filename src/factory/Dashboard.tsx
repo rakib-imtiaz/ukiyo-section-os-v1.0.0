@@ -1,13 +1,14 @@
-import { useState } from 'react';
-import { AlertTriangle, ArrowRight, CheckCircle2, Factory, FolderOpen, MoreVertical, PencilLine, PlayCircle, Timer, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { AlertTriangle, ArrowRight, CheckCircle2, Coins, Factory, FolderOpen, MoreVertical, PencilLine, PlayCircle, Timer, X } from 'lucide-react';
+import { brand, isHosted, money } from '../hosted/mode';
 import { Badge, Button, ConfirmDialog, DropdownMenu, EmptyState, LiveDot, Progress, Skeleton, useToast, type BusyStep } from './ui';
-import { FlipNumber, ScoreRing, Sparkline, SpotlightCard } from './fx';
+import { FlipNumber, SpotlightCard } from './fx';
+import { MiniRuler } from './MatchRuler';
 import { api } from './api';
 import { clearWizardDraft, getWizardDraft } from './NewJobWizard';
-import { STATUS_META, TERMINAL, plainDetail, type Job, type SchedulerStatus } from './types';
+import { STATUS_META, buildActions, buildIdFromHash, formatDuration, isBuilding, plainDetail, rebuildText, runDurationMs, statGroup, type Job, type SchedulerStatus, type StatGroup } from './types';
 import { ProjectThumb } from '../ProjectThumb';
 
-const ACTIVE_STATUSES = ['scaffolding', 'cloning', 'qa_running', 'fixing'];
 const LEAVE_MS = 420;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -24,14 +25,7 @@ async function runSteps(labels: string[], work: () => Promise<unknown>, onStep: 
   await wait(360);
 }
 
-function elapsed(job: Job) {
-  const start = job.started_at ?? job.created_at;
-  const end = job.finished_at ?? new Date().toISOString();
-  const minutes = Math.max(0, Math.round((new Date(end).getTime() - new Date(start).getTime()) / 60_000));
-  return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
-}
-
-type StatFilter = 'running' | 'queued' | 'converged' | 'attention';
+type StatFilter = StatGroup;
 
 function StatTile({ icon, label, value, alert, active, onClick }: { icon: React.ReactNode; label: string; value: number; alert?: boolean; active?: boolean; onClick?: () => void }) {
   return (
@@ -56,7 +50,7 @@ function StatTile({ icon, label, value, alert, active, onClick }: { icon: React.
 
 function JobCard({ job, onOpen, menuItems }: { job: Job; onOpen: () => void; menuItems: React.ComponentProps<typeof DropdownMenu>['items'] }) {
   const meta = STATUS_META[job.status] ?? { label: job.status, tone: 'secondary' as const };
-  const running = ACTIVE_STATUSES.includes(job.status) || job.running;
+  const running = isBuilding(job);
   const detail = job.status_detail
     ? plainDetail(job.status_detail)
     : `${job.react_url.replace(/^https?:\/\//, '')} → ${job.store_url.replace('https://', '')}`;
@@ -66,7 +60,7 @@ function JobCard({ job, onOpen, menuItems }: { job: Job; onOpen: () => void; men
       <div className="build-card__media">
         <ProjectThumb path={job.workspace_path} name={job.name} />
         <span className="build-card__status"><Badge variant={meta.tone}>{running && <LiveDot className="size-1.5" />}{meta.label}</Badge></span>
-        {job.last_score != null && <span className="build-card__score" title="How closely the store matches your website"><ScoreRing value={job.last_score} size={44} stroke={4} /></span>}
+        {job.last_score != null && <span className={`build-card__score mm-score-chip${job.last_score >= job.score_threshold ? ' is-reached' : ''}`} title="How closely the store matches your website">{Math.round(job.last_score * 100)}%</span>}
       </div>
 
       <div className="flex items-start gap-2 px-4 pt-3.5">
@@ -79,10 +73,10 @@ function JobCard({ job, onOpen, menuItems }: { job: Job; onOpen: () => void; men
         </div>
       </div>
 
-      {job.last_score != null && job.score_history.length > 1 && (
-        <div className="flex items-center gap-3 px-4 pt-3">
-          <Progress value={job.last_score} active={running} className="flex-1" />
-          <Sparkline history={job.score_history} width={80} height={22} className="text-muted-foreground" />
+      {job.last_score != null && (
+        <div className="flex items-center gap-3 px-4 pt-3" title={`Match ${Math.round(job.last_score * 100)}% · target ${Math.round(job.score_threshold * 100)}%`}>
+          <MiniRuler value={job.last_score} target={job.score_threshold} className="flex-1" />
+          <span className="mm-mono text-[12px] text-muted-foreground">{job.score_history.length > 1 ? `${job.score_history.length} rounds` : '1 round'}</span>
         </div>
       )}
 
@@ -91,6 +85,8 @@ function JobCard({ job, onOpen, menuItems }: { job: Job; onOpen: () => void; men
         <span className="text-foreground">
           {job.status === 'converged' ? 'Finished'
             : ['canceled', 'failed', 'aborted'].includes(job.status) ? 'Stopped'
+            : ['paused', 'blocked'].includes(job.status) ? 'Paused'
+            : job.status === 'draft' ? 'Not started'
             : job.iteration > 0 && job.auto_qa ? <>Round <span className="tabular-nums">{job.iteration} of {job.max_iterations}</span></>
             : 'First build'}
         </span>
@@ -100,9 +96,14 @@ function JobCard({ job, onOpen, menuItems }: { job: Job; onOpen: () => void; men
             <span className="tabular-nums"> / {Math.round(job.score_threshold * 100)}%</span>
           </span>
         )}
+        {job.cost && (
+          <span className="inline-flex items-center gap-1 tabular-nums" title={`Credits this build has used, of its ${money(job.cost.budgetUsd)} budget${job.cost.live ? ' — still running' : ''}`}>
+            <Coins className="size-3.5" />{money(job.cost.creditsUsd)}
+          </span>
+        )}
         <span className="ml-auto inline-flex items-center gap-1 tabular-nums"
-          title={`Latest run: started ${new Date(job.started_at ?? job.created_at).toLocaleString()}${job.finished_at ? `, ended ${new Date(job.finished_at).toLocaleString()}` : ''}. Rebuild starts the clock again.`}>
-          <Timer className="size-3.5" />{running ? `${elapsed(job)} so far` : `last run ${elapsed(job)}`}
+          title={job.started_at || running ? `Latest run: started ${new Date(job.started_at ?? job.created_at).toLocaleString()}${job.finished_at ? `, ended ${new Date(job.finished_at).toLocaleString()}` : ''}. Rebuild starts the clock again.` : 'This build has not run yet'}>
+          <Timer className="size-3.5" />{running ? `${formatDuration(runDurationMs(job))} so far` : job.started_at ? `last run ${formatDuration(runDurationMs(job))}` : 'not run yet'}
         </span>
       </div>
     </SpotlightCard>
@@ -114,20 +115,35 @@ export function Dashboard({ jobs, scheduler, loading, onOpen, onNew, refresh }: 
   onOpen: (id: string) => void; onNew: () => void; refresh: () => void;
 }) {
   const toast = useToast();
-  const [confirm, setConfirm] = useState<{ kind: 'cancel' | 'delete'; job: Job } | null>(null);
+  const [confirm, setConfirm] = useState<{ kind: 'cancel' | 'delete' | 'rebuild'; job: Job } | null>(null);
   const [purge, setPurge] = useState(false);
   const [busy, setBusy] = useState<{ label: string; steps: BusyStep[] } | null>(null);
   const [leaving, setLeaving] = useState<Set<string>>(() => new Set());
+  const hosted = isHosted();
+
+  // A link to a build ("#builds/<id>") opens its panel once the list has loaded — if that build is
+  // in it; an unknown one just shows the list.
+  const [linked, setLinked] = useState(() => buildIdFromHash(window.location.hash));
+  useEffect(() => {
+    if (!linked || loading) return;
+    if (jobs.some((job) => job.id === linked)) onOpen(linked);
+    else if (window.location.hash === `#builds/${encodeURIComponent(linked)}`) window.history.replaceState(window.history.state, '', '#builds');
+    setLinked(null);
+  }, [linked, loading, jobs, onOpen]);
 
   const deleteJob = async (job: Job, purgeNow: boolean) => {
-    const labels = ['Stopping anything still running', 'Removing the build history', ...(purgeNow ? ['Deleting the project folder'] : []), 'Tidying up'];
+    const labels = ['Stopping anything still running', 'Removing the build history', ...(purgeNow ? [hosted ? 'Deleting its files' : 'Deleting the project folder'] : []), 'Tidying up'];
     try {
       await runSteps(labels, () => api.remove(job.id, purgeNow), (steps) => setBusy({ label: 'Deleting…', steps }));
       setConfirm(null); setBusy(null);
       setLeaving((current) => new Set(current).add(job.id));   // card collapses out
       await wait(LEAVE_MS);
       refresh();
-      toast.push({ title: `“${job.name}” deleted`, detail: purgeNow ? 'The build and its project folder are gone.' : 'The build and its history are gone. The project folder is kept.', variant: 'success' });
+      toast.push({
+        title: `“${job.name}” deleted`,
+        detail: hosted ? (purgeNow ? 'The build and its files are gone.' : 'The build and its history are gone.') : purgeNow ? 'The build and its project folder are gone.' : 'The build and its history are gone. The project folder is kept.',
+        variant: 'success',
+      });
     } catch (error) {
       setBusy(null); setConfirm(null);
       toast.push({ title: 'Could not delete the build', detail: error instanceof Error ? error.message : undefined, variant: 'destructive' });
@@ -136,11 +152,11 @@ export function Dashboard({ jobs, scheduler, loading, onOpen, onNew, refresh }: 
     }
   };
 
+  // No toast of its own on success: the build list announces the new status ("<name>: Stopped by you").
   const cancelJob = async (job: Job) => {
     try {
-      await runSteps(['Telling ThemeBot to stop', 'Saving what was already built', 'Stopped'], () => api.cancel(job.id), (steps) => setBusy({ label: 'Stopping…', steps }));
+      await runSteps([`Telling ${brand()} to stop`, 'Saving what was already built', 'Stopped'], () => api.cancel(job.id), (steps) => setBusy({ label: 'Stopping…', steps }));
       setConfirm(null); setBusy(null); refresh();
-      toast.push({ title: `“${job.name}” stopped`, detail: 'Anything already built on the draft theme is kept.', variant: 'success' });
     } catch (error) {
       setBusy(null); setConfirm(null);
       toast.push({ title: 'Could not stop the build', detail: error instanceof Error ? error.message : undefined, variant: 'destructive' });
@@ -149,28 +165,19 @@ export function Dashboard({ jobs, scheduler, loading, onOpen, onNew, refresh }: 
   // In-progress wizard draft (localStorage) — surfaced so a refresh never hides where you left off.
   const [draft, setDraft] = useState(getWizardDraft);
 
-  const act = async (label: string, action: () => Promise<unknown>) => {
-    try { await action(); toast.push({ title: label, variant: 'default' }); refresh(); }
-    catch (error) { toast.push({ title: `${label} failed`, detail: error instanceof Error ? error.message : undefined, variant: 'destructive' }); }
+  /** One build action: "Build paused" when it worked, "Could not pause the build" (with the reason) when not. */
+  const act = async (done: string, failed: string, action: () => Promise<unknown>) => {
+    try { await action(); toast.push({ title: done, variant: 'default' }); refresh(); }
+    catch (error) { toast.push({ title: failed, detail: error instanceof Error ? error.message : undefined, variant: 'destructive' }); }
   };
 
-  const groups: Record<StatFilter, (job: Job) => boolean> = {
-    running: (job) => ACTIVE_STATUSES.includes(job.status),
-    queued: (job) => job.status === 'queued',
-    converged: (job) => job.status === 'converged',
-    attention: (job) => ['blocked', 'exhausted', 'failed', 'aborted'].includes(job.status),
-  };
-  const counts = {
-    running: jobs.filter(groups.running).length,
-    queued: jobs.filter(groups.queued).length,
-    converged: jobs.filter(groups.converged).length,
-    attention: jobs.filter(groups.attention).length,
-  };
+  const counts: Record<StatFilter, number> = { running: 0, queued: 0, converged: 0, attention: 0 };
+  for (const job of jobs) counts[statGroup(job.status)] += 1;
   // Clicking a stat tile shows only those builds; clicking it again shows all.
   const [filter, setFilter] = useState<StatFilter | null>(null);
   const toggleFilter = (next: StatFilter) => setFilter((current) => (current === next ? null : next));
-  const shown = filter ? jobs.filter(groups[filter]) : jobs;
-  const FILTER_LABEL: Record<StatFilter, string> = { running: 'building', queued: 'waiting', converged: 'done', attention: 'needing you' };
+  const shown = filter ? jobs.filter((job) => statGroup(job.status) === filter) : jobs;
+  const FILTER_LABEL: Record<StatFilter, string> = { running: 'building', queued: 'waiting', converged: 'finished', attention: 'needing you' };
 
   if (loading) {
     return (
@@ -187,20 +194,22 @@ export function Dashboard({ jobs, scheduler, loading, onOpen, onNew, refresh }: 
 
   return (
     <div className="flex flex-col gap-5">
-      {scheduler?.queuePaused && (
+      {scheduler?.queuePaused && !isHosted() && (
         <div className="rise-in flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/30 bg-warning/5 px-5 py-3.5">
           <p className="flex items-center gap-2.5 text-[14px] font-semibold text-warning">
             <AlertTriangle className="size-4.5 shrink-0" />
             {scheduler.queuePausedReason ?? 'Queue paused.'}
           </p>
-          <Button size="sm" variant="outline" onClick={() => act('Queue resumed', api.resumeQueue)}>Resume queue</Button>
+          <Button size="sm" variant="outline" onClick={() => act('Queue resumed', 'Could not resume the queue', api.resumeQueue)}>Resume queue</Button>
         </div>
       )}
 
       <div className="stagger grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {/* Every build counts in exactly one tile (types.ts statGroup): waiting = waiting to start or
+            paused by you; finished = done, checked or stopped by you; needs you = everything else that stopped. */}
         <StatTile icon={<PlayCircle />} label="Building" value={counts.running} active={filter === 'running'} onClick={() => toggleFilter('running')} />
         <StatTile icon={<Timer />} label="Waiting" value={counts.queued} active={filter === 'queued'} onClick={() => toggleFilter('queued')} />
-        <StatTile icon={<CheckCircle2 />} label="Done" value={counts.converged} active={filter === 'converged'} onClick={() => toggleFilter('converged')} />
+        <StatTile icon={<CheckCircle2 />} label="Finished" value={counts.converged} active={filter === 'converged'} onClick={() => toggleFilter('converged')} />
         <StatTile icon={<AlertTriangle />} label="Needs you" value={counts.attention} alert active={filter === 'attention'} onClick={() => toggleFilter('attention')} />
       </div>
 
@@ -218,7 +227,8 @@ export function Dashboard({ jobs, scheduler, loading, onOpen, onNew, refresh }: 
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-[14.5px] font-bold tracking-tight">Draft in progress — “{draft.name}”</p>
-            <p className="mt-0.5 text-[13px] font-medium text-muted-foreground">You left off on step {draft.step} of 3. Everything you entered is saved locally.</p>
+            {/* The wizard's four phases (getWizardDraft); never "step 5 of 4", whatever an older draft says. */}
+            <p className="mt-0.5 text-[13px] font-medium text-muted-foreground">You left off on step {Math.min(Math.max(draft.step, 1), 4)} of 4. Everything you entered is saved in this browser.</p>
           </div>
           <Button onClick={onNew}>Resume where I left off <ArrowRight /></Button>
           <Button variant="ghost" onClick={() => { clearWizardDraft(); setDraft(null); }}>Discard draft</Button>
@@ -229,13 +239,17 @@ export function Dashboard({ jobs, scheduler, loading, onOpen, onNew, refresh }: 
         <EmptyState
           icon={<Factory />}
           title={draft ? 'No builds yet — but your draft is ready' : 'No builds yet'}
-          description={draft ? 'Resume the draft above to finish setting up your first build.' : 'Give ThemeBot a website and a name. It creates the Shopify store, connects it, and rebuilds your website as a Shopify theme.'}
-          action={<Button size="lg" onClick={onNew}>{draft ? 'Resume draft' : 'Build a new store'}</Button>}
+          description={draft ? 'Resume the draft above to finish setting up your first build.' : hosted ? 'Connect your Shopify store, give Manasites your website, and it rebuilds the website as a Shopify theme.' : 'Give Manasites a website and a name. It creates the Shopify store, connects it, and rebuilds your website as a Shopify theme.'}
+          action={<Button size="lg" onClick={onNew}>{draft ? 'Resume draft' : hosted ? 'Start a build' : 'Build a new store'}</Button>}
         />
       ) : (
         <div className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filter && !shown.length && <p className="col-span-full rounded-xl border border-dashed border-border p-6 text-center text-[13.5px] font-medium text-muted-foreground">No builds {FILTER_LABEL[filter]} right now.</p>}
-          {shown.map((job) => (
+          {shown.map((job) => {
+            const can = buildActions(job);
+            // One name per action, the same as the panel: Resume (paused) or Retry (ended without finishing).
+            const retryLabel = can.retry ? 'Retry' : 'Resume';
+            return (
             <div key={job.id} className={`job-slot${leaving.has(job.id) ? ' is-leaving' : ''}`}>
             <JobCard
               key={job.id}
@@ -243,31 +257,40 @@ export function Dashboard({ jobs, scheduler, loading, onOpen, onNew, refresh }: 
               onOpen={() => onOpen(job.id)}
               menuItems={[
                 { label: 'Open details', onSelect: () => onOpen(job.id) },
-                { label: 'Rebuild from the start', onSelect: () => act('Rebuilding', () => api.rebuild(job.id)), disabled: job.running || !['canceled', 'converged', 'exhausted', 'failed', 'aborted'].includes(job.status), title: 'Start a finished or cancelled build again, on the same store' },
-                { label: 'Retry / resume', onSelect: () => act('Job re-queued', () => api.retry(job.id)), disabled: !['blocked', 'paused', 'exhausted', 'failed', 'aborted'].includes(job.status), title: 'Available for blocked, paused, exhausted, failed, or aborted jobs' },
-                { label: 'Pause', onSelect: () => act('Job paused', () => api.pause(job.id)), disabled: !job.running && job.status !== 'queued' },
-                { label: 'Stop', onSelect: () => setConfirm({ kind: 'cancel', job }), destructive: true, disabled: TERMINAL.includes(job.status) },
-                { label: 'Delete', onSelect: () => { setPurge(false); setConfirm({ kind: 'delete', job }); }, destructive: true, disabled: !TERMINAL.includes(job.status) && job.status !== 'paused', title: 'Stop the build first' },
+                { label: retryLabel, onSelect: () => act(can.retry ? 'Retrying the build' : 'Build resumed', can.retry ? 'Could not retry the build' : 'Could not resume the build', () => api.retry(job.id)), disabled: !can.resume && !can.retry, title: 'Carry on from where it stopped' },
+                { label: 'Rebuild', onSelect: () => setConfirm({ kind: 'rebuild', job }), disabled: !can.rebuild, title: 'Start this build again from the first step, on the same store' },
+                { label: 'Pause', onSelect: () => act('Build paused', 'Could not pause the build', () => api.pause(job.id)), disabled: !can.pause, title: 'Pause the build — you can resume it later' },
+                { label: 'Stop', onSelect: () => setConfirm({ kind: 'cancel', job }), destructive: true, disabled: !can.stop, title: 'Stop this build' },
+                { label: 'Delete', onSelect: () => { setPurge(false); setConfirm({ kind: 'delete', job }); }, destructive: true, disabled: !can.remove, title: can.remove ? undefined : 'Stop the build first' },
               ]}
             />
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
       <ConfirmDialog
         open={confirm?.kind === 'cancel'}
         title={`Stop “${confirm?.job.name}”?`}
-        description="ThemeBot stops working on this store. Anything already built on the draft theme is kept, and you can delete the build afterwards."
+        description={`${brand()} stops working on this store. Anything already built on the draft theme is kept, and you can delete the build afterwards.`}
         confirmLabel="Stop build" destructive
         busy={confirm?.kind === 'cancel' ? busy : null}
         onCancel={() => setConfirm(null)}
         onConfirm={() => { if (confirm) void cancelJob(confirm.job); }}
       />
       <ConfirmDialog
+        open={confirm?.kind === 'rebuild'}
+        title={`Rebuild “${confirm?.job.name}”?`}
+        description={rebuildText()}
+        confirmLabel="Rebuild"
+        onCancel={() => setConfirm(null)}
+        onConfirm={() => { if (confirm) { const { job } = confirm; setConfirm(null); void act('Rebuilding', 'Could not start the rebuild', () => api.rebuild(job.id)); } }}
+      />
+      <ConfirmDialog
         open={confirm?.kind === 'delete'}
         title={`Delete “${confirm?.job.name}”?`}
-        description="Removes this build and its history from ThemeBot. Your Shopify store and its draft theme are not touched."
+        description={`Removes this build and its history from ${brand()}. The draft theme, and the pages, menus and other content the build added, stay in your Shopify store; your current theme stays live until you publish.`}
         confirmLabel="Delete build" destructive
         busy={confirm?.kind === 'delete' ? busy : null}
         onCancel={() => setConfirm(null)}
@@ -275,7 +298,7 @@ export function Dashboard({ jobs, scheduler, loading, onOpen, onNew, refresh }: 
       >
         <label className="flex cursor-pointer items-center gap-2.5 text-[14px] font-semibold">
           <input type="checkbox" checked={purge} onChange={(event) => setPurge(event.target.checked)} className="size-4.5 accent-primary" />
-          Also delete the project folder on this computer
+          {hosted ? 'Also delete its files from Manasites' : 'Also delete the project folder on this computer'}
           <FolderOpen className="size-4 text-muted-foreground" />
         </label>
       </ConfirmDialog>

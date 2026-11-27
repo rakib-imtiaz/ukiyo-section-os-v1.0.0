@@ -11,7 +11,7 @@
 // Refresh tokens rotate at heartbeats from apps that ask for it, and a replaced token coming back
 // signs the device out (tokens.ts).
 import { Router } from 'express';
-import { accountUsable, publicAccount } from './accounts';
+import { accountUsable, desktopIncluded, desktopNotIncluded, publicAccount } from './accounts';
 import { CloudError, bodyOf, handle, iso, type CloudContext } from './context';
 import { hashSecret } from './crypto';
 import type { AccountRow, DeviceRow } from './db';
@@ -124,6 +124,8 @@ export function devicesRouter(ctx: CloudContext) {
     }
     const now = ctx.now();
     if (!accountUsable(account, now)) throw new CloudError(403, 'ACCOUNT_INACTIVE', 'Your ThemeBot plan is not active.');
+    // A plan changed to web-only (or a web account signed in before this check existed) gets no new pass.
+    if (!desktopIncluded(account)) throw desktopNotIncluded();
     requireAppVersion(ctx, body.appVersion);
     const result = ctx.db.transaction(() => {
       const conflict = seatConflict(ctx, account, device, now);

@@ -32,12 +32,15 @@ export interface FactoryJobRecord {
   last_score: number | null; score_history: Array<{ iter: number; score: number; at: string }>; error: string | null;
   // Best QA iteration so far (005): written by the convergence loop; null until the first scored iteration.
   best_iteration: number | null; best_score: number | null;
+  // Hosted mode (007): the ThemeBot Cloud account that owns the build; null on desktop/internal installs.
+  account_id: string | null;
   created_at: string; updated_at: string; started_at: string | null; finished_at: string | null;
 }
 export interface FactoryIterationRecord { id: string; job_id: string; iteration: number; kind: string; status: string; score: number | null; breakdown: Record<string, unknown> | null; report_path: string | null; log_path: string | null; started_at: string; finished_at: string | null; }
 export interface AppSettingRecord { key: string; value: unknown; updated_at: string; }
 // Saved store credentials for the wizard (006): secrets are ciphers, client_id is public.
-export interface FactoryStoreRecord { id: string; label: string; shop_domain: string; client_id: string; client_secret_cipher: string; storefront_password_cipher: string | null; created_at: string; updated_at: string; }
+// account_id (007): the hosted-mode account the store belongs to (null on desktop/internal installs).
+export interface FactoryStoreRecord { id: string; label: string; shop_domain: string; client_id: string; client_secret_cipher: string; storefront_password_cipher: string | null; account_id: string | null; created_at: string; updated_at: string; }
 
 const now = () => new Date().toISOString();
 const memory = {
@@ -64,10 +67,10 @@ function hydrateFactoryMemory() {
   try {
     const state = JSON.parse(readFileSync(factoryStatePath, 'utf8')) as { jobs?: FactoryJobRecord[]; iterations?: FactoryIterationRecord[]; settings?: AppSettingRecord[]; cloneProjects?: ProjectRecord[]; stores?: FactoryStoreRecord[] };
     // Coalesce the 005 best-iteration fields so records persisted before 005 hydrate as null.
-    for (const job of state.jobs ?? []) memory.factoryJobs.set(job.id, { ...job, best_iteration: job.best_iteration ?? null, best_score: job.best_score ?? null });
+    for (const job of state.jobs ?? []) memory.factoryJobs.set(job.id, { ...job, best_iteration: job.best_iteration ?? null, best_score: job.best_score ?? null, account_id: job.account_id ?? null });
     for (const iteration of state.iterations ?? []) memory.factoryIterations.set(iteration.id, iteration);
     for (const setting of state.settings ?? []) memory.settings.set(setting.key, setting);
-    for (const store of state.stores ?? []) memory.factoryStores.set(store.id, store);
+    for (const store of state.stores ?? []) memory.factoryStores.set(store.id, { ...store, account_id: store.account_id ?? null });
     // Clone-projects mirror factory jobs, so they ride the same persistence file (section
     // projects stay ephemeral in memory mode, matching pre-existing behavior).
     // Coalesce the 004 deploy-target fields so records persisted before 004 hydrate as null.
@@ -305,11 +308,11 @@ class Repository {
   async revokeApiKey(id:string,shopId:string){ if(this.pool)return Boolean((await this.pool.query('UPDATE api_keys SET revoked_at=NOW() WHERE id=$1 AND shop_id=$2',[id,shopId])).rowCount); const item=memory.apiKeys.get(id);if(item?.shop_id!==shopId)return false;memory.apiKeys.set(id,{...item,revoked_at:now()});return true; }
   async audit(shopId:string|null,eventType:string,actor:string,metadata:Record<string,unknown>={}){ if(this.pool)await this.pool.query('INSERT INTO audit_events (id,shop_id,event_type,actor,metadata) VALUES ($1,$2,$3,$4,$5)',[randomUUID(),shopId,eventType,actor,metadata]); }
 
-  async createFactoryJob(input: Omit<FactoryJobRecord,'id'|'status'|'status_detail'|'iteration'|'last_score'|'score_history'|'error'|'best_iteration'|'best_score'|'created_at'|'updated_at'|'started_at'|'finished_at'>, initialStatus = 'queued') {
-    const record: FactoryJobRecord = { id: randomUUID(), ...input, status: initialStatus, status_detail: null, iteration: 0, last_score: null, score_history: [], error: null, best_iteration: null, best_score: null, created_at: now(), updated_at: now(), started_at: null, finished_at: null };
-    if (this.pool) return (await this.pool.query<FactoryJobRecord>(`INSERT INTO factory_jobs (id,name,slug,workspace_path,react_url,store_url,client_id_cipher,client_secret_cipher,storefront_password_cipher,prefix,dev_theme_name,autoswap,auto_qa,qa_mode,qa_engine,max_iterations,score_threshold,status,score_history)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,'[]') RETURNING *`,
-      [record.id,input.name,input.slug,input.workspace_path,input.react_url,input.store_url,input.client_id_cipher,input.client_secret_cipher,input.storefront_password_cipher,input.prefix,input.dev_theme_name,input.autoswap,input.auto_qa,input.qa_mode,input.qa_engine,input.max_iterations,input.score_threshold,initialStatus])).rows[0];
+  async createFactoryJob(input: Omit<FactoryJobRecord,'id'|'status'|'status_detail'|'iteration'|'last_score'|'score_history'|'error'|'best_iteration'|'best_score'|'account_id'|'created_at'|'updated_at'|'started_at'|'finished_at'> & { account_id?: string | null }, initialStatus = 'queued') {
+    const record: FactoryJobRecord = { id: randomUUID(), ...input, account_id: input.account_id ?? null, status: initialStatus, status_detail: null, iteration: 0, last_score: null, score_history: [], error: null, best_iteration: null, best_score: null, created_at: now(), updated_at: now(), started_at: null, finished_at: null };
+    if (this.pool) return (await this.pool.query<FactoryJobRecord>(`INSERT INTO factory_jobs (id,name,slug,workspace_path,react_url,store_url,client_id_cipher,client_secret_cipher,storefront_password_cipher,prefix,dev_theme_name,autoswap,auto_qa,qa_mode,qa_engine,max_iterations,score_threshold,status,score_history,account_id)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,'[]',$19) RETURNING *`,
+      [record.id,input.name,input.slug,input.workspace_path,input.react_url,input.store_url,input.client_id_cipher,input.client_secret_cipher,input.storefront_password_cipher,input.prefix,input.dev_theme_name,input.autoswap,input.auto_qa,input.qa_mode,input.qa_engine,input.max_iterations,input.score_threshold,initialStatus,record.account_id])).rows[0];
     if ([...memory.factoryJobs.values()].some((job) => job.slug === input.slug)) throw new Error('A factory job with this slug already exists.');
     memory.factoryJobs.set(record.id, record); persistFactoryMemory(); return record;
   }
@@ -317,6 +320,18 @@ class Repository {
   async listFactoryJobs() {
     if (this.pool) return (await this.pool.query<FactoryJobRecord>('SELECT * FROM factory_jobs ORDER BY created_at DESC')).rows;
     return [...memory.factoryJobs.values()].sort((a,b) => b.created_at.localeCompare(a.created_at));
+  }
+
+  /** Hosted mode: one account's builds only. */
+  async listFactoryJobsForAccount(accountId: string) {
+    if (this.pool) return (await this.pool.query<FactoryJobRecord>('SELECT * FROM factory_jobs WHERE account_id=$1 ORDER BY created_at DESC', [accountId])).rows;
+    return [...memory.factoryJobs.values()].filter((job) => job.account_id === accountId).sort((a,b) => b.created_at.localeCompare(a.created_at));
+  }
+
+  /** True when any build already uses this slug (slugs are unique across all accounts). */
+  async factoryJobSlugTaken(slug: string) {
+    if (this.pool) return Boolean((await this.pool.query('SELECT 1 FROM factory_jobs WHERE slug=$1 LIMIT 1', [slug])).rowCount);
+    return [...memory.factoryJobs.values()].some((job) => job.slug === slug);
   }
 
   async getFactoryJob(id: string) {
@@ -379,9 +394,13 @@ class Repository {
   }
 
   // --- Saved factory stores (006): encrypted credential reuse for the wizard ---
-  async listFactoryStores() {
-    if (this.pool) return (await this.pool.query<FactoryStoreRecord>('SELECT * FROM factory_stores ORDER BY created_at ASC')).rows;
-    return [...memory.factoryStores.values()].sort((a,b) => a.created_at.localeCompare(b.created_at));
+  /** Every saved store, or (scope given) only one hosted account's — `accountId: null` = the desktop's own. */
+  async listFactoryStores(scope?: { accountId: string | null }) {
+    if (this.pool) {
+      if (!scope) return (await this.pool.query<FactoryStoreRecord>('SELECT * FROM factory_stores ORDER BY created_at ASC')).rows;
+      return (await this.pool.query<FactoryStoreRecord>('SELECT * FROM factory_stores WHERE account_id IS NOT DISTINCT FROM $1 ORDER BY created_at ASC', [scope.accountId])).rows;
+    }
+    return [...memory.factoryStores.values()].filter((store) => !scope || (store.account_id ?? null) === scope.accountId).sort((a,b) => a.created_at.localeCompare(b.created_at));
   }
 
   async getFactoryStore(id: string) {
@@ -389,17 +408,19 @@ class Repository {
     return memory.factoryStores.get(id) ?? null;
   }
 
-  /** Upsert keyed on shop_domain. A null storefront password never erases a stored one. */
-  async upsertFactoryStore(input: { label: string; shop_domain: string; client_id: string; client_secret_cipher: string; storefront_password_cipher: string | null }) {
-    if (this.pool) return (await this.pool.query<FactoryStoreRecord>(`INSERT INTO factory_stores (id,label,shop_domain,client_id,client_secret_cipher,storefront_password_cipher)
-      VALUES ($1,$2,$3,$4,$5,$6)
-      ON CONFLICT (shop_domain) DO UPDATE SET label=EXCLUDED.label, client_id=EXCLUDED.client_id, client_secret_cipher=EXCLUDED.client_secret_cipher,
+  /** Upsert keyed on (account, shop_domain) — one row per store per hosted account, one per store on a
+   *  desktop install (account null). A null storefront password never erases a stored one. */
+  async upsertFactoryStore(input: { label: string; shop_domain: string; client_id: string; client_secret_cipher: string; storefront_password_cipher: string | null; account_id?: string | null }) {
+    const accountId = input.account_id ?? null;
+    if (this.pool) return (await this.pool.query<FactoryStoreRecord>(`INSERT INTO factory_stores (id,label,shop_domain,client_id,client_secret_cipher,storefront_password_cipher,account_id)
+      VALUES ($1,$2,$3,$4,$5,$6,$7)
+      ON CONFLICT ((COALESCE(account_id, '')), shop_domain) DO UPDATE SET label=EXCLUDED.label, client_id=EXCLUDED.client_id, client_secret_cipher=EXCLUDED.client_secret_cipher,
         storefront_password_cipher=COALESCE(EXCLUDED.storefront_password_cipher, factory_stores.storefront_password_cipher), updated_at=NOW() RETURNING *`,
-      [randomUUID(), input.label, input.shop_domain, input.client_id, input.client_secret_cipher, input.storefront_password_cipher])).rows[0];
-    const existing = [...memory.factoryStores.values()].find((store) => store.shop_domain === input.shop_domain);
+      [randomUUID(), input.label, input.shop_domain, input.client_id, input.client_secret_cipher, input.storefront_password_cipher, accountId])).rows[0];
+    const existing = [...memory.factoryStores.values()].find((store) => store.shop_domain === input.shop_domain && (store.account_id ?? null) === accountId);
     const record: FactoryStoreRecord = existing
       ? { ...existing, label: input.label, client_id: input.client_id, client_secret_cipher: input.client_secret_cipher, storefront_password_cipher: input.storefront_password_cipher ?? existing.storefront_password_cipher, updated_at: now() }
-      : { id: randomUUID(), ...input, created_at: now(), updated_at: now() };
+      : { id: randomUUID(), label: input.label, shop_domain: input.shop_domain, client_id: input.client_id, client_secret_cipher: input.client_secret_cipher, storefront_password_cipher: input.storefront_password_cipher, account_id: accountId, created_at: now(), updated_at: now() };
     memory.factoryStores.set(record.id, record); persistFactoryMemory(); return record;
   }
 

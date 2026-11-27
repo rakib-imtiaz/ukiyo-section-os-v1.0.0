@@ -25,6 +25,14 @@ export interface AccountRow {
   ls_variant_id: string | null;
   ls_status: string | null;
   ls_updated_at: number | null;
+  /** Stripe (src/billing, migration 6): the customer and subscription the account follows, or the
+   *  checkout session of a one-time license; the price, Stripe's status and the paid-through date. */
+  stripe_customer_id: string | null;
+  stripe_subscription_id: string | null;
+  stripe_session_id: string | null;
+  stripe_price_id: string | null;
+  stripe_status: string | null;
+  stripe_period_end: number | null;
   created_at: number;
   updated_at: number;
 }
@@ -228,10 +236,95 @@ const MIGRATIONS: Migration[] = [
     }
     sql.exec('CREATE INDEX IF NOT EXISTS refresh_tokens_superseded ON refresh_tokens (superseded_at)');
   },
+  // 4 — hosted mode (src/web.ts, src/credits.ts): browser sessions for the ThemeBot web app, and
+  // a per-account credit balance. credit_ledger is append-only (balance = SUM), amounts are signed
+  // micro-dollars; `ref` makes grants and purchases idempotent. credit_holds reserve a build run's
+  // budget while it runs (available = balance − open holds) and are settled with what it cost.
+  `
+  CREATE TABLE IF NOT EXISTS web_sessions (
+    id TEXT PRIMARY KEY,
+    token_hash TEXT NOT NULL UNIQUE,
+    account_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    last_seen_at INTEGER NOT NULL,
+    revoked_at INTEGER,
+    user_agent TEXT
+  );
+  CREATE INDEX IF NOT EXISTS web_sessions_account ON web_sessions (account_id);
+
+  CREATE TABLE IF NOT EXISTS credit_ledger (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    account_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+    amount_micros INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    ref TEXT UNIQUE,
+    note TEXT,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS credit_ledger_account ON credit_ledger (account_id, id);
+
+  CREATE TABLE IF NOT EXISTS credit_holds (
+    account_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+    ref TEXT NOT NULL,
+    amount_micros INTEGER NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('open', 'settled', 'released', 'expired')),
+    charged_micros INTEGER,
+    note TEXT,
+    created_at INTEGER NOT NULL,
+    settled_at INTEGER,
+    PRIMARY KEY (account_id, ref)
+  );
+  CREATE INDEX IF NOT EXISTS credit_holds_open ON credit_holds (status, created_at);
+  `,
+  // 5 — cost tracking (GET /v1/admin/usage): the real AI cost of each settled build run, kept next
+  // to what it charged, so every run's margin can be reported.
+  // Idempotent, like migration 3: a database that already has the column is left as it is.
+  (sql) => {
+    const columns = new Set((sql.prepare('PRAGMA table_info(credit_holds)').all() as Array<{ name: string }>).map((column) => column.name));
+    if (!columns.has('engine_micros')) sql.exec('ALTER TABLE credit_holds ADD COLUMN engine_micros INTEGER');
+    sql.exec('CREATE INDEX IF NOT EXISTS credit_holds_settled ON credit_holds (settled_at)');
+  },
+  // 6 — Stripe billing (src/billing): the Stripe ids an account follows, and one row per paid
+  // Checkout Session that was applied (the webhook and the confirm route share it, so one session
+  // never grants twice; refunds find their purchase by payment intent or subscription).
+  // Idempotent, like migrations 3 and 5.
+  (sql) => {
+    const columns = new Set((sql.prepare('PRAGMA table_info(accounts)').all() as Array<{ name: string }>).map((column) => column.name));
+    for (const [name, type] of [['stripe_customer_id', 'TEXT'], ['stripe_subscription_id', 'TEXT'], ['stripe_session_id', 'TEXT'], ['stripe_price_id', 'TEXT'], ['stripe_status', 'TEXT'], ['stripe_period_end', 'INTEGER']] as const) {
+      if (!columns.has(name)) sql.exec(`ALTER TABLE accounts ADD COLUMN ${name} ${type}`);
+    }
+    sql.exec(`
+      CREATE INDEX IF NOT EXISTS accounts_stripe_subscription ON accounts (stripe_subscription_id);
+      CREATE INDEX IF NOT EXISTS accounts_stripe_customer ON accounts (stripe_customer_id);
+      CREATE TABLE IF NOT EXISTS stripe_checkouts (
+        session_id TEXT PRIMARY KEY,
+        account_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+        catalog_key TEXT NOT NULL,
+        price_id TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('subscription', 'license', 'credits')),
+        outcome TEXT NOT NULL,
+        livemode INTEGER NOT NULL,
+        customer_id TEXT,
+        subscription_id TEXT,
+        payment_intent_id TEXT,
+        credits_micros INTEGER,
+        days INTEGER,
+        applied_at INTEGER NOT NULL,
+        applied_by TEXT NOT NULL,
+        reversed_at INTEGER,
+        reversed_reason TEXT
+      );
+      CREATE INDEX IF NOT EXISTS stripe_checkouts_payment_intent ON stripe_checkouts (payment_intent_id);
+      CREATE INDEX IF NOT EXISTS stripe_checkouts_subscription ON stripe_checkouts (subscription_id);
+      CREATE INDEX IF NOT EXISTS stripe_checkouts_customer ON stripe_checkouts (customer_id);
+    `);
+  },
 ];
 
 /** Columns an account update may touch (everything else is fixed or managed here). */
-const ACCOUNT_FIELDS = ['plan', 'seats', 'status', 'expires_at', 'source', 'ls_customer_id', 'ls_subscription_id', 'ls_order_id', 'ls_variant_id', 'ls_status', 'ls_updated_at'] as const;
+const ACCOUNT_FIELDS = ['plan', 'seats', 'status', 'expires_at', 'source', 'ls_customer_id', 'ls_subscription_id', 'ls_order_id', 'ls_variant_id', 'ls_status', 'ls_updated_at',
+  'stripe_customer_id', 'stripe_subscription_id', 'stripe_session_id', 'stripe_price_id', 'stripe_status', 'stripe_period_end'] as const;
 export type AccountPatch = Partial<Pick<AccountRow, typeof ACCOUNT_FIELDS[number]>>;
 
 export class CloudDb {
@@ -343,6 +436,10 @@ export class CloudDb {
       AND NOT EXISTS (SELECT 1 FROM refresh_tokens AS next WHERE next.id = refresh_tokens.successor_id AND next.last_used_at IS NULL AND next.superseded_at IS NULL AND next.revoked_at IS NULL)`)
       .run(now - SUPERSEDED_TOKEN_DAYS * day);
     this.sql.prepare('DELETE FROM webhook_events WHERE received_at < ?').run(now - 90 * day);
+    // Web sessions: expired or signed out for a month. Holds a build never settled stop counting
+    // after HOLD_TTL (credits.ts) and are marked expired here (kept as a record).
+    this.sql.prepare('DELETE FROM web_sessions WHERE expires_at < ? OR (revoked_at IS NOT NULL AND revoked_at < ?)').run(now - 30 * day, now - 30 * day);
+    this.sql.prepare("UPDATE credit_holds SET status = 'expired', settled_at = ? WHERE status = 'open' AND created_at < ?").run(now, now - 2 * day);
     this.sql.prepare('DELETE FROM audit WHERE at < ?').run(now - 365 * day);
   }
 }

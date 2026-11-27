@@ -3,6 +3,8 @@
 //
 //   /v1/health, /v1/public-key          public
 //   /v1/webhooks/lemonsqueezy           signed by Lemon Squeezy (raw body)
+//   /v1/webhooks/stripe                 signed by Stripe (raw body; src/billing)
+//   /v1/billing/*                       Stripe Checkout: catalog, checkout links, confirm (public; src/billing)
 //   /v1/auth/start, /v1/auth/verify     email-code sign-in
 //   /v1/devices/heartbeat|signout|release   a signed-in install (refresh token)
 //   /v1/session                         a valid pass (the pattern the build and QA routes follow)
@@ -10,6 +12,7 @@
 //   /v1/builds/*                        the recipe, one step at a time (a valid pass; watermarked — src/steps)
 //   /v1/admin/security/*                anomaly flags, events, leak lookup (ADMIN_TOKEN; 1 MB parser)
 //   /v1/admin/*                         ADMIN_TOKEN
+//   /v1/web/*                           the hosted web app server (HOSTED_SERVICE_TOKEN; src/web.ts)
 //
 // Body parsers: the webhooks (raw), QA (8 MB) and admin security (1 MB) routers parse their own
 // bodies AFTER their auth check, so they are mounted before the app-wide 16 kB JSON parser — which
@@ -19,6 +22,7 @@ import express from 'express';
 import { publicAccount } from './accounts';
 import { adminRouter } from './admin';
 import { authRouter } from './auth';
+import { billingRouter, stripeWebhookRouter, type FetchLike } from './billing';
 import type { CloudConfig } from './config';
 import { consoleLog, handle, type CloudContext, type CloudLog } from './context';
 import { CloudDb } from './db';
@@ -32,12 +36,15 @@ import { pruneSecurityEvents, registerSecurityRoutes } from './security';
 import { registerStepRoutes } from './steps';
 import { createPromptDecorator } from './watermark';
 import { webhooksRouter } from './webhooks';
+import { registerWebRoutes } from './web';
 
 export interface CreateCloudOptions {
   config: CloudConfig;
   now?: () => number;
   mailer?: Mailer;
   log?: CloudLog;
+  /** Tests: a fake Stripe API (src/billing never reaches the real one then). */
+  stripeFetch?: FetchLike;
 }
 
 export function createCloud(options: CreateCloudOptions) {
@@ -52,6 +59,9 @@ export function createCloud(options: CreateCloudOptions) {
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
   app.use(securityHeaders(config.production));
+  // Hosted web app (service token; counts per forwarded browser address, so it sits before the
+  // per-IP limiter that would count every customer as the app server's one address).
+  registerWebRoutes(app, ctx);
   app.use(limitByIp(ctx, 'global', 1200, 5 * 60_000));
 
   app.get('/v1/health', (_request, response) => { response.json({ ok: true, name: 'ThemeBot Cloud', time: new Date(now()).toISOString() }); });
@@ -59,6 +69,8 @@ export function createCloud(options: CreateCloudOptions) {
   app.get('/v1/public-key', (_request, response) => { response.json({ algorithm: 'Ed25519', publicKey }); });
 
   app.use('/v1/webhooks', webhooksRouter(ctx)); // raw body — must come before the JSON parser
+  app.use('/v1/webhooks', stripeWebhookRouter(ctx, { fetch: options.stripeFetch })); // raw body too
+  app.use('/v1/billing', billingRouter(ctx, { fetch: options.stripeFetch })); // CORS for the landing page, then its own 4 kB parser
   // Large bodies, each router with its own parser behind its auth check (creates its tables too):
   registerQaRoutes(app, ctx); // /v1/qa — pass, then up to 8 MB of captured evidence
   registerSecurityRoutes(app, ctx); // /v1/admin/security — admin token, then up to 1 MB (leaked texts)

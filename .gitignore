@@ -7,3 +7,8 @@ coverage/
 build/
 release/
 cloud/.data/
+.hosted-dev/
+_qa/
+
+# Local restore points (never committed)
+_backups/

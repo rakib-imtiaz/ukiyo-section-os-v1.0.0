@@ -28,12 +28,12 @@ export interface CloudConfig { url: string; publicKey: string }
 export interface CloudAccount { email: string; plan: string; seats: number; expiresAt: string | null }
 export interface OtherDevice { name: string; platform: string; lastSeen: string | null }
 
-export type CloudCode = 'INVALID_CODE' | 'SEATS_FULL' | 'ACCOUNT_INACTIVE' | 'UPDATE_REQUIRED' | 'SIGNED_OUT' | 'RATE_LIMITED' | 'BAD_REQUEST' | 'OFFLINE' | 'SERVER_ERROR';
+export type CloudCode = 'INVALID_CODE' | 'SEATS_FULL' | 'ACCOUNT_INACTIVE' | 'DESKTOP_NOT_INCLUDED' | 'UPDATE_REQUIRED' | 'SIGNED_OUT' | 'RATE_LIMITED' | 'BAD_REQUEST' | 'OFFLINE' | 'SERVER_ERROR';
 /** `reason: 'token_reuse'` on SIGNED_OUT: this computer's sign-in was caught in use on a second computer. */
 export interface CloudFailure { ok: false; code: CloudCode; message: string; devices?: OtherDevice[]; minAppVersion?: string; expired?: boolean; reason?: string }
 export type HeartbeatResult = { ok: true; pass: string; passExpiresAt: string; minAppVersion: string; account: CloudAccount } | CloudFailure;
 
-const KNOWN_CODES: CloudCode[] = ['INVALID_CODE', 'SEATS_FULL', 'ACCOUNT_INACTIVE', 'UPDATE_REQUIRED', 'SIGNED_OUT', 'RATE_LIMITED', 'BAD_REQUEST'];
+const KNOWN_CODES: CloudCode[] = ['INVALID_CODE', 'SEATS_FULL', 'ACCOUNT_INACTIVE', 'DESKTOP_NOT_INCLUDED', 'UPDATE_REQUIRED', 'SIGNED_OUT', 'RATE_LIMITED', 'BAD_REQUEST'];
 
 /** Offline and server trouble are temporary: keep the app open and try again. Everything else is a refusal. */
 export const isTransient = (failure: CloudFailure) => failure.code === 'OFFLINE' || failure.code === 'SERVER_ERROR';
@@ -44,6 +44,7 @@ export function friendlyMessage(failure: Pick<CloudFailure, 'code' | 'message' |
     case 'INVALID_CODE': return failure.expired ? 'That code has expired or was tried too many times. Send yourself a new one.' : "That code isn't right. Check the email and try again.";
     case 'SEATS_FULL': return 'ThemeBot is already open on every computer your plan covers. Close ThemeBot or sign out there (Help → Sign out of this PC), or wait 15 minutes, then try again.';
     case 'ACCOUNT_INACTIVE': return "Your ThemeBot plan isn't active. Renew it to keep using ThemeBot, or contact whoever sold you ThemeBot.";
+    case 'DESKTOP_NOT_INCLUDED': return 'Your plan covers the web version only. The desktop app needs a Desktop plan or the free trial: see getvibeport.com/#pricing. You can keep building on the web at app.getvibeport.com.';
     case 'UPDATE_REQUIRED': return 'This version of ThemeBot is too old to use. Update ThemeBot to carry on.';
     case 'SIGNED_OUT': return failure.reason === 'token_reuse'
       ? "This computer's sign-in was used somewhere else, so it was signed out. Sign in again."

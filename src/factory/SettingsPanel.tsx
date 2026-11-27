@@ -159,7 +159,7 @@ function AnimationsCard() {
         <div className="flex items-center justify-between gap-4">
           <div>
             <p className="text-[15px] font-bold">Show animations</p>
-            <p className="mt-0.5 text-[13px] font-medium leading-relaxed text-muted-foreground">Turn this off if ThemeBot feels slow or your computer gets hot. Everything still works — it just stops moving.</p>
+            <p className="mt-0.5 text-[13px] font-medium leading-relaxed text-muted-foreground">Turn this off if Manasites feels slow or your computer gets hot. Everything still works — it just stops moving.</p>
           </div>
           <Switch checked={on && !system} disabled={system} onCheckedChange={(value) => { setOn(value); setAnimationsEnabled(value); }} aria-label="Show animations" />
         </div>
@@ -197,7 +197,7 @@ function ThemeBotBrowser() {
 
   return (
     <Card>
-      <SectionHeader icon={<Chrome />} title="ThemeBot browser" description="The separate Chrome window ThemeBot signs in with when it sets up your stores. Your everyday Chrome is never touched." />
+      <SectionHeader icon={<Chrome />} title="Manasites browser" description="The separate Chrome window Manasites signs in with when it sets up your stores. Your everyday Chrome is never touched." />
       <CardContent className="flex flex-col gap-4">
         {profile?.inUse && (
           <p className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/5 px-3.5 py-2.5 text-[13px] font-semibold leading-relaxed text-warning">
@@ -223,7 +223,7 @@ function ThemeBotBrowser() {
           <div className="min-w-0">
             <p className="flex items-center gap-2 text-[15px] font-bold text-destructive [&_svg]:size-4 [&_svg]:shrink-0"><LogOut /> Sign out of everything</p>
             <p className="mt-0.5 text-[13px] font-medium leading-relaxed text-muted-foreground">
-              {profile?.exists === false ? 'Nothing is signed in yet.' : 'Starts the ThemeBot browser fresh, signed out of every Google and Shopify account. Close its window first.'}
+              {profile?.exists === false ? 'Nothing is signed in yet.' : 'Starts the Manasites browser fresh, signed out of every Google and Shopify account. Close its window first.'}
             </p>
           </div>
           <Button size="sm" variant="outline" className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive" disabled={!profile?.exists || profile.inUse} onClick={() => setConfirmReset(true)}>Sign out</Button>
@@ -231,12 +231,12 @@ function ThemeBotBrowser() {
       </CardContent>
       <ConfirmDialog
         open={confirmReset} destructive title="Sign out of every account?"
-        description="The ThemeBot browser forgets all its Google and Shopify sign-ins. Next time you set up a store you'll sign in again. Your stores and builds are not affected."
+        description="The Manasites browser forgets all its Google and Shopify sign-ins. Next time you set up a store you'll sign in again. Your stores and builds are not affected."
         confirmLabel="Sign out of everything"
         onCancel={() => setConfirmReset(false)}
         onConfirm={async () => {
           setConfirmReset(false);
-          try { await api.easyProfileReset(); toast.push({ title: 'Signed out of everything', detail: 'The ThemeBot browser starts fresh next time.', variant: 'success' }); }
+          try { await api.easyProfileReset(); toast.push({ title: 'Signed out of everything', detail: 'The Manasites browser starts fresh next time.', variant: 'success' }); }
           catch (error) { toast.push({ title: 'Could not sign out', detail: error instanceof Error ? error.message : undefined, variant: 'destructive' }); }
           void refresh();
         }}
@@ -248,7 +248,7 @@ function ThemeBotBrowser() {
 type SettingsTab = 'accounts' | 'building' | 'quality' | 'advanced';
 const TAB_KEY = 'themebot-settings-tab';
 const SETTINGS_TABS: { id: SettingsTab; label: string; icon: ReactNode; intro: string }[] = [
-  { id: 'accounts', label: 'Accounts', icon: <UserRound />, intro: 'The Google and Shopify accounts ThemeBot signs in with to set up your stores.' },
+  { id: 'accounts', label: 'Accounts', icon: <UserRound />, intro: 'The Google and Shopify accounts Manasites signs in with to set up your stores.' },
   { id: 'building', label: 'Speed', icon: <Gauge />, intro: 'Which AI builds your themes and how many stores are built at once.' },
   { id: 'quality', label: 'Quality', icon: <Target />, intro: 'How closely the store must match your website before a build is done.' },
   { id: 'advanced', label: 'Advanced', icon: <SlidersHorizontal />, intro: 'Time limits, system checks and developer options. The defaults suit most people.' },
@@ -323,6 +323,25 @@ export function SettingsPanel({ jobs, refreshFleet }: { jobs: Job[]; refreshFlee
       </Card>
 
       <Card>
+        <SectionHeader icon={<Cpu />} title="Build engine" description="What runs the builds. Claude Code uses your own Claude plan. Manasites Engine is Manasites' own AI agent on the Claude API — paid per use with an Anthropic API key, with a hard cap per build." />
+        <CardContent className="flex flex-col gap-5">
+          <div role="radiogroup" aria-label="Build engine" className="grid grid-cols-2 gap-2">
+            {([['claude-code', 'Claude Code', 'Your Claude plan · default'], ['themebot', 'Manasites Engine', 'Claude API · capped per build']] as const).map(([id, label, hint]) => (
+              <button key={id} type="button" role="radio" aria-checked={(draft.buildEngine ?? 'claude-code') === id} disabled={locked.buildEngine} onClick={() => set('buildEngine', id)}
+                className={`flex flex-col items-start gap-0.5 rounded-xl border px-3.5 py-2.5 text-left transition-all disabled:cursor-not-allowed disabled:opacity-60 ${(draft.buildEngine ?? 'claude-code') === id ? 'border-primary bg-primary/5 shadow-sm' : 'border-border bg-card hover:border-ring/50'}`}>
+                <span className="text-[13.5px] font-bold">{label}</span>
+                <span className="text-[11.5px] font-semibold text-muted-foreground">{hint}</span>
+              </button>
+            ))}
+          </div>
+          {locked.buildEngine && <p className="text-[12.5px] font-medium text-muted-foreground">Locked: set by THEMEBOT_BUILD_ENGINE.</p>}
+          <Field icon={<Gauge />} label="Budget per build" help={lockNote('engineBudgetUsd') ?? (draft.buildEngine === 'themebot' ? 'The most one build may spend on the Claude API, across all its sessions. When it is reached the build stops (nothing is lost) — raise it and press Resume.' : 'Used when the engine is Manasites Engine.')}>
+            <Slider value={draft.engineBudgetUsd ?? 25} onValueChange={(value) => set('engineBudgetUsd', value)} min={1} max={200} step={1} format={(value) => `$${value}`} disabled={locked.engineBudgetUsd} />
+          </Field>
+        </CardContent>
+      </Card>
+
+      <Card>
         <SectionHeader icon={<Cpu />} title="How many at once" description="Building more stores together finishes sooner but uses up your AI plan faster." />
         <CardContent className="flex flex-col gap-5">
           <Field icon={<Layers />} label="Stores built at the same time" help={lockNote('concurrency') ?? '2 is a good balance. More than 3 uses up your AI plan quickly.'}>
@@ -347,7 +366,7 @@ export function SettingsPanel({ jobs, refreshFleet }: { jobs: Job[]; refreshFlee
 
       {tab === 'quality' && (<>
       <Card>
-        <SectionHeader icon={<Target />} title="When a build counts as done" description="After building, ThemeBot compares the store with your website and fixes differences until it's close enough." />
+        <SectionHeader icon={<Target />} title="When a build counts as done" description="After building, Manasites compares the store with your website and fixes differences until it's close enough." />
         <CardContent className="flex flex-col gap-5">
           <Field icon={<Target />} label="Match needed to finish" help="How closely the store must match your website. 92% is recommended; 100% is rarely reachable.">
             <Slider value={draft.defaultScoreThreshold} onValueChange={(value) => set('defaultScoreThreshold', value)} min={0.5} max={1} step={0.01} format={(value) => `${Math.round(value * 100)}%`} />
@@ -389,7 +408,7 @@ export function SettingsPanel({ jobs, refreshFleet }: { jobs: Job[]; refreshFlee
 
       {tab === 'advanced' && (<>
       <Card>
-        <SectionHeader icon={<TimerReset />} title="Time limits" description="If a step runs longer than this, ThemeBot stops it and marks the build “Needs you”. You can press Retry to carry on." />
+        <SectionHeader icon={<TimerReset />} title="Time limits" description="If a step runs longer than this, Manasites stops it and marks the build “Needs you”. You can press Retry to carry on." />
         <CardContent className="flex flex-col gap-5">
           <Field icon={<Activity />} label="Stop if nothing happens for" help={lockNote('inactivityTimeoutMin') ?? 'Catches a build that has frozen.'}>
             <Slider value={draft.inactivityTimeoutMin} onValueChange={(value) => set('inactivityTimeoutMin', value)} min={5} max={120} format={(value) => `${value}m`} disabled={locked.inactivityTimeoutMin} />
@@ -423,7 +442,7 @@ export function SettingsPanel({ jobs, refreshFleet }: { jobs: Job[]; refreshFlee
       </Card>
 
       <Card>
-        <SectionHeader icon={<FolderCog />} title="System check" description="Make sure everything ThemeBot needs is installed on this computer." />
+        <SectionHeader icon={<FolderCog />} title="System check" description="Make sure everything Manasites needs is installed on this computer." />
         <CardContent className="flex flex-col gap-5">
           <PathCheck label="Builds folder" value={response.paths?.workspaceRoot ?? ''} kind="workspace" />
           <PathCheck label="AI engine program" value={response.paths?.claudePath ?? ''} kind="claude" />

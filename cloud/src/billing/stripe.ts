@@ -1,0 +1,479 @@
+// Stripe payments → accounts. Mirrors the Lemon Squeezy rules (src/webhooks.ts) for Stripe.
+//
+// - Grants come only from Stripe's own data: the webhook (signature checked) and the confirm route
+//   use the event or the session id only to find the object, then read it again from the Stripe API
+//   (a Checkout Session with its line items, a subscription, an invoice, a charge) and apply that.
+// - One paid Checkout Session grants once. Its row in stripe_checkouts is written in the same
+//   transaction as the grant, so the webhook and the confirm route can't both apply it. Each event
+//   is applied once (webhook_events, source 'stripe', keyed by the event id).
+// - Shared Stripe account: other products (Manahouse) send events here too. Only our objects count:
+//   a price in the catalog, a session / subscription / customer / payment intent we stored, and the
+//   metadata.product = "vibeport" mark on every session we create. Everything else is answered 200
+//   and audited as "not a Vibeport object", without reading anything from Stripe where possible.
+// - Catalog kinds (billing/catalog.ts):
+//     subscription  plan + seats; status and end date follow Stripe (below)
+//     license       plan + seats for `days`, one-time; extends from the current end date if active
+//     credits       USD of web credits, once per session; never changes plan, seats or dates
+// - Subscription end date: the paid-through date (stripe_period_end, moved forward only by the paid
+//   checkout and by invoice.paid) + 7 days of grace, so a late renewal webhook locks nobody out and a
+//   missed one can't keep an ended subscription alive forever. A subscription set to cancel ends at
+//   its cancel date. active / trialing / past_due keep access (past_due never extends it); every
+//   other status ends it.
+// - One account follows one purchase (its subscription, or its license session). Another purchase
+//   under the same email never takes access away: it takes the account over when the account has no
+//   access, is on the web-only plan, or (no subscription) gets at least the same seats and end date;
+//   otherwise it is held for the admin (`billing.conflict`, the same list as Lemon Squeezy's).
+// - A full refund or a dispute takes a credit pack back once, takes a license's days back (ends it
+//   when nothing is left) and ends a subscription's access. Partial refunds change nothing.
+// - Ending desktop access never locks paid web credits: an active account with credits left goes
+//   back to the web plan instead of becoming inactive. (Lemon Squeezy makes it inactive.)
+import { accountUsable, WEB_ONLY_PLANS } from '../accounts';
+import { normalizeEmail, type CloudContext } from '../context';
+import { addCredits, creditSummary, toMicros, toUsd } from '../credits';
+import type { AccountPatch, AccountRow, AccountStatus } from '../db';
+import { failover, type HeldPurchase } from '../webhooks';
+import { mergeCatalogs, type Catalog, type CatalogItem, type CatalogKind } from './catalog';
+import { isStripeId, type StripeClient, type StripeObject } from './stripe-api';
+
+const DAY = 24 * 60 * 60 * 1000;
+export const RENEWAL_GRACE_MS = 7 * DAY;
+export const NOT_OURS = 'not a Vibeport object';
+const NOT_LINKED = 'a Vibeport subscription not linked to an account yet; its paid checkout applies its current state';
+/** Stripe subscription statuses that keep access. */
+const ACTIVE_SUBSCRIPTION = new Set(['active', 'trialing', 'past_due']);
+const LS_ACTIVE = new Set(['on_trial', 'active', 'past_due', 'cancelled']);
+
+export interface StripeOutcome {
+  action: 'created' | 'updated' | 'ignored' | 'conflict';
+  account?: string;
+  reason?: string;
+  /** Recorded as a `billing.conflict` audit entry (a purchase the account doesn't follow). */
+  held?: HeldPurchase;
+  /** Ignored because of configuration (catalog, test mode, key mode): not marked delivered, so a resend applies it. */
+  replayable?: boolean;
+  duplicate?: boolean;
+}
+
+export interface CheckoutRow {
+  session_id: string; account_id: string; catalog_key: string; price_id: string; kind: CatalogKind; outcome: string;
+  livemode: number; customer_id: string | null; subscription_id: string | null; payment_intent_id: string | null;
+  credits_micros: number | null; days: number | null; applied_at: number; applied_by: string; reversed_at: number | null; reversed_reason: string | null;
+}
+
+type Grant = AccountPatch & { status: AccountStatus; expires_at: number | null };
+
+// ---- reading Stripe objects (event bodies come in the endpoint's API version: accept both shapes) -----
+
+const idOf = (value: unknown): string | null => {
+  if (typeof value === 'string') return value || null;
+  return value && typeof value === 'object' && typeof (value as StripeObject).id === 'string' ? (value as StripeObject).id : null;
+};
+const ms = (seconds: unknown): number | null => { const n = Number(seconds); return Number.isFinite(n) && n > 0 ? n * 1000 : null; };
+const items = (value: unknown): StripeObject[] => (value && typeof value === 'object' && Array.isArray((value as StripeObject).data) ? (value as StripeObject).data : []);
+const objectOr = (value: unknown): StripeObject | null => (value && typeof value === 'object' && !Array.isArray(value) ? value as StripeObject : null);
+export const isVibeport = (object: StripeObject | null | undefined) => object?.metadata?.product === 'vibeport';
+const maxOf = (...values: Array<number | null | undefined>) => { const known = values.filter((v): v is number => typeof v === 'number'); return known.length ? Math.max(...known) : null; };
+const endOf = (expiresAt: number | null | undefined) => expiresAt ?? Number.POSITIVE_INFINITY;
+
+function subscriptionPeriodEnd(sub: StripeObject): number | null {
+  return ms(sub.current_period_end) ?? maxOf(...items(sub.items).map((item) => ms(item.current_period_end)));
+}
+
+function invoiceSubscriptionId(invoice: StripeObject): string | null {
+  const line = items(invoice.lines)[0] ?? {};
+  return idOf(invoice.subscription) ?? idOf(invoice.parent?.subscription_details?.subscription)
+    ?? idOf(line.subscription) ?? idOf(line.parent?.subscription_item_details?.subscription);
+}
+
+const invoiceMetadata = (invoice: StripeObject) => objectOr(invoice.subscription_details?.metadata) ?? objectOr(invoice.parent?.subscription_details?.metadata);
+const invoicePeriodEnd = (invoice: StripeObject) => maxOf(...items(invoice.lines).map((line) => ms(line.period?.end)));
+
+// ---- catalog and modes ------------------------------------------------------------------------------
+
+/** STRIPE_CATALOG + the admin `stripeCatalog` setting (admin wins per key). */
+export function stripeCatalog(ctx: CloudContext): { catalog: Catalog; errors: string[] } {
+  let stored: unknown = null;
+  const raw = ctx.db.getSetting('stripeCatalog');
+  if (raw) { try { stored = JSON.parse(raw) as unknown; } catch { stored = null; } }
+  return mergeCatalogs(ctx.config.stripe.catalog, stored);
+}
+
+const itemByPrice = (catalog: Catalog, price: string | null) => (price ? Object.values(catalog).find((item) => item.price === price) ?? null : null);
+
+export function keyMode(secretKey: string): 'test' | 'live' | null {
+  if (/^(sk|rk)_test_/.test(secretKey)) return 'test';
+  if (/^(sk|rk)_live_/.test(secretKey)) return 'live';
+  return null;
+}
+
+/** Production refuses test-mode payments unless STRIPE_ALLOW_TEST_MODE=1. Dev accepts them. */
+export const testModeRefused = (ctx: CloudContext, livemode: unknown) => ctx.config.production && !ctx.config.stripe.allowTestMode && livemode !== true;
+
+/** Printed by index.ts at start. */
+export function stripeStartupWarnings(ctx: CloudContext): string[] {
+  const settings = ctx.config.stripe;
+  const merged = stripeCatalog(ctx);
+  const warnings = [...settings.catalogErrors, ...merged.errors];
+  if (!settings.secretKey) {
+    if (settings.webhookSecrets.length) warnings.push('STRIPE_WEBHOOK_SECRET is set but STRIPE_SECRET_KEY is not: /v1/webhooks/stripe answers 503.');
+    return warnings;
+  }
+  const mode = keyMode(settings.secretKey);
+  if (!mode) warnings.push('STRIPE_SECRET_KEY does not look like a Stripe secret key (sk_test_…, sk_live_…, rk_…).');
+  if (ctx.config.production && mode === 'test') warnings.push('STRIPE_SECRET_KEY is a TEST key: checkouts take no real money, and production applies test payments only with STRIPE_ALLOW_TEST_MODE=1.');
+  if (ctx.config.production && !settings.webhookSecrets.length) warnings.push('STRIPE_WEBHOOK_SECRET not set: /v1/webhooks/stripe answers 503, so renewals, cancellations and refunds are not applied; a new purchase is applied only when its thanks page confirms it.');
+  if (ctx.config.production && settings.allowTestMode) warnings.push('STRIPE_ALLOW_TEST_MODE=1: test-mode payments create real accounts in production.');
+  if (!Object.keys(merged.catalog).length) warnings.push('The Stripe catalog is empty (STRIPE_CATALOG / admin stripeCatalog): every checkout link answers 404 and no payment grants anything.');
+  if (!settings.successUrl.includes('{CHECKOUT_SESSION_ID}')) warnings.push('STRIPE_SUCCESS_URL has no {CHECKOUT_SESSION_ID}: the thanks page cannot confirm the payment.');
+  return warnings;
+}
+
+// ---- local records ----------------------------------------------------------------------------------
+
+export function checkoutBy(ctx: CloudContext, column: 'session_id' | 'payment_intent_id' | 'subscription_id' | 'customer_id', id: string | null): CheckoutRow | null {
+  if (!id) return null;
+  return (ctx.db.sql.prepare(`SELECT * FROM stripe_checkouts WHERE ${column} = ? ORDER BY applied_at DESC LIMIT 1`).get(id) as CheckoutRow | undefined) ?? null;
+}
+
+function accountByStripe(ctx: CloudContext, column: 'stripe_subscription_id' | 'stripe_customer_id', id: string | null): AccountRow | null {
+  if (!id) return null;
+  return (ctx.db.sql.prepare(`SELECT * FROM accounts WHERE ${column} = ? ORDER BY updated_at DESC LIMIT 1`).get(id) as AccountRow | undefined) ?? null;
+}
+
+/** Is this one of our customers (an account follows it, or one of our checkouts made it)? */
+const ourCustomer = (ctx: CloudContext, customer: string | null) => Boolean(accountByStripe(ctx, 'stripe_customer_id', customer) ?? checkoutBy(ctx, 'customer_id', customer));
+const ourSubscription = (ctx: CloudContext, subscription: string | null) => Boolean(accountByStripe(ctx, 'stripe_subscription_id', subscription) ?? checkoutBy(ctx, 'subscription_id', subscription));
+
+/** Does this charge belong to a Vibeport purchase? (payment intent, customer, or our metadata mark) */
+function ourCharge(ctx: CloudContext, charge: StripeObject): boolean {
+  const invoice = objectOr(charge.invoice);
+  return Boolean(checkoutBy(ctx, 'payment_intent_id', idOf(charge.payment_intent))) || ourCustomer(ctx, idOf(charge.customer)) || isVibeport(charge)
+    || (invoice != null && ourSubscription(ctx, invoiceSubscriptionId(invoice)));
+}
+
+/** Follows a subscription that still runs (Stripe or Lemon Squeezy). */
+function followsSubscription(account: AccountRow): boolean {
+  return (account.stripe_subscription_id != null && ACTIVE_SUBSCRIPTION.has(account.stripe_status ?? ''))
+    || (account.ls_subscription_id != null && LS_ACTIVE.has(account.ls_status ?? ''));
+}
+
+// ---- grants -------------------------------------------------------------------------------------------
+
+/** What a subscription gives, from Stripe's current state and the paid-through date. */
+function subscriptionGrant(sub: StripeObject, catalog: Catalog, paidThrough: number | null, now: number): { grant: Grant; item: CatalogItem | null } {
+  const prices = items(sub.items).map((entry) => idOf(entry.price));
+  const item = prices.map((price) => itemByPrice(catalog, price)).find((found) => found?.kind === 'subscription') ?? null;
+  const status = String(sub.status ?? '');
+  const active = ACTIVE_SUBSCRIPTION.has(status);
+  const paid = paidThrough ?? subscriptionPeriodEnd(sub) ?? now;
+  let expiresAt: number;
+  if (!active) expiresAt = Math.min(now, ms(sub.ended_at) ?? now);
+  else {
+    const cancelAt = ms(sub.cancel_at) ?? (sub.cancel_at_period_end === true ? subscriptionPeriodEnd(sub) ?? paid : null);
+    expiresAt = cancelAt == null ? paid + RENEWAL_GRACE_MS : Math.min(cancelAt, paid + RENEWAL_GRACE_MS);
+  }
+  return {
+    item,
+    grant: {
+      ...(item ? { plan: item.plan, seats: item.seats } : {}),
+      status: active ? 'active' : 'inactive',
+      expires_at: expiresAt,
+      stripe_subscription_id: String(sub.id),
+      stripe_customer_id: idOf(sub.customer) ?? undefined,
+      stripe_price_id: item?.price ?? prices[0] ?? null,
+      stripe_status: status,
+      stripe_period_end: paid,
+    },
+  };
+}
+
+function hold(account: AccountRow, kind: 'subscription' | 'order', id: string, grant: Grant, reason: string, now: number): StripeOutcome {
+  return {
+    action: grant.status === 'active' ? 'conflict' : 'ignored',
+    account: account.id,
+    reason,
+    held: { source: `${kind}:${id}`, kind, id, orderId: null, updatedAt: now, reason, candidate: grant },
+  };
+}
+
+/**
+ * Desktop access ends (subscription ended, refund, dispute). A held subscription that still runs
+ * takes over; else an active account with web credits left keeps the web plan; else it is inactive.
+ */
+function endAccess(ctx: CloudContext, account: AccountRow, patch: Grant, now: number, why: string): StripeOutcome {
+  const updated = ctx.db.updateAccount(account.id, { ...patch, status: 'inactive' }, now);
+  if (failover(ctx, updated, now, 'stripe')) return { action: 'updated', account: account.id, reason: `${why}; a held subscription took over` };
+  if (account.status === 'active' && creditSummary(ctx, account.id).balanceUsd > 0) {
+    ctx.db.updateAccount(account.id, { plan: 'web', seats: 1, status: 'active', expires_at: null }, now);
+    return { action: 'updated', account: account.id, reason: `${why}; desktop access ended, the web plan stays for the credits left` };
+  }
+  return { action: 'updated', account: account.id, reason: why };
+}
+
+/** A subscription under an account's email that the account doesn't follow (checkout or a held one's event). */
+function placeSubscription(ctx: CloudContext, account: AccountRow, subId: string, grant: Grant, now: number): StripeOutcome {
+  const adopt = (reason: string): StripeOutcome => ({ action: 'updated', account: ctx.db.updateAccount(account.id, grant, now).id, reason });
+  const active = grant.status === 'active';
+  if (!accountUsable(account, now)) return active ? adopt(`the account had no access; it now follows subscription ${subId}`) : hold(account, 'subscription', subId, grant, 'another subscription, not active', now);
+  if (!active) return hold(account, 'subscription', subId, grant, 'another subscription, not active', now);
+  if (WEB_ONLY_PLANS.has(account.plan)) return adopt('a web account bought a desktop plan');
+  if (!followsSubscription(account) && (grant.seats ?? 0) >= account.seats && endOf(grant.expires_at) >= endOf(account.expires_at)) {
+    return adopt(`subscription ${subId} gives at least the current seats and end date`);
+  }
+  return hold(account, 'subscription', subId, grant, followsSubscription(account)
+    ? `the account follows subscription ${account.stripe_subscription_id ?? account.ls_subscription_id}; held for the admin`
+    : 'the account already has access with more seats or a later end date; held for the admin', now);
+}
+
+function grantSubscription(ctx: CloudContext, session: StripeObject, item: CatalogItem, email: string, now: number): StripeOutcome {
+  const sub = objectOr(session.subscription);
+  if (!sub || !isStripeId(sub.id)) return { action: 'ignored', reason: 'the checkout has no subscription' };
+  const { grant } = subscriptionGrant(sub, stripeCatalog(ctx).catalog, subscriptionPeriodEnd(sub), now);
+  // The plan comes from the subscription's price; the paid line item's price is the fallback.
+  grant.plan ??= item.plan;
+  grant.seats ??= item.seats;
+  grant.stripe_session_id = String(session.id);
+  grant.stripe_customer_id ??= idOf(session.customer) ?? undefined;
+  const own = accountByStripe(ctx, 'stripe_subscription_id', sub.id);
+  if (own) return { action: 'updated', account: ctx.db.updateAccount(own.id, grant, now).id, reason: 'the account already follows this subscription' };
+  const account = ctx.db.accountByEmail(email);
+  if (!account) return { action: 'created', account: ctx.db.createAccount(email, { source: 'stripe', ...grant }, now).id };
+  return placeSubscription(ctx, account, sub.id, grant, now);
+}
+
+/** A one-time license: plan + seats for `days`, from now or from the current end date while active. */
+function grantLicense(ctx: CloudContext, session: StripeObject, item: CatalogItem, email: string, now: number): StripeOutcome {
+  const days = (item.days ?? 0) * DAY;
+  const grantFrom = (from: number): Grant => ({
+    plan: item.plan, seats: item.seats, status: 'active', expires_at: from + days,
+    stripe_session_id: String(session.id), stripe_subscription_id: null, stripe_price_id: item.price, stripe_status: 'paid', stripe_period_end: null,
+    stripe_customer_id: idOf(session.customer) ?? undefined,
+  });
+  const account = ctx.db.accountByEmail(email);
+  if (!account) return { action: 'created', account: ctx.db.createAccount(email, { source: 'stripe', ...grantFrom(now) }, now).id };
+  const adopt = (grant: Grant, reason: string): StripeOutcome => ({ action: 'updated', account: ctx.db.updateAccount(account.id, grant, now).id, reason });
+  if (!accountUsable(account, now)) return adopt(grantFrom(now), 'the account had no access; it now follows this license');
+  if (WEB_ONLY_PLANS.has(account.plan)) return adopt(grantFrom(now), 'a web account bought a desktop license');
+  const extended = grantFrom(account.expires_at != null && account.expires_at > now ? account.expires_at : now);
+  if (followsSubscription(account)) {
+    return hold(account, 'order', String(session.id), extended, `the account follows subscription ${account.stripe_subscription_id ?? account.ls_subscription_id}; held for the admin`, now);
+  }
+  const followsLicense = account.stripe_session_id != null && account.stripe_subscription_id == null && account.stripe_status === 'paid';
+  if (followsLicense) return adopt(extended, 'license extended from the current end date');
+  if (account.expires_at != null && (item.seats ?? 0) >= account.seats) return adopt(extended, 'the license gives at least the current seats; extended from the current end date');
+  return hold(account, 'order', String(session.id), extended, 'the account already has access with no end date or more seats; held for the admin', now);
+}
+
+function grantCredits(ctx: CloudContext, session: StripeObject, item: CatalogItem, quantity: number, email: string, now: number): StripeOutcome {
+  const usd = Math.round((item.creditsUsd ?? 0) * quantity * 100) / 100;
+  let account = ctx.db.accountByEmail(email);
+  const created = !account;
+  if (!account) account = ctx.db.createAccount(email, { plan: 'web', seats: 1, status: 'active', source: 'stripe', stripe_customer_id: idOf(session.customer) }, now);
+  const applied = addCredits(ctx, account.id, usd, { kind: 'purchase', ref: `stripe-session:${String(session.id)}`, note: `Credit pack: ${item.key}` });
+  if (!applied) return { action: 'ignored', account: account.id, reason: 'credit pack already applied' };
+  return { action: created ? 'created' : 'updated', account: account.id, reason: `credit pack +$${usd.toFixed(2)}` };
+}
+
+/**
+ * A Checkout Session read back from Stripe (line items, subscription and payment intent's latest
+ * charge expanded) → the grant. Run inside a transaction. Applies a session once.
+ */
+export function applyPaidSession(ctx: CloudContext, session: StripeObject, by: 'webhook' | 'confirm', now: number): StripeOutcome {
+  if (!isVibeport(session)) return { action: 'ignored', reason: NOT_OURS };
+  if (session.status !== 'complete' || session.payment_status !== 'paid') return { action: 'ignored', reason: `not paid (payment status: ${String(session.payment_status ?? 'unknown')})` };
+  const existing = checkoutBy(ctx, 'session_id', String(session.id));
+  if (existing) return { action: 'ignored', account: existing.account_id, reason: 'checkout already applied' };
+  const lines = items(session.line_items);
+  if (lines.length !== 1) return { action: 'ignored', reason: `expected one line item, found ${lines.length}` };
+  const price = idOf(lines[0].price);
+  const item = itemByPrice(stripeCatalog(ctx).catalog, price);
+  if (!item) return { action: 'ignored', reason: `price ${price ?? 'none'} is not in the Vibeport catalog`, replayable: true };
+  const mode = item.kind === 'subscription' ? 'subscription' : 'payment';
+  if (session.mode !== mode) return { action: 'ignored', reason: `the catalog sells "${item.key}" as a ${item.kind}, but the checkout was in ${String(session.mode)} mode`, replayable: true };
+  const email = normalizeEmail(session.customer_details?.email ?? session.customer_email);
+  if (!email) return { action: 'ignored', reason: 'no customer email' };
+  const charge = objectOr(objectOr(session.payment_intent)?.latest_charge);
+  if (charge && (charge.refunded === true || charge.disputed === true)) return { action: 'ignored', reason: 'the payment was refunded or disputed before it was applied' };
+  const quantity = Math.max(1, Math.floor(Number(lines[0].quantity) || 1));
+  const outcome = item.kind === 'credits' ? grantCredits(ctx, session, item, quantity, email, now)
+    : item.kind === 'license' ? grantLicense(ctx, session, item, email, now)
+      : grantSubscription(ctx, session, item, email, now);
+  if (outcome.account && (outcome.action !== 'ignored' || outcome.held)) {
+    ctx.db.sql.prepare(`INSERT INTO stripe_checkouts (session_id, account_id, catalog_key, price_id, kind, outcome, livemode, customer_id, subscription_id, payment_intent_id, credits_micros, days, applied_at, applied_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      String(session.id), outcome.account, item.key, item.price, item.kind, outcome.held ? 'conflict' : outcome.action, session.livemode === true ? 1 : 0,
+      idOf(session.customer), idOf(session.subscription), idOf(session.payment_intent),
+      item.kind === 'credits' ? toMicros((item.creditsUsd ?? 0) * quantity) : null, item.kind === 'license' ? item.days ?? null : null, now, by,
+    );
+  }
+  return outcome;
+}
+
+// ---- subscription changes, renewals, refunds, disputes --------------------------------------------------
+
+/** customer.subscription.* and invoice.paid: Stripe's current subscription → the account that follows it. */
+function applySubscriptionState(ctx: CloudContext, sub: StripeObject, paidInvoiceEnd: number | null, now: number): StripeOutcome {
+  const catalog = stripeCatalog(ctx).catalog;
+  const own = accountByStripe(ctx, 'stripe_subscription_id', String(sub.id));
+  if (own) {
+    const { grant, item } = subscriptionGrant(sub, catalog, maxOf(own.stripe_period_end, paidInvoiceEnd), now);
+    const note = item ? '' : `; price ${String(grant.stripe_price_id ?? 'none')} is not in the catalog, plan and seats unchanged`;
+    if (grant.status === 'inactive' && WEB_ONLY_PLANS.has(own.plan) && own.status === 'active') {
+      return { action: 'ignored', account: own.id, reason: `subscription ${String(sub.status)}; desktop access ended earlier and the web plan stays` };
+    }
+    if (grant.status === 'inactive') return endAccess(ctx, own, grant, now, `subscription ${String(sub.status)}${note}`);
+    // After a full refund or a dispute, the subscription may still run in Stripe: access comes back
+    // only with a newly paid period, never with a status change alone.
+    const reversed = own.stripe_status === 'refunded' || own.stripe_status === 'disputed';
+    if (reversed && !(paidInvoiceEnd != null && paidInvoiceEnd > (own.stripe_period_end ?? 0))) {
+      return { action: 'ignored', account: own.id, reason: `the last payment was ${own.stripe_status}; access comes back with the next paid period` };
+    }
+    ctx.db.updateAccount(own.id, grant, now);
+    return { action: 'updated', account: own.id, reason: `subscription ${String(sub.status)}${paidInvoiceEnd ? ', paid through the new period' : ''}${note}` };
+  }
+  const row = checkoutBy(ctx, 'subscription_id', String(sub.id));
+  if (row?.outcome === 'conflict') {
+    const account = ctx.db.accountById(row.account_id);
+    if (!account) return { action: 'ignored', reason: 'the account is gone' };
+    const { grant } = subscriptionGrant(sub, catalog, paidInvoiceEnd, now);
+    return placeSubscription(ctx, account, String(sub.id), { ...grant, stripe_session_id: row.session_id }, now);
+  }
+  if (row) return { action: 'ignored', account: row.account_id, reason: 'the account no longer follows this subscription' };
+  return { action: 'ignored', reason: isVibeport(sub) ? NOT_LINKED : NOT_OURS };
+}
+
+/** A full refund or a dispute of a license: its days are taken back; nothing left ends it. */
+function reverseLicense(ctx: CloudContext, row: CheckoutRow, what: string, now: number): StripeOutcome {
+  const account = ctx.db.accountById(row.account_id);
+  if (!account) return { action: 'ignored', reason: 'the account is gone' };
+  if (row.outcome === 'conflict') {
+    const reason = `held license ${what}`;
+    return { action: 'ignored', account: account.id, reason, held: { source: `order:${row.session_id}`, kind: 'order', id: row.session_id, orderId: null, updatedAt: now, reason, candidate: { status: 'inactive', stripe_status: what } } };
+  }
+  if (followsSubscription(account) && account.stripe_session_id !== row.session_id) return { action: 'ignored', account: account.id, reason: `license ${what}, but the account follows a subscription now` };
+  if (account.expires_at == null) return { action: 'ignored', account: account.id, reason: `license ${what}, but the account has no end date (set by the admin)` };
+  const end = account.expires_at - (row.days ?? 0) * DAY;
+  if (end > now) { ctx.db.updateAccount(account.id, { expires_at: end }, now); return { action: 'updated', account: account.id, reason: `license ${what}: ${row.days} days taken back` }; }
+  return endAccess(ctx, account, { status: 'inactive', expires_at: now, stripe_status: what }, now, `license ${what}`);
+}
+
+/** charge.refunded / charge.dispute.created, with the charge read back from Stripe (invoice expanded). */
+function applyChargeProblem(ctx: CloudContext, charge: StripeObject, dispute: boolean, now: number): StripeOutcome {
+  const what = dispute ? 'disputed' : 'refunded';
+  const amount = Number(charge.amount) || 0;
+  const full = dispute || charge.refunded === true || (amount > 0 && Number(charge.amount_refunded) >= amount);
+  const row = checkoutBy(ctx, 'payment_intent_id', idOf(charge.payment_intent));
+  if (row) {
+    if (!full) return { action: 'ignored', account: row.account_id, reason: 'partial refund (nothing taken back)' };
+    if (row.reversed_at != null) return { action: 'ignored', account: row.account_id, reason: `already taken back (${row.reversed_reason ?? 'refund'})` };
+    ctx.db.sql.prepare('UPDATE stripe_checkouts SET reversed_at = ?, reversed_reason = ? WHERE session_id = ?').run(now, what, row.session_id);
+    if (row.kind === 'license') return reverseLicense(ctx, row, what, now);
+    const usd = toUsd(row.credits_micros ?? 0);
+    const taken = addCredits(ctx, row.account_id, -usd, { kind: 'refund', ref: `stripe-reversal:${row.session_id}`, note: `Credit pack ${what}` });
+    return taken ? { action: 'updated', account: row.account_id, reason: `credit pack ${what} −$${usd.toFixed(2)}` } : { action: 'ignored', account: row.account_id, reason: 'credit pack already taken back' };
+  }
+  const invoice = objectOr(charge.invoice);
+  const subId = invoice ? invoiceSubscriptionId(invoice) : null;
+  const account = accountByStripe(ctx, 'stripe_subscription_id', subId);
+  if (!account) {
+    const ours = ourSubscription(ctx, subId) || ourCustomer(ctx, idOf(charge.customer));
+    return { action: 'ignored', reason: ours ? 'not a payment of the subscription an account follows' : NOT_OURS };
+  }
+  if (!full) return { action: 'ignored', account: account.id, reason: 'partial refund (nothing taken back)' };
+  return endAccess(ctx, account, { status: 'inactive', expires_at: now, stripe_status: what }, now, `subscription payment ${what}`);
+}
+
+// ---- events -----------------------------------------------------------------------------------------
+
+/** Reads a Checkout Session back with what a grant needs. */
+export const fetchSession = (client: StripeClient, id: string) =>
+  client.get(`/v1/checkout/sessions/${id}`, { expand: ['line_items', 'subscription', 'payment_intent.latest_charge'] });
+
+type Work = (now: number) => StripeOutcome;
+const ignore = (reason: string, replayable = false): Work => () => ({ action: 'ignored', reason, replayable: replayable || undefined });
+
+/**
+ * Reads from Stripe what the event needs (outside any transaction: these are network calls) and
+ * returns the step that applies it. Objects that are not ours are recognised from the event body and
+ * local records, so nothing is read from Stripe for them (except a dispute, which carries no customer).
+ */
+export async function prepareStripeEvent(ctx: CloudContext, client: StripeClient, event: StripeObject): Promise<Work> {
+  const type = String(event.type ?? '');
+  const object = objectOr(event.data?.object) ?? {};
+  switch (type) {
+    case 'checkout.session.completed':
+    case 'checkout.session.async_payment_succeeded': {
+      if (!isVibeport(object)) return ignore(NOT_OURS);
+      if (!isStripeId(object.id)) return ignore('no session id');
+      const session = await fetchSession(client, object.id);
+      return (now) => applyPaidSession(ctx, session, 'webhook', now);
+    }
+    case 'checkout.session.async_payment_failed':
+    case 'checkout.session.expired':
+      return ignore(isVibeport(object) ? `checkout ${type.slice('checkout.session.'.length)}: nothing granted` : NOT_OURS);
+    case 'customer.subscription.created':
+    case 'customer.subscription.updated':
+    case 'customer.subscription.deleted':
+    case 'customer.subscription.paused':
+    case 'customer.subscription.resumed': {
+      const subId = idOf(object);
+      if (!isStripeId(subId) || !ourSubscription(ctx, subId)) return ignore(isVibeport(object) ? NOT_LINKED : NOT_OURS);
+      const sub = await client.get(`/v1/subscriptions/${subId}`);
+      return (now) => applySubscriptionState(ctx, sub, null, now);
+    }
+    case 'invoice.paid': {
+      const subId = invoiceSubscriptionId(object);
+      if (!isStripeId(subId) || !isStripeId(object.id) || !ourSubscription(ctx, subId)) return ignore(isVibeport({ metadata: invoiceMetadata(object) }) ? NOT_LINKED : NOT_OURS);
+      const invoice = await client.get(`/v1/invoices/${object.id}`);
+      const sub = await client.get(`/v1/subscriptions/${subId}`);
+      return (now) => (invoice.status === 'paid' ? applySubscriptionState(ctx, sub, invoicePeriodEnd(invoice) ?? subscriptionPeriodEnd(sub), now) : { action: 'ignored', reason: `the invoice is ${String(invoice.status)}, not paid` });
+    }
+    case 'charge.refunded': {
+      if (!isStripeId(object.id) || !ourCharge(ctx, object)) return ignore(NOT_OURS);
+      const charge = await client.get(`/v1/charges/${object.id}`, { expand: ['invoice'] });
+      return (now) => applyChargeProblem(ctx, charge, false, now);
+    }
+    case 'charge.dispute.created': {
+      const chargeId = idOf(object.charge);
+      if (!isStripeId(chargeId)) return ignore(NOT_OURS);
+      const charge = await client.get(`/v1/charges/${chargeId}`, { expand: ['invoice'] });
+      return (now) => (ourCharge(ctx, charge) ? applyChargeProblem(ctx, charge, true, now) : { action: 'ignored', reason: NOT_OURS });
+    }
+    default:
+      return ignore(`event ${type || 'unnamed'} not handled`);
+  }
+}
+
+/** Test mode and key mode: events the Cloud must not apply with its settings (replayable after a fix). */
+function modeGate(ctx: CloudContext, event: StripeObject): StripeOutcome | null {
+  if (testModeRefused(ctx, event.livemode)) return { action: 'ignored', reason: 'test mode (production accepts it only with STRIPE_ALLOW_TEST_MODE=1)', replayable: true };
+  const mode = keyMode(ctx.config.stripe.secretKey);
+  if (mode && (event.livemode === true) !== (mode === 'live')) {
+    return { action: 'ignored', reason: `a ${event.livemode === true ? 'live' : 'test'}-mode event, but STRIPE_SECRET_KEY is a ${mode} key`, replayable: true };
+  }
+  return null;
+}
+
+const seen = (ctx: CloudContext, id: string) => Boolean(ctx.db.sql.prepare('SELECT 1 FROM webhook_events WHERE id = ?').get(id));
+
+/** One verified event: applied once, audited always (duplicates and foreign objects too). */
+export async function handleStripeEvent(ctx: CloudContext, client: StripeClient, event: StripeObject): Promise<StripeOutcome> {
+  const id = String(event.id);
+  const type = String(event.type ?? '') || 'unknown';
+  const object = idOf(objectOr(event.data?.object));
+  const audit = (now: number, result: StripeOutcome) => {
+    ctx.db.audit(now, 'stripe', `billing.stripe.${type}`, result.account ?? null, { action: result.action, reason: result.reason ?? null, object, event: id, livemode: event.livemode === true, duplicate: result.duplicate ?? false });
+    if (result.held) ctx.db.audit(now, 'stripe', 'billing.conflict', result.account ?? null, { ...result.held, event: `stripe:${type}` });
+  };
+  const duplicate = (): StripeOutcome => ({ action: 'ignored', duplicate: true, reason: 'already applied' });
+  if (seen(ctx, id)) { const result = duplicate(); audit(ctx.now(), result); return result; }
+  const gate = modeGate(ctx, event);
+  const work: Work = gate ? () => gate : await prepareStripeEvent(ctx, client, event);
+  return ctx.db.transaction(() => {
+    const now = ctx.now();
+    const result = seen(ctx, id) ? duplicate() : work(now);
+    if (!result.duplicate && !result.replayable) ctx.db.sql.prepare('INSERT INTO webhook_events (id, source, event, received_at) VALUES (?, ?, ?, ?)').run(id, 'stripe', type, now);
+    audit(now, result);
+    return result;
+  });
+}

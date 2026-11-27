@@ -1,0 +1,81 @@
+<!doctype html>
+<!--
+  Where Stripe Checkout sends the buyer after paying (STRIPE_SUCCESS_URL, with ?session_id=…).
+  thanks.js asks the Manasites Cloud (data-api-url, or the local Cloud on 127.0.0.1/localhost) to
+  confirm the session: POST /v1/billing/confirm. The Cloud reads the payment back from Stripe and
+  sets up the account once (the webhook does the same; whichever comes first applies it).
+  Without JavaScript the page shows the careful text below.
+  data-app-url / data-api-url point at app.manasites.com and api.manasites.com (since 2026-11-26);
+  change them together with index.html.
+-->
+<html lang="en" data-app-url="https://app.manasites.com/" data-api-url="https://api.manasites.com">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Thank you · Manasites</title>
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#F5F4EF">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="img/brand/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="img/brand/apple-touch-icon.png">
+  <link rel="manifest" href="site.webmanifest">
+  <script>(function(d){d.classList.add('js')})(document.documentElement)</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Sora:wght@600&display=swap">
+  <link rel="stylesheet" href="styles.css?v=dev">
+  <script src="main.js?v=dev" defer></script>
+  <script src="thanks.js?v=dev" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav is-scrolled" id="top">
+    <div class="wrap nav__inner">
+      <a class="brand" href="./" aria-label="Manasites home">
+        <svg class="mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+          <g fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="square"><path d="M2.25 17V2.25H17M47 2.25H61.75V17M61.75 47V61.75H47M17 61.75H2.25V47"/></g>
+          <rect x="18.5" y="15.5" width="34" height="22.5" fill="none" stroke="currentColor" stroke-width="2.4"/>
+          <rect x="11.5" y="23" width="34" height="23.5" fill="none" stroke="currentColor" stroke-width="2.4"/>
+          <rect class="mark__dot" x="30.4" y="29.2" width="3.6" height="3.6"/>
+        </svg>
+        <span class="brand__word">manasites</span>
+      </a>
+      <a class="btn btn--ghost nav__end" href="./#pricing" data-app>Sign in</a>
+    </div>
+  </header>
+
+  <main id="main" class="thanks">
+    <div class="wrap wrap--narrow">
+      <section class="thanks__card corners" aria-live="polite" data-thanks>
+        <p class="tag tag--soon" data-state>Order</p>
+        <h1 data-title>Thank you for your order</h1>
+        <p class="thanks__lead" data-lead>If the payment went through, your Manasites account is ready. Sign in with the email address you used at checkout.</p>
+        <ol class="thanks__steps" data-steps hidden></ol>
+        <div class="thanks__actions">
+          <a class="btn btn--primary" href="./#pricing" data-app data-primary>Sign in to Manasites</a>
+          <a class="btn btn--ghost" href="./#pricing">Back to pricing</a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer__inner">
+      <a class="brand brand--footer" href="./" aria-label="Manasites home">
+        <svg class="mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+          <g fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="square"><path d="M2.25 17V2.25H17M47 2.25H61.75V17M61.75 47V61.75H47M17 61.75H2.25V47"/></g>
+          <rect x="18.5" y="15.5" width="34" height="22.5" fill="none" stroke="currentColor" stroke-width="2.4"/>
+          <rect x="11.5" y="23" width="34" height="23.5" fill="none" stroke="currentColor" stroke-width="2.4"/>
+          <rect x="30.4" y="29.2" width="3.6" height="3.6" fill="currentColor"/>
+        </svg>
+        <span class="brand__word">manasites</span>
+      </a>
+      <p class="footer__tag mono">Measure. Rebuild. Match.</p>
+      <p class="footer__legal">© <span data-year>2026</span> Manasites. Shopify is a trademark of Shopify Inc. Manasites is an independent product, not affiliated with or endorsed by Shopify.</p>
+    </div>
+  </footer>
+</body>
+</html>

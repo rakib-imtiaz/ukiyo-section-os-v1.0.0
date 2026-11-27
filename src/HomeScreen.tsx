@@ -6,7 +6,6 @@ import { ArrowRight, LoaderCircle, Plus, RefreshCw, Sparkles } from 'lucide-reac
 import { api } from './factory/api';
 import { WatchVideoButton, WatchVideoCard } from './SetupVideo';
 import { RotatingWords } from './RotatingWords';
-import { HomeJourney } from './HomeJourney';
 import { plainDetail, type EasyStatus, type Job, type JobStatus } from './factory/types';
 
 type Tone = 'grey' | 'blue' | 'green' | 'amber' | 'red';
@@ -131,11 +130,11 @@ function LiveTerminal({ jobs }: { jobs: Job[] }) {
   return (
     <div className={`hs-term${glass ? ' is-glass' : ''}`} role="log" aria-live="polite" aria-label="Live activity">
       <div className="hs-term__head">
-        <span>ThemeBot · Live activity</span>
+        <span>Manasites · Live activity</span>
         <span className="hs-term__tools">
           <span className="hs-term__look" role="radiogroup" aria-label="Panel style">
             <button type="button" role="radio" aria-checked={!glass} className={glass ? '' : 'is-on'} onClick={() => chooseGlass(false)}>Dark</button>
-            <button type="button" role="radio" aria-checked={glass} className={glass ? 'is-on' : ''} onClick={() => chooseGlass(true)}>Glass</button>
+            <button type="button" role="radio" aria-checked={glass} className={glass ? 'is-on' : ''} onClick={() => chooseGlass(true)}>Light</button>
           </span>
           <span className={`hs-term__state${live ? ' is-live' : ''}`}>{live ? 'Live' : 'Idle'} <i /></span>
         </span>
@@ -188,9 +187,6 @@ export default function HomeScreen({ onNewBuild, onOpenBuilds, onOpenBuild }: {
   const sorted = [...(jobs ?? [])].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
   const attention = sorted.filter((job) => NEEDS_YOU.includes(job.status));
   const latestFive = sorted.slice(0, 5);
-  const activeJob = sorted.find((job) => RUNNING.includes(job.status) && job.status !== 'queued') ?? null;
-  const journeyState: 'idle' | 'running' | 'done' = activeJob ? 'running' : sorted.some((job) => job.status === 'converged') ? 'done' : 'idle';
-  const journeyLabel = activeJob ? `ThemeBot is turning ${activeJob.name} into a Shopify store right now.` : journeyState === 'done' ? 'Your website is now a Shopify store.' : 'Give ThemeBot a website — it becomes a Shopify store.';
 
   return (
     <section className="glass-page hs-page">
@@ -203,7 +199,7 @@ export default function HomeScreen({ onNewBuild, onOpenBuilds, onOpenBuild }: {
 
       {error && (
         <div className="hs-alert hs-alert--red">
-          <div><b>Could not load your builds.</b><span>ThemeBot is not answering right now. It will keep trying.</span></div>
+          <div><b>Could not load your builds.</b><span>Manasites is not answering right now. It will keep trying.</span></div>
           <button type="button" className="gbtn gbtn--outline" onClick={() => void load()}><RefreshCw size={14} /> Retry now</button>
         </div>
       )}
@@ -214,7 +210,7 @@ export default function HomeScreen({ onNewBuild, onOpenBuilds, onOpenBuild }: {
         <div className="hs-intro">
         <div className="glass-card hs-empty">
           <h3>Build your first store</h3>
-          <p>Give ThemeBot a website and a name. It creates the Shopify store, connects it, and rebuilds your website as a Shopify theme.</p>
+          <p>Give Manasites a website and a name. It creates the Shopify store, connects it, and rebuilds your website as a Shopify theme.</p>
           <ol>
             <li><span>1</span><strong>Tell us about your store</strong></li>
             <li><span>2</span><strong>Confirm your website</strong></li>
@@ -285,7 +281,6 @@ export default function HomeScreen({ onNewBuild, onOpenBuilds, onOpenBuild }: {
           </span>
         </div>
       )}
-      {jobs !== null && <HomeJourney state={journeyState} label={journeyLabel} />}
     </section>
   );
 }

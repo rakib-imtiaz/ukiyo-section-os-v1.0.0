@@ -5,14 +5,14 @@
 import { useEffect, useState } from 'react';
 import { ChevronDown, CloudUpload, Loader2, ScanSearch, Square, Wand2 } from 'lucide-react';
 import { DropdownMenu, useToast } from './ui';
-import { ScoreRing } from './fx';
 import { api } from './api';
 import type { Job } from './types';
+import { brandText, isHosted, isHostedDemo } from '../hosted/mode';
 
 interface Sync { ok: boolean; error?: string; missing: string[]; changed: string[]; total: number }
 interface FixCost { usd: number; minutes: number }
 
-export function CheckPanel({ job, running, busy, onChanged }: { job: Job; running: boolean; busy: boolean; onChanged: () => void }) {
+export function CheckPanel({ job, running, busy, onChanged, onDraftTheme }: { job: Job; running: boolean; busy: boolean; onChanged: () => void; onDraftTheme?: (themeId: number | null) => void }) {
   const toast = useToast();
   const [sync, setSync] = useState<Sync | null>(null);
   const [syncing, setSyncing] = useState(false);
@@ -24,16 +24,19 @@ export function CheckPanel({ job, running, busy, onChanged }: { job: Job; runnin
   const idle = !running && !['draft', 'queued'].includes(job.status);
   const outOfDate = (sync?.missing.length ?? 0) + (sync?.changed.length ?? 0);
 
-  // Draft-theme sync status whenever the build is resting.
+  // Draft-theme sync status whenever the build is resting. It also names the draft theme, which the
+  // panel's "what next" box links to as a preview.
   useEffect(() => {
     if (!idle) return;
     let alive = true;
-    void api.syncStatus(job.id).then((value) => { if (alive) setSync(value); }).catch(() => {});
+    void api.syncStatus(job.id).then((value) => { if (alive) { setSync(value); onDraftTheme?.(value.ok ? value.themeId : null); } }).catch(() => {});
     return () => { alive = false; };
-  }, [job.id, idle, job.status]);
+  }, [job.id, idle, job.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // What a fix round has cost so far (average of past fix sessions).
+  // What a fix round has cost so far (average of past fix sessions). The usage feed is the operator's
+  // (every build on this machine), so online it is never asked for.
   useEffect(() => {
+    if (isHosted()) return;
     void fetch('/api/factory/engines/usage').then((r) => r.json()).then((data: { entries: Array<{ type: string; kind?: string; costUsd?: number | null; estUsd?: number | null; durationMs?: number | null; sessionId?: string | null }> }) => {
       const fixes = new Map<string, { usd: number; ms: number }>();
       for (const entry of data.entries) {
@@ -50,18 +53,20 @@ export function CheckPanel({ job, running, busy, onChanged }: { job: Job; runnin
     }).catch(() => {});
   }, []);
 
-  const run = async (label: string, action: () => Promise<unknown>) => {
+  /** `failed` is the whole toast title: "Could not start the check". */
+  const run = async (failed: string, action: () => Promise<unknown>) => {
     if (acting) return;
     setActing(true);
     try { await action(); onChanged(); }
-    catch (error) { toast.push({ title: `${label} failed`, detail: error instanceof Error ? error.message : undefined, variant: 'destructive' }); }
+    catch (error) { toast.push({ title: failed, detail: error instanceof Error ? error.message : undefined, variant: 'destructive' }); }
     finally { setActing(false); }
   };
   const upload = async () => {
     setSyncing(true);
     try {
       const result = await api.syncUpload(job.id);
-      toast.push({ title: `Uploaded ${result.uploaded.length} file${result.uploaded.length === 1 ? '' : 's'} to the draft theme`, detail: result.failed.length ? `${result.failed.length} could not be uploaded — see factory/logs/sync.log` : undefined, variant: result.failed.length ? 'warning' : 'default' });
+      const failedNote = isHosted() ? `${result.failed.length} could not be uploaded — press upload again to retry them` : `${result.failed.length} could not be uploaded — see factory/logs/sync.log`;
+      toast.push({ title: `Uploaded ${result.uploaded.length} file${result.uploaded.length === 1 ? '' : 's'} to the draft theme`, detail: result.failed.length ? failedNote : undefined, variant: result.failed.length ? 'warning' : 'default' });
       setSync(await api.syncStatus(job.id, true));
       return result.failed.length === 0;
     } catch (error) {
@@ -69,9 +74,9 @@ export function CheckPanel({ job, running, busy, onChanged }: { job: Job; runnin
       return false;
     } finally { setSyncing(false); }
   };
-  const startCheck = () => run('Check', () => api.check(job.id));
+  const startCheck = () => run('Could not start the check', () => api.check(job.id));
   const onRunCheck = () => { if (outOfDate > 0) setAskUpload(true); else void startCheck(); };
-  const fix = (rounds: number) => run('Fixing', () => api.fix(job.id, rounds));
+  const fix = (rounds: number) => run('Could not start fixing', () => api.fix(job.id, rounds));
   const costNote = (rounds: number) => fixCost ? ` · ~$${(fixCost.usd * rounds).toFixed(2)}, ~${fixCost.minutes * rounds} min` : '';
 
   const score = job.last_score;
@@ -82,20 +87,21 @@ export function CheckPanel({ job, running, busy, onChanged }: { job: Job; runnin
     : `Goal ${Math.round(job.score_threshold * 100)}% — ${Math.round((job.score_threshold - score) * 100)} points to go`;
 
   return (
-    <div className="jd-match jd-match--check">
-      <ScoreRing value={score ?? 0} size={64} stroke={6} />
+    // The score itself is the ruler in the panel header (MatchRuler); this bar says where it stands
+    // and holds the check / fix controls.
+    <div className="jd-match jd-match--check mm-check">
       <div className="jd-match__text">
         <b>Match with your website</b>
         <span>{(checking || fixing) && <Loader2 className="jd-spin" />}{status}</span>
       </div>
-      <div className="jd-match__bar"><i style={{ width: `${Math.round(Math.min(1, score ?? 0) * 100)}%` }} /></div>
 
       <div className="jd-check">
         {(checking || fixing) ? (
-          <button type="button" className="jd-check__btn" disabled={busy} onClick={() => void run('Stop', () => api.pause(job.id))}><Square /> Stop</button>
+          // Ends this check (or these fix rounds) only — the panel's own Stop ends the whole build.
+          <button type="button" className="jd-check__btn" disabled={busy} onClick={() => void run(checking ? 'Could not stop the check' : 'Could not stop fixing', () => api.pause(job.id))}><Square /> {checking ? 'Stop checking' : 'Stop fixing'}</button>
         ) : (
           <>
-            <button type="button" className="jd-check__btn jd-check__btn--primary" disabled={!idle || acting || syncing} onClick={onRunCheck} title="Compare the draft theme with your website — a scripted check, no AI cost">
+            <button type="button" className="jd-check__btn jd-check__btn--primary" disabled={!idle || acting || syncing || isHostedDemo()} onClick={onRunCheck} title={isHostedDemo() ? 'The local demo has no real store to check' : 'Compare the draft theme with your website — a scripted check, no AI cost'}>
               <ScanSearch /> Run check <small>free</small>
             </button>
             <DropdownMenu
@@ -116,12 +122,12 @@ export function CheckPanel({ job, running, busy, onChanged }: { job: Job; runnin
           </button>
         )}
         {idle && sync?.ok && outOfDate === 0 && <span className="jd-check__ok">Draft theme is up to date</span>}
-        {idle && sync && !sync.ok && <span className="jd-check__warn">{sync.error}</span>}
+        {idle && sync && !sync.ok && <span className="jd-check__warn">{brandText(sync.error ?? '')}</span>}
       </div>
 
       {askUpload && (
         <div className="jd-ask">
-          <p><b>{outOfDate} theme file{outOfDate === 1 ? " isn't" : "s aren't"} on the draft theme yet.</b> A check now would test the old version. Uploads go to the unpublished draft theme only — your live store isn't touched.</p>
+          <p><b>{outOfDate} theme file{outOfDate === 1 ? " isn't" : "s aren't"} on the draft theme yet.</b> A check now would test the old version. Uploads go to the unpublished draft theme only — your current theme stays live until you publish.</p>
           <div>
             <button type="button" className="jd-check__btn jd-check__btn--primary" disabled={syncing} onClick={() => void (async () => { if (await upload()) { setAskUpload(false); void startCheck(); } })()}>
               {syncing ? <Loader2 className="jd-spin" /> : <CloudUpload />} Upload &amp; check

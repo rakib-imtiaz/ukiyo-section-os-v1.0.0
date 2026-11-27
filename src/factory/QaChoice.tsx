@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Check, CheckCircle2, Chrome, ExternalLink, Eye, Loader2, RefreshCw, ShieldCheck, XCircle, Zap } from 'lucide-react';
 import { Button, Spinner, useToast } from './ui';
 import { api } from './api';
-import type { FactorySettings, QaEngine } from './types';
+import { engineHasBrowser, type FactorySettings, type QaEngine } from './types';
+import { brand, isHosted } from '../hosted/mode';
 
 /** "How should ThemeBot check its work?" — two branches the user picks between:
  *   • Quiet automatic check (Playwright, headless): nothing to set up.
@@ -20,10 +21,12 @@ export function QaChoice({ value, onChange, settings, onSettingsChange, hideSetu
   hideSetup?: boolean;
 }) {
   const chrome = value === 'chrome';
+  // ThemeBot Engine (always online) checks in its own headless browser: nothing to install or sign in to.
+  const ownBrowser = engineHasBrowser(settings);
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-[15px] font-bold">How should ThemeBot check its work?</p>
-      <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="How ThemeBot checks its work">
+      <p className="text-[15px] font-bold">How should {brand()} check its work?</p>
+      <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label={`How ${brand()} checks its work`}>
         <button type="button" role="radio" aria-checked={!chrome} onClick={() => onChange(value === 'headed' ? 'headed' : 'playwright')}
           className={`flex flex-col gap-2 rounded-xl border p-4 text-left transition-colors ${!chrome ? 'border-primary bg-primary/5' : 'border-border bg-card hover:border-foreground/30'}`}>
           <span className="flex items-center gap-2 text-[14px] font-bold text-foreground"><Zap className="size-4.5 text-primary" /> Quiet automatic check <span className="rounded-full bg-success/10 px-2 py-0.5 text-[11px] font-bold text-success">Recommended</span></span>
@@ -31,17 +34,22 @@ export function QaChoice({ value, onChange, settings, onSettingsChange, hideSetu
         </button>
         <button type="button" role="radio" aria-checked={chrome} onClick={() => onChange('chrome')}
           className={`flex flex-col gap-2 rounded-xl border p-4 text-left transition-colors ${chrome ? 'border-primary bg-primary/5' : 'border-border bg-card hover:border-foreground/30'}`}>
-          <span className="flex items-center gap-2 text-[14px] font-bold text-foreground"><Chrome className="size-4.5 text-primary" /> Check in my own Chrome</span>
-          <span className="text-[12.5px] font-medium leading-relaxed text-muted-foreground">The AI also opens the pages in your everyday Chrome and looks at them like a person would. Slower, and needs a one-time Chrome setup.</span>
+          {ownBrowser ? <>
+            <span className="flex items-center gap-2 text-[14px] font-bold text-foreground"><Chrome className="size-4.5 text-primary" /> Also look at the pages in a browser</span>
+            <span className="text-[12.5px] font-medium leading-relaxed text-muted-foreground">{isHosted() ? 'The AI engine' : 'Manasites Engine'} opens the pages in its own browser and looks at them like a person would. Slower; nothing to set up.</span>
+          </> : <>
+            <span className="flex items-center gap-2 text-[14px] font-bold text-foreground"><Chrome className="size-4.5 text-primary" /> Check in my own Chrome</span>
+            <span className="text-[12.5px] font-medium leading-relaxed text-muted-foreground">The AI also opens the pages in your everyday Chrome and looks at them like a person would. Slower, and needs a one-time Chrome setup.</span>
+          </>}
         </button>
       </div>
-      {!chrome && (
+      {!chrome && !isHosted() && (
         <label className="flex cursor-pointer items-center gap-2.5 text-[13px] font-medium text-muted-foreground">
           <input type="checkbox" className="size-4 accent-primary" checked={value === 'headed'} onChange={(event) => onChange(event.target.checked ? 'headed' : 'playwright')} />
           <Eye className="size-4" /> Show me the window while it checks (slower, but you can watch)
         </label>
       )}
-      {chrome && !hideSetup && <BrowserQaSetup settings={settings} onSettingsChange={onSettingsChange} />}
+      {chrome && !hideSetup && !ownBrowser && <BrowserQaSetup settings={settings} onSettingsChange={onSettingsChange} />}
     </div>
   );
 }
@@ -82,7 +90,7 @@ export function BrowserQaSetup({ settings, onSettingsChange }: { settings: Facto
       const response = await api.saveSettings({ browserQaSetup: { done: value, doneAt: value ? new Date().toISOString() : null } });
       onSettingsChange?.(response.settings);
       setRedo(false);
-      toast.push({ title: value ? 'Setup saved' : 'Setup cleared', detail: value ? 'ThemeBot will use your Chrome from now on and will not ask again.' : undefined, variant: 'success' });
+      toast.push({ title: value ? 'Setup saved' : 'Setup cleared', detail: value ? 'Manasites will use your Chrome from now on and will not ask again.' : undefined, variant: 'success' });
     } catch (caught) {
       toast.push({ title: 'Could not save', detail: caught instanceof Error ? caught.message : undefined, variant: 'destructive' });
     } finally { setSaving(false); }
@@ -124,7 +132,7 @@ export function BrowserQaSetup({ settings, onSettingsChange }: { settings: Facto
   return (
     <div className="rise-in rounded-xl border border-primary/25 bg-primary/[0.04] p-4">
       <p className="flex items-center gap-2 text-[14px] font-bold text-foreground"><ShieldCheck className="size-4.5 text-primary" /> One-time setup — about 3 minutes</p>
-      <p className="mt-1 text-[12.5px] font-medium leading-relaxed text-muted-foreground">Chrome keeps these sign-ins itself, so you only do this once. ThemeBot just remembers that it is done.</p>
+      <p className="mt-1 text-[12.5px] font-medium leading-relaxed text-muted-foreground">Chrome keeps these sign-ins itself, so you only do this once. Manasites just remembers that it is done.</p>
       <ol className="mt-3 flex flex-col gap-0.5">
         <Row ok={status ? chromeOk : null} label="1. Google Chrome is installed" hint={chromeOk ? 'Found on this computer.' : 'Install Google Chrome, then press Check again.'} />
         <Row ok={status ? extensionOk : null} label="2. The Claude for Chrome extension is installed" hint={extensionOk ? 'Found in your Chrome.' : 'Add it from the Chrome Web Store, then press Check again.'}

@@ -12,18 +12,23 @@ import type { KeyObject } from 'node:crypto';
 import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
 import { publicKeyFromRaw, verifyPass, type PassPayload } from '../cloud/src/passes';
+import { hosted } from './runtime-paths';
 
 const gzipAsync = promisify(gzip);
 
 const cloudUrl = (process.env.THEMEBOT_CLOUD_URL ?? '').trim().replace(/\/+$/, '');
+/** The Cloud's address (hosted mode talks to its /v1/web routes with a service token — server/hosted/cloud.ts). */
+export const cloudBaseUrl = cloudUrl;
 const publicKey: KeyObject | null = (() => {
   const raw = (process.env.THEMEBOT_CLOUD_PUBKEY ?? '').trim();
   if (!raw) return null;
   try { return publicKeyFromRaw(raw); } catch { return null; }
 })();
 
-/** True when this server was started by a desktop build that requires a ThemeBot account. */
-export const cloudRequired = Boolean(cloudUrl);
+/** True when this server was started by a desktop build that requires a ThemeBot account. Hosted
+ *  mode uses the same Cloud for web sessions and credits instead: no desktop pass, and builds run on
+ *  the server's own recipe templates (the server is ours). */
+export const cloudRequired = Boolean(cloudUrl) && !hosted;
 
 export interface CloudAccount { email: string; plan: string; seats: number; expiresAt: string | null }
 interface HeldPass { token: string; payload: PassPayload; skewMs: number }

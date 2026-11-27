@@ -1,0 +1,14 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Vibeport test page</title></head>
+<body>
+  <!-- Plays the Vibeport web app: loads src/hosted/extensionConnect.ts (bundled by the runner) and
+       exposes helpers the runner calls with page.evaluate. -->
+  <h1>Your store (test)</h1>
+  <script src="/connect.js"></script>
+  <script>
+    window.progressLog = [];
+    window.detect = (extensionId) => VibeportConnect.detectExtension({ extensionId });
+    window.runConnect = (shop, extensionId) => VibeportConnect.connectWithExtension(shop, (p) => window.progressLog.push(p), { extensionId })
+      .then((keys) => ({ ok: true, keys }), (error) => ({ ok: false, code: error.code, message: error.message, step: error.step }));
+    window.hasRuntime = () => Boolean(window.chrome && window.chrome.runtime && typeof window.chrome.runtime.connect === 'function');
+  </script>
+</body></html>

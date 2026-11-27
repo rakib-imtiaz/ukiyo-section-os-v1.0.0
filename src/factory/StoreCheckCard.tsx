@@ -30,11 +30,11 @@ export function StoreCheckCard({ shop, confirmed, onUse, onNew, onChange }: {
 
   const bad = check?.access === 'no';
   const tone = loading ? 'muted' : check?.access === 'yes' ? 'ok' : bad ? 'bad' : 'warn';
-  const status = loading ? <><Spinner className="size-3.5" /> Checking which Shopify account the ThemeBot window uses…</>
+  const status = loading ? <><Spinner className="size-3.5" /> Checking which Shopify account the Manasites window uses…</>
     : check?.access === 'yes' ? <><CheckCircle2 className="size-4" /> Signed in as <b>{check.account ?? 'your account'}</b> — this account can open it.</>
     : bad ? <><AlertTriangle className="size-4" /> Signed in as <b>{check?.account ?? 'another account'}</b>, which can't open this store. It was probably made under a different Shopify login.</>
-    : check?.access === 'signed-out' ? <><Info className="size-4" /> The ThemeBot window isn't signed in to Shopify yet — it will ask when you press Start.</>
-    : check?.reason === 'window-open' ? <><Info className="size-4" /> The ThemeBot window is open, so it can't be checked. Close it, then check again.</>
+    : check?.access === 'signed-out' ? <><Info className="size-4" /> The Manasites window isn't signed in to Shopify yet — it will ask when you press Start.</>
+    : check?.reason === 'window-open' ? <><Info className="size-4" /> The Manasites window is open, so it can't be checked. Close it, then check again.</>
     : check?.reason === 'busy' ? <><Info className="size-4" /> The setup bot is busy — check again when it finishes.</>
     : <><Info className="size-4" /> Couldn't check right now. Open the store to look, or check again.</>;
 
@@ -64,7 +64,7 @@ export function StoreCheckCard({ shop, confirmed, onUse, onNew, onChange }: {
         <Button size="sm" variant={bad ? 'default' : 'outline'} onClick={onNew}><Plus /> Make a new one</Button>
         {!loading && check?.access !== 'yes' && <Button size="sm" variant="ghost" onClick={() => void run(true)}><RefreshCw /> Check again</Button>}
       </div>
-      {opened && <p className="store-check__hint">Opened in the ThemeBot window. Close that window before pressing Start.</p>}
+      {opened && <p className="store-check__hint">Opened in the Manasites window. Close that window before pressing Start.</p>}
     </div>
   );
 }

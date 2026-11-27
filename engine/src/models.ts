@@ -6,10 +6,13 @@
 //                              1M context, 128K output. Thinking is always on (adaptive); effort is the
 //                              control, and its API default is `medium`, so it is always sent.
 //   claude-sonnet-5-5          $2 / $10, cache read $0.20, writes $2.50 / $4. 1M context, 128K output.
-//   claude-haiku-4-5-20251001  $1 / $5, cache read $0.10, writes $1.25 / $2. 200K context, 64K output.
-//                              The dated full id of Claude Haiku 4.5 (alias claude-haiku-4-5). No
-//                              adaptive thinking and no `effort` parameter (both 400), so neither is sent.
-//                              Prompts under 4096 tokens are not cached on it.
+//   claude-haiku-5-5           Two rate cards by prompt length: $0.10 / $0.50 when the prompt is 100K
+//                              tokens or fewer, $0.50 / $2.50 above that; cache reads 0.1x input, writes
+//                              1.25x (5 min) / 2x (1 hour). 1M context, 128K output. Adaptive thinking
+//                              only, on by default (effort default `medium`); no temperature/top_p/top_k,
+//                              no prefill, no server-side refusal fallback. Compaction is supported.
+//                              (Rechecked 2026-10-14; it replaced claude-haiku-4-5-20251001, $1 / $5.)
+// Older ids are kept for pricing only (ledgers written before the switch).
 // Fallback targets (prices only — the server picks them under `fallbacks: "default"` when a request
 // is declined by a safety classifier; those attempts bill at the fallback model's own rates):
 //   claude-opus-5 and claude-opus-4-8 $5 / $25, cache read $0.50, writes $6.25 / $10;
@@ -48,6 +51,8 @@ export interface ModelSpec {
   compactionTrigger: number;
   /** Prompts shorter than this are silently not cached. */
   minCacheTokens: number;
+  /** A second rate card for long prompts (input + cache reads + cache writes of one request). */
+  longPrompt: { over: number; rates: Rates } | null;
 }
 
 export const MODELS: Record<Tier, ModelSpec> = {
@@ -59,6 +64,7 @@ export const MODELS: Record<Tier, ModelSpec> = {
     // intelligence-sensitive work is `high`. Tune with THEMEBOT_ENGINE_EFFORT_OPUS.
     thinking: 'adaptive', effort: 'high',
     fallbacks: 'default', progressUpdates: true, compaction: true, compactionTrigger: 150_000, minCacheTokens: 512,
+    longPrompt: null,
   },
   sonnet: {
     tier: 'sonnet', id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5',
@@ -67,18 +73,24 @@ export const MODELS: Record<Tier, ModelSpec> = {
     // `medium` is the documented starting point for agentic coding and multistep tool use on Sonnet 5.5.
     thinking: 'adaptive', effort: 'medium',
     fallbacks: 'default', progressUpdates: true, compaction: true, compactionTrigger: 150_000, minCacheTokens: 512,
+    longPrompt: null,
   },
   haiku: {
-    tier: 'haiku', id: 'claude-haiku-4-5-20251001', name: 'Claude Haiku 4.5',
-    rates: { input: 1, output: 5, cacheRead: 0.1, cacheWrite5m: 1.25, cacheWrite1h: 2 },
-    contextWindow: 200_000, maxOutput: 64_000, requestMaxTokens: 32_000,
-    thinking: 'off', effort: null,
-    fallbacks: null, progressUpdates: false, compaction: false, compactionTrigger: 150_000, minCacheTokens: 4096,
+    tier: 'haiku', id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5',
+    rates: { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite5m: 0.125, cacheWrite1h: 0.2 },
+    contextWindow: 1_000_000, maxOutput: 128_000, requestMaxTokens: 64_000,
+    // Haiku runs the mechanical helpers (HTTP calls, diffs, page summaries); `medium` is its API default.
+    // Thinking counts toward max_tokens, so requests leave room for it. Tune with THEMEBOT_ENGINE_EFFORT_HAIKU.
+    // No progress notes (display "updates" is not offered on Haiku) and no refusal fallback exists for it.
+    thinking: 'adaptive', effort: 'medium',
+    fallbacks: null, progressUpdates: false, compaction: true, compactionTrigger: 150_000, minCacheTokens: 512,
+    longPrompt: { over: 100_000, rates: { input: 0.5, output: 2.5, cacheRead: 0.05, cacheWrite5m: 0.625, cacheWrite1h: 1 } },
   },
 };
 
-/** Models the engine never asks for but can be billed for (refusal fallbacks). */
+/** Models the engine never asks for but can be billed for (refusal fallbacks, ids from older ledgers). */
 const BILLED_ONLY: Record<string, Rates> = {
+  'claude-haiku-4-5': { input: 1, output: 5, cacheRead: 0.1, cacheWrite5m: 1.25, cacheWrite1h: 2 },
   'claude-opus-5': { input: 5, output: 25, cacheRead: 0.5, cacheWrite5m: 6.25, cacheWrite1h: 10 },
   'claude-opus-4-8': { input: 5, output: 25, cacheRead: 0.5, cacheWrite5m: 6.25, cacheWrite1h: 10 },
   'claude-sonnet-5': { input: 2, output: 10, cacheRead: 0.2, cacheWrite5m: 2.5, cacheWrite1h: 4 },
@@ -91,9 +103,14 @@ export const FALLBACK_TARGETS: Record<Tier, string[]> = {
   haiku: [],
 };
 
+/** Every rate card a model has (the long-prompt one included). */
+function cardsOf(spec: ModelSpec): Rates[] {
+  return spec.longPrompt ? [spec.rates, spec.longPrompt.rates] : [spec.rates];
+}
+
 /** A model this table does not know is billed at the highest rates in it — never under-counted. */
 const UNKNOWN_RATES: Rates = (() => {
-  const all = [...Object.values(MODELS).map((model) => model.rates), ...Object.values(BILLED_ONLY)];
+  const all = [...Object.values(MODELS).flatMap(cardsOf), ...Object.values(BILLED_ONLY)];
   const max = (key: keyof Rates) => Math.max(...all.map((rates) => rates[key]));
   return { input: max('input'), output: max('output'), cacheRead: max('cacheRead'), cacheWrite5m: max('cacheWrite5m'), cacheWrite1h: max('cacheWrite1h') };
 })();
@@ -104,21 +121,25 @@ export const BETAS = {
   compaction: 'compact-2026-01-12',
 } as const;
 
-/** Rates for a model id the API reports (exact id or a dated variant of a known one). */
-export function ratesFor(modelId: string): { rates: Rates; known: boolean } {
+/**
+ * Rates for a model id the API reports (exact id or a dated variant of a known one). `promptTokens` is
+ * one request's input + cache reads + cache writes; it picks the long-prompt card where a model has one.
+ */
+export function ratesFor(modelId: string, promptTokens = 0): { rates: Rates; known: boolean } {
   const id = modelId.trim().toLowerCase();
-  for (const spec of Object.values(MODELS)) if (id === spec.id) return { rates: spec.rates, known: true };
+  const card = (spec: ModelSpec) => (spec.longPrompt && promptTokens > spec.longPrompt.over ? spec.longPrompt.rates : spec.rates);
+  for (const spec of Object.values(MODELS)) if (id === spec.id) return { rates: card(spec), known: true };
   if (BILLED_ONLY[id]) return { rates: BILLED_ONLY[id], known: true };
   // Dated snapshots of a known id (e.g. claude-opus-5-20260101) — longest known prefix wins.
-  const known = [...Object.values(MODELS).map((spec) => [spec.id, spec.rates] as const), ...Object.entries(BILLED_ONLY)]
+  const known = [...Object.values(MODELS).map((spec) => [spec.id, card(spec)] as const), ...Object.entries(BILLED_ONLY)]
     .filter(([prefix]) => id.startsWith(`${prefix}-`)).sort((a, b) => b[0].length - a[0].length)[0];
   return known ? { rates: known[1], known: true } : { rates: UNKNOWN_RATES, known: false };
 }
 
-/** The highest rate of each kind this tier's request can be billed at (itself or a fallback target). */
+/** The highest rate of each kind this tier's request can be billed at (any of its cards or a fallback target). */
 export function worstCaseRates(spec: ModelSpec): Rates {
   const targets = spec.fallbacks && spec.tier ? FALLBACK_TARGETS[spec.tier].map((id) => ratesFor(id).rates) : [];
-  const all = [spec.rates, ...targets];
+  const all = [...cardsOf(spec), ...targets];
   const max = (key: keyof Rates) => Math.max(...all.map((rates) => rates[key]));
   return { input: max('input'), output: max('output'), cacheRead: max('cacheRead'), cacheWrite5m: max('cacheWrite5m'), cacheWrite1h: max('cacheWrite1h') };
 }

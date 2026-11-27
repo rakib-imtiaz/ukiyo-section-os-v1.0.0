@@ -20,7 +20,7 @@
 	# Caddy sees is never larger than what the app measures after inflating.
 	#   /v1/qa/*              8 MB  (QA evidence)
 	#   /v1/admin/security/*  1 MB  (leaked text lookups)
-	#   /v1/webhooks/*        1 MB  (Lemon Squeezy, raw body)
+	#   /v1/webhooks/*        1 MB  (Lemon Squeezy and Stripe, raw body)
 	#   everything else      16 kB
 	@qa path /v1/qa /v1/qa/*
 	request_body @qa {
@@ -72,6 +72,8 @@
 	}
 
 	# --- Access log (JSON, rotated; request headers are left out so no token is ever written) ------
+	# (Other sites on this server — the Vibeport landing page and web app — live in
+	# /etc/caddy/sites/*.caddy, imported at the end of this file.)
 	log {
 		output file /var/log/caddy/themebot-cloud-access.log {
 			roll_size 50MiB
@@ -87,3 +89,6 @@
 		}
 	}
 }
+
+# Other sites on this server (Vibeport landing page + web app), written by deploy/app/setup-app.sh.
+import /etc/caddy/sites/*.caddy

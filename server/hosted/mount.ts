@@ -1,0 +1,33 @@
+// Hosted mode's API surface, mounted by server/index.ts (and by the tests, on their own Express app).
+// Only these exist under /api in hosted mode: /api/health (index.ts), /api/session, /api/hosted/*
+// and the account-scoped /api/factory/* (server/factory/routes.ts). The desktop's onboarding,
+// workspace, Claude-connection, terminal, browser and local-MCP routes are never mounted.
+import type { Express, NextFunction, Request, Response } from 'express';
+import { db } from '../db';
+import { createFactoryRouter } from '../factory/routes';
+import { hostedConfig } from './config';
+import { createHostedRouter } from './routes';
+import { requireSameOrigin, resolveSession } from './session';
+
+type AsyncHandler = (request: Request, response: Response, next: NextFunction) => Promise<unknown>;
+const handle = (handler: AsyncHandler) => (request: Request, response: Response, next: NextFunction) => handler(request, response, next).catch(next);
+
+export function mountHostedApi(app: Express) {
+  app.use('/api', requireSameOrigin);
+  // The boot call the UI makes first: tells it to render the hosted app (and who is signed in).
+  app.get('/api/session', handle(async (request, response) => {
+    let session = null;
+    let cloudError: string | null = null;
+    try { session = await resolveSession(request); } catch (error) { cloudError = error instanceof Error ? error.message : 'Vibeport can’t reach its account service.'; }
+    response.json({
+      hosted: true, demo: hostedConfig.demo, authenticated: Boolean(session), account: session?.account ?? null, credits: session?.credits ?? null, cloudError,
+      // The shape the desktop UI also reads, so nothing there waits for an onboarding step.
+      shop: null, persistent: db.persistent, shopify: { configured: false, apiVersion: '' }, billing: null,
+      claude: { connected: true, method: null }, workspace: { path: null, name: null, ready: true, projectCount: 0 },
+      edition: 'customer', desktop: false, cloud: { required: false, signedIn: false, email: null, plan: null, passExpiresAt: null, offline: false },
+    });
+  }));
+  app.use('/api/hosted', createHostedRouter());
+  app.use('/api/factory', createFactoryRouter());
+  app.use('/api', (_request: Request, response: Response) => { response.status(404).json({ error: 'Not available.' }); });
+}

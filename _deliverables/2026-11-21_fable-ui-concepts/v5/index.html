@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vibeport · Stringline</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;900&family=Red+Hat+Mono:wght@400;600&family=Red+Hat+Text:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="app.css">
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.min.js","three/addons/":"../vendor/three/addons/"}}</script>
+<script type="module" src="app.js"></script>
+</head>
+<body data-theme="light" data-motion="on">
+<!-- Variant 5 "Stringline": time runs left to right, and every build is a string that climbs to its goal line. -->
+<div id="app" class="app" data-mode="boot">
+  <main id="main" class="main"></main>
+  <div id="sheet" class="sheet"></div>
+  <aside id="rail" class="rail" aria-label="Vibeport"></aside>
+  <div id="engine" class="side"></div>
+  <div id="veil" class="veil"></div>
+  <div id="cover" class="cover"></div>
+  <div id="splash" class="splash"></div>
+  <div id="toasts" class="toasts"></div>
+  <div id="park" class="park" aria-hidden="true" inert></div>
+</div>
+</body>
+</html>

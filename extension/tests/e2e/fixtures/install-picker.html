@@ -1,0 +1,13 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Choose a store — Shopify</title><link rel="stylesheet" href="/__fixture/style.css"></head>
+<body>
+  <!-- Imitates admin.shopify.com/?organization_id={ORG}&no_redirect=true&redirect=/oauth/
+       redirect_from_developer_dashboard?client_id={ID}: every store of the org as an oauth link.
+       Display names lie (renamed stores); the myshopify domain does not. -->
+  <h1>Choose a store</h1>
+  <ul id="list"></ul>
+  <script>
+    const data = /*DATA*/null;
+    document.getElementById('list').innerHTML = data.stores.map((s) =>
+      `<li><a href="/store/${s.handle}/oauth/redirect_from_developer_dashboard?client_id=${data.clientId}"><b>${s.name}</b><br><small>${s.handle}.myshopify.com</small></a></li>`).join('');
+  </script>
+</body></html>

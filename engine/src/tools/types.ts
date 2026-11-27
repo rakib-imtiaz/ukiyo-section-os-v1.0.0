@@ -1,6 +1,7 @@
 import type { BetaImageBlockParam, BetaTextBlockParam } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import type { z } from 'zod';
 import type { Permissions } from '../permissions';
+import type { BrowserSession } from './browser-session';
 
 export type ToolContent = string | Array<BetaTextBlockParam | BetaImageBlockParam>;
 export interface ToolResult { content: ToolContent; isError?: boolean }
@@ -26,6 +27,8 @@ export interface ToolContext {
   /** Answers a prompt over a long fetched page with a small model (WebFetch). */
   summarize?: (text: string, prompt: string, url: string) => Promise<string>;
   fetchImpl?: typeof fetch;
+  /** This agent's own tab in the engine's headless browser (only when the engine runs with --chrome). */
+  browser?: BrowserSession;
 }
 
 export interface ToolDef<Schema extends z.ZodTypeAny = z.ZodTypeAny> {

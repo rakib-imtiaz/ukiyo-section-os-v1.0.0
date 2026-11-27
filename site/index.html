@@ -1,0 +1,646 @@
+<!doctype html>
+<!--
+  site-next (2026-11-26): checkpoint redesign of the hero and the "How it works" story as a live 3D scene.
+  New: the nav (nav.js), the hero (scene3d.js) and the story (story3d.js + story-layers.js); next.css and next.js
+  hold their styles and start-up. Every section below the story is still the old design.
+  Preview:  SITE_ROOT=site-next SITE_PORT=5198 node scripts/site/serve.mjs  ->  http://127.0.0.1:5198
+  3D: three.js r180 (cdnjs, import map with SRI) and GSAP 3.15.1 + ScrollTrigger (cdnjs, SRI), no build step.
+  html.gl = try the 3D scene; it is removed (still pictures instead) without WebGL, with reduced motion,
+  with ?motion=off or ?gl=off, or if the scene fails to start. Debug: ?frame=0..1 freezes both scenes there.
+
+  Manasites landing page, "Matchmark" design (2026-11-26). Static: HTML + CSS + two small scripts, no build step.
+  Preview:  npm run site:dev  ->  http://127.0.0.1:5199
+  Design inputs: _deliverables/2026-11-26_manasites-brand/ (README, MOTION-PLAN.md, design images).
+
+  Addresses on <html>: data-app-url (the web app) and data-api-url (the Cloud, which runs card checkout with
+  Stripe). Since 2026-11-26 they point at app.manasites.com and api.manasites.com (same server and services
+  as the old getvibeport.com names). Change them here and in thanks.html together. Opened from
+  127.0.0.1/localhost, main.js uses the local demo app and the local Cloud (http://127.0.0.1:8800) instead.
+
+  Prices and plan text: ONE place, the <script id="pricing-config"> block in the Pricing section (PENDING CLIENT
+  APPROVAL). main.js draws the price cards, the agencies seat picker and the phone bar's "From ..." line from it.
+  Card checkout: buttons with data-checkout="<catalog key>" become Stripe checkout links only when the Cloud
+  says that key is on sale (GET /v1/billing/catalog). Setup: docs/launch-setup/08-stripe.md.
+
+  Motion: the inline script below sets html.js / html.motion / html.no-sda before first paint.
+  ?motion=off turns motion off, ?motion=fallback acts as a browser without scroll-driven CSS.
+  Elements with data-anim have a start state only under html.motion; a CSS failsafe shows them after 3 s if
+  motion.js never runs. Demo numbers on this page are examples and are labelled "Example".
+-->
+<html lang="en" data-app-url="https://app.manasites.com/" data-api-url="https://api.manasites.com">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Manasites: from AI-built website to editable Shopify theme</title>
+  <meta name="description" content="Manasites rebuilds your website as native Shopify sections, sets up pages and menus, and checks the result against your original, section by section. Your current theme stays live until you publish.">
+  <meta property="og:title" content="Manasites: from AI-built website to editable Shopify theme">
+  <meta property="og:description" content="Measure. Section. Rebuild. Match. Your site rebuilt as an editable Shopify draft theme, checked against the original.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://manasites.com/img/site-golden-crumb.webp">
+  <link rel="canonical" href="https://manasites.com/">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#0E1016">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="img/brand/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="img/brand/apple-touch-icon.png">
+  <link rel="manifest" href="site.webmanifest">
+  <script>(function(d,q){var off=matchMedia('(prefers-reduced-motion: reduce)').matches||/[?&]motion=off/.test(q);
+  d.classList.add('js');if(!off)d.classList.add('motion');
+  if(!(window.CSS&&CSS.supports('animation-timeline: view()'))||/[?&]motion=fallback/.test(q))d.classList.add('no-sda');
+  if(!off&&'WebGLRenderingContext' in window&&!/[?&]gl=off/.test(q))d.classList.add('gl');
+  })(document.documentElement,location.search)</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- Sora + IBM Plex Mono from Google Fonts for now (follow-up: self-host them like Inter). -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Sora:wght@600&display=swap">
+  <link rel="preload" href="fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/inter-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css?v=dev">
+  <link rel="stylesheet" href="next.css?v=dev">
+  <!-- three.js for the 3D scene: loaded only when scene3d.js asks for it (after first paint). -->
+  <script type="importmap">
+  {
+    "imports": { "three": "https://cdnjs.cloudflare.com/ajax/libs/three.js/0.180.0/three.module.min.js" },
+    "integrity": {
+      "https://cdnjs.cloudflare.com/ajax/libs/three.js/0.180.0/three.module.min.js": "sha512-3WHNbkhgeTxXLavPUJlGJ2fTbU/eFp4Ezppd9/6iVgrDCzIRpgkGEaFau9aLuNCxGsBnqrKja6fHYbHiTG5Q6g==",
+      "https://cdnjs.cloudflare.com/ajax/libs/three.js/0.180.0/three.core.min.js": "sha512-JtE+2LgA+S5EY7wWWGRjA+HHkzdvk310Tgg77lglTmgB30/AazaU4iaEVhyA8nDKrcjtQDyt23MJt+cbHXMfVw=="
+    }
+  }
+  </script>
+  <script src="main.js?v=dev" defer></script>
+  <script src="motion.js?v=dev" defer></script>
+  <script type="module" src="next.js?v=dev"></script>
+  <script type="module" src="nav.js?v=dev"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <!-- 01 Navigation (site-next): the viewfinder nav. A frame (the logo's corner brackets) locks onto the link
+       of the section in view and springs to the link under the pointer or focus; a tick ruler along the
+       bottom fills as the page scrolls (yellow tick: where Pricing starts); after the hero the bar
+       condenses into a centred capsule. nav.js runs it; without JavaScript this is a plain static nav. -->
+  <header class="nav nv nav--dark" id="top" data-nav>
+    <div class="nv__bg" aria-hidden="true"><i></i></div>
+    <div class="wrap nv__bar">
+      <a class="brand nv__brand" href="#top" aria-label="Manasites home">
+        <svg class="mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+          <path class="mark__m" d="M8 56V8h11l13 19L45 8h11v48h-11V28L36 41.5h-8L19 28v28z" fill="currentColor"/>
+          <rect class="mark__dot" x="28" y="33.5" width="8" height="8"/>
+        </svg>
+        <span class="brand__word">manasites</span>
+      </a>
+      <nav class="nv__links" aria-label="Main">
+        <a href="#how" data-nv="how">How it works</a>
+        <a href="#verify" data-nv="verify">The check</a>
+        <a href="#receive" data-nv="receive" class="nv__wide">What you get</a>
+        <a href="#pricing" data-nv="pricing">Pricing</a>
+        <a href="#faq" data-nv="faq">FAQ</a>
+      </nav>
+      <div class="nv__end">
+        <a class="nv__signin" href="#pricing" data-app>Sign in</a>
+        <a class="btn btn--primary nv__cta" href="#pricing" data-app>Start a build</a>
+        <button class="nv__toggle" type="button" aria-controls="nv-menu" aria-expanded="false">
+          <span class="nv__burger" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="sr">Menu</span>
+        </button>
+      </div>
+      <span class="vf" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    </div>
+    <div class="nv__ruler" aria-hidden="true"><span class="nv__ticks"></span><span class="nv__fill" data-nv-fill></span><span class="nv__target" data-nv-target></span></div>
+    <!-- Phone and tablet menu: a full-screen panel, numbered 01-06 like the sections -->
+    <div class="nv__menu" id="nv-menu" data-nv-menu hidden>
+      <nav aria-label="Main">
+        <ol class="nv__list">
+          <li style="--i:0"><a href="#how" data-nv="how"><b class="mono">01</b><span>How it works<small class="mono">Measure to match</small></span></a></li>
+          <li style="--i:1"><a href="#verify" data-nv="verify"><b class="mono">02</b><span>The check<small class="mono">Match score</small></span></a></li>
+          <li style="--i:2"><a href="#receive" data-nv="receive"><b class="mono">03</b><span>What you get<small class="mono">Theme, pages, report</small></span></a></li>
+          <li style="--i:3"><a href="#draft" data-nv="draft"><b class="mono">04</b><span>Draft first<small class="mono">You publish</small></span></a></li>
+          <li style="--i:4"><a href="#pricing" data-nv="pricing"><b class="mono">05</b><span>Pricing<small class="mono">Per site</small></span></a></li>
+          <li style="--i:5"><a href="#faq" data-nv="faq"><b class="mono">06</b><span>FAQ<small class="mono">Good to know</small></span></a></li>
+        </ol>
+      </nav>
+      <div class="nv__menu-end" style="--i:6">
+        <a class="btn btn--primary btn--lg btn--block" href="#pricing" data-app>Start a build</a>
+        <a class="nv__menu-signin" href="#pricing" data-app>Sign in</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- 02 Hero (site-next, 2026-11-26): the promise, and the product at work as a live 3D scene (scene3d.js).
+         Without WebGL, with reduced motion or without JavaScript, the still picture shows the exploded view. -->
+    <section class="hx" aria-labelledby="hero-title" data-dark>
+      <div class="hx__stage scene" data-scene="hero" aria-hidden="true">
+        <picture class="scene__still">
+          <source media="(max-width: 1023px)" srcset="img/next/hero-still-phone.webp" width="780" height="844">
+          <img src="img/next/hero-still.webp" width="1440" height="828" alt="" decoding="async" loading="lazy">
+        </picture>
+        <canvas class="scene__canvas"></canvas>
+        <div class="scene__labels"></div>
+      </div>
+      <div class="wrap hx__inner">
+        <div class="hx__copy">
+          <p class="hx__kicker mono">Measure <i></i> Rebuild <i></i> Match</p>
+          <h1 id="hero-title">Your site,<br> rebuilt in<br> Shopify.</h1>
+          <p class="hx__lede">Manasites turns your AI-built website into an editable Shopify theme.<span class="hx__more"> Native sections, in a draft theme, checked against your original.</span></p>
+          <div class="hx__actions" id="hero-actions">
+            <a class="btn btn--primary btn--lg" href="#pricing" data-app data-cta>Start a build</a>
+            <a class="btn btn--line btn--lg" href="#how">See how it works</a>
+          </div>
+          <p class="hx__assure"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l3.5 3.5L16 5.5"/></svg>Your current theme stays live until you publish.</p>
+        </div>
+      </div>
+      <div class="wrap hx__foot">
+        <p class="hx__cap"><span class="ex mono">Example</span> A demo bakery site, rebuilt as a Shopify draft theme.</p>
+        <button class="hx__replay mono" type="button" data-replay hidden>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10a5.5 5.5 0 1 0 1.7-4M4.5 3.5v3h3"/></svg>Replay
+        </button>
+      </div>
+    </section>
+
+    <!-- 03 How it works (site-next): one pinned, scroll-driven 3D story in four steps. The stage is sticky (CSS);
+         GSAP ScrollTrigger turns the scroll position into the scene's progress. Without 3D the four steps are a
+         plain list with a still picture each. -->
+    <section class="story" id="how" aria-labelledby="how-title" data-dark data-story>
+      <div class="story__stage">
+        <div class="story__scene scene" data-scene="story" aria-hidden="true">
+          <canvas class="scene__canvas"></canvas>
+          <div class="scene__labels"></div>
+        </div>
+        <!-- Story layers for steps 02-04 (HTML over the 3D stage, driven by story-layers.js; 3D mode only) -->
+        <div class="sx" aria-hidden="true">
+          <div class="sx__view" data-sx-view>
+            <!-- 02 Section: the settings of the one section that is X-rayed -->
+            <div class="sx-layer sx-set" data-layer="set">
+              <p class="sx-set__kicker mono">Section settings</p>
+              <p class="sx-set__title">Product cards</p>
+              <div class="sx-row" data-row="0"><span>Heading</span><em class="sx-ph">Optional</em></div>
+              <div class="sx-row" data-row="1"><span>Colour scheme</span><em><i class="sx-sw"></i>Cream</em></div>
+              <div class="sx-row" data-row="2"><span>Columns</span><em class="sx-seg sx-seg--static"><i>2</i><i class="on">3</i><i>4</i></em></div>
+              <div class="sx-row" data-row="3"><span>Padding</span><em class="mono">64 px · 64 px</em></div>
+              <p class="sx-set__kicker sx-set__kicker--blocks mono">Blocks <b>3</b></p>
+              <ol class="sx-blocks" data-row="4">
+                <li><b class="mono">B1</b>Card<span>Slow sourdough</span></li>
+                <li><b class="mono">B2</b>Card<span>Butter croissants</span></li>
+                <li><b class="mono">B3</b>Card<span>Seasonal tarts</span></li>
+              </ol>
+              <p class="sx-set__add">+ Add block</p>
+            </div>
+
+            <!-- 03 Rebuild: the Shopify theme editor at work -->
+            <div class="sx-layer sx-ed" data-layer="ed">
+              <div class="sx-ed__bar">
+                <span class="sx-ed__gc">GC</span><b>Golden Crumb</b><span class="sx-ed__sep"></span><span class="sx-ed__pg">Home page</span>
+                <span class="sx-ed__chip mono">Draft theme</span>
+                <span class="sx-ed__save" data-save><span>Save</span><span>Saved</span></span>
+              </div>
+              <div class="sx-ed__body">
+                <div class="sx-ed__side">
+                  <div class="sx-ed__panel" data-panel="hero">
+                    <p class="sx-ed__crumb mono">Sections <i>/</i> Hero</p>
+                    <div class="sx-field is-live"><p class="sx-field__l">Heading</p><div class="sx-input"><span data-heading-input>Bread worth getting up for</span><i class="sx-caret"></i></div></div>
+                    <div class="sx-field"><p class="sx-field__l">Subheading</p><div class="sx-input sx-input--area">Sourdough, croissants and seasonal tarts — baked every morning in small batches.</div></div>
+                    <div class="sx-field"><p class="sx-field__l">Button label</p><div class="sx-input">Order for pickup</div></div>
+                  </div>
+                  <div class="sx-ed__panel" data-panel="cards">
+                    <p class="sx-ed__crumb mono">Sections <i>/</i> Product cards</p>
+                    <div class="sx-field is-live"><p class="sx-field__l">Columns</p><div class="sx-seg" data-cols><i>2</i><i>3</i><i>4</i><b class="sx-seg__thumb"></b></div></div>
+                    <div class="sx-field"><p class="sx-field__l">Colour scheme</p><div class="sx-input"><i class="sx-sw"></i>Cream</div></div>
+                    <div class="sx-field"><p class="sx-field__l">Blocks</p><ul class="sx-mini"><li>Slow sourdough</li><li>Butter croissants</li><li>Seasonal tarts</li></ul></div>
+                  </div>
+                  <div class="sx-ed__files" data-files>
+                    <p class="mono">Theme files</p>
+                    <ul class="mono"><li>sections/hero.liquid</li><li>sections/product-cards.liquid</li><li class="is-hot">templates/index.json <em>saved</em></li></ul>
+                  </div>
+                </div>
+                <div class="sx-ed__preview">
+                  <div class="sx-ed__win">
+                    <div class="sx-ed__page" data-page>
+                      <div class="gc" data-gc="ed">
+                        <div class="gc__hd"><b>Golden Crumb</b><span>Home</span><span>About</span><span>Order</span></div>
+                        <div class="gc__hero"><p class="gc__h" data-gc-heading>Bread worth getting up for</p><p class="gc__sub"><span class="gc__sub-a">Sourdough, croissants and seasonal tarts — baked every morning in small batches.</span></p><span class="gc__btn">Order for pickup</span></div>
+                        <div class="gc__cards">
+                          <div class="gc__card" style="--x3:7.5;--x2:7.5;--y2:0"><b>Slow sourdough</b><span>36-hour fermentation, stone-milled flour.</span></div>
+                          <div class="gc__card" style="--x3:36.5;--x2:51.1;--y2:0"><b>Butter croissants</b><span>Laminated by hand, 27 layers.</span></div>
+                          <div class="gc__card" style="--x3:65.5;--x2:7.5;--y2:16.2"><b>Seasonal tarts</b><span>Whatever the farm sends us this week.</span></div>
+                        </div>
+                        <div class="gc__cta"><b>Fresh at 7am, every day</b><span class="gc__btn gc__btn--tan">Visit us</span></div>
+                        <div class="gc__ft">Golden Crumb Bakery · Open daily from 7am</div>
+                        <span class="gc__sel" data-sel></span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 04 Match: original and draft over rounds (Example numbers) -->
+            <div class="sx-layer sx-cmp" data-layer="cmp">
+              <div class="sx-cmp__top">
+                <ol class="sx-rounds"><li data-round="1">Round 1<b class="mono">85%</b></li><li data-round="2">Round 2<b class="mono">91%</b></li><li data-round="3">Round 3<b class="mono">94%</b></li></ol>
+                <span class="ex mono">Example</span>
+              </div>
+              <div class="sx-cmp__main">
+                <div class="sx-frame">
+                  <img class="sx-frame__orig" src="img/site-golden-crumb-1200.webp" width="1200" height="1180" alt="" decoding="async" loading="lazy">
+                  <div class="sx-frame__draft" data-draft>
+                    <div class="gc gc--draft" data-gc="draft">
+                      <div class="gc__hd"><b>Golden Crumb</b><span>Home</span><span>About</span><span>Order</span></div>
+                      <div class="gc__hero"><p class="gc__h">Bread worth getting up for</p><p class="gc__sub"><span class="gc__sub-a">Sourdough, croissants and seasonal tarts — baked every morning in small batches.</span><span class="gc__sub-b">Sourdough, croissants and tarts, baked fresh every morning.</span></p><span class="gc__btn">Order for pickup</span></div>
+                      <div class="gc__cards">
+                        <div class="gc__card" style="--x3:7.5;--x2:7.5;--y2:0"><b>Slow sourdough</b><span>36-hour fermentation, stone-milled flour.</span></div>
+                        <div class="gc__card" style="--x3:36.5;--x2:51.1;--y2:0"><b>Butter croissants</b><span>Laminated by hand, 27 layers.</span></div>
+                        <div class="gc__card" style="--x3:65.5;--x2:7.5;--y2:16.2"><b>Seasonal tarts</b><span>Whatever the farm sends us this week.</span></div>
+                      </div>
+                      <div class="gc__cta"><b>Fresh at 7am, every day</b><span class="gc__btn gc__btn--tan">Visit us</span></div>
+                      <div class="gc__ft">Golden Crumb Bakery · Open daily from 7am</div>
+                      <div class="gc__missing mono">No footer yet</div>
+                    </div>
+                  </div>
+                  <span class="sx-frame__tag sx-frame__tag--l mono">Original</span><span class="sx-frame__tag sx-frame__tag--r mono">Draft</span>
+                  <span class="sx-slider" data-slider><i></i></span>
+                  <span class="sx-mark" data-mark="1" style="--l:1.5;--t:93.4;--w:97;--h:6.4"><b class="mono">1</b></span>
+                  <span class="sx-mark" data-mark="2" style="--l:26;--t:22.8;--w:48;--h:5.8"><b class="mono">2</b></span>
+                  <span class="sx-mark" data-mark="3" style="--l:44.6;--t:82.4;--w:10.8;--h:5.8"><b class="mono">3</b></span>
+                </div>
+                <div class="sx-cmp__side">
+                  <div class="sx-score">
+                    <p class="sx-score__num"><b data-score>0</b>%<span class="mono" data-score-state>Match</span></p>
+                    <div class="sx-ruler"><span class="sx-ruler__fill" data-fill></span><span class="sx-ruler__ghost" data-ghost="85" style="--v:85"></span><span class="sx-ruler__ghost" data-ghost="91" style="--v:91"></span><span class="sx-ruler__target" style="--v:92"><b class="mono">92% target</b></span></div>
+                    <div class="sx-ruler__scale mono"><span>0</span><span>50</span><span>100</span></div>
+                  </div>
+                  <ol class="sx-diffs">
+                    <li data-diff="1"><b class="mono">1</b><span>Missing section<small>05 Footer</small></span><em class="mono" data-status>Open</em></li>
+                    <li data-diff="2"><b class="mono">2</b><span>Text drift<small>02 Hero</small></span><em class="mono" data-status>Open</em></li>
+                    <li data-diff="3"><b class="mono">3</b><span>Missing interaction<small>04 Call to action</small></span><em class="mono" data-status>Open</em></li>
+                  </ol>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wrap story__inner">
+          <header class="story__head">
+            <h2 id="how-title" class="story__kicker mono"><span aria-hidden="true">01</span>How it works</h2>
+            <p class="story__count mono" aria-hidden="true"><b data-step-num>01</b><span>/ 04</span></p>
+          </header>
+          <ol class="story__steps">
+            <li class="story__step is-active" data-step="0">
+              <div class="story__text">
+                <p class="story__num mono" aria-hidden="true">01</p>
+                <h3>Measure</h3>
+                <p>We open your site and capture every page, at desktop and phone size.</p>
+              </div>
+              <img class="story__still" src="img/next/story-1.webp" width="1200" height="900" loading="lazy" decoding="async" alt="The demo bakery site as a site map: Home linked to About, Shop and Contact, each page captured at desktop and phone size.">
+            </li>
+            <li class="story__step" data-step="1">
+              <div class="story__text">
+                <p class="story__num mono" aria-hidden="true">02</p>
+                <h3>Section</h3>
+                <p>Not a picture in one block: each part becomes a real Shopify section, with blocks and settings.</p>
+              </div>
+              <img class="story__still" src="img/next/story-2.webp" width="1200" height="900" loading="lazy" decoding="async" alt="The product cards section taken apart: the section with its 3 card blocks lifted off, next to its settings: heading, colour scheme, 3 columns and padding.">
+            </li>
+            <li class="story__step" data-step="2">
+              <div class="story__text">
+                <p class="story__num mono" aria-hidden="true">03</p>
+                <h3>Rebuild</h3>
+                <p>Change text, images and layout in the Shopify theme editor. No code.</p>
+              </div>
+              <img class="story__still" src="img/next/story-3.webp" width="1200" height="900" loading="lazy" decoding="async" alt="The Shopify theme editor: the hero heading changed in the settings and in the preview, the product cards set to 2 columns, and the saved theme files.">
+            </li>
+            <li class="story__step" data-step="3">
+              <div class="story__text">
+                <p class="story__num mono" aria-hidden="true">04</p>
+                <h3>Match</h3>
+                <p>We check the draft against your original and fix the differences over several rounds.</p>
+                <dl class="split" aria-label="How the match score is made">
+                  <div style="--w:50"><dt>Sections present</dt><dd class="mono">50% of score</dd></div>
+                  <div style="--w:30"><dt>Text match</dt><dd class="mono">30% of score</dd></div>
+                  <div style="--w:20"><dt>Working links and buttons</dt><dd class="mono">20% of score</dd></div>
+                </dl>
+              </div>
+              <img class="story__still" src="img/next/story-4.webp" width="1200" height="900" loading="lazy" decoding="async" alt="Example: the original and the draft side by side with numbered differences; the score went from 85% to 91% to 94% over three rounds, over the 92% target.">
+            </li>
+          </ol>
+          <nav class="story__rail" aria-label="How it works steps">
+            <span class="story__track" aria-hidden="true"><i data-rail-fill></i></span>
+            <button type="button" data-go="0" aria-current="step"><b class="mono">01</b>Measure</button>
+            <button type="button" data-go="1"><b class="mono">02</b>Section</button>
+            <button type="button" data-go="2"><b class="mono">03</b>Rebuild</button>
+            <button type="button" data-go="3"><b class="mono">04</b>Match</button>
+          </nav>
+        </div>
+      </div>
+    </section>
+    <!-- 04 The check (site-next lower page, 2026-11-26): the compare demo in the dark style. main.js runs it
+         (views, rounds, numbered differences); every number in it is an example. Never a pixel heat map. -->
+    <section class="lx" id="verify" aria-labelledby="verify-title" data-dark>
+      <div class="wrap">
+        <header class="lx__head rv">
+          <p class="lx__kicker mono"><span>02</span>The check</p>
+          <h2 id="verify-title">See how closely your theme matches.</h2>
+          <p class="lx__line">After each fix round, the draft is checked against your site, section by section. The target is a 92% match.</p>
+        </header>
+
+        <div class="compare rv" data-compare data-mode="side" data-round="3">
+          <div class="compare__bar">
+            <div class="seg" role="radiogroup" aria-label="Compare view">
+              <button type="button" role="radio" aria-checked="true" data-mode-btn="side">Side by side</button>
+              <button type="button" role="radio" aria-checked="false" data-mode-btn="overlay">Overlay</button>
+              <button type="button" role="radio" aria-checked="false" data-mode-btn="diff">Differences</button>
+            </div>
+            <div class="seg seg--rounds" role="radiogroup" aria-label="Fix round">
+              <button type="button" role="radio" aria-checked="false" data-round-btn="1">Round 1</button>
+              <button type="button" role="radio" aria-checked="false" data-round-btn="2">Round 2</button>
+              <button type="button" role="radio" aria-checked="true" data-round-btn="3">Round 3</button>
+            </div>
+            <span class="ex mono">Example</span>
+          </div>
+
+          <div class="compare__body">
+            <div class="compare__stage" data-stage>
+              <figure class="pane pane--orig">
+                <figcaption class="pane__label mono">Original</figcaption>
+                <div class="pane__shot">
+                  <img src="img/site-golden-crumb-1200.webp" width="1200" height="1180" loading="lazy" decoding="async" alt="The original Golden Crumb website.">
+                </div>
+              </figure>
+              <figure class="pane pane--draft" data-draft>
+                <figcaption class="pane__label mono">Shopify draft</figcaption>
+                <div class="pane__shot">
+                  <img src="img/site-golden-crumb-1200.webp" width="1200" height="1180" loading="lazy" decoding="async" alt="The rebuilt Shopify draft of the Golden Crumb website.">
+                  <!-- What the draft still got wrong in each round (example): patches hide what was missing -->
+                  <i class="patch" data-fixed-in="2" style="--x:43.9;--y:25.9;--w:12.2;--h:2.5;--c:#efd5b0"></i>
+                  <i class="patch" data-fixed-in="2" style="--x:64.2;--y:49.6;--w:29.6;--h:17.2;--c:#fcf6ef"></i>
+                  <i class="patch" data-fixed-in="9" style="--x:49.8;--y:95.7;--w:11.2;--h:2;--c:#faf6f1"></i>
+                  <span class="veil" aria-hidden="true"></span>
+                  <span class="dbox" data-issue="1" data-fixed-in="2" style="--x:26.5;--y:23;--w:47;--h:5.6" aria-hidden="true"><b class="mono">1</b></span>
+                  <span class="dbox" data-issue="2" data-fixed-in="2" style="--x:64;--y:49.2;--w:29.8;--h:17.6" aria-hidden="true"><b class="mono">2</b></span>
+                  <span class="dbox" data-issue="3" data-fixed-in="3" style="--x:45;--y:82.6;--w:10;--h:5.4" aria-hidden="true"><b class="mono">3</b></span>
+                  <span class="dbox" data-issue="4" data-fixed-in="9" style="--x:38.6;--y:95.2;--w:22.8;--h:3" aria-hidden="true"><b class="mono">4</b></span>
+                  <span class="dbox dbox--below" data-issue="5" data-fixed-in="9" style="--x:92.4;--y:1.3;--w:5.2;--h:3.2" aria-hidden="true"><b class="mono">5</b></span>
+                </div>
+              </figure>
+              <div class="slider" data-slider aria-hidden="true">
+                <span class="slider__line"></span>
+                <span class="slider__grip"><i></i><i></i></span>
+              </div>
+              <label class="sr" for="cmp-range">Slide to compare the original and the draft</label>
+              <input class="slider__input" id="cmp-range" type="range" min="0" max="100" value="50" data-slider-input aria-valuetext="50% original, 50% draft">
+            </div>
+
+            <aside class="compare__side" aria-label="Match score">
+              <div class="score">
+                <p class="score__label mono">Match</p>
+                <p class="score__num"><span data-score>94</span>%</p>
+                <p class="score__state" data-score-state>Target reached</p>
+              </div>
+              <div class="ruler ruler--main" data-ruler data-score-ruler data-value="94" data-target="92" data-auto="enter" data-readout="[data-score]" aria-hidden="true" style="--v:94">
+                <div class="ruler__track">
+                  <span class="ruler__ghosts"></span>
+                  <span class="ruler__fill"></span>
+                  <span class="ruler__target"><b class="mono">92%</b></span>
+                  <span class="ruler__needle"></span>
+                </div>
+              </div>
+              <dl class="subs">
+                <div class="sub" data-sub="sections"><dt>Sections present <small class="mono">50%</small></dt><dd><span class="sub__bar"><i></i></span><span class="mono" data-sub-val>100</span></dd></div>
+                <div class="sub" data-sub="text"><dt>Text match <small class="mono">30%</small></dt><dd><span class="sub__bar"><i></i></span><span class="mono" data-sub-val>90</span></dd></div>
+                <div class="sub" data-sub="interactions"><dt>Buttons and links <small class="mono">20%</small></dt><dd><span class="sub__bar"><i></i></span><span class="mono" data-sub-val>85</span></dd></div>
+              </dl>
+              <h3 class="diffs__title">Differences <span class="mono" data-open-count>(2 open)</span></h3>
+              <ol class="diffs" data-diffs>
+                <li data-issue="1" data-fixed-in="2"><b class="mono">1</b><span><strong>Text drift</strong> · 02 Hero</span><em data-status>Fixed</em></li>
+                <li data-issue="2" data-fixed-in="2"><b class="mono">2</b><span><strong>Structure drift</strong> · 03 Product cards</span><em data-status>Fixed</em></li>
+                <li data-issue="3" data-fixed-in="3"><b class="mono">3</b><span><strong>Missing interaction</strong> · 04 Call to action</span><em data-status>Fixed</em></li>
+                <li data-issue="4" data-fixed-in="9"><b class="mono">4</b><span><strong>Text drift</strong> · 05 Footer</span><em data-status>Open</em></li>
+                <li data-issue="5" data-fixed-in="9"><b class="mono">5</b><span><strong>Wrong target</strong> · 01 Header</span><em data-status>Open</em></li>
+              </ol>
+            </aside>
+          </div>
+          <p class="sr" aria-live="polite" data-compare-live></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05 What you get: one visual: the theme in the editor, its files and the match report -->
+    <section class="lx lx--alt" id="receive" aria-labelledby="receive-title" data-dark>
+      <div class="wrap lx__grid">
+        <header class="lx__head rv">
+          <p class="lx__kicker mono"><span>03</span>What you get</p>
+          <h2 id="receive-title">A complete Shopify theme. Yours to keep.</h2>
+          <p class="lx__line">A native Online Store 2.0 theme, plus your pages, menus, and products if your site shows them.</p>
+          <ul class="lx__points">
+            <li>Sections and blocks you can edit</li>
+            <li>Pages, menus and products set up</li>
+            <li>A match report for every page</li>
+          </ul>
+        </header>
+        <figure class="kit rv" aria-hidden="true">
+          <div class="kit__ed">
+            <div class="kit__bar"><b>Golden Crumb</b><span class="kit__chip mono">Draft theme</span></div>
+            <div class="kit__body">
+              <ol class="kit__list"><li>Header</li><li class="is-on">Hero</li><li>Product cards</li><li>Call to action</li><li>Footer</li></ol>
+              <img src="img/site-golden-crumb-1200.webp" width="1200" height="1180" loading="lazy" decoding="async" alt="">
+            </div>
+          </div>
+          <div class="kit__files mono">
+            <p>Theme files</p>
+            <span>layout/theme.liquid</span><span>templates/index.json</span><span>sections/hero.liquid</span><span>sections/product-cards.liquid</span>
+          </div>
+          <div class="kit__report">
+            <p class="mono">Match report <i>Example</i></p>
+            <span style="--v:94">Home<b class="mono">94%</b></span><span style="--v:96">About<b class="mono">96%</b></span><span style="--v:93">Order<b class="mono">93%</b></span>
+          </div>
+        </figure>
+      </div>
+    </section>
+
+    <!-- 06 Draft first: the publish demo (main.js swaps the two themes) -->
+    <section class="lx" id="draft" aria-labelledby="draft-title" data-dark>
+      <div class="wrap lx__grid">
+        <header class="lx__head rv">
+          <p class="lx__kicker mono"><span>04</span>Draft first</p>
+          <h2 id="draft-title">Review everything before it goes live.</h2>
+          <p class="lx__line">Your current theme stays live until you publish.</p>
+        </header>
+        <figure class="lib rv" data-publish>
+          <div class="lib__card">
+            <p class="lib__title mono">Themes · golden-crumb.myshopify.com</p>
+            <ul class="lib__rows" data-lib-rows>
+              <li class="lib__row" data-lib-row="current">
+                <span class="lib__thumb lib__thumb--plain" aria-hidden="true"></span>
+                <span class="lib__name">Current theme<small data-lib-sub>What customers see now</small></span>
+                <span class="tag tag--live" data-lib-tag>Live</span>
+              </li>
+              <li class="lib__row lib__row--draft" data-lib-row="draft">
+                <img class="lib__thumb" src="img/site-golden-crumb-1200.webp" width="1200" height="1180" loading="lazy" alt="">
+                <span class="lib__name">Golden Crumb<small data-lib-sub>Draft from Manasites</small></span>
+                <span class="tag tag--draft" data-lib-tag>Draft</span>
+              </li>
+            </ul>
+            <div class="lib__foot">
+              <p class="lib__sees">Customers see: <strong data-lib-sees>Current theme</strong></p>
+              <button class="btn btn--primary" type="button" data-publish-btn>Publish (example)</button>
+            </div>
+            <p class="sr" aria-live="polite" data-publish-live></p>
+          </div>
+          <figcaption><span class="ex mono">Example</span> In your store, you press Publish in Shopify.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- 07 Pricing (drawn by main.js from the config block below; the desktop app for agencies is one row) -->
+    <section class="lx lx--alt" id="pricing" aria-labelledby="pricing-title" data-dark>
+      <div class="wrap">
+        <header class="lx__head rv">
+          <p class="lx__kicker mono"><span>05</span>Pricing</p>
+          <h2 id="pricing-title" data-price="heading">A clear price before the work begins.</h2>
+        </header>
+        <!--
+          ===== PRICING CONFIG: PENDING CLIENT APPROVAL =====
+          Every price and every line of plan text on this page comes from this block. Edit it here only.
+          - web.plans: per-site cards (link to the web app; no per-site checkout exists yet).
+          - desktop.plans: "checkout" / "yearly.checkout" are Stripe catalog keys. A key becomes a buy link only
+            when GET /v1/billing/catalog lists it; otherwise the card says "Coming soon". null = no key yet.
+            Never use the key "agency" here: in the catalog it is the $899 web credit pack, not this plan.
+          - guarantee.show: the "free re-run or no charge" promise is NOT built yet. false hides it everywhere.
+        -->
+        <script type="application/json" id="pricing-config">
+        {
+          "status": "PENDING CLIENT APPROVAL",
+          "heading": "A clear price before the work begins.",
+          "fromLabel": "Prices coming soon",
+          "guarantee": { "show": false, "text": "Free re-run or no charge if a build fails our check." },
+          "web": {
+            "title": "Web app",
+            "meta": "Per site · AI engine included",
+            "button": "Start a build",
+            "soon": true,
+            "plans": [
+              { "name": "Small", "size": "Up to 5 kinds of page" },
+              { "name": "Medium", "size": "6 to 12 kinds of page" },
+              { "name": "Large", "size": "13 to 20 kinds of page" }
+            ],
+            "note": "More than 20 kinds of page, or a big catalog? We quote it first."
+          },
+          "desktop": {
+            "title": "Desktop app for agencies",
+            "meta": "Monthly plans · Windows now, Mac later",
+            "plans": [
+              { "name": "Solo", "price": "$79", "per": "a month", "seats": 1, "seatsLabel": "1 user",
+                "checkout": "solo-monthly", "buyLabel": "Subscribe for $79 a month", "yearly": { "label": "Or pay $756 for a year", "checkout": "solo-yearly" } },
+              { "name": "Studio", "price": "$199", "per": "a month", "seats": 3, "seatsLabel": "3 users",
+                "checkout": "studio-monthly", "buyLabel": "Subscribe for $199 a month", "yearly": { "label": "Or pay $1,908 for a year", "checkout": "studio-yearly" } },
+              { "name": "Agency", "price": "$499", "per": "a month", "seats": 10, "seatsLabel": "10 users",
+                "checkout": null }
+            ],
+            "note": "One user = one computer signed in at a time. Uses your own AI engine account."
+          },
+          "fineprint": "Prices in US dollars; taxes may apply."
+        }
+        </script>
+        <div class="prices rv" data-prices>
+          <noscript><p class="prices__noscript">Turn on JavaScript to see the prices, or open the web app.</p></noscript>
+        </div>
+        <p class="fineprint" data-price="fineprint"><span data-soon-checkout>Card checkout opens soon.</span><span data-checkout-note hidden>Card payments are handled by Stripe.</span> <span data-fineprint></span></p>
+      </div>
+    </section>
+
+    <!-- 08 FAQ: six questions, short answers -->
+    <section class="lx" id="faq" aria-labelledby="faq-title" data-dark>
+      <div class="wrap lx__grid lx__grid--top">
+        <header class="lx__head rv">
+          <p class="lx__kicker mono"><span>06</span>FAQ</p>
+          <h2 id="faq-title">Good to know.</h2>
+        </header>
+        <div class="qa rv">
+          <details>
+            <summary>What do I need to start?</summary>
+            <div class="qa__a"><p>A Shopify store, your website’s link (or its files as a .zip) and a few minutes to create a small custom app.</p><p>Only build sites you own or have permission to copy.</p></div>
+          </details>
+          <details>
+            <summary>What can Manasites access in my store?</summary>
+            <div class="qa__a"><p>Only what the theme needs: themes, pages, menus, files, blog posts, translations, and products if your site shows them.</p><p>Not orders, customers or payments. Delete the app to remove access.</p></div>
+          </details>
+          <details>
+            <summary>Will it change what my customers see?</summary>
+            <div class="qa__a"><p>Not until you decide. The theme arrives as a draft, and your current theme stays live until you publish.</p><p>Your current menus aren’t changed.</p></div>
+          </details>
+          <details>
+            <summary>Is the result an exact copy?</summary>
+            <div class="qa__a"><p>It’s checked page by page, and you review the draft. Booking widgets or custom forms may still need a developer.</p></div>
+          </details>
+          <details>
+            <summary>How long does a build take?</summary>
+            <div class="qa__a"><p>About an hour for a small site. Bigger sites take longer.</p></div>
+          </details>
+          <details>
+            <summary>Can I edit the theme afterwards?</summary>
+            <div class="qa__a"><p>Yes. It’s a normal Shopify theme: edit it in the theme editor, or hand it to a developer.</p></div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- 09 Final call to action: the logo in a calm 8 s loop (CSS; paused off screen): a hairline traces the M (measure),
+         a scan line fills it in (rebuild), then four fine brackets close on the yellow point and the crop marks register (match). -->
+    <section class="fin" aria-labelledby="final-title" data-dark data-fin>
+      <div class="wrap fin__grid">
+        <div class="fin__copy rv">
+          <h2 id="final-title">Your design is ready. Let’s make it a Shopify theme.</h2>
+          <p>Turn your website into an editable Shopify theme, checked against your original.</p>
+          <a class="btn btn--primary btn--lg" href="#pricing" data-app data-cta>Start a build</a>
+        </div>
+        <div class="fin__mark" aria-hidden="true">
+          <svg viewBox="-8 -8 80 80" focusable="false">
+            <g class="fm-crop" fill="none">
+              <path class="fm fm--c fm--c1" d="M-3 8H4M8-3V4"/>
+              <path class="fm fm--c fm--c2" d="M60 8H67M56-3V4"/>
+              <path class="fm fm--c fm--c3" d="M60 56H67M56 60V67"/>
+              <path class="fm fm--c fm--c4" d="M-3 56H4M8 60V67"/>
+            </g>
+            <g class="fm-mark">
+              <path class="fm fm--m" d="M8 56V8h11l13 19L45 8h11v48h-11V28L36 41.5h-8L19 28v28z"/>
+              <rect class="fm fm--dot" x="28" y="33.5" width="8" height="8"/>
+            </g>
+            <path class="fm fm--o" pathLength="1" d="M8 56V8h11l13 19L45 8h11v48h-11V28L36 41.5h-8L19 28v28z"/>
+            <g class="fm-lock" fill="none">
+              <path class="fm fm--k fm--k1" d="M26.5 34.5V32H29"/>
+              <path class="fm fm--k fm--k2" d="M35 32H37.5V34.5"/>
+              <path class="fm fm--k fm--k3" d="M37.5 40.5V43H35"/>
+              <path class="fm fm--k fm--k4" d="M29 43H26.5V40.5"/>
+            </g>
+            <path class="fm fm--scan" d="M8-3V67"/>
+          </svg>
+          <span class="fin__read mono"><span class="fr fr--1">Measure</span><span class="fr fr--2">Rebuild</span><span class="fr fr--3">Match</span></span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="ft" data-dark>
+    <div class="wrap ft__inner">
+      <a class="brand ft__brand" href="#top" aria-label="Manasites home">
+        <svg class="mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+          <path class="mark__m" d="M8 56V8h11l13 19L45 8h11v48h-11V28L36 41.5h-8L19 28v28z" fill="currentColor"/>
+          <rect class="mark__dot" x="28" y="33.5" width="8" height="8"/>
+        </svg>
+        <span class="brand__word">manasites</span>
+      </a>
+      <p class="ft__tag mono">Measure. Rebuild. Match.</p>
+      <nav class="ft__links" aria-label="Footer">
+        <a href="#how">How it works</a>
+        <a href="#verify">The check</a>
+        <a href="#pricing">Pricing</a>
+        <a href="#faq">FAQ</a>
+        <a href="#pricing" data-app>Sign in</a>
+      </nav>
+      <p class="ft__legal">© <span data-year>2026</span> Manasites. Shopify is a trademark of Shopify Inc. Manasites is an independent product, not affiliated with or endorsed by Shopify.</p>
+    </div>
+  </footer>
+</body>
+</html>

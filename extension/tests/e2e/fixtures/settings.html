@@ -1,0 +1,28 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Settings — Dev Dashboard</title><link rel="stylesheet" href="/__fixture/style.css"></head>
+<body>
+  <!-- Imitates /apps/{APP}/settings: a readonly Client ID input, and the secret in a password input
+       that only gets its value after "Reveal client secret". Rendered inside a CLOSED shadow root,
+       so only chrome.dom.openOrClosedShadowRoot can see it. -->
+  <h1>Settings</h1>
+  <cred-panel></cred-panel>
+  <script>
+    const data = /*DATA*/null;
+    customElements.define('cred-panel', class extends HTMLElement {
+      constructor() {
+        super();
+        const root = this.attachShadow({ mode: 'closed' });
+        root.innerHTML = `<style>label{display:block;margin:8px 0}</style>
+          <label>Client ID <input readonly value="${data.clientId}"></label>
+          <label>Client secret <input id="s" type="password" value="••••••••••••"></label>
+          ${data.noReveal ? '' : '<button type="button" aria-label="Reveal client secret">Show</button>'}`;
+        const button = root.querySelector('button');
+        if (button) button.addEventListener('click', async () => {
+          const answer = await (await fetch(`/__fixture/api/secret?app=${data.appId}`)).json();
+          const field = root.getElementById('s');
+          field.type = 'text';
+          field.value = answer.secret;
+        });
+      }
+    });
+  </script>
+</body></html>

@@ -1,3 +1,5 @@
+import { brand, isHosted } from '../hosted/mode';
+
 export type JobStatus =
   | 'draft' | 'queued' | 'scaffolding' | 'cloning' | 'qa_running' | 'fixing'
   | 'converged' | 'exhausted' | 'blocked' | 'aborted' | 'failed' | 'paused' | 'canceled' | 'checked';
@@ -11,6 +13,8 @@ export interface Job {
   score_threshold: number; last_score: number | null; score_history: Array<{ iter: number; score: number; at: string }>;
   error: string | null; created_at: string; updated_at: string; started_at: string | null; finished_at: string | null;
   running: boolean;
+  /** Hosted mode: credits this build has used so far, against its budget. */
+  cost?: { creditsUsd: number; budgetUsd: number; live: boolean };
 }
 
 export interface Iteration {
@@ -106,7 +110,14 @@ export const FRAMEWORK_LABEL: Record<Framework, string> = {
   next: 'Next.js', vite: 'Vite + React', cra: 'Create React App', remix: 'Remix', gatsby: 'Gatsby', astro: 'Astro', unknown: 'a JavaScript project',
 };
 
+/** What runs the builds: the Claude Code CLI, or ThemeBot Engine (our agent on the Claude API). */
+export type BuildEngine = 'claude-code' | 'themebot';
+
 export interface FactorySettings {
+  /** Which engine builds (hosted mode: always ThemeBot Engine). */
+  buildEngine?: BuildEngine;
+  /** ThemeBot Engine: the most one build may spend on the Claude API, in USD. */
+  engineBudgetUsd?: number;
   cloneModel: BotModel; collectorModel: BotModel;
   /** Pages one build works on side by side (ThemeBot Cloud builds), 1–4. */
   pageConcurrency: number;
@@ -144,25 +155,101 @@ export const STATUS_META: Record<JobStatus, { label: string; tone: 'info' | 'suc
   aborted: { label: 'Stopped', tone: 'destructive' },
   failed: { label: 'Failed', tone: 'destructive' },
   paused: { label: 'Paused by you', tone: 'secondary' },
-  canceled: { label: 'Cancelled', tone: 'secondary' },
+  // The action is "Stop" everywhere; "Stopped" alone is the build that refused to go on (aborted).
+  canceled: { label: 'Stopped by you', tone: 'secondary' },
   checked: { label: 'Checked', tone: 'info' },
 };
 
+const ACTIVE: JobStatus[] = ['scaffolding', 'cloning', 'qa_running', 'fixing'];
+/** The build is working right now (or its run is still winding down). */
+export const isBuilding = (job: Pick<Job, 'status' | 'running'>) => Boolean(job.running) || ACTIVE.includes(job.status);
+
+/** The four stat tiles on Builds. Every status belongs to exactly one, so the numbers add up to the cards. */
+export type StatGroup = 'running' | 'queued' | 'converged' | 'attention';
+const STAT_GROUP: Record<JobStatus, StatGroup> = {
+  scaffolding: 'running', cloning: 'running', qa_running: 'running', fixing: 'running',
+  queued: 'queued', paused: 'queued',
+  converged: 'converged', checked: 'converged', canceled: 'converged',
+  draft: 'attention', blocked: 'attention', exhausted: 'attention', failed: 'attention', aborted: 'attention',
+};
+export const statGroup = (status: JobStatus): StatGroup => STAT_GROUP[status] ?? 'attention';
+
+/** Which actions a build offers — one set of rules for the card menu and the panel (the server checks the same). */
+export function buildActions(job: Pick<Job, 'status' | 'running'>) {
+  const idle = !job.running;
+  return {
+    start: job.status === 'draft',
+    pause: Boolean(job.running) || job.status === 'queued',
+    /** Paused (by you, or waiting for you): carries on from where it stopped. */
+    resume: idle && ['paused', 'blocked'].includes(job.status),
+    /** Ended without finishing: tries again from where it stopped. */
+    retry: idle && ['exhausted', 'failed', 'aborted'].includes(job.status),
+    /** Finished or stopped: starts over from the first step (Resume covers paused builds). */
+    rebuild: idle && ['canceled', 'converged', 'exhausted', 'failed', 'aborted', 'checked'].includes(job.status),
+    stop: !TERMINAL.includes(job.status),
+    remove: TERMINAL.includes(job.status) || job.status === 'paused',
+  };
+}
+
+/** Deep link: "#builds/<id>" names the build whose panel is open (the panel keeps it in step). */
+export function buildIdFromHash(hash: string): string | null {
+  const match = /^#builds\/([^/?#&]+)$/.exec(hash);
+  if (!match) return null;
+  try { return decodeURIComponent(match[1]); } catch { return null; }
+}
+
+/** The Rebuild confirmation — the same on the card menu and in the panel. */
+export const rebuildText = () => (isHosted()
+  ? 'Manasites starts this build again from the first step, in the same store. It can use what is left of its budget, and its earlier rounds are cleared from the timeline.'
+  : 'Manasites starts this build again from the first step, on the same store with the same connection. The last run’s reports are kept in the project folder; its rounds are cleared from this timeline.');
+
+/** "under 1 min", "12 min", "1 h 5 min" — the one way build times are written. */
+export function formatDuration(ms: number): string {
+  const minutes = Math.round(Math.max(0, ms) / 60_000);
+  if (minutes < 1) return 'under 1 min';
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
+/** How long the latest run took (or has taken so far). A run that is not going stopped at its last change. */
+export function runDurationMs(job: Pick<Job, 'status' | 'running' | 'started_at' | 'created_at' | 'finished_at' | 'updated_at'>, now = Date.now()): number {
+  const start = new Date(job.started_at ?? job.created_at).getTime();
+  const end = job.finished_at ? new Date(job.finished_at).getTime() : isBuilding(job) ? now : new Date(job.updated_at).getTime();
+  return Math.max(0, end - start);
+}
 
 /** Turn scheduler/runner wording into a sentence a store owner understands. */
 export function plainDetail(detail: string | null | undefined): string {
   if (!detail) return '';
+  const pct = (value: string) => `${value.replace(/\.0$/, '')}%`;
+  const rounds = (count: string) => `${count} round${count === '1' ? '' : 's'}`;
   return detail
+    .replace(/^AI plan limit reached — resets at (\S+)$/, (_all, at: string) => (Number.isNaN(Date.parse(at)) ? 'Paused: your AI plan’s usage limit is reached.' : `Paused: your AI plan’s usage limit is reached. It opens again at ${resetTime(Date.parse(at))}.`))
+    .replace(/^Usage limit reached — retry later$/, 'Paused: your AI plan’s usage limit is reached.')
     .replace(/CLI stalled:\s*no CLI activity for (\d+)m/i, 'Paused: nothing happened for $1 minutes')
     .replace(/no CLI activity for (\d+)m/i, 'nothing happened for $1 minutes')
+    .replace(/^(?:CLI|Fix session) stalled:\s*wall-clock cap (\d+)m exceeded/i, 'Paused: this step ran longer than $1 minutes')
     .replace(/Headless \/clone-theme run in progress/i, 'Building the theme…')
+    .replace(/^Building with ThemeBot Cloud/, 'Building the theme')
     .replace(/Waiting for a free slot/i, 'Waiting for its turn to start')
+    .replace(/^Re-queued$/, 'Waiting for its turn to start')
+    .replace(/^Canceled by user$/, 'Anything already built on the draft theme is kept.')
     // The button for a paused/interrupted build says Resume, not Retry.
-    .replace(/Interrupted by server (restart|shutdown) — press Retry to resume/i, 'Paused because ThemeBot restarted')
+    .replace(/Interrupted by server (restart|shutdown) — press Retry to resume/i, `Paused because ${brand()} restarted`)
     .replace(/Paused by user — press Retry to resume/i, 'Paused by you')
+    // How a build ended, without the checker's vocabulary.
+    .replace(/^Clone complete — QA skipped \(auto-QA off\)/, 'Theme built — automatic checking was off')
+    .replace(/^Converged at ([\d.]+)% after (\d+) iteration\(s\)/, (_all, score: string, count: string) => `Done — ${pct(score)} match after ${rounds(count)}`)
+    .replace(/^Iterations exhausted at ([\d.]+)% \(< (\d+)%\)\./, (_all, score: string, goal: string) => `Stopped at ${pct(score)} match (goal ${goal}%): no fix rounds left.`)
+    .replace(/^Stopped: two consecutive score regressions \(now ([\d.]+)%\) — manual review needed\./, (_all, score: string) => `Stopped: the match got worse twice in a row (now ${pct(score)}). Have a look at the differences.`)
+    .replace(/^Stopped: score stalled at ([\d.]+)% for two iterations\./, (_all, score: string) => `Stopped: the match stayed at ${pct(score)} for two rounds.`)
+    .replace(/\s*Report: .*?(?= · |$)/, (all) => (isHosted() ? '' : all))
+    .replace(/\biterations?\b/g, (word) => (word === 'iteration' ? 'round' : 'rounds'))
     .replace(/^QA failed:\s*QA capture failed\s*[—-]\s*/i, 'The check couldn’t run: ')
     .replace(/\bCLI\b/g, 'build session')
-    .replace(/\bQA\b/g, 'checking');
+    .replace(/\bQA\b/g, 'checking')
+    // Server and Cloud text can still say ThemeBot / Vibeport until those are renamed too.
+    .replace(/\b(?:ThemeBot|Vibeport)\b/g, 'Manasites');
 }
 
 /**
@@ -171,29 +258,39 @@ export function plainDetail(detail: string | null | undefined): string {
  */
 export function blockedHint(detail: string | null | undefined): string {
   const text = detail ?? '';
+  // The first line already says to raise the budget, then press Resume.
+  if (/budget/i.test(text)) return 'Everything built so far is kept.';
   if (/QA capture failed/i.test(text)) {
-    return 'ThemeBot couldn’t load your website or the store to compare them — one may be down, behind a password, or showing a blank page. Open both in your browser, then press Resume. Nothing built so far is lost.';
+    return `${brand()} couldn’t load your website or the store to compare them — one may be down, behind a password, or showing a blank page. Open both in your browser, then press Resume. Nothing built so far is lost.`;
   }
-  if (/ThemeBot Cloud|Sign in to ThemeBot|ThemeBot plan|reach its servers|slow down/i.test(text)) {
-    return 'Your store and everything built so far are kept. Press Resume once this is sorted — the build carries on from the step where it stopped.';
+  if (/\b(Manasites|Manasites)\b|reach its servers|slow down/i.test(text)) {
+    return 'Everything built so far is kept. Press Resume once this is sorted — the build carries on from the step where it stopped.';
   }
   if (/^QA failed:/i.test(text)) {
-    return 'The check couldn’t run on this computer. Press Resume to try again — if it keeps happening, run the QA self-test in Settings. Nothing built so far is lost.';
+    return isHosted()
+      ? 'The check couldn’t run. Press Resume to try again. Nothing built so far is lost.'
+      : 'The check couldn’t run on this computer. Press Resume to try again — if it keeps happening, run the QA self-test in Settings. Nothing built so far is lost.';
   }
-  return 'Your store and its connection are fine. Press Resume to carry on from where it stopped.';
+  return 'Everything built so far is kept. Press Resume to carry on from where it stopped.';
 }
 
 /** Status of one round, in plain words. */
 export function plainRoundStatus(status: string): string {
   const map: Record<string, string> = {
-    running: 'in progress', interrupted: 'stopped part-way (paused or ThemeBot restarted)', killed: 'stopped (paused)', succeeded: 'done', failed: 'failed', timed_out: 'stopped — nothing happened for too long',
-    aborted: 'stopped', canceled: 'cancelled', regressed: 'got worse than the round before', blocked: 'paused, needs you',
+    running: 'in progress', interrupted: `stopped part-way (paused or ${brand()} restarted)`, killed: 'stopped (paused)', succeeded: 'done', failed: 'failed', timed_out: 'stopped — nothing happened for too long',
+    aborted: 'stopped', canceled: 'stopped by you', regressed: 'got worse than the round before', blocked: 'paused, needs you',
   };
   return map[status] ?? status.replace(/_/g, ' ');
 }
 
-/** Developer mode (Connections page) reveals terminal/browser/log tools. */
-export const isDeveloperMode = () => { try { return localStorage.getItem('themebot-developer-mode') === '1'; } catch { return false; } };
+/** Developer mode (Connections page) reveals terminal/browser/log tools. Never online (hosted mode). */
+export const isDeveloperMode = () => { if (isHosted()) return false; try { return localStorage.getItem('themebot-developer-mode') === '1'; } catch { return false; } };
+
+/** "Check in a real browser" needs the one-time Claude-in-Chrome setup only on Claude Code: ThemeBot
+ *  Engine (and so every hosted build) brings its own headless browser. */
+export const chromeSetupNeeded = (settings: FactorySettings | null | undefined) => (isHosted() || settings?.buildEngine === 'themebot' ? false : !settings?.browserQaSetup?.done);
+/** True when the "check in a browser" option runs on ThemeBot Engine's own browser. */
+export const engineHasBrowser = (settings: FactorySettings | null | undefined) => isHosted() || settings?.buildEngine === 'themebot';
 
 /** Live code: theme files the build changed (see GET /jobs/:id/code). */
 export interface LiveCodeFile { path: string; mtime: number; size: number; content: string; truncated: boolean }
@@ -207,9 +304,57 @@ export interface BuildProgress {
   totals: { pagesPlanned: number; pagesStarted: number; pagesDone: number; sectionsPlanned: number; sectionsBuilt: number; changedThisRun: number };
   files: Record<string, number>;
   startedAt: number; elapsedMs: number; etaMs: number | null;
+  /** What the build has cost: hosted — credits; desktop on ThemeBot Engine — Claude API dollars. */
+  cost?: { kind: 'credits' | 'engine'; usd: number; budgetUsd: number | null; live: boolean } | null;
   /** ThemeBot Cloud builds: the real step list the Cloud planned (ids, titles, states — never prompts). */
   steps?: BuildStep[];
+  /** What the build is doing or waiting on right now; null when no session runs. */
+  live?: LiveStatus | null;
   stepTotals?: { done: number; total: number };
+}
+
+/** What a running build is doing or waiting on (server/factory/live-status.ts). */
+export type LiveState = 'working' | 'running_command' | 'waiting_jobs' | 'waiting_ai_limit' | 'quiet';
+export interface LiveTask { id: string; kind: 'helper' | 'command'; label: string; startedAt: number; lastLine: string | null; lastAt: number }
+export interface LiveStatus {
+  state: LiveState; since: number; lastActivityAt: number; sessions: number;
+  tasks: LiveTask[];
+  command: { label: string; since: number } | null;
+  aiLimit: { status: string; window: string | null; utilization: number | null; resetsAt: number | null } | null;
+  shopify: { since: number; lastAt: number; count: number } | null;
+}
+
+/** "6:00 AM" (today) or "Tue 6:00 AM": when an AI plan window opens again. */
+export function resetTime(at: number, now = Date.now()): string {
+  const date = new Date(at);
+  const time = date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return date.toDateString() === new Date(now).toDateString() ? time : `${date.toLocaleDateString([], { weekday: 'short' })} ${time}`;
+}
+
+/**
+ * The build panel's one-line answer to "what is it doing right now?", and its tone: 'ok' (working,
+ * or a normal wait — nothing to do), 'wait' (waiting on something outside the build), 'stuck'
+ * (nothing has happened for a while — the panel offers what to do).
+ */
+export function liveSentence(live: LiveStatus, now = Date.now()): { text: string; tone: 'ok' | 'wait' | 'stuck' } {
+  const forTime = (since: number) => formatDuration(now - since);
+  const helpers = live.tasks.filter((task) => task.kind === 'helper').length;
+  const commands = live.tasks.length - helpers;
+  const what = [helpers ? `${helpers} helper${helpers === 1 ? '' : 's'}` : '', commands ? `${commands} background job${commands === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ');
+  switch (live.state) {
+    case 'waiting_ai_limit':
+      return { tone: 'wait', text: live.aiLimit?.resetsAt
+        ? `Your AI plan’s usage limit is reached. It opens again at ${resetTime(live.aiLimit.resetsAt, now)}. Everything built is kept.`
+        : 'Your AI plan’s usage limit is reached. Everything built is kept.' };
+    case 'running_command':
+      return { tone: 'ok', text: `Running: ${live.command?.label ?? 'a command'} · ${forTime(live.since)}` };
+    case 'waiting_jobs':
+      return { tone: 'ok', text: `Waiting for ${what || 'background work'} to finish · ${forTime(live.since)}. Nothing for you to do.` };
+    case 'quiet':
+      return { tone: 'stuck', text: `Nothing has happened for ${forTime(live.lastActivityAt)} and nothing is running. The build may be stuck.` };
+    default:
+      return { tone: 'ok', text: what ? `Working, with ${what} · ${forTime(live.since)}` : `Working · ${forTime(live.since)}` };
+  }
 }
 
 export type BuildStepStatus = 'pending' | 'running' | 'done' | 'failed' | 'skipped';

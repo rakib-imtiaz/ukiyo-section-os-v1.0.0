@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vibeport: five interface concepts</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --bg: #ecebe7; --ink: #17181c; --muted: #55565d; --line: rgba(23,24,28,.2); --hi: #17181c; --hiText: #f4f3ef; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #131417; --ink: #ecebe6; --muted: #a4a5ab; --line: rgba(236,235,230,.22); --hi: #ecebe6; --hiText: #131417; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; padding: 48px 32px 72px; }
+  h1 { font-size: 34px; line-height: 1.15; margin: 0 0 8px; letter-spacing: -.01em; }
+  .lead { color: var(--muted); max-width: 68ch; margin: 0 0 36px; }
+  ol { list-style: none; margin: 0; padding: 0; border-top: 2px solid var(--ink); }
+  li { border-bottom: 1px solid var(--line); }
+  a.row { display: grid; grid-template-columns: 56px 300px 1fr auto; gap: 28px; align-items: center; padding: 20px 8px; color: inherit; text-decoration: none; }
+  a.row:hover, a.row:focus-visible { background: var(--hi); color: var(--hiText); outline: none; }
+  a.row:hover .muted, a.row:focus-visible .muted { color: inherit; opacity: .8; }
+  .n { font: 600 30px/1 Consolas, "Cascadia Mono", monospace; }
+  img { width: 300px; height: 188px; object-fit: cover; object-position: top left; display: block; border: 1px solid var(--line); background: #ddd; }
+  h2 { font-size: 24px; margin: 0 0 6px; }
+  p { margin: 0; }
+  .muted { color: var(--muted); }
+  .go { font-weight: 600; white-space: nowrap; }
+  .notes { margin-top: 36px; color: var(--muted); max-width: 78ch; }
+  .notes li { border: 0; padding: 3px 0; list-style: disc; margin-left: 20px; }
+  .notes ul { border: 0; padding: 0; margin: 8px 0 0; }
+  code { font: 14px Consolas, "Cascadia Mono", monospace; }
+  @media (max-width: 900px) { a.row { grid-template-columns: 40px 1fr; } img { display: none; } .go { grid-column: 2; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Vibeport: five interface concepts</h1>
+  <p class="lead">Five different ideas for the desktop app. Each one is a working prototype with the same sample data: four builds, one of them running live. Pick one to open it.</p>
+  <ol>
+    <li><a class="row" href="v1/"><span class="n">1</span><img src="shots/v1/home.png" alt="Home screen of Register" loading="lazy"><div><h2>Register</h2><p class="muted">Every build is three plates: sections, words, buttons. The closer the copy is to your website, the sharper the plates line up.</p></div><span class="go">Open →</span></a></li>
+    <li><a class="row" href="v2/"><span class="n">2</span><img src="shots/v2/home.png" alt="Home screen of Mainline" loading="lazy"><div><h2>Mainline</h2><p class="muted">Every build runs one line, drawn like a railway signalling panel. The check-and-fix loop is a real loop, and a build that needs you waits at a red signal.</p></div><span class="go">Open →</span></a></li>
+    <li><a class="row" href="v3/"><span class="n">3</span><img src="shots/v3/home.png" alt="Home screen of Loom" loading="lazy"><div><h2>Loom</h2><p class="muted">The theme is woven from the website. Pages are the long threads, sections are the passes across, and a flaw in the cloth sits exactly where the copy differs.</p></div><span class="go">Open →</span></a></li>
+    <li><a class="row" href="v4/"><span class="n">4</span><img src="shots/v4/home.png" alt="Home screen of Fold" loading="lazy"><div><h2>Fold</h2><p class="muted">The app is one folded strip of card. Your panel lies flat, the others stand at its sides with their headline, and a build raises a paper pop-up of the site.</p></div><span class="go">Open →</span></a></li>
+    <li><a class="row" href="v5/"><span class="n">5</span><img src="shots/v5/home.png" alt="Home screen of Stringline" loading="lazy"><div><h2>Stringline</h2><p class="muted">Time runs left to right, and every build is a string that climbs toward its goal line. One look shows who is done, who is climbing and who stopped.</p></div><span class="go">Open →</span></a></li>
+  </ol>
+  <div class="notes">
+    <p>Good to know:</p>
+    <ul>
+      <li>The Lumen Candles build runs live for about two minutes after you open a variant, then finishes. Reload the page to see it again.</li>
+      <li>Each variant has a small <strong>Demo states</strong> menu. It shows states that need special conditions: the first-run start screen, the intro, "server unreachable", an empty Home, the four kinds of toast.</li>
+      <li>Each variant has a <strong>Dark mode</strong> switch. The choice is saved on this computer.</li>
+      <li>Add <code>?freeze=1</code> to a variant's address to hold the simulation still.</li>
+      <li>The reasons behind each idea are in <code>README.md</code> and <code>RESEARCH.md</code>. All screenshots are in <code>shots/</code>.</li>
+    </ul>
+  </div>
+</main>
+</body>
+</html>

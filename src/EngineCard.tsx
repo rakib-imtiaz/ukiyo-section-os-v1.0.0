@@ -110,7 +110,7 @@ function AccountRow({ status, onChange }: { status: AccountStatus; onChange: () 
         </div>
         {claude ? (
           status.linked
-            ? <div className="prov-row__actions"><button type="button" disabled={busy} onClick={() => void act(() => post('/api/claude/login'))}>Switch</button><button type="button" className="is-danger" disabled={busy} onClick={() => void act(async () => { if (window.confirm('Log out of Claude? ThemeBot will return to its start screen until an AI account is connected again.')) { await post('/api/claude/disconnect'); window.location.reload(); } })}>Log out</button></div>
+            ? <div className="prov-row__actions"><button type="button" disabled={busy} onClick={() => void act(() => post('/api/claude/login'))}>Switch</button><button type="button" className="is-danger" disabled={busy} onClick={() => void act(async () => { if (window.confirm('Log out of Claude? Manasites will return to its start screen until an AI account is connected again.')) { await post('/api/claude/disconnect'); window.location.reload(); } })}>Log out</button></div>
             : <button type="button" className="prov-row__add" disabled={busy} onClick={() => void act(() => post('/api/claude/login'))}>{busy ? <LoaderCircle className="spin" size={14} /> : 'Sign in'}</button>
         ) : status.linked
           ? <div className="prov-row__actions"><button type="button" className="is-danger" disabled={busy} onClick={() => void act(() => post(`/api/factory/engines/accounts/${status.provider}/link`, { on: false }))}>Unlink</button></div>
@@ -195,12 +195,12 @@ export function EngineCard() {
         <div className="eng-overlay" onMouseDown={(event) => { if (!panel.current?.contains(event.target as Node)) setOpen(false); }}>
           <div ref={panel} className="eng-panel" role="dialog" aria-modal="true" aria-label="AI engine and usage">
             <header className="eng-panel__head">
-              <div><h3>AI engine</h3><p>Which AI builds your themes, and how much ThemeBot has used.</p></div>
+              <div><h3>AI engine</h3><p>Which AI builds your themes, and how much Manasites has used.</p></div>
               <button type="button" className="eng-panel__close" onClick={() => setOpen(false)} aria-label="Close"><X size={16} /></button>
             </header>
 
             {!data && !failed && <div className="eng-panel__loading"><LoaderCircle className="spin" size={18} /> Loading…</div>}
-            {failed && !data && <p className="eng-panel__error">Could not reach ThemeBot. Try again in a moment.</p>}
+            {failed && !data && <p className="eng-panel__error">Could not reach Manasites. Try again in a moment.</p>}
 
             {data && <>
               <div className="eng-tabs" role="tablist" aria-label="AI engine sections">
@@ -243,7 +243,7 @@ export function EngineCard() {
               {tab === 'accounts' && <section>
                 <p className="eng-label">Sign in with an account you already have</p>
                 <div className="prov-list">{data.accounts.map((account) => <AccountRow key={account.provider} status={account} onChange={() => void load()} />)}</div>
-                <p className="eng-note">ThemeBot never sees your passwords or tokens. It only notices when a provider's own app is signed in on this computer, and uses that sign-in when you say so.</p>
+                <p className="eng-note">Manasites never sees your passwords or tokens. It only notices when a provider's own app is signed in on this computer, and uses that sign-in when you say so.</p>
               </section>}
 
               {tab === 'keys' && <section>
@@ -253,7 +253,7 @@ export function EngineCard() {
               </section>}
 
               {tab === 'usage' && <><section>
-                <p className="eng-label">ThemeBot's usage</p>
+                <p className="eng-label">Manasites' usage</p>
                 {!data.usage.trackedSince ? (
                   <div className="eng-empty"><span><BarChart3 size={18} /></span><div><b>No usage yet</b><small>After your next build you'll see tokens, time and cost here, day by day.</small></div></div>
                 ) : <>
@@ -278,7 +278,7 @@ export function EngineCard() {
                 <p className={`eng-limit${limitRecent ? ' is-recent' : ''}`}><TriangleAlert size={15} />
                   Usage limit hit {ago(data.usage.lastLimit.at)}{data.usage.lastLimit.reset ? ` — Claude said it resets ${data.usage.lastLimit.reset}` : ''}. Waiting builds pause until then.</p>
               )}
-              <p className="eng-note">ThemeBot's own use only — your plan's overall allowance is in your {active?.name ?? 'AI'} account.</p>
+              <p className="eng-note">Manasites' own use only — your plan's overall allowance is in your {active?.name ?? 'AI'} account.</p>
               </>}
             </>}
           </div>

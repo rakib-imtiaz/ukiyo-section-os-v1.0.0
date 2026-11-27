@@ -1,13 +1,15 @@
 // "What's happening" — a live, timestamped feed of the real work behind a step: stages, the
 // commands ThemeBot runs, every network call, and raw program output (hidden unless asked for).
+// Online (hosted mode) the feed is the plain "Steps" list only — no developer filters, no call counter.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
+import { isHosted } from '../hosted/mode';
 import type { ActivityEvent, ActivityKind } from './types';
 
 type Filter = 'all' | 'calls' | 'raw';
 const FILTERS: Array<{ id: Filter; label: string; title: string }> = [
   { id: 'all', label: 'Steps', title: 'Stages, commands and results' },
-  { id: 'calls', label: 'Network calls', title: 'Every request ThemeBot makes' },
+  { id: 'calls', label: 'Network calls', title: 'Every request Manasites makes' },
   { id: 'raw', label: 'Everything', title: 'Also the raw program output' },
 ];
 const MARK: Record<ActivityKind, string> = { step: '▸', cmd: '$', net: '⇄', out: '·', ok: '✓', err: '✗', info: '•' };
@@ -23,6 +25,7 @@ function visible(filter: Filter, kind: ActivityKind) {
 export function ActivityFeed({ events, live, title = "What's happening", emptyText = 'Waiting for the first step…' }: {
   events: ActivityEvent[]; live: boolean; title?: string; emptyText?: string;
 }) {
+  const plain = isHosted();
   const [filter, setFilter] = useState<Filter>('all');
   const [copied, setCopied] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -49,10 +52,10 @@ export function ActivityFeed({ events, live, title = "What's happening", emptyTe
         <span className="afeed__title">
           <i className={`afeed__dot${live ? ' is-live' : ''}`} aria-hidden />
           {title}
-          {calls > 0 && <em>{calls} call{calls === 1 ? '' : 's'}</em>}
+          {calls > 0 && !plain && <em>{calls} call{calls === 1 ? '' : 's'}</em>}
         </span>
         <span className="afeed__tools">
-          {FILTERS.map((option) => (
+          {!plain && FILTERS.map((option) => (
             <button key={option.id} type="button" title={option.title} className={`afeed__chip${filter === option.id ? ' is-on' : ''}`} onClick={() => setFilter(option.id)}>{option.label}</button>
           ))}
           <button type="button" className="afeed__chip" onClick={() => void copy()} title="Copy the whole log" aria-label="Copy the whole log">

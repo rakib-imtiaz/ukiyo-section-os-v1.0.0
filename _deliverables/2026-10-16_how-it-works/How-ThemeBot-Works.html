@@ -1,0 +1,1676 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How ThemeBot Works</title>
+<meta name="description" content="Internal visual overview of how the ThemeBot desktop and web versions turn a vibe-coded site into a draft Shopify theme.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400..900&family=Overpass+Mono:wght@400..700&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme: light dark;
+  --bg:#f3f6f9; --surface:#fff; --surface-2:#ebf0f5; --ink:#0f1b2d; --muted:#5b6b80; --line:#d5dde7;
+  --desk:#0b8f8a; --web:#e2552d; --cloud:#3b5bdb; --shop:#4f8a10; --ai:#8b46d6; --money:#b97c06;
+  --desk-t:#08706c; --web-t:#b83d17; --cloud-t:#3550c8; --shop-t:#3f6e0c; --ai-t:#7a3cc0; --money-t:#8a5a00;
+  --on:#fff; --track:#0f1b2d; --amber:#b97c06; --amber-t:#8a5a00;
+  --shadow:0 1px 2px rgba(15,27,45,.06),0 8px 24px -12px rgba(15,27,45,.18);
+  --sans:"Overpass",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --mono:"Overpass Mono",ui-monospace,"Cascadia Mono",Consolas,"Liberation Mono",monospace;
+  --r:16px;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0c121c; --surface:#131b28; --surface-2:#182233; --ink:#e8eef6; --muted:#93a3b8; --line:#253246;
+    --desk:#2ec4b6; --web:#ff7a50; --cloud:#7c9cff; --shop:#8bc34a; --ai:#c18cff; --money:#f2b84b;
+    --desk-t:#2ec4b6; --web-t:#ff7a50; --cloud-t:#8fa9ff; --shop-t:#8bc34a; --ai-t:#c18cff; --money-t:#f2b84b;
+    --on:#0c121c; --track:#c7d2e0; --amber:#f2b84b; --amber-t:#f2b84b;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px -14px rgba(0,0,0,.7);
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:72px}
+@media (prefers-reduced-motion: no-preference){html{scroll-behavior:smooth}}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5;overflow-x:hidden}
+h1,h2,h3,h4,p{margin:0}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--cloud);outline-offset:2px;border-radius:6px}
+.wrap{max-width:1200px;margin:0 auto;padding:0 16px}
+@media (min-width:760px){.wrap{padding:0 32px}}
+.mono{font-family:var(--mono)}
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- top ---------- */
+.top.wrap{padding-top:28px;padding-bottom:8px}
+.brandrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:900;font-size:20px;letter-spacing:-.01em}
+.logo svg{flex:none}
+.tag{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:12px;font-weight:600;letter-spacing:.02em;padding:4px 10px;border-radius:999px;border:1.5px solid var(--line);color:var(--muted);background:var(--surface)}
+.tag.warn{border-color:var(--web);color:var(--web-t)}
+.tag.ex{font-size:11px;padding:2px 8px;border-style:dashed;color:var(--money-t);border-color:var(--money)}
+.hero-h{margin-top:28px;display:grid;gap:10px}
+.hero-h h1{font-size:clamp(38px,6.4vw,76px);line-height:.98;font-weight:900;letter-spacing:-.035em;max-width:14ch}
+.hero-h h1 em{font-style:normal;color:var(--desk-t)}
+.hero-h h1 b{color:var(--web-t)}
+.hero-h .lede{font-size:clamp(18px,2.2vw,24px);font-weight:700;color:var(--muted);letter-spacing:-.01em}
+.rename{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;font-size:14px;color:var(--muted)}
+.rename strong{color:var(--ink);font-weight:800}
+.arrowchip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:10px;background:var(--surface);border:1.5px solid var(--line);font-weight:700;color:var(--ink)}
+.arrowchip s{color:var(--muted);text-decoration-thickness:2px}
+
+/* ---------- nav ---------- */
+.nav{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line);margin-top:22px}
+.nav ol{list-style:none;margin:0 auto;padding:10px 16px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;max-width:1200px}
+@media (min-width:760px){.nav ol{padding:10px 32px}}
+.nav ol::-webkit-scrollbar{display:none}
+.nav a{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;text-decoration:none;color:var(--ink);font-weight:700;font-size:14px;padding:6px 12px 5px 6px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface)}
+.nav a .n{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;font-family:var(--mono);font-size:11px;font-weight:700;color:var(--on);background:var(--c,var(--ink))}
+.nav a[aria-current="location"]{border-color:var(--c,var(--ink));box-shadow:inset 0 0 0 1.5px var(--c,var(--ink))}
+
+/* ---------- sections ---------- */
+section.wrap{padding-top:64px;padding-bottom:8px}
+.sh{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;align-items:center;margin-bottom:20px}
+.roundel{grid-row:span 2;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;border:7px solid var(--c);background:var(--surface);font-family:var(--mono);font-weight:700;font-size:18px;color:var(--ink)}
+.sh h2{font-size:clamp(26px,3.4vw,40px);line-height:1.05;font-weight:900;letter-spacing:-.025em}
+.sh p{color:var(--muted);font-weight:600;font-size:16px}
+
+/* ---------- diagram card ---------- */
+.dia{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden}
+.dia + .dia,.dia + .row,.row + .dia{margin-top:18px}
+.scroll{overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.scroll > svg{display:block;width:100%;min-width:760px;height:auto}
+.scroll.sm > svg{min-width:480px}
+.dia.flat{border:0;border-radius:0;box-shadow:none;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.dia.flat .bar{border-top:1px solid var(--line)}
+.scrollhint{display:none;font-family:var(--mono);font-size:11px;color:var(--muted);padding:6px 16px 0}
+@media (max-width:820px){.scrollhint{display:block}}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 16px;border-top:1px solid var(--line);background:var(--surface-2)}
+.ctl{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.cb{width:38px;height:38px;border-radius:50%;border:1.5px solid var(--line);background:var(--surface);display:grid;place-items:center;cursor:pointer;padding:0}
+.cb:hover{border-color:var(--ink)}
+.cb svg{width:16px;height:16px;fill:currentColor}
+.cb.play{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.dots{display:flex;align-items:center;gap:0;margin:0 4px}
+.dot{width:22px;height:30px;border:0;background:none;padding:0;cursor:pointer;display:grid;place-items:center}
+.dot::before{content:"";width:10px;height:10px;border-radius:50%;border:2px solid var(--muted);background:var(--surface);transition:transform .2s}
+.dot.past::before{background:var(--muted)}
+.dot[aria-current="step"]::before{background:var(--c,var(--ink));border-color:var(--c,var(--ink));transform:scale(1.35)}
+.count{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--muted);min-width:34px}
+.cap{flex:1 1 280px;font-weight:800;font-size:16px;line-height:1.3;display:flex;gap:10px;align-items:baseline}
+.cap .k{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--on);background:var(--c,var(--ink));padding:1px 7px;border-radius:6px;flex:none}
+
+/* ---------- svg vocabulary ---------- */
+svg text{font-family:var(--sans)}
+.t-l{fill:var(--ink);font-weight:800;font-size:15px}
+.t-m{fill:var(--ink);font-weight:700;font-size:13px}
+.t-s{fill:var(--muted);font-family:var(--mono);font-size:11px;font-weight:600}
+.t-z{font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:.08em}
+.t-n{font-family:var(--mono);font-size:12px;font-weight:700;fill:var(--ink)}
+.f-desk{fill:var(--desk-t)} .f-web{fill:var(--web-t)} .f-cloud{fill:var(--cloud-t)} .f-shop{fill:var(--shop-t)} .f-ai{fill:var(--ai-t)} .f-money{fill:var(--money-t)} .f-mut{fill:var(--muted)} .f-ink{fill:var(--ink)}
+.trk{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.case{fill:none;stroke:var(--surface);stroke-linecap:round;stroke-linejoin:round}
+.s-desk{stroke:var(--desk)} .s-web{stroke:var(--web)} .s-cloud{stroke:var(--cloud)} .s-track{stroke:var(--track)} .s-shop{stroke:var(--shop)} .s-ai{stroke:var(--ai)} .s-money{stroke:var(--money)}
+.stn{fill:var(--surface);stroke:var(--track);stroke-width:4}
+.zone{fill:color-mix(in srgb,var(--c) 6%,var(--surface));stroke:color-mix(in srgb,var(--c) 55%,var(--line));stroke-width:1.5;stroke-dasharray:6 5}
+.box{fill:var(--surface);stroke:var(--line);stroke-width:1.5}
+.box.c{stroke:color-mix(in srgb,var(--c) 60%,var(--line))}
+.pill{fill:color-mix(in srgb,var(--c) 12%,var(--surface));stroke:none}
+.wire{fill:none;stroke:var(--muted);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;opacity:.75;transition:stroke .25s,stroke-width .25s,opacity .25s}
+.wire.on{stroke:var(--c,var(--ink));stroke-width:4.5;opacity:1}
+.bdg circle{fill:var(--surface);stroke:var(--muted);stroke-width:2;transition:fill .25s,stroke .25s}
+.bdg text{font-family:var(--mono);font-size:12px;font-weight:700;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.bdg.on circle{fill:var(--c,var(--ink));stroke:var(--c,var(--ink))}
+.bdg.on text{fill:var(--on)}
+.node{transition:filter .25s}
+.node.on > .box,.node.on > .zone{stroke:var(--c);stroke-width:3;stroke-dasharray:none}
+.halo{fill:var(--c,var(--cloud));opacity:0;transition:opacity .3s}
+.hl > .halo,.on > .halo{opacity:.22}
+.glow{fill:none;stroke-linecap:round;stroke-linejoin:round;opacity:0;transition:opacity .3s}
+.hl > .glow{opacity:.28}
+.pk{pointer-events:none}
+.pk .dotp{stroke:var(--surface);stroke-width:2.5}
+.pk .chipbg{fill:var(--surface);stroke-width:2}
+.pk .chiptx{font-family:var(--mono);font-size:12px;font-weight:700;fill:var(--ink)}
+.flow{stroke-dasharray:5 7;animation:flow 1.2s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-24}}
+
+/* ---------- 2. journey now panel ---------- */
+.now{display:grid;padding:20px 16px;border-top:1px solid var(--line)}
+@media (min-width:760px){.now{padding:24px}}
+.np{grid-area:1/1;display:grid;gap:18px;align-items:center;align-content:start;visibility:hidden}
+@media (max-width:859px){.np:not(.is-on){display:none}}
+.np.is-on{visibility:visible}
+@media (min-width:860px){.np{grid-template-columns:minmax(0,330px) minmax(0,1fr);gap:32px}}
+.np-h{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:center}
+.np-ic{grid-row:span 3;width:64px;height:64px;border-radius:18px;display:grid;place-items:center;background:color-mix(in srgb,var(--desk) 12%,var(--surface));border:2px solid var(--desk)}
+.np-ic svg{width:34px;height:34px;stroke:var(--ink);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.np-k{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.06em}
+.np-h h3{font-size:clamp(22px,2.6vw,30px);font-weight:900;letter-spacing:-.02em;line-height:1.05}
+.np-h p{color:var(--muted);font-weight:600}
+.vis{background:var(--surface-2);border-radius:14px;padding:16px;min-height:200px;display:grid;align-content:center;gap:12px;min-width:0}
+.vrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.field{display:flex;align-items:center;gap:10px;background:var(--surface);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;font-family:var(--mono);font-size:13px;font-weight:600;min-width:0}
+.field .lab{font-family:var(--sans);font-weight:800;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;flex:none}
+.field .val{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ok{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--shop-t);color:var(--on);font-size:13px;font-weight:900;flex:none}
+.ok svg{width:13px;height:13px;stroke:currentColor;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:999px;background:var(--surface);border:1.5px solid var(--line);font-weight:700;font-size:14px;line-height:1.2}
+.chip svg{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.chip.c{border-color:var(--c);background:color-mix(in srgb,var(--c) 10%,var(--surface))}
+.pages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.pg{background:var(--surface);border:1.5px solid var(--line);border-radius:10px;padding:10px;display:grid;gap:6px;min-width:0}
+.pg b{font-size:14px}
+.pg i{display:block;height:9px;border-radius:4px;background:color-mix(in srgb,var(--desk) 30%,var(--line))}
+.pg i:nth-child(odd){width:72%}
+.wf{display:grid;gap:6px;background:var(--surface);border:1.5px solid var(--line);border-radius:10px;padding:8px;max-width:340px}
+.wf div{border-radius:6px;font-family:var(--mono);font-size:12px;font-weight:700;padding:6px 10px}
+.wf .hd,.wf .ft{background:var(--desk-t);color:var(--on)}
+.wf .bd{height:64px;background:repeating-linear-gradient(135deg,var(--line) 0 6px,transparent 6px 12px);color:var(--muted)}
+.lanes{display:grid;gap:10px}
+.lane{display:grid;grid-template-columns:64px 1fr 44px;gap:10px;align-items:center;font-weight:800;font-size:14px}
+.lane .tr{height:12px;border-radius:6px;background:var(--line);overflow:hidden}
+.lane .tr i{display:block;height:100%;width:100%;border-radius:6px;background:linear-gradient(90deg,var(--desk),var(--web))}
+.live .np.is-on .lane .tr i{animation:grow 2.8s cubic-bezier(.3,.6,.3,1) both}
+.live .np.is-on .lane:nth-child(2) .tr i{animation-duration:3.3s}
+.live .np.is-on .lane:nth-child(3) .tr i{animation-duration:2.4s}
+@keyframes grow{from{width:6%}}
+.lane .mono{font-size:12px;color:var(--muted)}
+.check7{display:grid;gap:14px;grid-template-columns:auto minmax(0,1fr);align-items:center}
+.ring{width:132px;height:132px}
+.ring .bg{fill:none;stroke:var(--line);stroke-width:12}
+.ring .fg{fill:none;stroke:var(--shop);stroke-width:12;stroke-linecap:round;transform:rotate(-90deg);transform-origin:66px 66px}
+.ring .pass{stroke:var(--ink);stroke-width:3}
+.ring .num{font-family:var(--mono);font-weight:700;font-size:28px;fill:var(--ink);text-anchor:middle}
+.ring .lb{font-family:var(--mono);font-weight:700;font-size:10px;fill:var(--muted);text-anchor:middle;letter-spacing:.06em}
+.rounds{display:flex;gap:6px;flex-wrap:wrap}
+.rd{font-family:var(--mono);font-size:12px;font-weight:700;padding:5px 8px;border-radius:8px;border:1.5px solid var(--line);background:var(--surface);color:var(--muted)}
+.rd.hit{border-color:var(--ink);color:var(--ink)}
+.rd.win{background:var(--shop-t);border-color:var(--shop-t);color:var(--on)}
+.rd.max{border-style:dashed}
+.mix{display:flex;height:30px;border-radius:8px;overflow:hidden;font-family:var(--mono);font-size:12px;font-weight:700}
+.mix span{display:flex;align-items:center;padding:0 8px;white-space:nowrap;overflow:hidden;color:var(--on)}
+@media (max-width:600px){.check7{grid-template-columns:1fr;justify-items:start}.mix .nm{display:none}}
+.mix .nm{font-weight:700}
+.mixkey{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;font-weight:700}
+.mixkey i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:0}
+.cmp{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;max-width:420px}
+.shot{background:var(--surface);border:1.5px solid var(--line);border-radius:8px;padding:6px;display:grid;gap:4px}
+.shot b{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.shot i{display:block;height:14px;border-radius:3px;background:color-mix(in srgb,var(--cloud) 22%,var(--line))}
+.shot i.tall{height:26px}
+.vs{display:grid;gap:8px;justify-items:center}
+.themes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.thm{background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px}
+.thm.draft{border:2px dashed var(--desk)}
+.thm .st{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:12px;font-weight:700}
+.thm .st i{width:9px;height:9px;border-radius:50%;background:var(--shop)}
+.thm.draft .st i{background:var(--money)}
+.thm .mini{height:54px;border-radius:6px;background:linear-gradient(var(--line) 0 12px,transparent 12px) ,repeating-linear-gradient(90deg,color-mix(in srgb,var(--ink) 8%,transparent) 0 30%,transparent 30% 35%);}
+.pub{justify-self:start;border:0;border-radius:10px;padding:9px 16px;font-weight:900;font-size:15px;background:var(--shop-t);color:var(--on);box-shadow:0 0 0 0 color-mix(in srgb,var(--shop) 60%,transparent);cursor:default}
+.live .np.is-on .pub{animation:pulse 1.8s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--shop) 55%,transparent)}100%{box-shadow:0 0 0 14px color-mix(in srgb,var(--shop) 0%,transparent)}}
+
+/* ---------- sequence legend + chips ---------- */
+.row{display:grid;gap:18px}
+@media (min-width:980px){.row.split{grid-template-columns:minmax(0,1fr) 300px}}
+.seq{list-style:none;margin:0;padding:14px 16px;display:grid;gap:6px;border-top:1px solid var(--line)}
+@media (min-width:760px){.seq{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 20px}}
+.seq li{display:grid;grid-template-columns:26px 1fr;gap:10px;align-items:start;padding:6px 8px;border-radius:10px;font-weight:700;font-size:14px;line-height:1.35;cursor:pointer}
+.seq li .n{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-family:var(--mono);font-size:12px;border:2px solid var(--muted);color:var(--ink)}
+.seq li .who{display:block;font-family:var(--mono);font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.03em}
+.seq li.on{background:color-mix(in srgb,var(--c) 12%,transparent)}
+.seq li.on .n{background:var(--c);border-color:var(--c);color:var(--on)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.note{display:flex;gap:10px;align-items:flex-start;background:var(--surface);border:1.5px solid var(--line);border-left:5px solid var(--c);border-radius:12px;padding:10px 14px;font-weight:700;font-size:14px;line-height:1.35;flex:1 1 230px;max-width:100%}
+.note svg{width:20px;height:20px;flex:none;stroke:var(--c);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-top:1px}
+.note.soon{border-left-color:var(--amber);border-style:dashed;border-left-style:solid}
+.note small{display:block;font-family:var(--mono);font-size:11px;color:var(--amber-t);font-weight:700}
+
+/* ---------- wallet ---------- */
+@media (min-width:980px){.wallet{align-self:start;position:sticky;top:72px}}
+.wallet{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:18px;display:grid;gap:14px;align-content:start}
+.w-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.w-top b{font-weight:900;font-size:16px}
+.w-bal{display:grid;gap:2px}
+.w-bal .num{font-family:var(--mono);font-size:38px;font-weight:700;letter-spacing:-.02em;line-height:1}
+.w-bal .lab{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--muted)}
+.w-bar{display:flex;height:22px;border-radius:7px;overflow:hidden;background:var(--line)}
+.w-bar i{display:block;height:100%}
+.w-bar .av{background:var(--money)}
+.w-bar .used{background:var(--web-t)}
+.w-bar .held{background:repeating-linear-gradient(135deg,var(--money) 0 5px,color-mix(in srgb,var(--money) 35%,var(--surface)) 5px 10px)}
+.w-rows{display:grid;gap:6px;margin:0}
+.w-rows div{display:flex;justify-content:space-between;gap:8px;font-weight:700;font-size:14px;padding:5px 8px;border-radius:8px;transition:background .25s}
+.w-rows dt{display:flex;align-items:center;gap:8px}
+.w-rows dt i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.w-rows dd{margin:0;font-family:var(--mono)}
+.w-rows .on{background:color-mix(in srgb,var(--money) 14%,transparent)}
+.w-foot{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--muted)}
+
+/* ---------- engines ---------- */
+.eng{display:grid;gap:18px}
+@media (min-width:980px){.eng{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ecard{background:var(--surface);border:1px solid var(--line);border-top:6px solid var(--c);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column}
+.ecard .in{padding:18px;display:grid;gap:14px}
+.ecard h3{font-size:26px;font-weight:900;letter-spacing:-.02em;line-height:1.05}
+.ecard .sub{color:var(--muted);font-weight:700;font-size:14px;margin-top:4px}
+.ecard .grow{flex:1;align-content:start}
+.facts{display:grid;gap:8px;list-style:none;margin:0;padding:0;align-content:start}
+.facts li{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:center;font-weight:700;font-size:14px;line-height:1.35}
+.facts li .ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 12%,var(--surface))}
+.facts li .ic svg{width:16px;height:16px;stroke:var(--c);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
+.tool{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:var(--surface-2);font-weight:700;font-size:13px;line-height:1.2}
+.tool svg{width:18px;height:18px;flex:none;stroke:var(--ink);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tool.own{background:color-mix(in srgb,var(--ai) 14%,var(--surface));outline:1.5px solid var(--ai)}
+.gauge{display:grid;gap:8px}
+.g-track{position:relative;height:26px;border-radius:8px;background:var(--surface-2);border:1.5px solid var(--line)}
+.g-fill{position:absolute;left:0;top:0;bottom:0;width:100%;border-radius:6px;background:repeating-linear-gradient(90deg,var(--ai) 0 14px,color-mix(in srgb,var(--ai) 70%,var(--surface)) 14px 16px)}
+.g-cap{position:absolute;right:-2px;top:-8px;bottom:-8px;width:4px;border-radius:2px;background:var(--ink)}
+.g-lab{display:flex;justify-content:space-between;gap:10px;font-family:var(--mono);font-size:12px;font-weight:700;color:var(--muted);flex-wrap:wrap}
+.g-lab b{color:var(--ink)}
+.why{margin-top:18px;display:grid;gap:10px;align-items:stretch;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+@media (min-width:860px){.why{grid-template-columns:auto 1fr auto 1fr auto 1fr;align-items:center}}
+.why .q{font-weight:900;font-size:18px;letter-spacing:-.01em;padding-right:6px}
+.why .st{display:flex;gap:10px;align-items:center;font-weight:700;font-size:14px;line-height:1.3;background:var(--surface-2);border-radius:12px;padding:10px 12px}
+.why .st svg{width:24px;height:24px;flex:none;stroke:var(--c,var(--ink));fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.why .ar{display:grid;place-items:center;color:var(--muted)}
+.why .ar svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:859px){.why .ar svg{transform:rotate(90deg)}}
+
+/* ---------- matrix ---------- */
+.mtx{margin-top:18px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.mtx table{border-collapse:separate;border-spacing:0;width:100%;min-width:880px}
+.mtx th,.mtx td{padding:12px 14px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+.mtx tr:last-child td,.mtx tr:last-child th{border-bottom:0}
+.mtx thead th{font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:var(--surface-2)}
+.mtx thead th:first-child{border-top-left-radius:var(--r)}
+.mtx thead th:last-child{border-top-right-radius:var(--r)}
+.mtx tbody th{width:130px}
+.mtx .ln{display:inline-flex;align-items:center;gap:8px;font-weight:900;font-size:16px}
+.mtx .ln i{width:26px;height:10px;border-radius:5px;background:var(--c)}
+.mtx td .chip{font-size:13px;margin:2px 4px 2px 0;white-space:nowrap}
+
+/* ---------- money ---------- */
+.packs{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));padding:16px;border-top:1px solid var(--line)}
+.pack{border:1.5px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px;background:var(--surface);transition:border-color .25s,box-shadow .25s}
+.lit{border-color:var(--money)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--money) 25%,transparent)}
+.pack .nm{display:flex;justify-content:space-between;align-items:center;font-weight:900}
+.pack .pr{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-weight:700;font-size:20px}
+.pack .pr svg{width:18px;height:18px;stroke:var(--muted);fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.pack .pr .cr{color:var(--money-t)}
+.pack .bars{display:grid;gap:4px}
+.pack .bars i{display:block;height:8px;border-radius:4px}
+.pack .bars .paid{background:var(--muted)}
+.pack .bars .got{background:var(--money)}
+.pack .bonus{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--muted)}
+.rules{display:grid;gap:12px;padding:0 16px 16px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.rule{border:1.5px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:10px;align-content:start;transition:border-color .25s,box-shadow .25s}
+.rule h4{font-size:15px;font-weight:900;display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+.hb{display:grid;grid-template-columns:96px 1fr;gap:8px;align-items:center;font-family:var(--mono);font-size:12px;font-weight:700}
+.hb i{display:block;height:16px;border-radius:5px}
+.scale{position:relative;height:30px;border-radius:8px;background:var(--surface-2);border:1.5px solid var(--line)}
+.scale .rg{position:absolute;top:4px;bottom:4px;border-radius:5px;background:var(--ai)}
+.scale-l{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--muted);font-weight:700}
+.keep{display:flex;height:30px;border-radius:8px;overflow:hidden;font-family:var(--mono);font-size:12px;font-weight:700}
+.keep span{display:flex;align-items:center;padding:0 8px;white-space:nowrap}
+.big{font-family:var(--mono);font-weight:700;font-size:26px;letter-spacing:-.02em}
+
+/* ---------- status board ---------- */
+.board{display:grid;gap:18px}
+@media (min-width:860px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.col{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:18px 18px 10px}
+.col h3{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:900;margin-bottom:12px}
+.col h3 .cnt{font-family:var(--mono);font-size:13px;padding:2px 9px;border-radius:999px;color:var(--on);background:var(--c)}
+.stops{list-style:none;margin:0;padding:0;position:relative}
+.stops::before{content:"";position:absolute;left:13px;top:12px;bottom:12px;width:6px;border-radius:3px;background:var(--c)}
+.col.nx .stops::before{background:repeating-linear-gradient(var(--c) 0 10px,transparent 10px 18px)}
+.stops li{position:relative;display:grid;grid-template-columns:32px 1fr;gap:12px;align-items:center;padding:7px 0;font-weight:700;font-size:15px;line-height:1.3}
+.stops li .s{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--c);border:4px solid var(--surface);position:relative;z-index:1}
+.stops li .s svg{width:14px;height:14px;stroke:var(--on);fill:none;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+.col.nx .stops li .s{background:var(--surface);border:4px solid var(--c)}
+.stops li small{display:block;font-family:var(--mono);font-size:11px;font-weight:700;color:var(--muted)}
+.here{display:flex;align-items:center;gap:10px;margin:0 0 4px;font-family:var(--mono);font-size:12px;font-weight:700;color:var(--muted)}
+.here i{width:34px;height:14px;border-radius:5px;background:linear-gradient(90deg,var(--desk) 50%,var(--web) 50%)}
+
+footer{padding:56px 0 48px;color:var(--muted);font-size:14px;font-weight:600}
+footer .wrap{display:flex;flex-wrap:wrap;gap:8px 20px;border-top:1px solid var(--line);padding-top:18px}
+
+
+/* state classes */
+.js.done .stn{fill:var(--track)}
+.js.done text{fill:var(--surface)}
+.js.on .stn{stroke:var(--desk);stroke-width:5}
+.js .halo{fill:var(--desk)}
+#dkPass.lit rect{stroke-width:3}
+#dkPass.lit text{font-weight:800}
+#dkFix.lit rect{fill:var(--desk-t)!important;stroke:var(--desk-t)!important}
+#dkFix.lit text{fill:var(--on)}
+.gauge.on .g-cap{box-shadow:0 0 0 4px color-mix(in srgb,var(--ai) 35%,transparent)}
+.gauge.on .g-lab b{color:var(--ai-t)}
+.coin text{font-family:var(--mono);font-size:12px;font-weight:700;text-anchor:middle;fill:var(--on)}
+/* motion gating */
+.still *,.still *::before{animation-play-state:paused!important}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+<header class="top wrap">
+  <div class="brandrow">
+    <div class="logo">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="13" fill="none" style="stroke:var(--desk)" stroke-width="6"/><path d="M4 17h26" style="stroke:var(--web)" stroke-width="6" stroke-linecap="round"/></svg>
+      ThemeBot
+    </div>
+    <span class="tag warn"><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 8v5M12 17h.01"/><circle cx="12" cy="12" r="10"/></svg>Internal overview — not a client handout</span>
+  </div>
+  <div class="hero-h">
+    <h1>How ThemeBot turns a site into a <em>Shopify</em> <b>theme</b></h1>
+    <p class="lede">Same result, two ways to run it.</p>
+  </div>
+  <div class="rename">
+    <span class="arrowchip"><s>ThemeBot</s>
+      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      <strong>Vibeport</strong></span>
+    <span>The brand is moving to <strong>Vibeport</strong> · <span class="mono">getvibeport.com</span></span>
+  </div>
+</header>
+
+<nav class="nav" aria-label="Sections">
+  <ol>
+    <li><a href="#overview" style="--c:var(--ink)"><span class="n">1</span>Overview</a></li>
+    <li><a href="#journey" style="--c:var(--desk-t)"><span class="n">2</span>Build journey</a></li>
+    <li><a href="#desktop" style="--c:var(--desk-t)"><span class="n">3</span>Desktop</a></li>
+    <li><a href="#web" style="--c:var(--web-t)"><span class="n">4</span>Web</a></li>
+    <li><a href="#engines" style="--c:var(--ai-t)"><span class="n">5</span>AI engines</a></li>
+    <li><a href="#money" style="--c:var(--money-t)"><span class="n">6</span>Money</a></li>
+    <li><a href="#status" style="--c:var(--shop-t)"><span class="n">7</span>Where we are</a></li>
+  </ol>
+</nav>
+
+<main>
+<!-- ============ 1. OVERVIEW ============ -->
+<section id="overview" class="wrap" aria-labelledby="h-overview">
+  <div class="sh" style="--c:var(--ink)">
+    <span class="roundel" aria-hidden="true">1</span>
+    <h2 id="h-overview">Two lines, one destination</h2>
+    <p>Teal = desktop app. Orange = web app. Both use ThemeBot Cloud.</p>
+  </div>
+  <div class="dia" data-dia="hero" style="--c:var(--ink)">
+    <div class="scrollhint" aria-hidden="true">swipe the map →</div>
+    <div class="scroll">
+      <svg viewBox="0 0 1080 420" role="img" aria-labelledby="hero-t hero-d">
+        <title id="hero-t">Overview map</title>
+        <desc id="hero-d">Two lines start at your vibe-coded site. The desktop line goes through sign in on the app and builds on your computer. The web line goes through sign in in the browser and builds on our server. ThemeBot Cloud connects to both. Both end at a draft theme in your Shopify store.</desc>
+        <defs>
+          <path id="hpDesk" d="M190,215 L310,95 L770,95 L890,215"/>
+          <path id="hpWeb" d="M190,215 L310,335 L770,335 L890,215"/>
+          <path id="hs1" d="M420,109 L480,172"/><path id="hs2" d="M660,109 L600,172"/>
+          <path id="hs3" d="M420,321 L480,258"/><path id="hs4" d="M660,321 L600,258"/>
+        </defs>
+        <!-- cloud spokes -->
+        <g data-k="cloud">
+          <use href="#hs1" class="trk s-cloud flow" stroke-width="3"/><use href="#hs2" class="trk s-cloud flow" stroke-width="3"/>
+          <use href="#hs3" class="trk s-cloud flow" stroke-width="3"/><use href="#hs4" class="trk s-cloud flow" stroke-width="3"/>
+        </g>
+        <!-- tracks -->
+        <g data-k="desk"><use href="#hpDesk" class="glow s-desk" stroke-width="34"/><use href="#hpDesk" class="case" stroke-width="18"/><use href="#hpDesk" class="trk s-desk" stroke-width="11"/></g>
+        <g data-k="web"><use href="#hpWeb" class="glow s-web" stroke-width="34"/><use href="#hpWeb" class="case" stroke-width="18"/><use href="#hpWeb" class="trk s-web" stroke-width="11"/></g>
+        <text x="262" y="132" text-anchor="end" class="t-z f-desk">DESKTOP</text>
+        <text x="262" y="310" text-anchor="end" class="t-z f-web">WEB</text>
+        <!-- trains -->
+        <g class="trains">
+          <g><rect x="-19" y="-8" width="38" height="16" rx="7" style="fill:var(--desk);stroke:var(--surface)" stroke-width="2.5"/><rect x="-12" y="-3" width="7" height="6" rx="2" style="fill:var(--surface)"/><rect x="-2" y="-3" width="7" height="6" rx="2" style="fill:var(--surface)"/><rect x="8" y="-3" width="6" height="6" rx="2" style="fill:var(--surface)"/>
+            <animateMotion dur="8s" repeatCount="indefinite" rotate="auto" begin="0s"><mpath href="#hpDesk"/></animateMotion></g>
+          <g><rect x="-19" y="-8" width="38" height="16" rx="7" style="fill:var(--desk);stroke:var(--surface)" stroke-width="2.5"/><rect x="-12" y="-3" width="7" height="6" rx="2" style="fill:var(--surface)"/><rect x="-2" y="-3" width="7" height="6" rx="2" style="fill:var(--surface)"/><rect x="8" y="-3" width="6" height="6" rx="2" style="fill:var(--surface)"/>
+            <animateMotion dur="8s" repeatCount="indefinite" rotate="auto" begin="-4s"><mpath href="#hpDesk"/></animateMotion></g>
+          <g><rect x="-19" y="-8" width="38" height="16" rx="7" style="fill:var(--web);stroke:var(--surface)" stroke-width="2.5"/><rect x="-12" y="-3" width="7" height="6" rx="2" style="fill:var(--surface)"/><rect x="-2" y="-3" width="7" height="6" rx="2" style="fill:var(--surface)"/><rect x="8" y="-3" width="6" height="6" rx="2" style="fill:var(--surface)"/>
+            <animateMotion dur="8s" repeatCount="indefinite" rotate="auto" begin="-2s"><mpath href="#hpWeb"/></animateMotion></g>
+          <g><rect x="-19" y="-8" width="38" height="16" rx="7" style="fill:var(--web);stroke:var(--surface)" stroke-width="2.5"/><rect x="-12" y="-3" width="7" height="6" rx="2" style="fill:var(--surface)"/><rect x="-2" y="-3" width="7" height="6" rx="2" style="fill:var(--surface)"/><rect x="8" y="-3" width="6" height="6" rx="2" style="fill:var(--surface)"/>
+            <animateMotion dur="8s" repeatCount="indefinite" rotate="auto" begin="-6s"><mpath href="#hpWeb"/></animateMotion></g>
+          <circle r="5" style="fill:var(--cloud)"><animateMotion dur="2.6s" repeatCount="indefinite" keyPoints="1;0" keyTimes="0;1" calcMode="linear"><mpath href="#hs1"/></animateMotion></circle>
+          <circle r="5" style="fill:var(--cloud)"><animateMotion dur="2.6s" begin="-1.3s" repeatCount="indefinite" keyPoints="0;1" keyTimes="0;1" calcMode="linear"><mpath href="#hs2"/></animateMotion></circle>
+          <circle r="5" style="fill:var(--cloud)"><animateMotion dur="2.6s" begin="-.6s" repeatCount="indefinite" keyPoints="1;0" keyTimes="0;1" calcMode="linear"><mpath href="#hs3"/></animateMotion></circle>
+          <circle r="5" style="fill:var(--cloud)"><animateMotion dur="2.6s" begin="-1.9s" repeatCount="indefinite" keyPoints="0;1" keyTimes="0;1" calcMode="linear"><mpath href="#hs4"/></animateMotion></circle>
+        </g>
+        <!-- stations -->
+        <g data-k="desk" style="--c:var(--desk)"><circle class="halo" cx="420" cy="95" r="26"/><circle class="stn" cx="420" cy="95" r="12"/></g>
+        <g data-k="desk" style="--c:var(--desk)"><circle class="halo" cx="660" cy="95" r="26"/><circle class="stn" cx="660" cy="95" r="12"/></g>
+        <g data-k="web" style="--c:var(--web)"><circle class="halo" cx="420" cy="335" r="26"/><circle class="stn" cx="420" cy="335" r="12"/></g>
+        <g data-k="web" style="--c:var(--web)"><circle class="halo" cx="660" cy="335" r="26"/><circle class="stn" cx="660" cy="335" r="12"/></g>
+        <text x="420" y="56" text-anchor="middle" class="t-l">Sign in on the app</text>
+        <text x="420" y="74" text-anchor="middle" class="t-s">email code + seat</text>
+        <text x="660" y="56" text-anchor="middle" class="t-l">Builds on your computer</text>
+        <text x="660" y="74" text-anchor="middle" class="t-s">customer's own AI plan or key</text>
+        <text x="420" y="374" text-anchor="middle" class="t-l">Sign in in the browser</text>
+        <text x="420" y="392" text-anchor="middle" class="t-s">email code + cookie</text>
+        <text x="660" y="374" text-anchor="middle" class="t-l">Builds on our server</text>
+        <text x="660" y="392" text-anchor="middle" class="t-s">paid with credits</text>
+        <!-- cloud hub -->
+        <g data-k="cloud" style="--c:var(--cloud)">
+          <rect class="halo" x="401" y="158" width="278" height="114" rx="26"/>
+          <rect x="415" y="172" width="250" height="86" rx="16" style="fill:color-mix(in srgb,var(--cloud) 10%,var(--surface));stroke:var(--cloud)" stroke-width="3"/>
+          <g transform="translate(441,203)" style="stroke:var(--cloud-t)" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M-6 6h17a6 6 0 0 0 0-12 8 8 0 0 0-15-2A5 5 0 0 0-6 6z"/></g>
+          <text x="552" y="208" text-anchor="middle" class="t-l" style="font-size:17px">ThemeBot Cloud</text>
+          <text x="540" y="231" text-anchor="middle" class="t-s">accounts · recipe</text>
+          <text x="540" y="247" text-anchor="middle" class="t-s">checks · credits</text>
+        </g>
+        <!-- start + end -->
+        <g data-k="start" style="--c:var(--ink)"><rect class="halo" x="160" y="169" width="60" height="92" rx="30"/><rect x="172" y="181" width="36" height="68" rx="18" class="stn" stroke-width="5"/></g>
+        <text x="160" y="203" text-anchor="end" class="t-l">Your vibe-coded</text>
+        <text x="160" y="222" text-anchor="end" class="t-l">site</text>
+        <text x="160" y="244" text-anchor="end" class="t-s">Lovable · Bolt · v0</text>
+        <g data-k="end" style="--c:var(--shop)"><rect class="halo" x="860" y="169" width="60" height="92" rx="30"/><rect x="872" y="181" width="36" height="68" rx="18" class="stn" stroke-width="5" style="stroke:var(--shop)"/></g>
+        <text x="922" y="200" class="t-l">Draft theme in</text>
+        <text x="922" y="219" class="t-l">your Shopify store</text>
+        <text x="922" y="241" class="t-s">not live until Publish</text>
+      </svg>
+    </div>
+    <div class="bar"><div class="ctl"></div><p class="cap"></p></div>
+  </div>
+</section>
+
+<!-- ============ 2. BUILD JOURNEY ============ -->
+<section id="journey" class="wrap" aria-labelledby="h-journey">
+  <div class="sh" style="--c:var(--desk)">
+    <span class="roundel" aria-hidden="true">2</span>
+    <h2 id="h-journey">The build journey</h2>
+    <p>Eight stations. Same on both lines.</p>
+  </div>
+  <div class="dia" data-dia="journey" style="--c:var(--desk-t)">
+    <div class="scrollhint" aria-hidden="true">swipe the line →</div>
+    <div class="scroll">
+      <svg viewBox="0 0 1120 310" role="img" aria-labelledby="jr-t jr-d">
+        <title id="jr-t">Build journey line</title>
+        <desc id="jr-d">Stations in order: paste your site link, getting ready, planning the pages, setting up the theme, setting up the store, building pages on three parallel branches, checking and fixing on a loop of up to five rounds, draft theme ready.</desc>
+        <g id="jTracks">
+          <path class="case" stroke-width="18" d="M70,170 L1050,170"/>
+          <path class="case" stroke-width="16" d="M610,170 L650,130 L770,130 L810,170 M610,170 L650,210 L770,210 L810,170"/>
+          <circle class="case" stroke-width="16" cx="910" cy="230" r="60"/>
+          <path class="trk s-track" stroke-width="10" d="M70,170 L1050,170"/>
+          <path class="trk s-track" stroke-width="8" d="M610,170 L650,130 L770,130 L810,170 M610,170 L650,210 L770,210 L810,170"/>
+          <circle class="trk s-track" stroke-width="8" cx="910" cy="230" r="60"/>
+          <path fill="none" style="stroke:var(--surface)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M966,226 L970,232 L974,226 M850,234 L854,228 L858,234"/>
+        </g>
+        <!-- station titles -->
+        <g class="t-m" text-anchor="middle">
+          <text x="70" y="48">Paste your</text><text x="70" y="66">site link</text>
+          <text x="190" y="48">Getting</text><text x="190" y="66">ready</text>
+          <text x="310" y="48">Planning</text><text x="310" y="66">the pages</text>
+          <text x="430" y="48">Setting up</text><text x="430" y="66">the theme</text>
+          <text x="550" y="48">Setting up</text><text x="550" y="66">the store</text>
+          <text x="690" y="48">Building</text><text x="690" y="66">pages</text>
+          <text x="910" y="48">Checking</text><text x="910" y="66">&amp; fixing</text>
+          <text x="1050" y="48">Draft theme</text><text x="1050" y="66">ready</text>
+        </g>
+        <g class="t-s" text-anchor="middle">
+          <text x="70" y="208">+ connect store</text>
+          <text x="430" y="208">header, footer</text>
+          <text x="550" y="208">pages, menus…</text>
+        </g>
+        <!-- branch station pills -->
+        <g id="jBranch">
+          <rect x="662" y="119" width="56" height="22" rx="11" class="stn" stroke-width="3"/><text x="690" y="134" text-anchor="middle" class="t-n" style="font-size:11px">Home</text>
+          <rect x="662" y="159" width="56" height="22" rx="11" class="stn" stroke-width="3"/><text x="690" y="174" text-anchor="middle" class="t-n" style="font-size:11px">About</text>
+          <rect x="662" y="199" width="56" height="22" rx="11" class="stn" stroke-width="3"/><text x="690" y="214" text-anchor="middle" class="t-n" style="font-size:11px">Shop</text>
+          <text x="690" y="246" text-anchor="middle" class="t-s">same time</text>
+        </g>
+        <!-- loop text -->
+        <g text-anchor="middle">
+          <text x="910" y="214" class="t-s">FIX ROUND</text>
+          <text x="910" y="240" class="t-n" style="font-size:20px" id="jRound">4/5</text>
+          <text x="910" y="258" class="t-s">pass 92%</text>
+        </g>
+        <!-- trains -->
+        <g id="jTrains">
+          <g class="jt" id="jt0"><rect x="-21" y="-8" width="20" height="16" rx="6" style="fill:var(--desk);stroke:var(--surface)" stroke-width="2"/><rect x="1" y="-8" width="20" height="16" rx="6" style="fill:var(--web);stroke:var(--surface)" stroke-width="2"/><rect x="-15" y="-3" width="8" height="6" rx="2" style="fill:var(--surface)"/><rect x="7" y="-3" width="8" height="6" rx="2" style="fill:var(--surface)"/></g>
+          <g class="jt" id="jt1" style="display:none"><rect x="-21" y="-8" width="20" height="16" rx="6" style="fill:var(--desk);stroke:var(--surface)" stroke-width="2"/><rect x="1" y="-8" width="20" height="16" rx="6" style="fill:var(--web);stroke:var(--surface)" stroke-width="2"/><rect x="-15" y="-3" width="8" height="6" rx="2" style="fill:var(--surface)"/><rect x="7" y="-3" width="8" height="6" rx="2" style="fill:var(--surface)"/></g>
+          <g class="jt" id="jt2" style="display:none"><rect x="-21" y="-8" width="20" height="16" rx="6" style="fill:var(--desk);stroke:var(--surface)" stroke-width="2"/><rect x="1" y="-8" width="20" height="16" rx="6" style="fill:var(--web);stroke:var(--surface)" stroke-width="2"/><rect x="-15" y="-3" width="8" height="6" rx="2" style="fill:var(--surface)"/><rect x="7" y="-3" width="8" height="6" rx="2" style="fill:var(--surface)"/></g>
+        </g>
+        <!-- stations (numbered) -->
+        <g id="jStations">
+          <g class="js" data-i="0"><circle class="halo" cx="70" cy="170" r="27"/><circle class="stn" cx="70" cy="170" r="14"/><text class="t-n" x="70" y="174.5" text-anchor="middle">1</text></g>
+          <g class="js" data-i="1"><circle class="halo" cx="190" cy="170" r="27"/><circle class="stn" cx="190" cy="170" r="14"/><text class="t-n" x="190" y="174.5" text-anchor="middle">2</text></g>
+          <g class="js" data-i="2"><circle class="halo" cx="310" cy="170" r="27"/><circle class="stn" cx="310" cy="170" r="14"/><text class="t-n" x="310" y="174.5" text-anchor="middle">3</text></g>
+          <g class="js" data-i="3"><circle class="halo" cx="430" cy="170" r="27"/><circle class="stn" cx="430" cy="170" r="14"/><text class="t-n" x="430" y="174.5" text-anchor="middle">4</text></g>
+          <g class="js" data-i="4"><circle class="halo" cx="550" cy="170" r="27"/><circle class="stn" cx="550" cy="170" r="14"/><text class="t-n" x="550" y="174.5" text-anchor="middle">5</text></g>
+          <g class="js" data-i="5"><circle class="halo" cx="690" cy="96" r="25"/><circle class="stn" cx="690" cy="96" r="13"/><text class="t-n" x="690" y="100.5" text-anchor="middle">6</text></g>
+          <g class="js" data-i="6"><circle class="halo" cx="910" cy="170" r="27"/><circle class="stn" cx="910" cy="170" r="14"/><text class="t-n" x="910" y="174.5" text-anchor="middle">7</text></g>
+          <g class="js" data-i="7"><rect class="halo" x="1020" y="134" width="60" height="72" rx="30"/><rect class="stn" x="1032" y="146" width="36" height="48" rx="18" stroke-width="5"/><text class="t-n" x="1050" y="174.5" text-anchor="middle">8</text></g>
+        </g>
+        <g id="jPaths" fill="none" stroke="none"></g>
+      </svg>
+    </div>
+    <div class="bar"><div class="ctl"></div><p class="cap"></p></div>
+    <div class="now" aria-label="Current station">
+      <!-- 1 -->
+      <div class="np" data-i="0">
+        <div class="np-h"><span class="np-ic"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span><span class="np-k">STATION 1 OF 8</span><h3>Paste your site link</h3><p>…and connect your Shopify store.</p></div>
+        <div class="vis">
+          <div class="field"><span class="lab">Site</span><span class="val">https://your-site.lovable.app</span></div>
+          <div class="field"><span class="lab">Store</span><span class="val">your-store.myshopify.com</span><span class="ok" style="margin-left:auto"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span></div>
+          <div class="vrow"><span class="chip c" style="--c:var(--desk)">Start build</span><span class="mono" style="font-size:12px;color:var(--muted)">example addresses</span></div>
+        </div>
+      </div>
+      <!-- 2 -->
+      <div class="np" data-i="1">
+        <div class="np-h"><span class="np-ic"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></span><span class="np-k">STATION 2 OF 8</span><h3>Getting ready</h3><p>Checks the site and the store connection.</p></div>
+        <div class="vis">
+          <div class="field"><span class="ok"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span><b style="font-family:var(--sans)">Site opens</b></div>
+          <div class="field"><span class="ok"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span><b style="font-family:var(--sans)">Store connected</b></div>
+        </div>
+      </div>
+      <!-- 3 -->
+      <div class="np" data-i="2">
+        <div class="np-h"><span class="np-ic"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span><span class="np-k">STATION 3 OF 8</span><h3>Planning the pages</h3><p>Lists every page and its sections.</p></div>
+        <div class="vis">
+          <div class="pages">
+            <div class="pg"><b>Home</b><i></i><i></i><i></i><i></i></div>
+            <div class="pg"><b>About</b><i></i><i></i></div>
+            <div class="pg"><b>Shop</b><i></i><i></i><i></i></div>
+          </div>
+          <span class="mono" style="font-size:12px;color:var(--muted)">each bar = one section · example pages</span>
+        </div>
+      </div>
+      <!-- 4 -->
+      <div class="np" data-i="3">
+        <div class="np-h"><span class="np-ic"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 8h18M3 16h18"/></svg></span><span class="np-k">STATION 4 OF 8</span><h3>Setting up the theme</h3><p>Header and footer first.</p></div>
+        <div class="vis">
+          <div class="wf"><div class="hd">HEADER · first</div><div class="bd">pages come later</div><div class="ft">FOOTER · first</div></div>
+        </div>
+      </div>
+      <!-- 5 -->
+      <div class="np" data-i="4">
+        <div class="np-h"><span class="np-ic"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg></span><span class="np-k">STATION 5 OF 8</span><h3>Setting up the store</h3><p>Creates what the site needs.</p></div>
+        <div class="vis">
+          <div class="vrow" style="--c:var(--shop)">
+            <span class="chip c"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6"/></svg>Pages</span>
+            <span class="chip c"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menus</span>
+            <span class="chip c"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Blog posts</span>
+            <span class="chip c"><svg viewBox="0 0 24 24"><path d="M20 12l-8 8-8-8V4h8z"/><circle cx="8" cy="8" r="1.5"/></svg>Products</span>
+            <span class="chip c"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Collections</span>
+          </div>
+          <span class="mono" style="font-size:12px;color:var(--muted)">only the ones the site needs</span>
+        </div>
+      </div>
+      <!-- 6 -->
+      <div class="np" data-i="5">
+        <div class="np-h"><span class="np-ic"><svg viewBox="0 0 24 24"><path d="M2 12h5l3-6h5M7 12h8M7 12l3 6h5M15 6l3 6h4M15 18l3-6"/></svg></span><span class="np-k">STATION 6 OF 8</span><h3>Building pages</h3><p>Several pages build at the same time, then merge.</p></div>
+        <div class="vis">
+          <div class="lanes">
+            <div class="lane"><span>Home</span><span class="tr"><i></i></span><span class="mono">built</span></div>
+            <div class="lane"><span>About</span><span class="tr"><i></i></span><span class="mono">built</span></div>
+            <div class="lane"><span>Shop</span><span class="tr"><i></i></span><span class="mono">built</span></div>
+          </div>
+          <span class="mono" style="font-size:12px;color:var(--muted)">3 branches, running in parallel</span>
+        </div>
+      </div>
+      <!-- 7 -->
+      <div class="np" data-i="6">
+        <div class="np-h"><span class="np-ic"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></span><span class="np-k">STATION 7 OF 8</span><h3>Checking &amp; fixing</h3><p>Each lap is a fix round. Pass line 92%, at most 5 rounds.</p></div>
+        <div class="vis">
+          <div class="check7">
+            <svg class="ring" viewBox="0 0 132 132" role="img" aria-label="Example score 93 percent, pass line 92 percent">
+              <circle class="bg" cx="66" cy="66" r="54"/>
+              <circle class="fg" id="ringFg" cx="66" cy="66" r="54" stroke-dasharray="339.29" stroke-dashoffset="23.75"/>
+              <line class="pass" x1="43.8" y1="25.7" x2="36.1" y2="11.7"/>
+              <text class="num" x="66" y="72" id="ringNum">93%</text>
+              <text class="lb" x="66" y="90">SCORE</text>
+            </svg>
+            <div style="display:grid;gap:10px;min-width:0">
+              <div class="rounds" id="rounds">
+                <span class="rd hit">R1 64%</span><span class="rd hit">R2 81%</span><span class="rd hit">R3 89%</span><span class="rd win">R4 93% ✓</span><span class="rd max">R5 max</span>
+              </div>
+              <span class="tag ex" style="justify-self:start">example numbers · pass ≥ 92%</span>
+              <div class="mix" aria-label="Score is made of: sections present and matching 50 percent, text 30 percent, clicks and interactions 20 percent">
+                <span style="width:50%;background:var(--cloud-t)"><b class="nm">sections&nbsp;</b>50%</span><span style="width:30%;background:var(--desk-t)"><b class="nm">text&nbsp;</b>30%</span><span style="width:20%;background:var(--ai-t)"><b class="nm">clicks&nbsp;</b>20%</span>
+              </div>
+              <div class="mixkey"><span><i style="background:var(--cloud-t)"></i>sections present &amp; matching</span><span><i style="background:var(--desk-t)"></i>text</span><span><i style="background:var(--ai-t)"></i>clicks / interactions work</span></div>
+            </div>
+          </div>
+          <div class="cmp" aria-label="Screenshots of the original page and the rebuilt page are compared section by section">
+            <div class="shot"><b>ORIGINAL</b><i class="tall"></i><i></i><i></i><i></i></div>
+            <div class="vs"><span class="ok"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span><span class="mono" style="font-size:11px;color:var(--muted);font-weight:700">section<br>by section</span></div>
+            <div class="shot"><b>REBUILT</b><i class="tall"></i><i></i><i></i><i></i></div>
+          </div>
+        </div>
+      </div>
+      <!-- 8 -->
+      <div class="np" data-i="7">
+        <div class="np-h"><span class="np-ic"><svg viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/></svg></span><span class="np-k">STATION 8 OF 8</span><h3>Draft theme ready</h3><p>The live store only changes when the owner presses Publish.</p></div>
+        <div class="vis">
+          <div class="themes">
+            <div class="thm"><span class="st"><i></i>LIVE</span><b>Current theme</b><div class="mini"></div><span class="mono" style="font-size:12px;color:var(--muted)">untouched</span></div>
+            <div class="thm draft"><span class="st"><i></i>DRAFT</span><b>New theme</b><div class="mini"></div><button class="pub" type="button" tabindex="-1" aria-hidden="true">Publish</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 3. DESKTOP ============ -->
+<section id="desktop" class="wrap" aria-labelledby="h-desktop">
+  <div class="sh" style="--c:var(--desk)">
+    <span class="roundel" aria-hidden="true">3</span>
+    <h2 id="h-desktop">Desktop version</h2>
+    <p>Builds on the customer's computer. Our Cloud holds the keys to the recipe.</p>
+  </div>
+  <div class="dia" data-dia="desktop" style="--c:var(--desk-t)">
+    <div class="scrollhint" aria-hidden="true">swipe the diagram →</div>
+    <div class="scroll">
+      <svg viewBox="0 0 1000 570" role="img" aria-labelledby="dk-t dk-d">
+        <title id="dk-t">Desktop version system diagram</title>
+        <desc id="dk-d">The customer's computer runs the ThemeBot app, a build engine and a page checker. ThemeBot Cloud handles account and seats, sends the recipe one step at a time, and scores page checks. The AI is the customer's own Claude plan or API key. Results go to the customer's Shopify store as a draft theme.</desc>
+        <defs>
+          <marker id="arw" viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted)"/></marker>
+        </defs>
+        <!-- Cloud zone -->
+        <g class="node" data-n="cloud" style="--c:var(--cloud)">
+          <rect class="zone" x="120" y="20" width="760" height="120" rx="16"/>
+          <text x="140" y="44" class="t-z f-cloud">THEMEBOT CLOUD · OUR SERVER</text>
+          <rect class="pill" x="140" y="56" width="230" height="64" rx="12"/>
+          <rect class="pill" x="390" y="56" width="250" height="64" rx="12"/>
+          <rect class="pill" x="660" y="56" width="200" height="64" rx="12"/>
+          <g fill="none" style="stroke:var(--cloud-t)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="166" cy="83" r="5"/><path d="M156,98 a10,8 0 0 1 20,0"/>
+            <rect x="406" y="76" width="18" height="22" rx="2"/><path d="M410,83h10M410,88h10M410,93h6"/>
+            <path d="M674,96 a12,12 0 0 1 24,0"/><path d="M686,96 l6,-7"/>
+          </g>
+          <text x="186" y="93" class="t-m">Account &amp; seats</text>
+          <text x="434" y="86" class="t-m">Recipe</text>
+          <text x="434" y="104" class="t-s">sent one step at a time</text>
+          <text x="708" y="86" class="t-m">Scores the</text>
+          <text x="708" y="104" class="t-m">page checks</text>
+        </g>
+        <!-- Computer zone -->
+        <g class="node" data-n="pc" style="--c:var(--desk)">
+          <rect class="zone" x="20" y="200" width="960" height="250" rx="16"/>
+          <text x="40" y="226" class="t-z f-desk">YOUR COMPUTER</text>
+        </g>
+        <g class="node" data-n="app" style="--c:var(--desk)">
+          <rect class="box c" x="50" y="250" width="240" height="130" rx="12"/>
+          <text x="70" y="277" class="t-l">ThemeBot app</text>
+          <rect x="70" y="290" width="200" height="74" rx="8" style="fill:var(--surface-2)"/>
+          <rect x="82" y="300" width="176" height="16" rx="4" class="box"/>
+          <text x="88" y="312" class="t-s" style="font-size:10px">name@shop.com</text>
+          <g class="box"><rect x="82" y="326" width="20" height="24" rx="4"/><rect x="110" y="326" width="20" height="24" rx="4"/><rect x="138" y="326" width="20" height="24" rx="4"/><rect x="166" y="326" width="20" height="24" rx="4"/><rect x="194" y="326" width="20" height="24" rx="4"/><rect x="222" y="326" width="20" height="24" rx="4"/></g>
+          <text x="248" y="343" class="t-s" style="font-size:10px">6</text>
+          <g id="dkPass"><rect x="196" y="263" width="80" height="20" rx="10" style="fill:color-mix(in srgb,var(--shop) 16%,var(--surface));stroke:var(--shop)" stroke-width="1.5"/><text x="236" y="277" text-anchor="middle" class="t-s f-shop" style="font-size:10px">PASS 15 MIN</text></g>
+        </g>
+        <g class="node" data-n="engine" style="--c:var(--desk)">
+          <rect class="box c" x="330" y="250" width="360" height="130" rx="12"/>
+          <text x="350" y="277" class="t-l">Build engine</text>
+          <g id="dkFix"><rect x="584" y="263" width="88" height="20" rx="10" style="fill:var(--surface-2);stroke:var(--line)" stroke-width="1.5"/><text x="628" y="277" text-anchor="middle" class="t-s" style="font-size:10px">↻ FIX ROUND</text></g>
+          <rect x="350" y="292" width="150" height="74" rx="10" style="fill:color-mix(in srgb,var(--ai) 9%,var(--surface));stroke:color-mix(in srgb,var(--ai) 45%,var(--line))" stroke-width="1.5"/>
+          <rect x="530" y="292" width="150" height="74" rx="10" style="fill:color-mix(in srgb,var(--ai) 9%,var(--surface));stroke:color-mix(in srgb,var(--ai) 45%,var(--line))" stroke-width="1.5"/>
+          <text x="515" y="333" text-anchor="middle" class="t-s">or</text>
+          <text x="362" y="316" class="t-m">Claude Code</text>
+          <text x="362" y="336" class="t-s">customer's own</text>
+          <text x="362" y="352" class="t-s">Claude plan</text>
+          <text x="542" y="316" class="t-m">ThemeBot Engine</text>
+          <text x="542" y="336" class="t-s">customer's own</text>
+          <text x="542" y="352" class="t-s">API key</text>
+        </g>
+        <g class="node" data-n="checker" style="--c:var(--desk)">
+          <rect class="box c" x="720" y="250" width="240" height="130" rx="12"/>
+          <text x="740" y="277" class="t-l">Page checker</text>
+          <rect x="740" y="290" width="90" height="56" rx="6" style="fill:var(--surface-2)"/>
+          <rect x="850" y="290" width="90" height="56" rx="6" style="fill:var(--surface-2)"/>
+          <g style="fill:color-mix(in srgb,var(--cloud) 28%,var(--line))"><rect x="748" y="298" width="74" height="14" rx="2"/><rect x="748" y="316" width="74" height="8" rx="2"/><rect x="748" y="328" width="74" height="10" rx="2"/><rect x="858" y="298" width="74" height="14" rx="2"/><rect x="858" y="316" width="74" height="8" rx="2"/><rect x="858" y="328" width="74" height="10" rx="2"/></g>
+          <path d="M836,300 v40 M832,300 h8 M832,340 h8" fill="none" style="stroke:var(--ink)" stroke-width="1.5"/>
+          <text x="740" y="368" class="t-s">screenshots · section sizes</text>
+        </g>
+        <g class="node" data-n="shield" style="--c:var(--desk)">
+          <rect x="40" y="398" width="330" height="36" rx="10" style="fill:color-mix(in srgb,var(--desk) 12%,var(--surface));stroke:var(--desk)" stroke-width="1.5"/>
+          <path d="M60,405 l8,3 v6 c0,5 -3.5,8 -8,10 c-4.5,-2 -8,-5 -8,-10 v-6 z" fill="none" style="stroke:var(--desk-t)" stroke-width="2" stroke-linejoin="round"/>
+          <text x="78" y="421" class="t-m">Recipe is never saved on this computer</text>
+        </g>
+        <!-- AI + Store -->
+        <g class="node" data-n="ai" style="--c:var(--ai)">
+          <rect class="box c" x="250" y="470" width="290" height="80" rx="14"/>
+          <path d="M280,494 l3,8 8,3 -8,3 -3,8 -3,-8 -8,-3 8,-3z" style="fill:var(--ai)"/>
+          <text x="304" y="502" class="t-l">AI</text>
+          <text x="304" y="524" class="t-s">customer's Claude plan or API key</text>
+        </g>
+        <g class="node" data-n="store" style="--c:var(--shop)">
+          <rect class="box c" x="570" y="470" width="410" height="80" rx="14"/>
+          <text x="590" y="496" class="t-l">Customer's Shopify store</text>
+          <rect class="pill" x="590" y="508" width="120" height="28" rx="8"/><text x="650" y="527" text-anchor="middle" class="t-m">Draft theme</text>
+          <rect class="pill" x="720" y="508" width="240" height="28" rx="8"/><text x="840" y="527" text-anchor="middle" class="t-m">Pages, menus, products</text>
+        </g>
+        <!-- wires -->
+        <g id="dkWires">
+          <path class="wire" id="dw1" d="M175,250 L175,122" marker-end="url(#arw)"/>
+          <path class="wire" id="dw2" d="M220,122 L220,250" marker-end="url(#arw)"/>
+          <path class="wire" id="dw3" d="M265,250 L265,122" marker-start="url(#arw)" marker-end="url(#arw)"/>
+          <path class="wire" id="dw4" d="M470,122 L470,250" marker-end="url(#arw)"/>
+          <path class="wire" id="dw5" d="M400,380 L400,470" marker-start="url(#arw)" marker-end="url(#arw)"/>
+          <path class="wire" id="dw6" d="M600,380 L600,470" marker-end="url(#arw)"/>
+          <path class="wire" id="dw7a" d="M820,250 L820,122" marker-end="url(#arw)"/>
+          <path class="wire" id="dw7b" d="M680,122 L680,250" marker-end="url(#arw)"/>
+        </g>
+        <g id="dkBadges">
+          <g class="bdg" data-s="0" transform="translate(175,170)"><circle r="11"/><text>1</text></g>
+          <g class="bdg" data-s="1" transform="translate(220,170)"><circle r="11"/><text>2</text></g>
+          <g class="bdg" data-s="2" transform="translate(265,170)"><circle r="11"/><text>3</text></g>
+          <g class="bdg" data-s="3" transform="translate(470,170)"><circle r="11"/><text>4</text></g>
+          <g class="bdg" data-s="4" transform="translate(400,428)"><circle r="11"/><text>5</text></g>
+          <g class="bdg" data-s="5" transform="translate(600,428)"><circle r="11"/><text>6</text></g>
+          <g class="bdg" data-s="6" transform="translate(820,170)"><circle r="11"/><text>7</text></g>
+          <g class="bdg" data-s="6" transform="translate(680,170)"><circle r="11"/><text>7</text></g>
+        </g>
+        <g class="pks"></g>
+      </svg>
+    </div>
+    <div class="bar"><div class="ctl"></div><p class="cap"></p></div>
+    <ol class="seq">
+      <li data-s="0"><span class="n">1</span><span><span class="who">APP → CLOUD</span>Sign in: email + 6-digit code</span></li>
+      <li data-s="1"><span class="n">2</span><span><span class="who">CLOUD → APP</span>This computer gets a seat</span></li>
+      <li data-s="2"><span class="n">3</span><span><span class="who">APP ↔ CLOUD</span>Heartbeat every 5 min → fresh pass, valid 15 min. No pass = no building.</span></li>
+      <li data-s="3"><span class="n">4</span><span><span class="who">CLOUD → ENGINE</span>Next recipe step — only the current step, never the whole recipe</span></li>
+      <li data-s="4"><span class="n">5</span><span><span class="who">ENGINE ↔ AI</span>AI writes the theme code</span></li>
+      <li data-s="5"><span class="n">6</span><span><span class="who">ENGINE → STORE</span>Theme files → draft theme; store setup</span></li>
+      <li data-s="6"><span class="n">7</span><span><span class="who">CHECKER → CLOUD → ENGINE</span>Page check data → score + what to fix → fix round</span></li>
+    </ol>
+  </div>
+  <div class="chips">
+    <div class="note" style="--c:var(--desk)"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>One seat = one computer. A 2nd computer is refused.</span></div>
+    <div class="note" style="--c:var(--desk)"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg><span>Old app versions must update.</span></div>
+    <div class="note" style="--c:var(--desk)"><svg viewBox="0 0 24 24"><path d="M12 11v4M8 9a4 4 0 0 1 8 0v6M5 12a7 7 0 0 1 14 0v3M9 21c0-3 0-6 0-8"/></svg><span>Each customer's copy is invisibly marked, so leaks can be traced.</span></div>
+    <div class="note" style="--c:var(--money)"><svg viewBox="0 0 24 24"><path d="M20 12l-8 8-8-8V4h8z"/><circle cx="8" cy="8" r="1.5"/></svg><span>Price: $29 / month per computer <small>CURRENT PROPOSAL</small></span></div>
+  </div>
+</section>
+
+<!-- ============ 4. WEB ============ -->
+<section id="web" class="wrap" aria-labelledby="h-web">
+  <div class="sh" style="--c:var(--web)">
+    <span class="roundel" aria-hidden="true">4</span>
+    <h2 id="h-web">Web version</h2>
+    <p>Nothing to install. Builds on our server, paid with credits.</p>
+  </div>
+  <div class="row split">
+    <div class="dia" data-dia="web" style="--c:var(--web-t)">
+      <div class="scrollhint" aria-hidden="true">swipe the diagram →</div>
+      <div class="scroll">
+        <svg viewBox="0 0 1000 500" role="img" aria-labelledby="wb-t wb-d">
+          <title id="wb-t">Web version system diagram</title>
+          <desc id="wb-d">The customer's browser talks to our web app on our server, which has a sign-in session, locked store keys, a build queue, the ThemeBot Engine and a page checker. ThemeBot Cloud holds accounts and the credits wallet. The AI runs on our API key. Results go to the customer's Shopify store.</desc>
+          <defs>
+            <marker id="arw2" viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted)"/></marker>
+          </defs>
+          <g class="node" data-n="browser" style="--c:var(--web)">
+            <rect class="zone" x="20" y="40" width="190" height="420" rx="16"/>
+            <text x="38" y="66" class="t-z f-web">CUSTOMER'S</text>
+            <text x="38" y="82" class="t-z f-web">BROWSER</text>
+            <g fill="none" style="stroke:var(--ink)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+              <rect x="44" y="376" width="104" height="62" rx="5"/><path d="M34,446 h124 l-8,-8 h-108 z"/>
+              <rect x="160" y="392" width="32" height="54" rx="6"/><path d="M172,439 h8"/>
+            </g>
+            <g style="fill:color-mix(in srgb,var(--web) 30%,var(--line))"><rect x="52" y="384" width="88" height="10" rx="2"/><rect x="52" y="398" width="60" height="6" rx="2"/><rect x="52" y="408" width="88" height="22" rx="2"/><rect x="165" y="398" width="22" height="30" rx="2"/></g>
+          </g>
+          <g class="node" data-n="app" style="--c:var(--web)">
+            <rect class="zone" x="290" y="20" width="360" height="460" rx="16"/>
+            <text x="310" y="46" class="t-z f-web">OUR WEB APP · SERVER</text>
+          </g>
+          <g class="node" data-n="session" style="--c:var(--web)"><rect class="box c" x="310" y="74" width="320" height="52" rx="10"/>
+            <g fill="none" style="stroke:var(--ink)" stroke-width="2" stroke-linecap="round"><circle cx="334" cy="95" r="5"/><path d="M324,110 a10,8 0 0 1 20,0"/></g>
+            <text x="354" y="105" class="t-m">Sign-in session</text><text x="616" y="105" text-anchor="end" class="t-s">cookie</text></g>
+          <g class="node" data-n="keys" style="--c:var(--web)"><rect class="box c" x="310" y="149" width="320" height="52" rx="10"/>
+            <g fill="none" style="stroke:var(--ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="326" y="172" width="16" height="13" rx="2"/><path d="M329,172 v-4 a5,5 0 0 1 10,0 v4"/></g>
+            <text x="354" y="180" class="t-m">Store keys</text><text x="616" y="180" text-anchor="end" class="t-s">locked · encrypted</text></g>
+          <g class="node" data-n="queue" style="--c:var(--web)"><rect class="box c" x="310" y="224" width="320" height="52" rx="10"/>
+            <g fill="none" style="stroke:var(--ink)" stroke-width="2" stroke-linecap="round"><path d="M326,242 h16 M326,250 h16 M326,258 h10"/></g>
+            <text x="354" y="255" class="t-m">Build queue</text><text x="616" y="255" text-anchor="end" class="t-s" id="wbLimit">limit $10</text></g>
+          <g class="node" data-n="engine" style="--c:var(--ai)"><rect class="box c" x="310" y="299" width="320" height="82" rx="10"/>
+            <path d="M334,316 l3,8 8,3 -8,3 -3,8 -3,-8 -8,-3 8,-3z" style="fill:var(--ai)"/>
+            <text x="354" y="331" class="t-m">ThemeBot Engine</text>
+            <text x="354" y="351" class="t-s">cost meter (credits)</text>
+            <text x="616" y="331" text-anchor="end" class="t-n" id="wbMeter" style="font-size:16px">$0.00</text>
+            <rect x="354" y="360" width="262" height="8" rx="4" style="fill:var(--line)"/><rect x="354" y="360" width="0" height="8" rx="4" id="wbMeterBar" style="fill:var(--web)"/></g>
+          <g class="node" data-n="checker" style="--c:var(--web)"><rect class="box c" x="310" y="404" width="320" height="52" rx="10"/>
+            <g fill="none" style="stroke:var(--ink)" stroke-width="2"><rect x="324" y="420" width="20" height="16" rx="2"/></g>
+            <text x="354" y="435" class="t-m">Page checker</text><text x="616" y="435" text-anchor="end" class="t-s">screenshots</text></g>
+          <g class="node" data-n="cloud" style="--c:var(--cloud)">
+            <rect class="zone" x="720" y="30" width="260" height="266" rx="16"/>
+            <text x="738" y="56" class="t-z f-cloud">THEMEBOT CLOUD</text>
+          </g>
+          <g class="node" data-n="accounts" style="--c:var(--cloud)"><rect class="box c" x="740" y="74" width="220" height="52" rx="10"/><text x="760" y="105" class="t-m">Accounts</text></g>
+          <g class="node" data-n="wallet" style="--c:var(--money)"><rect class="box c" x="740" y="224" width="220" height="52" rx="10"/>
+            <circle cx="762" cy="250" r="9" style="fill:var(--money)"/><text x="762" y="254.5" text-anchor="middle" style="fill:var(--on);font-family:var(--mono);font-size:11px;font-weight:700">$</text>
+            <text x="780" y="255" class="t-m">Credits wallet</text><text x="946" y="255" text-anchor="end" class="t-n" id="wbBal">$15.00</text></g>
+          <text x="850" y="172" text-anchor="middle" class="t-s">one wallet</text>
+          <text x="850" y="188" text-anchor="middle" class="t-s">per account</text>
+          <g class="node" data-n="ai" style="--c:var(--ai)"><rect class="box c" x="720" y="314" width="260" height="52" rx="10"/>
+            <path d="M744,331 l3,8 8,3 -8,3 -3,8 -3,-8 -8,-3 8,-3z" style="fill:var(--ai)"/>
+            <text x="764" y="345" class="t-m">AI</text><text x="786" y="345" class="t-s">· our API key</text></g>
+          <g class="node" data-n="store" style="--c:var(--shop)"><rect class="box c" x="720" y="404" width="260" height="72" rx="10"/>
+            <text x="740" y="432" class="t-m">Customer's Shopify store</text><text x="740" y="454" class="t-s">draft theme + setup</text></g>
+          <g id="wbWires">
+            <path class="wire" id="ww1" d="M210,100 L310,100" marker-start="url(#arw2)" marker-end="url(#arw2)"/>
+            <path class="wire" id="wws" d="M630,100 L740,100" marker-start="url(#arw2)" marker-end="url(#arw2)"/>
+            <path class="wire" id="ww2" d="M210,175 L310,175" marker-end="url(#arw2)"/>
+            <path class="wire" id="ww3" d="M210,250 L310,250" marker-end="url(#arw2)"/>
+            <path class="wire" id="wwq" d="M630,242 L740,242" marker-end="url(#arw2)"/>
+            <path class="wire" id="wwc" d="M630,262 L740,262" marker-end="url(#arw2)"/>
+            <path class="wire" id="wwe" d="M630,340 L720,340" marker-start="url(#arw2)" marker-end="url(#arw2)"/>
+            <path class="wire" id="wwst" d="M630,366 L675,366 L675,440 L720,440" marker-end="url(#arw2)"/>
+            <path class="wire" id="wwp" d="M310,340 L210,340" marker-end="url(#arw2)"/>
+          </g>
+          <g id="wbBadges">
+            <g class="bdg" data-s="0" transform="translate(260,100)"><circle r="11"/><text>1</text></g>
+            <g class="bdg" data-s="0" transform="translate(685,100)"><circle r="11"/><text>1</text></g>
+            <g class="bdg" data-s="1" transform="translate(260,175)"><circle r="11"/><text>2</text></g>
+            <g class="bdg" data-s="2" transform="translate(260,250)"><circle r="11"/><text>3</text></g>
+            <g class="bdg" data-s="2" transform="translate(662,242)"><circle r="11"/><text>3</text></g>
+            <g class="bdg" data-s="6" transform="translate(708,262)"><circle r="11"/><text>7</text></g>
+            <g class="bdg" data-s="3" transform="translate(675,340)"><circle r="11"/><text>4</text></g>
+            <g class="bdg" data-s="4" transform="translate(697,440)"><circle r="11"/><text>5</text></g>
+            <g class="bdg" data-s="5" transform="translate(260,340)"><circle r="11"/><text>6</text></g>
+          </g>
+          <g class="pks"></g>
+        </svg>
+      </div>
+      <div class="bar"><div class="ctl"></div><p class="cap"></p></div>
+      <ol class="seq">
+        <li data-s="0"><span class="n">1</span><span><span class="who">BROWSER → APP → CLOUD</span>Sign in with email + code → back: secure session cookie</span></li>
+        <li data-s="1"><span class="n">2</span><span><span class="who">BROWSER → APP</span>Store address + 2 app keys → saved locked. The secret is never shown again.</span></li>
+        <li data-s="2"><span class="n">3</span><span><span class="who">BROWSER → APP → CLOUD</span>Start build, limit $10 → hold $10 of credits</span></li>
+        <li data-s="3"><span class="n">4</span><span><span class="who">ENGINE ↔ AI</span>AI work, cost meter running</span></li>
+        <li data-s="4"><span class="n">5</span><span><span class="who">ENGINE → STORE</span>Draft theme + store setup</span></li>
+        <li data-s="5"><span class="n">6</span><span><span class="who">APP → BROWSER</span>Live progress</span></li>
+        <li data-s="6"><span class="n">7</span><span><span class="who">APP → CLOUD</span>Charge what it really cost × 2, give the rest back</span></li>
+      </ol>
+    </div>
+    <aside class="wallet" aria-label="Credits wallet, example numbers" style="--c:var(--money)">
+      <div class="w-top"><b>Credits wallet</b><span class="tag ex">example</span></div>
+      <div class="w-bal"><span class="num" id="wBal">$15.00</span><span class="lab" id="wBalLab">balance</span></div>
+      <div class="w-bar" aria-hidden="true"><i class="used" id="wUsed" style="width:0"></i><i class="held" id="wHeld" style="width:0"></i><i class="av" id="wAv" style="width:100%"></i></div>
+      <dl class="w-rows">
+        <div id="wrHeld"><dt><i style="background:repeating-linear-gradient(135deg,var(--money) 0 3px,transparent 3px 6px);outline:1px solid var(--money)"></i>Held for build</dt><dd id="wHeldV">$0.00</dd></div>
+        <div id="wrMeter"><dt><i style="background:var(--web-t)"></i>Meter (AI cost × 2)</dt><dd id="wMeterV">$0.00</dd></div>
+        <div id="wrBack"><dt><i style="background:var(--money)"></i>Given back</dt><dd id="wBackV">—</dd></div>
+      </dl>
+      <p class="w-foot" id="wFoot">Step 1 of 7 · nothing held yet</p>
+    </aside>
+  </div>
+  <div class="chips">
+    <div class="note" style="--c:var(--web)"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Each account only sees its own builds and stores.</span></div>
+    <div class="note soon"><svg viewBox="0 0 24 24" style="stroke:var(--amber)"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><span>Builds run as sealed sandboxes per customer <small>COMING NEXT · NEEDED BEFORE PUBLIC LAUNCH</small></span></div>
+    <div class="note" style="--c:var(--money)"><svg viewBox="0 0 24 24"><path d="M7 9a3 3 0 1 0 0 6c3 0 7-6 10-6a3 3 0 1 1 0 6c-3 0-7-6-10-6z"/></svg><span>Credits never expire.</span></div>
+  </div>
+</section>
+
+<!-- ============ 5. ENGINES ============ -->
+<section id="engines" class="wrap" aria-labelledby="h-engines">
+  <div class="sh" style="--c:var(--ai)">
+    <span class="roundel" aria-hidden="true">5</span>
+    <h2 id="h-engines">The two AI engines</h2>
+    <p>Same job, different fuel.</p>
+  </div>
+  <div class="eng">
+    <!-- Claude Code -->
+    <article class="ecard" style="--c:var(--ai)" aria-labelledby="h-cc">
+      <div class="in">
+        <div><h3 id="h-cc">Claude Code</h3><p class="sub">runs inside the customer's own Claude plan</p></div>
+        <div class="vrow"><span class="chip c" style="--c:var(--desk)"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Desktop only</span></div>
+      </div>
+      <div class="dia flat" data-dia="cc" style="--c:var(--ai-t)">
+        <div class="scrollhint" aria-hidden="true">swipe →</div>
+        <div class="scroll sm">
+          <svg viewBox="0 0 520 200" role="img" aria-labelledby="cc-t">
+            <title id="cc-t">Claude Code: customer's Claude plan, Claude Code on the computer, Chrome extension, the site's pages</title>
+            <path id="ccLine" class="trk s-ai" stroke-width="8" d="M62,150 L452,150"/>
+            <g class="node" data-k="0" style="--c:var(--ai)"><rect class="box c" x="10" y="30" width="105" height="80" rx="12"/><text x="62" y="62" text-anchor="middle" class="t-m">Claude plan</text><text x="62" y="80" text-anchor="middle" class="t-s">customer's</text><text x="62" y="95" text-anchor="middle" class="t-s">subscription</text></g>
+            <g class="node" data-k="1" style="--c:var(--ai)"><rect class="box c" x="140" y="30" width="105" height="80" rx="12"/><text x="192" y="62" text-anchor="middle" class="t-m">Claude Code</text><text x="192" y="80" text-anchor="middle" class="t-s">on the</text><text x="192" y="95" text-anchor="middle" class="t-s">computer</text></g>
+            <g class="node" data-k="2" style="--c:var(--ai)"><rect class="box c" x="270" y="30" width="105" height="80" rx="12"/><text x="322" y="62" text-anchor="middle" class="t-m">Chrome</text><text x="322" y="78" text-anchor="middle" class="t-m">extension</text><text x="322" y="95" text-anchor="middle" class="t-s">one-time setup</text></g>
+            <g class="node" data-k="2" style="--c:var(--ai)"><rect class="box c" x="400" y="30" width="105" height="80" rx="12"/><text x="452" y="62" text-anchor="middle" class="t-m">Site pages</text><text x="452" y="80" text-anchor="middle" class="t-s">looked at</text><text x="452" y="95" text-anchor="middle" class="t-s">and compared</text></g>
+            <g><circle class="stn" cx="62" cy="150" r="10" style="stroke:var(--ai)"/><circle class="stn" cx="192" cy="150" r="10" style="stroke:var(--ai)"/><circle class="stn" cx="322" cy="150" r="10" style="stroke:var(--ai)"/><circle class="stn" cx="452" cy="150" r="10" style="stroke:var(--ai)"/></g>
+            <g class="node" data-k="3" style="--c:var(--ai)"><rect class="halo" x="12" y="166" width="196" height="28" rx="14"/>
+              <g fill="none" style="stroke:var(--muted)" stroke-width="2" stroke-linecap="round"><path d="M24,188 a9,9 0 0 1 18,0"/><path d="M33,188 l4,-5"/><path d="M22,174 l22,18"/></g>
+              <text x="52" y="186" class="t-s">no per-build meter</text></g>
+            <text x="452" y="186" text-anchor="middle" class="t-s">plan limits apply</text>
+            <g class="pks"><g id="ccDot"><circle r="8" style="fill:var(--ai);stroke:var(--surface)" stroke-width="3"/></g></g>
+          </svg>
+        </div>
+        <div class="bar"><div class="ctl"></div><p class="cap"></p></div>
+      </div>
+      <div class="in grow">
+        <ul class="facts">
+          <li><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span>Desktop version only</li>
+          <li><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg></span>Uses the customer's own Claude plan (subscription)</li>
+          <li><span class="ic"><svg viewBox="0 0 24 24"><path d="M5 17a7 7 0 0 1 14 0"/><path d="M12 17l4-5"/><path d="M4 5l16 14"/></svg></span>No per-build cost meter — plan limits apply</li>
+          <li><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M12 8.5h8M9 14l-4 6M15 14l-1 7"/></svg></span>Looks at pages through a Chrome extension (one-time setup)</li>
+        </ul>
+      </div>
+    </article>
+
+    <!-- ThemeBot Engine -->
+    <article class="ecard" style="--c:var(--ai)" aria-labelledby="h-te">
+      <div class="in">
+        <div><h3 id="h-te">ThemeBot Engine</h3><p class="sub">our own agent, built on the Claude API</p></div>
+        <div class="vrow"><span class="chip c" style="--c:var(--web)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Web: always</span><span class="chip c" style="--c:var(--desk)"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Desktop: optional</span></div>
+      </div>
+      <div class="dia flat" data-dia="te" style="--c:var(--ai-t)">
+        <div class="scrollhint" aria-hidden="true">swipe →</div>
+        <div class="scroll sm">
+          <svg viewBox="0 0 520 230" role="img" aria-labelledby="te-t">
+            <title id="te-t">Tasks flow into three model lanes: Opus 5.5 for the hardest pages and fixes, Sonnet 5.5 for most of the building, Haiku 5.5 for quick helpers and page summaries, about ten times cheaper</title>
+            <defs>
+              <path id="teL0" d="M112,115 C160,115 160,50 205,50 L505,50"/>
+              <path id="teL1" d="M112,115 L505,115"/>
+              <path id="teL2" d="M112,115 C160,115 160,180 205,180 L505,180"/>
+            </defs>
+            <g data-k="0" style="--c:var(--ai)"><use href="#teL0" class="glow s-ai" stroke-width="22"/><use href="#teL0" class="trk s-ai" stroke-width="7"/></g>
+            <g data-k="1" style="--c:var(--ai)"><use href="#teL1" class="glow s-ai" stroke-width="22"/><use href="#teL1" class="trk s-ai" stroke-width="7"/></g>
+            <g data-k="2" style="--c:var(--ai)"><use href="#teL2" class="glow s-ai" stroke-width="22"/><use href="#teL2" class="trk s-ai" stroke-width="7"/></g>
+            <rect class="box c" x="10" y="78" width="102" height="74" rx="12" style="--c:var(--ai)"/>
+            <text x="61" y="106" text-anchor="middle" class="t-m">Tasks</text>
+            <g style="fill:color-mix(in srgb,var(--ai) 35%,var(--line))"><rect x="30" y="116" width="62" height="7" rx="3"/><rect x="30" y="127" width="44" height="7" rx="3"/></g>
+            <g class="t-m"><text x="215" y="38">Opus 5.5</text><text x="215" y="103">Sonnet 5.5</text><text x="215" y="168">Haiku 5.5</text></g>
+            <g class="t-s" text-anchor="end"><text x="505" y="38">hardest pages + fixes</text><text x="505" y="103">most of the building</text><text x="505" y="168">quick helpers · page summaries</text></g>
+            <text x="505" y="206" text-anchor="end" class="t-s f-money">about 10× cheaper</text>
+            <g class="pks"></g>
+          </svg>
+        </div>
+        <div class="bar"><div class="ctl"></div><p class="cap"></p></div>
+        <div class="in" style="padding-top:14px">
+          <div class="gauge" id="gauge">
+            <div class="g-lab"><b>Hard spending cap per build</b><span>stops before going over</span></div>
+            <div class="g-track" aria-hidden="true"><div class="g-fill" id="gFill" style="width:97%"></div><div class="g-cap"></div></div>
+            <div class="g-lab"><span>$0</span><span><b>cap</b> · $10 default on web · $25 default on desktop</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="in grow">
+        <div class="tools" aria-label="Engine tools">
+          <span class="tool"><svg viewBox="0 0 24 24"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 13h6M9 17h4"/></svg>Read, write, edit files</span>
+          <span class="tool"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>Search</span>
+          <span class="tool"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/></svg>Run commands</span>
+          <span class="tool"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Fetch pages</span>
+          <span class="tool"><svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="3"/><circle cx="5" cy="18" r="3"/><circle cx="19" cy="18" r="3"/><path d="M12 9v3M12 12l-6 4M12 12l6 4"/></svg>Helper sub-agents</span>
+          <span class="tool"><svg viewBox="0 0 24 24"><path d="M4 6l2 2 3-3M4 13l2 2 3-3M12 7h8M12 14h8M12 20h8"/></svg>To-do list</span>
+          <span class="tool own"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/><path d="M8 15l3 2 5-5"/></svg>Built-in headless browser</span>
+        </div>
+      </div>
+    </article>
+  </div>
+
+  <div class="why" aria-label="Why two engines?">
+    <span class="q">Why two engines?</span>
+    <span class="st" style="--c:var(--web)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></svg>Claude Code usage can't be resold</span>
+    <span class="ar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+    <span class="st" style="--c:var(--ai)"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>So the web version needs our own engine on the Claude API</span>
+    <span class="ar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+    <span class="st" style="--c:var(--money)"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg>Customers pay us credits, we pay the AI</span>
+  </div>
+
+  <div class="mtx scroll" role="region" aria-label="Desktop versus web comparison" tabindex="0">
+    <table>
+      <thead><tr><th scope="col"><span class="sr">Version</span></th><th scope="col">Runs on</th><th scope="col">Sign-in</th><th scope="col">AI engine</th><th scope="col">Who pays the AI</th><th scope="col">How customer pays us</th></tr></thead>
+      <tbody>
+        <tr>
+          <th scope="row"><span class="ln" style="--c:var(--desk)"><i></i>Desktop</span></th>
+          <td><span class="chip"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Customer's computer</span></td>
+          <td><span class="chip">App</span><span class="chip">email code + seat</span></td>
+          <td><span class="chip c" style="--c:var(--ai)">Claude Code</span><span class="mono" style="font-size:12px;color:var(--muted);font-weight:700">or</span> <span class="chip c" style="--c:var(--ai)">ThemeBot Engine</span></td>
+          <td><span class="chip">Customer's own plan or key</span></td>
+          <td><span class="chip c" style="--c:var(--money)">$29 / month per computer</span></td>
+        </tr>
+        <tr>
+          <th scope="row"><span class="ln" style="--c:var(--web)"><i></i>Web</span></th>
+          <td><span class="chip"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="7" rx="2"/><rect x="4" y="14" width="16" height="7" rx="2"/><path d="M8 6.5h.01M8 17.5h.01"/></svg>Our server</span></td>
+          <td><span class="chip">Browser</span><span class="chip">email code + cookie</span></td>
+          <td><span class="chip c" style="--c:var(--ai)">ThemeBot Engine</span></td>
+          <td><span class="chip">Us — covered by credits</span></td>
+          <td><span class="chip c" style="--c:var(--money)">Credit packs</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============ 6. MONEY ============ -->
+<section id="money" class="wrap" aria-labelledby="h-money">
+  <div class="sh" style="--c:var(--money)">
+    <span class="roundel" aria-hidden="true">6</span>
+    <h2 id="h-money">Money flows</h2>
+    <p>Who pays whom. All prices are the current proposal.</p>
+  </div>
+  <div class="dia" data-dia="money" style="--c:var(--money-t)">
+    <div class="scrollhint" aria-hidden="true">swipe the diagram →</div>
+    <div class="scroll">
+      <svg viewBox="0 0 1000 330" role="img" aria-labelledby="mn-t mn-d">
+        <title id="mn-t">Money flows</title>
+        <desc id="mn-d">Desktop: the customer pays ThemeBot 29 dollars a month per computer, checkout by Lemon Squeezy, and pays Anthropic through their own Claude plan. Web: the customer buys a credit pack from ThemeBot, and ThemeBot pays Anthropic the real AI cost.</desc>
+        <text x="30" y="32" class="t-z f-desk">DESKTOP</text>
+        <text x="30" y="212" class="t-z f-web">WEB</text>
+        <path d="M20,178 H980" style="stroke:var(--line)" stroke-width="1.5" stroke-dasharray="6 6"/>
+        <!-- tracks -->
+        <g data-k="0" style="--c:var(--money)"><path id="mA" class="glow s-money" stroke-width="26" d="M150,78 L450,78"/><path class="trk s-desk" stroke-width="8" d="M150,78 L450,78"/></g>
+        <g data-k="1" style="--c:var(--money)"><path id="mB" class="glow s-money" stroke-width="26" d="M150,138 L790,138"/><path class="trk s-desk" stroke-width="8" d="M150,138 L790,138"/></g>
+        <g data-k="2" style="--c:var(--money)"><path id="mC1" class="glow s-money" stroke-width="26" d="M150,268 L450,268"/><path class="trk s-web" stroke-width="8" d="M150,268 L450,268"/></g>
+        <g data-k="3" style="--c:var(--money)"><path id="mC2" class="glow s-money" stroke-width="26" d="M600,268 L790,268"/><path class="trk s-web" stroke-width="8" d="M600,268 L790,268"/></g>
+        <!-- nodes -->
+        <g>
+          <rect class="box" x="30" y="48" width="120" height="112" rx="16" style="stroke:var(--ink)" stroke-width="2"/>
+          <g fill="none" style="stroke:var(--ink)" stroke-width="2.2" stroke-linecap="round"><circle cx="90" cy="88" r="9"/><path d="M72,118 a18,14 0 0 1 36,0"/></g>
+          <text x="90" y="144" text-anchor="middle" class="t-m">Customer</text>
+          <rect class="box" x="30" y="228" width="120" height="80" rx="16" style="stroke:var(--ink)" stroke-width="2"/>
+          <g fill="none" style="stroke:var(--ink)" stroke-width="2.2" stroke-linecap="round"><circle cx="90" cy="252" r="7"/><path d="M76,275 a14,11 0 0 1 28,0"/></g>
+          <text x="90" y="298" text-anchor="middle" class="t-m">Customer</text>
+          <rect class="box" x="450" y="56" width="150" height="44" rx="12" style="stroke:var(--cloud)" stroke-width="2"/><text x="525" y="83" text-anchor="middle" class="t-m">ThemeBot</text>
+          <rect class="box" x="450" y="246" width="150" height="44" rx="12" style="stroke:var(--cloud)" stroke-width="2"/><text x="525" y="273" text-anchor="middle" class="t-m">ThemeBot</text>
+          <rect class="box" x="790" y="116" width="180" height="44" rx="12" style="stroke:var(--ai)" stroke-width="2"/><text x="880" y="143" text-anchor="middle" class="t-m">Anthropic</text>
+          <rect class="box" x="790" y="246" width="180" height="44" rx="12" style="stroke:var(--ai)" stroke-width="2"/><text x="880" y="273" text-anchor="middle" class="t-m">Anthropic</text>
+        </g>
+        <!-- coins layer -->
+        <g class="pks"></g>
+        <!-- line chips -->
+        <g>
+          <rect x="208" y="64" width="184" height="28" rx="14" class="box" style="stroke:var(--money)" stroke-width="2"/><text x="300" y="83" text-anchor="middle" class="t-n">$29 / month / computer</text>
+          <text x="300" y="112" text-anchor="middle" class="t-s">checkout by Lemon Squeezy</text>
+          <rect x="400" y="124" width="140" height="28" rx="14" class="box" style="stroke:var(--ai)" stroke-width="2"/><text x="470" y="143" text-anchor="middle" class="t-n">own Claude plan</text>
+          <rect x="245" y="254" width="110" height="28" rx="14" class="box" style="stroke:var(--money)" stroke-width="2"/><text x="300" y="273" text-anchor="middle" class="t-n">credit pack</text>
+          <text x="300" y="302" text-anchor="middle" class="t-s">Starter · Growth · Agency</text>
+          <rect x="640" y="254" width="110" height="28" rx="14" class="box" style="stroke:var(--ai)" stroke-width="2"/><text x="695" y="273" text-anchor="middle" class="t-n">real AI cost</text>
+          <text x="695" y="302" text-anchor="middle" class="t-s">we pay the AI</text>
+        </g>
+      </svg>
+    </div>
+    <div class="bar"><div class="ctl"></div><p class="cap"></p></div>
+    <div class="packs" aria-label="Web credit packs, current proposal">
+      <div class="pack" data-k="2"><div class="nm"><span>Starter</span><span class="tag ex">current proposal</span></div><div class="pr"><span>$39</span><svg viewBox="0 0 24 24" aria-label="gets"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span class="cr">$40</span></div><div class="bars"><i class="paid" style="width:97.5%"></i><i class="got" style="width:100%"></i></div><span class="bonus">+$1 extra credits</span></div>
+      <div class="pack" data-k="2"><div class="nm"><span>Growth</span><span class="tag ex">current proposal</span></div><div class="pr"><span>$99</span><svg viewBox="0 0 24 24" aria-label="gets"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span class="cr">$110</span></div><div class="bars"><i class="paid" style="width:90%"></i><i class="got" style="width:100%"></i></div><span class="bonus">+$11 extra credits</span></div>
+      <div class="pack" data-k="2"><div class="nm"><span>Agency</span><span class="tag ex">current proposal</span></div><div class="pr"><span>$299</span><svg viewBox="0 0 24 24" aria-label="gets"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span class="cr">$360</span></div><div class="bars"><i class="paid" style="width:83%"></i><i class="got" style="width:100%"></i></div><span class="bonus">+$61 extra credits</span></div>
+    </div>
+    <div class="rules">
+      <div class="rule" data-k="4">
+        <h4>A build costs AI × 2 in credits <span class="tag ex">example</span></h4>
+        <div class="hb"><span>$15 AI</span><i style="width:50%;background:var(--ai)"></i></div>
+        <div class="hb"><span>$30 credits</span><i style="width:100%;background:var(--money)"></i></div>
+      </div>
+      <div class="rule" data-k="4">
+        <h4>Typical site</h4>
+        <div class="scale" aria-hidden="true"><span class="rg" style="left:55%;width:25%"></span></div>
+        <div class="scale-l"><span>$0</span><span>$11–16 of AI cost</span><span>$20</span></div>
+      </div>
+      <div class="rule" data-k="4">
+        <h4>What we keep</h4>
+        <div class="keep" aria-label="We keep about 35 to 42 percent after payment fees, before server costs"><span style="width:35%;background:var(--shop-t);color:var(--on)">35–42%</span><span style="width:7%;background:repeating-linear-gradient(135deg,var(--shop) 0 4px,transparent 4px 8px)"></span><span style="flex:1;background:var(--surface-2);color:var(--muted)">AI cost + payment fees</span></div>
+        <span class="mono" style="font-size:12px;color:var(--muted);font-weight:700">after payment fees · before server costs</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 7. STATUS ============ -->
+<section id="status" class="wrap" aria-labelledby="h-status">
+  <div class="sh" style="--c:var(--shop)">
+    <span class="roundel" aria-hidden="true">7</span>
+    <h2 id="h-status">Where we are</h2>
+    <p>Green = done. Amber = next.</p>
+  </div>
+  <div class="board">
+    <div class="col" style="--c:var(--shop-t)">
+      <h3>Done <span class="cnt">9</span></h3>
+      <ol class="stops">
+        <li><span class="s"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span><span>Desktop app</span></li>
+        <li><span class="s"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span><span>Accounts, seats &amp; passes</span></li>
+        <li><span class="s"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span><span>Recipe sent step by step from the Cloud</span></li>
+        <li><span class="s"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span><span>Page checking scored on the Cloud</span></li>
+        <li><span class="s"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span><span>ThemeBot Engine<small>tested with a fake AI</small></span></li>
+        <li><span class="s"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span><span>Web version<small>works locally</small></span></li>
+        <li><span class="s"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span><span>Landing page<small>local</small></span></li>
+        <li><span class="s"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span><span>Server rented</span></li>
+        <li><span class="s"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span><span>Domain getvibeport.com</span></li>
+      </ol>
+    </div>
+    <div class="col nx" style="--c:var(--amber)">
+      <h3>Next <span class="cnt">8</span></h3>
+      <p class="here"><i aria-hidden="true"></i>you are here</p>
+      <ol class="stops">
+        <li><span class="s"></span><span>Sealed build sandboxes<small>before strangers can use it</small></span></li>
+        <li><span class="s"></span><span>Email service for sign-in codes</span></li>
+        <li><span class="s"></span><span>Payments setup<small>Lemon Squeezy links + webhook</small></span></li>
+        <li><span class="s"></span><span>AI API key + first real paid test build</span></li>
+        <li><span class="s"></span><span>Point the domain at the server</span></li>
+        <li><span class="s"></span><span>One-click Shopify connect</span></li>
+        <li><span class="s"></span><span>Privacy, terms &amp; support email</span></li>
+        <li><span class="s"></span><span>Rename to Vibeport</span></li>
+      </ol>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Internal overview — not a client handout</span>
+    <span>Brand moving to Vibeport · getvibeport.com</span>
+    <span>Numbers marked “example” are illustrations · prices are the current proposal</span>
+    <span class="mono">2026-10-16</span>
+  </div>
+</footer>
+
+<script>
+(() => {
+'use strict';
+const RM = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const NS = 'http://www.w3.org/2000/svg';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const ease = p => p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+const easeOut = p => 1 - Math.pow(1 - p, 3);
+const lerp = (a, b, t) => a + (b - a) * t;
+const usd = v => '$' + v.toFixed(2);
+
+function el(tag, attrs = {}) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
+function tween(ms, fn, tok, ez = ease) {
+  return new Promise(res => {
+    const t0 = performance.now();
+    const f = now => {
+      if (tok.dead) return res(false);
+      const p = Math.min(1, (now - t0) / ms);
+      fn(ez(p), p);
+      if (p < 1) requestAnimationFrame(f); else res(true);
+    };
+    requestAnimationFrame(f);
+  });
+}
+const wait = (ms, tok) => new Promise(res => setTimeout(() => res(!tok.dead), ms));
+
+/* paths: hidden helper paths for motion, cached per svg */
+const cache = new WeakMap();
+function P(svg, d) {
+  let m = cache.get(svg);
+  if (!m) { m = { g: el('g', { fill: 'none', stroke: 'none', 'aria-hidden': 'true' }), map: new Map() }; svg.appendChild(m.g); cache.set(svg, m); }
+  if (!m.map.has(d)) { const p = el('path', { d }); m.g.appendChild(p); m.map.set(d, p); }
+  return m.map.get(d);
+}
+function place(node, path, t, rotate) {
+  const L = path.getTotalLength();
+  const l = Math.max(0, Math.min(L, L * t));
+  const p = path.getPointAtLength(l);
+  let a = 0;
+  if (rotate) {
+    const q1 = path.getPointAtLength(Math.max(0, l - 1)), q2 = path.getPointAtLength(Math.min(L, l + 1));
+    a = Math.atan2(q2.y - q1.y, q2.x - q1.x) * 180 / Math.PI;
+  }
+  node.setAttribute('transform', `translate(${p.x.toFixed(2)},${p.y.toFixed(2)})${rotate ? ` rotate(${a.toFixed(1)})` : ''}`);
+}
+function run(node, path, ms, tok, o = {}) {
+  const from = o.from ?? 0, to = o.to ?? 1;
+  return tween(ms, e => place(node, path, lerp(from, to, e), o.rotate), tok, o.ez || ease);
+}
+function stream(items, path, dur, tok) {
+  const t0 = performance.now(), n = items.length;
+  items.forEach(it => { it.style.display = ''; });
+  const f = now => {
+    if (tok.dead) return;
+    const base = (now - t0) / dur;
+    items.forEach((it, k) => {
+      const t = (base + k / n) % 1;
+      place(it, path, t);
+      it.style.opacity = t < .06 ? (t / .06).toFixed(2) : t > .94 ? ((1 - t) / .06).toFixed(2) : '1';
+    });
+    requestAnimationFrame(f);
+  };
+  requestAnimationFrame(f);
+}
+function Packet(layer) {
+  const g = el('g', { class: 'pk' });
+  const bg = el('rect', { class: 'chipbg', rx: 9, height: 24 });
+  const tx = el('text', { class: 'chiptx' });
+  const c = el('circle', { r: 8, class: 'dotp' });
+  c.style.fill = 'var(--c)'; bg.style.stroke = 'var(--c)';
+  g.append(bg, tx, c); layer.appendChild(g); g.style.display = 'none';
+  return {
+    g,
+    show() { g.style.display = ''; },
+    hide() { g.style.display = 'none'; },
+    label(s, side) {
+      tx.textContent = s;
+      let w = tx.getComputedTextLength(); if (!w) w = s.length * 7.4; w += 20;
+      let x, y;
+      if (side === 'r') { x = 14; y = -12; } else if (side === 'l') { x = -14 - w; y = -12; } else if (side === 'u') { x = -w / 2; y = -38; } else { x = -w / 2; y = 14; }
+      bg.setAttribute('x', x.toFixed(1)); bg.setAttribute('y', y); bg.setAttribute('width', w.toFixed(1));
+      tx.setAttribute('x', (x + 10).toFixed(1)); tx.setAttribute('y', y + 16.5);
+    }
+  };
+}
+
+/* ---------- stepper ---------- */
+const ICON = {
+  prev: '<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+  next: '<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+  pause: '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>',
+  play: '<path d="M7 4.5v15l13-7.5z"/>'
+};
+const io = new IntersectionObserver(es => {
+  es.forEach(e => {
+    const st = e.target._st; if (!st) return;
+    const v = e.isIntersecting && e.intersectionRatio > 0.12;
+    if (v !== st.inview) { st.inview = v; st.render(st.i, null); }
+  });
+}, { threshold: [0, 0.12, 0.3] });
+
+class Stepper {
+  constructor(root, name, steps, go) {
+    this.root = root; this.steps = steps; this.go = go; this.n = steps.length;
+    this.i = 0; this.playing = !RM; this.inview = false; this.tok = { dead: false }; this.timer = 0;
+    root._st = this;
+    this.build(name);
+    this.render(0, null);
+    io.observe(root);
+  }
+  build(name) {
+    const ctl = $('.ctl', this.root);
+    this.cap = $('.cap', this.root);
+    ctl.setAttribute('role', 'group');
+    ctl.setAttribute('aria-label', name + ' — animation controls');
+    ctl.innerHTML =
+      `<button type="button" class="cb prev" aria-label="Previous step"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.prev}</svg></button>` +
+      `<button type="button" class="cb play"><svg viewBox="0 0 24 24" aria-hidden="true"></svg></button>` +
+      `<button type="button" class="cb next" aria-label="Next step"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.next}</svg></button>` +
+      `<span class="dots"></span><span class="count" aria-hidden="true"></span>`;
+    this.playBtn = $('.play', ctl);
+    this.count = $('.count', ctl);
+    const dots = $('.dots', ctl);
+    this.dots = this.steps.map((s, k) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'dot';
+      b.setAttribute('aria-label', `Step ${k + 1} of ${this.n}: ${s.label || s.cap}`);
+      b.addEventListener('click', () => this.manual(k));
+      dots.appendChild(b);
+      return b;
+    });
+    $('.prev', ctl).addEventListener('click', () => this.manual(this.i - 1));
+    $('.next', ctl).addEventListener('click', () => this.manual(this.i + 1));
+    this.playBtn.addEventListener('click', () => this.toggle());
+    ctl.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight') { e.preventDefault(); this.manual(this.i + 1); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); this.manual(this.i - 1); }
+    });
+    $$('.seq li[data-s]', this.root).forEach(li => li.addEventListener('click', () => this.manual(+li.dataset.s)));
+    this.setPlayIcon();
+  }
+  setPlayIcon() {
+    this.playBtn.setAttribute('aria-label', this.playing ? 'Pause animation' : 'Play animation');
+    $('svg', this.playBtn).innerHTML = this.playing ? ICON.pause : ICON.play;
+  }
+  manual(k) {
+    const from = this.i;
+    if (this.playing) { this.playing = false; this.setPlayIcon(); }
+    const to = (k + this.n) % this.n;
+    this.render(to, to === from + 1 ? from : null);
+  }
+  toggle() {
+    this.playing = !this.playing; this.setPlayIcon();
+    this.render(this.i, null);
+  }
+  render(i, from) {
+    clearTimeout(this.timer);
+    this.tok.dead = true;
+    const tok = this.tok = { dead: false };
+    this.i = (i + this.n) % this.n;
+    const motion = !RM && this.inview;
+    const live = motion && this.playing;
+    this.root.classList.toggle('live', live);
+    this.root.classList.toggle('still', !live);
+    const ctx = { tok, live, motion, anim: motion && from != null && this.i === from + 1, from };
+    this.dots.forEach((d, k) => {
+      if (k === this.i) d.setAttribute('aria-current', 'step'); else d.removeAttribute('aria-current');
+      d.classList.toggle('past', k < this.i);
+    });
+    this.count.textContent = `${this.i + 1}/${this.n}`;
+    const s = this.steps[this.i];
+    this.cap.setAttribute('aria-live', this.playing ? 'off' : 'polite');
+    this.cap.innerHTML = `<span class="k">${this.i + 1}</span><span>${s.cap}</span>`;
+    Promise.resolve(this.go(this.i, ctx)).then(() => this.schedule(tok));
+  }
+  schedule(tok) {
+    clearTimeout(this.timer);
+    if (tok.dead || !this.playing || !this.inview) return;
+    this.timer = setTimeout(() => {
+      if (!tok.dead && this.playing && this.inview) this.render(this.i + 1, this.i);
+    }, this.steps[this.i].dwell || 3200);
+  }
+}
+
+/* ---------- 1. hero ---------- */
+(() => {
+  const root = $('[data-dia="hero"]'); if (!root) return;
+  const svg = $('svg', root);
+  const keys = ['start', 'desk', 'web', 'cloud', 'end'];
+  const steps = [
+    { label: 'Start', cap: 'Start: your vibe-coded site — an AI-built React site from Lovable, Bolt or v0.', dwell: 3400 },
+    { label: 'Desktop line', cap: 'Desktop line: sign in on the app, then it builds on your computer.', dwell: 3400 },
+    { label: 'Web line', cap: 'Web line: sign in in the browser, then it builds on our server.', dwell: 3400 },
+    { label: 'ThemeBot Cloud', cap: 'ThemeBot Cloud serves both lines: accounts, recipe, checks, credits.', dwell: 3400 },
+    { label: 'Destination', cap: 'Same destination: a draft theme in your Shopify store.', dwell: 3400 }
+  ];
+  try { svg.setCurrentTime(2.6); } catch (e) {}
+  svg.pauseAnimations();
+  new Stepper(root, 'Overview map', steps, (i, ctx) => {
+    $$('[data-k]', svg).forEach(g => g.classList.toggle('hl', g.dataset.k === keys[i]));
+    if (ctx.live) svg.unpauseAnimations(); else svg.pauseAnimations();
+  });
+})();
+
+/* ---------- 2. journey ---------- */
+(() => {
+  const root = $('[data-dia="journey"]'); if (!root) return;
+  const svg = $('svg', root);
+  const T = [$('#jt0'), $('#jt1'), $('#jt2')];
+  const st = $$('.js', svg);
+  const panels = $$('.np', root);
+  const ringFg = $('#ringFg'), ringNum = $('#ringNum'), rounds = $$('#rounds .rd'), jRound = $('#jRound');
+  const C = 339.29, SCORES = [64, 81, 89, 93];
+  const X = [70, 190, 310, 430, 550];
+  const OFF = 34;
+  const LAP1 = 'M910,170 A60,60 0 0,1 910,290 A60,60 0 0,1 874.73,181.46';
+  const LAP = 'M874.73,181.46 A60,60 0 0,1 945.27,278.54 A60,60 0 0,1 874.73,181.46';
+  const EXIT = 'M874.73,181.46 A60,60 0 0,1 910,170 L1016,170';
+  const steps = [
+    { label: 'Paste your site link', cap: 'Paste your site link and connect your Shopify store.' },
+    { label: 'Getting ready', cap: 'Getting ready: checks the site and the store connection.' },
+    { label: 'Planning the pages', cap: 'Planning the pages: lists every page and its sections.' },
+    { label: 'Setting up the theme', cap: 'Setting up the theme: header and footer first.' },
+    { label: 'Setting up the store', cap: 'Setting up the store: pages, menus, blog posts, products and collections the site needs.' },
+    { label: 'Building pages', cap: 'Building pages: the train splits — Home, About and Shop build at the same time.', dwell: 3600 },
+    { label: 'Checking and fixing', cap: 'Checking & fixing: each lap is a fix round. Pass at 92%, at most 5 rounds (example scores).', dwell: 3800 },
+    { label: 'Draft theme ready', cap: 'Draft theme ready. The live store only changes when the owner presses Publish.', dwell: 4200 }
+  ];
+  const at = (t, x, y, a = 0) => t.setAttribute('transform', `translate(${x},${y}) rotate(${a})`);
+  function setRing(v, label) {
+    ringFg.setAttribute('stroke-dashoffset', (C * (1 - v / 100)).toFixed(2));
+    ringNum.textContent = (label ?? Math.round(v)) + '%';
+  }
+  function setRounds(n) {
+    rounds.forEach((r, k) => {
+      if (k > 3) return;
+      r.classList.toggle('hit', k < n && k < 3);
+      r.classList.toggle('win', k === 3 && n >= 4);
+    });
+    jRound.textContent = n ? `${n}/5` : 'max 5';
+  }
+  function rest(i) {
+    if (i <= 4) return [[X[i] - OFF, 170]];
+    if (i === 5) return [[748, 130], [748, 170], [748, 210]];
+    if (i === 6) return [[0, 0]];
+    return [[1016, 170]];
+  }
+  function staticTrains(i) {
+    const pos = rest(i);
+    T.forEach((t, k) => { if (k < pos.length) { t.style.display = ''; at(t, pos[k][0], pos[k][1]); } else t.style.display = 'none'; });
+    if (i === 6) place(T[0], P(svg, LAP), 0, true);
+  }
+  new Stepper(root, 'Build journey', steps, async (i, ctx) => {
+    st.forEach((g, k) => { g.classList.toggle('on', k === i); g.classList.toggle('done', k < i); });
+    panels.forEach(p => p.classList.toggle('is-on', +p.dataset.i === i));
+    const tok = ctx.tok;
+    if (!ctx.anim) {
+      staticTrains(i);
+      setRing(93); setRounds(i >= 6 ? 4 : 0);
+      return;
+    }
+    if (i <= 4) {
+      staticTrains(i - 1);
+      await run(T[0], P(svg, `M${X[i - 1] - OFF},170 L${X[i] - OFF},170`), 1100, tok);
+    } else if (i === 5) {
+      staticTrains(4);
+      if (!await run(T[0], P(svg, 'M516,170 L610,170'), 600, tok, { ez: p => p * p })) return;
+      T[1].style.display = ''; T[2].style.display = '';
+      await Promise.all([
+        run(T[0], P(svg, 'M610,170 L650,130 L748,130'), 1300, tok, { rotate: true, ez: easeOut }),
+        run(T[1], P(svg, 'M610,170 L748,170'), 1300, tok, { rotate: true, ez: easeOut }),
+        run(T[2], P(svg, 'M610,170 L650,210 L748,210'), 1300, tok, { rotate: true, ez: easeOut })
+      ]);
+    } else if (i === 6) {
+      staticTrains(5);
+      setRing(0, 0); setRounds(0);
+      const ok = await Promise.all([
+        run(T[0], P(svg, 'M748,130 L770,130 L810,170'), 700, tok, { rotate: true, ez: p => p * p }),
+        run(T[1], P(svg, 'M748,170 L810,170'), 700, tok, { rotate: true, ez: p => p * p }),
+        run(T[2], P(svg, 'M748,210 L770,210 L810,170'), 700, tok, { rotate: true, ez: p => p * p })
+      ]);
+      if (tok.dead || ok.includes(false)) return;
+      T[1].style.display = 'none'; T[2].style.display = 'none';
+      if (!await run(T[0], P(svg, 'M810,170 L910,170'), 600, tok, { ez: easeOut })) return;
+      let prev = 0;
+      for (let r = 0; r < 4; r++) {
+        if (!await run(T[0], P(svg, r ? LAP : LAP1), 1500, tok, { rotate: true, ez: p => p })) return;
+        const target = SCORES[r], p0 = prev;
+        setRounds(r + 1);
+        if (!await tween(450, e => setRing(lerp(p0, target, e)), tok, easeOut)) return;
+        prev = target;
+      }
+    } else {
+      staticTrains(6);
+      await run(T[0], P(svg, EXIT), 1300, tok, { rotate: true });
+    }
+  });
+})();
+
+/* ---------- 3/4. sequence diagrams ---------- */
+function makeSeq(root, steps, extra) {
+  const svg = $('svg', root), layer = $('.pks', svg);
+  const pk = [Packet(layer), Packet(layer), Packet(layer)];
+  return (i, ctx) => {
+    const s = steps[i];
+    const ids = new Set(s.legs.map(l => l[0]));
+    $$('.wire', svg).forEach(w => w.classList.toggle('on', ids.has(w.id)));
+    $$('.bdg', svg).forEach(b => b.classList.toggle('on', +b.dataset.s === i));
+    $$('.node', svg).forEach(n => n.classList.toggle('on', s.nodes.includes(n.dataset.n)));
+    $$('.seq li', root).forEach(li => li.classList.toggle('on', +li.dataset.s === i));
+    pk.forEach(p => p.hide());
+    if (extra) extra(i, ctx);
+    if (!ctx.motion) {
+      const count = {}, seen = {};
+      s.legs.forEach(l => { count[l[0]] = (count[l[0]] || 0) + 1; });
+      s.legs.forEach((l, k) => {
+        const p = pk[k], path = $('#' + l[0], svg);
+        seen[l[0]] = (seen[l[0]] || 0) + 1;
+        const t = count[l[0]] === 1 ? .5 : (seen[l[0]] === 1 ? .3 : .72);
+        p.show(); p.label(l[2], l[3]); place(p.g, path, t);
+      });
+      return;
+    }
+    const once = async () => {
+      pk.forEach(p => p.hide());
+      for (let k = 0; k < s.legs.length; k++) {
+        const l = s.legs[k], p = pk[k], path = $('#' + l[0], svg);
+        p.show(); p.label(l[2], l[3]);
+        if (!await run(p.g, path, 1100, ctx.tok, { from: l[1] > 0 ? 0 : 1, to: l[1] > 0 ? 1 : 0 })) return false;
+        if (s.legs[k + 1] && s.legs[k + 1][0] === l[0]) p.hide();
+      }
+      return true;
+    };
+    return (async () => {
+      if (!await once()) return;
+      if (ctx.live) (async () => { while (await wait(1300, ctx.tok)) { if (!await once()) break; } })();
+    })();
+  };
+}
+
+(() => {
+  const root = $('[data-dia="desktop"]'); if (!root) return;
+  const steps = [
+    { label: 'Sign in', cap: 'App → Cloud: sign in with email + 6-digit code.', legs: [['dw1', 1, 'email + 6-digit code', 'r']], nodes: ['app', 'cloud'] },
+    { label: 'Seat', cap: 'Cloud → App: this computer gets a seat.', legs: [['dw2', 1, 'seat for this computer', 'r']], nodes: ['cloud', 'app'] },
+    { label: 'Heartbeat and pass', cap: 'Heartbeat every 5 min → fresh pass, valid 15 min. No pass = no building.', legs: [['dw3', 1, 'heartbeat · 5 min', 'r'], ['dw3', -1, 'pass · valid 15 min', 'r']], nodes: ['app', 'cloud'] },
+    { label: 'Next recipe step', cap: 'Cloud → Engine: the next recipe step only — never the whole recipe.', legs: [['dw4', 1, 'next step only', 'r']], nodes: ['cloud', 'engine', 'shield'] },
+    { label: 'AI writes code', cap: 'Engine ↔ AI: the AI writes the theme code.', legs: [['dw5', 1, 'task', 'r'], ['dw5', -1, 'theme code', 'r']], nodes: ['engine', 'ai'] },
+    { label: 'To the store', cap: 'Engine → Store: theme files into a draft theme, plus store setup.', legs: [['dw6', 1, 'theme files + setup', 'r']], nodes: ['engine', 'store'] },
+    { label: 'Check and fix', cap: 'Checker → Cloud: page check data. Cloud → Engine: score + what to fix → fix round.', legs: [['dw7a', 1, 'page check data', 'r'], ['dw7b', 1, 'score + what to fix', 'r']], nodes: ['checker', 'cloud', 'engine'], dwell: 3800 }
+  ];
+  const pass = $('#dkPass'), fix = $('#dkFix');
+  new Stepper(root, 'Desktop version', steps, makeSeq(root, steps, i => {
+    pass.classList.toggle('lit', i === 2);
+    fix.classList.toggle('lit', i === 6);
+  }));
+})();
+
+(() => {
+  const root = $('[data-dia="web"]'); if (!root) return;
+  const steps = [
+    { label: 'Sign in', cap: 'Sign in with email + code → back: a secure session cookie.', legs: [['ww1', 1, 'email + code', 'u'], ['wws', 1, 'check account', 'u'], ['ww1', -1, 'session cookie', 'd']], nodes: ['browser', 'session', 'accounts'], dwell: 3800 },
+    { label: 'Store keys', cap: 'Store address + 2 app keys → saved locked. The secret is never shown again.', legs: [['ww2', 1, 'store address + 2 app keys', 'u']], nodes: ['browser', 'keys'] },
+    { label: 'Start and hold', cap: 'Start build, limit $10 → the Cloud holds $10 of credits.', legs: [['ww3', 1, 'start · limit $10', 'u'], ['wwq', 1, 'hold $10', 'u']], nodes: ['queue', 'wallet'] },
+    { label: 'AI work', cap: 'Engine ↔ AI: AI work, cost meter running.', legs: [['wwe', 1, 'task', 'u'], ['wwe', -1, 'AI work', 'd']], nodes: ['engine', 'ai'] },
+    { label: 'To the store', cap: 'Engine → Store: draft theme + store setup.', legs: [['wwst', 1, 'draft theme + setup', 'r']], nodes: ['engine', 'store'] },
+    { label: 'Live progress', cap: 'App → Browser: live progress.', legs: [['wwp', 1, 'live progress', 'u']], nodes: ['engine', 'browser'] },
+    { label: 'Charge', cap: 'App → Cloud: charge what it really cost × 2, give the rest back.', legs: [['wwc', 1, 'charge cost × 2', 'd']], nodes: ['queue', 'wallet'], dwell: 4200 }
+  ];
+  const W = {
+    bal: $('#wBal'), lab: $('#wBalLab'), used: $('#wUsed'), held: $('#wHeld'), av: $('#wAv'),
+    heldV: $('#wHeldV'), meterV: $('#wMeterV'), backV: $('#wBackV'), foot: $('#wFoot'),
+    rows: [$('#wrHeld'), $('#wrMeter'), $('#wrBack')], sBal: $('#wbBal'), sMeter: $('#wbMeter'), sBar: $('#wbMeterBar')
+  };
+  const S = [
+    { bal: 15, held: 0, meter: 0, back: 0 }, { bal: 15, held: 0, meter: 0, back: 0 },
+    { bal: 15, held: 10, meter: 0, back: 0 }, { bal: 15, held: 10, meter: 2.95, back: 0 },
+    { bal: 15, held: 10, meter: 3.87, back: 0 }, { bal: 15, held: 10, meter: 3.87, back: 0 },
+    { bal: 11.13, held: 0, meter: 3.87, back: 6.13 }
+  ];
+  const FOOT = [
+    'Signing in · nothing held yet', 'Store connected · nothing held yet', '$10.00 held for this build (the limit)',
+    'AI working · meter running', 'Building · meter at $3.87', 'Live progress on screen',
+    'Charged $3.87 · $6.13 given back · new balance $11.13'
+  ];
+  const ROW = [-1, -1, 0, 1, 1, 1, 2];
+  const pct = v => (Math.max(0, v) / 15 * 100).toFixed(2) + '%';
+  function draw(s, i) {
+    W.used.style.width = pct(s.meter);
+    W.held.style.width = pct(s.held - s.meter);
+    W.av.style.width = pct(s.bal - s.held);
+    W.bal.textContent = usd(s.bal);
+    W.lab.textContent = s.held > 0.004 ? `balance · ${usd(s.held)} held` : (i === 6 ? 'new balance' : 'balance');
+    W.heldV.textContent = usd(Math.max(0, s.held));
+    W.meterV.textContent = usd(s.meter);
+    W.backV.textContent = s.back > 0 ? usd(s.back) : '—';
+    W.sBal.textContent = usd(s.bal);
+    W.sMeter.textContent = usd(s.meter);
+    W.sBar.setAttribute('width', (262 * Math.min(1, s.meter / 10)).toFixed(1));
+  }
+  function wallet(i, ctx) {
+    W.rows.forEach((r, k) => r.classList.toggle('on', ROW[i] === k));
+    W.foot.textContent = `Step ${i + 1} of 7 · ${FOOT[i]}`;
+    const to = S[i];
+    if (!ctx.motion || i === 0) { draw(to, i); return; }
+    const from = S[i - 1];
+    draw(from, i);
+    tween(i === 3 ? 2600 : 1400, e => draw({
+      bal: lerp(from.bal, to.bal, e), held: lerp(from.held, to.held, e),
+      meter: lerp(from.meter, to.meter, e), back: lerp(from.back, to.back, e)
+    }, i), ctx.tok, i === 3 ? (p => p) : ease).then(ok => { if (ok) draw(to, i); });
+  }
+  new Stepper(root, 'Web version', steps, makeSeq(root, steps, wallet));
+})();
+
+/* ---------- 5. engines ---------- */
+(() => {
+  const root = $('[data-dia="cc"]'); if (!root) return;
+  const svg = $('svg', root), dot = $('#ccDot');
+  const X = [62, 192, 452, 62];
+  const steps = [
+    { label: 'Claude plan', cap: "Runs inside the customer's own Claude plan (subscription)." },
+    { label: 'Builds on the computer', cap: "Claude Code builds the theme on the customer's computer." },
+    { label: 'Chrome extension', cap: 'Looks at pages through a Chrome extension (one-time setup).' },
+    { label: 'No meter', cap: "No per-build cost meter — the plan's limits apply." }
+  ];
+  new Stepper(root, 'Claude Code', steps, (i, ctx) => {
+    $$('.node', svg).forEach(n => n.classList.toggle('on', +n.dataset.k === i));
+    if (ctx.anim && i < 3) return run(dot, P(svg, `M${X[i - 1]},150 L${X[i]},150`), 1300, ctx.tok);
+    dot.setAttribute('transform', `translate(${X[i]},150)`);
+  });
+})();
+
+(() => {
+  const root = $('[data-dia="te"]'); if (!root) return;
+  const svg = $('svg', root), layer = $('.pks', svg);
+  const lanes = [$('#teL0'), $('#teL1'), $('#teL2')];
+  const gauge = $('#gauge'), fill = $('#gFill');
+  const chips = [0, 1, 2].map(() => {
+    const g = el('g', { class: 'pk' });
+    const r = el('rect', { x: -9, y: -7, width: 18, height: 14, rx: 4 });
+    r.style.fill = 'var(--surface)'; r.style.stroke = 'var(--ai)'; r.setAttribute('stroke-width', '2.5');
+    g.appendChild(r); layer.appendChild(g); return g;
+  });
+  const steps = [
+    { label: 'Opus 5.5', cap: 'Opus 5.5 takes the hardest pages and the fixes.' },
+    { label: 'Sonnet 5.5', cap: 'Sonnet 5.5 does most of the building.' },
+    { label: 'Haiku 5.5', cap: 'Haiku 5.5 runs quick helpers and page summaries — about 10× cheaper.' },
+    { label: 'Spending cap', cap: 'Hard spending cap per build: $10 default on web, $25 on desktop. It stops before going over.', dwell: 3800 }
+  ];
+  new Stepper(root, 'ThemeBot Engine', steps, (i, ctx) => {
+    $$('[data-k]', svg).forEach(g => g.classList.toggle('hl', +g.dataset.k === i));
+    gauge.classList.toggle('on', i === 3);
+    chips.forEach(c => { c.style.opacity = '1'; c.style.display = ''; });
+    if (i < 3) {
+      fill.style.width = '97%';
+      if (ctx.live) { stream(chips, lanes[i], 2600, ctx.tok); return; }
+      chips.forEach((c, k) => place(c, lanes[i], [.45, .66, .87][k]));
+      return;
+    }
+    chips.forEach((c, k) => place(c, lanes[k], .72));
+    if (!ctx.motion) { fill.style.width = '97%'; return; }
+    fill.style.width = '0%';
+    return tween(2400, e => { fill.style.width = (97 * e).toFixed(2) + '%'; }, ctx.tok, easeOut);
+  });
+})();
+
+/* ---------- 6. money ---------- */
+(() => {
+  const root = $('[data-dia="money"]'); if (!root) return;
+  const svg = $('svg', root), layer = $('.pks', svg);
+  const ids = ['mA', 'mB', 'mC1', 'mC2', null];
+  const coins = [0, 1, 2].map(() => {
+    const g = el('g', { class: 'pk coin' });
+    const c = el('circle', { r: 10 }); c.style.fill = 'var(--money)'; c.style.stroke = 'var(--surface)'; c.setAttribute('stroke-width', '2.5');
+    const t = el('text', { y: 4.5 }); t.textContent = '$';
+    g.append(c, t); layer.appendChild(g); g.style.display = 'none'; return g;
+  });
+  const steps = [
+    { label: 'Desktop subscription', cap: 'Desktop: $29 a month per computer, checkout by Lemon Squeezy (current proposal).' },
+    { label: 'Desktop AI', cap: "Desktop: the customer's own Claude plan pays Anthropic for the AI." },
+    { label: 'Web credit pack', cap: 'Web: the customer buys a credit pack — Starter, Growth or Agency.' },
+    { label: 'Web AI cost', cap: 'Web: we pay Anthropic the real AI cost.' },
+    { label: 'The ×2 rule', cap: 'A build uses its AI cost × 2 in credits. After payment fees we keep about 35–42%, before server costs.', dwell: 4200 }
+  ];
+  new Stepper(root, 'Money flows', steps, (i, ctx) => {
+    $$('[data-k]', svg).forEach(g => g.classList.toggle('hl', +g.dataset.k === i));
+    $$('.pack, .rule', root).forEach(c => c.classList.toggle('lit', +c.dataset.k === i));
+    coins.forEach(c => { c.style.display = 'none'; c.style.opacity = '1'; });
+    if (!ids[i]) return;
+    const path = $('#' + ids[i], svg);
+    if (ctx.live) { stream(coins, path, 2600, ctx.tok); return; }
+    [.1, .9].forEach((t, k) => { coins[k].style.display = ''; place(coins[k], path, t); });
+  });
+})();
+
+/* ---------- nav scrollspy ---------- */
+(() => {
+  const links = $$('.nav a'), list = $('.nav ol');
+  const spy = new IntersectionObserver(es => {
+    es.forEach(e => {
+      if (!e.isIntersecting) return;
+      links.forEach(a => {
+        const on = a.getAttribute('href') === '#' + e.target.id;
+        if (on) {
+          a.setAttribute('aria-current', 'location');
+          const l = a.offsetLeft, r = l + a.offsetWidth;
+          if (l < list.scrollLeft || r > list.scrollLeft + list.clientWidth) list.scrollTo({ left: l - 16, behavior: RM ? 'auto' : 'smooth' });
+        } else a.removeAttribute('aria-current');
+      });
+    });
+  }, { rootMargin: '-40% 0px -55% 0px' });
+  links.forEach(a => { const s = $(a.getAttribute('href')); if (s) spy.observe(s); });
+})();
+})();
+</script>
+</body>
+</html>
