@@ -144,6 +144,7 @@ Two ways to connect for this step:
 | 1 Theme zip | Done, tests pass |
 | 1 Real import check | Done (chhgad-mu) |
 | 2 Setup pack | Done, tests pass |
+| 2 Images snap in | Done, proven on chhgad-mu |
 | 3 Build stores | Code done, tests pass |
 | 3 Live test | Needs build stores |
 | 4 UI + copy | Done, checked in demo |

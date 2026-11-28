@@ -11,7 +11,8 @@ import archiver from 'archiver';
 import { config } from '../config';
 import type { FactoryJobRecord } from '../db';
 import { THEME_DIRS, draftTheme, token } from './theme-sync';
-import { buildSetupZip, collectSetupData, downloadImages } from './setup-pack';
+import { buildSetupZip, collectSetupData, downloadImages, type SetupImage } from './setup-pack';
+import { linkShopImages } from './image-links';
 
 /** Shopify's limit for an uploaded theme package (compressed). */
 export const SHOPIFY_ZIP_LIMIT = 50 * 1024 * 1024;
@@ -146,8 +147,10 @@ export const setupZipPath = (job: FactoryJobRecord) => path.join(exportDir(job),
 export const setupDataPath = (job: FactoryJobRecord) => path.join(exportDir(job), 'setup.json');
 
 /** Build the setup pack from the build's store and save it; returns its summary. */
-async function exportSetupPack(job: FactoryJobRecord, shop: string, accessToken: string): Promise<SetupSummary> {
+async function exportSetupPack(job: FactoryJobRecord, shop: string, accessToken: string, linkedImages: SetupImage[] = []): Promise<SetupSummary> {
   const data = await collectSetupData(job, shop, accessToken, downloadName(job));
+  // Every image the theme links by file name must be in images/, or it never snaps in.
+  for (const image of linkedImages) if (!data.images.some((known) => known.name === image.name)) data.images.push(image);
   // Kept as data too: a download build that moves to another build store is set up again from it.
   await writeFile(setupDataPath(job), JSON.stringify(data, null, 2));
   const { bytes, missing } = await downloadImages(data.images);
@@ -191,13 +194,15 @@ export async function exportTheme(job: FactoryJobRecord): Promise<ExportResult> 
     const { shop, accessToken } = await token(job);
     const theme = await draftTheme(job, shop, accessToken, { allowLive: true });
     const files = await fetchThemeFiles(shop, accessToken, theme.id, (done) => states.set(job.id, { state: 'running', startedAt: Date.now(), done }));
-    const { zip, keys, warnings } = await buildThemeZip(files, job.name);
+    // Empty image pickers point at their image's file name, so the setup pack's images snap in after upload.
+    const linkedTheme = linkShopImages(files);
+    const { zip, keys, warnings } = await buildThemeZip(linkedTheme.files, job.name);
     await mkdir(exportDir(job), { recursive: true });
     await writeFile(`${zipPath(job)}.tmp`, zip);
     await rename(`${zipPath(job)}.tmp`, zipPath(job));
     // The setup pack is a help, not a must: a failure is reported, the theme zip still counts.
     let setup: SetupSummary | null = null; let setupError: string | undefined;
-    try { setup = await exportSetupPack(job, shop, accessToken); }
+    try { setup = await exportSetupPack(job, shop, accessToken, linkedTheme.images); }
     catch (error) { setupError = error instanceof Error ? error.message : 'Could not make the setup pack.'; }
     const result: ExportResult = { file: zipPath(job), bytes: zip.length, files: keys.length, themeId: theme.id, themeName: theme.name, warnings, exportedAt: Date.now(), setup, ...(setupError ? { setupError } : {}) };
     await writeFile(manifestPath(job), JSON.stringify({ ...result, file: undefined }, null, 2));
