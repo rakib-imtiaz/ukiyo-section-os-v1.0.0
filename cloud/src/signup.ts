@@ -6,8 +6,10 @@
 //                             has always meant this, so it is read as `invite`)
 //                     closed  no new web accounts, not even with an invite code; existing accounts
 //                             still sign in
-//   signupCreditsUsd  credits a new web account starts with (0-100 from the admin console)
+//   signupCreditsUsd  credits a new web account starts with (0-100 from the admin console), once per
+//                     person: the email key (src/email-key.ts) is recorded in signup_grants
 import type { CloudContext } from './context';
+import { emailKey } from './email-key';
 
 export const WEB_SIGNUP_MODES = ['open', 'invite', 'closed'] as const;
 export type WebSignupMode = typeof WEB_SIGNUP_MODES[number];
@@ -30,4 +32,20 @@ export function signupCredits(ctx: CloudContext): { usd: number; source: Setting
   return Number.isFinite(amount) && amount >= 0 && amount <= MAX_SIGNUP_CREDITS_USD
     ? { usd: Math.round(amount * 100) / 100, source: 'admin' }
     : { usd: ctx.config.hosted.signupCreditsUsd, source: 'env' };
+}
+
+/**
+ * Welcome credits go to a person once (migration 8): true when this account's email key had none
+ * yet, and records it. Plain SQL, safe inside the sign-in transaction. Called by addCredits for
+ * every `signup` entry (src/credits.ts), so both ways into a new account (open sign-up, invite code)
+ * follow it.
+ */
+export function claimSignupGrant(ctx: CloudContext, accountId: string): boolean {
+  const account = ctx.db.accountById(accountId);
+  if (!account) return false;
+  const result = ctx.db.sql.prepare('INSERT INTO signup_grants (email_key, account_id, at) VALUES (?, ?, ?) ON CONFLICT (email_key) DO NOTHING')
+    .run(emailKey(account.email), accountId, ctx.now());
+  if (Number(result.changes) > 0) return true;
+  ctx.db.audit(ctx.now(), 'system', 'credits.signup_skipped', accountId, { reason: 'already_granted_to_this_email' });
+  return false;
 }

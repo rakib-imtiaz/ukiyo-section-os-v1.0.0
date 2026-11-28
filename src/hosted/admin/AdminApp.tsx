@@ -13,6 +13,7 @@ import { InvitesPage } from './InvitesPage';
 import { ActivityPage } from './ActivityPage';
 import { AdminSettingsPage } from './SettingsPage';
 import { SecurityPage } from './SecurityPage';
+import { BuildsPage } from './BuildsPage';
 import './admin.css';
 
 export default function AdminApp({ dark }: { dark: boolean }) {
@@ -33,6 +34,7 @@ export default function AdminApp({ dark }: { dark: boolean }) {
           <div className="glass-page">
             {route.page === 'home' && <HomePage />}
             {route.page === 'customers' && (route.customerId ? <CustomerPage key={route.customerId} id={route.customerId} tab={route.tab ?? 'plan'} /> : <CustomersPage />)}
+            {route.page === 'builds' && <BuildsPage />}
             {route.page === 'purchases' && <PurchasesPage />}
             {route.page === 'invites' && <InvitesPage />}
             {route.page === 'activity' && <ActivityPage />}

@@ -16,6 +16,7 @@ import { resourcePath } from '../runtime-paths';
 import { ledgerTotal } from '../../engine/src/cost';
 import { hostedEngineCap } from '../hosted/holds';
 import { openLiveSession } from './live-status';
+import { sessionUsage } from './session-usage';
 
 const SECRET_PATTERNS = [/shpat_[a-zA-Z0-9]+/g, /shpss_[a-zA-Z0-9]+/g, /shpca_[a-zA-Z0-9]+/g, /vso_live_[a-zA-Z0-9]+/g, /sk-ant-[\w-]+/g];
 // Narrowly scoped so ordinary prose like "respects rate limits" does not false-positive:
@@ -139,15 +140,15 @@ function claudeLaunch(args: string[]): { command: string; args: string[] } {
   return { command, args };
 }
 
-// --- ThemeBot Engine -----------------------------------------------------------------------------
+// --- Manasites Engine -----------------------------------------------------------------------------
 // Opt-in replacement for the Claude Code CLI (factory setting `buildEngine: 'themebot'`, or
-// THEMEBOT_BUILD_ENGINE=themebot): our own agent on the Claude API (engine/), paid with ThemeBot's key.
+// THEMEBOT_BUILD_ENGINE=themebot): our own agent on the Claude API (engine/), paid with Manasites' key.
 // It takes the same arguments, prints the same stream-json and ends on the same signal files, so
 // everything below treats both engines alike. On top: the build's budget cap (--max-budget-usd, shared
 // by every session of the build through its ledger) and the 'budget' outcome when it is reached.
 
 /** Which engine runs sessions now, and the per-build cap. Any failure reading settings → Claude Code.
- *  Hosted mode: always ThemeBot Engine, capped by the build run's credit hold (server/hosted/holds.ts). */
+ *  Hosted mode: always Manasites Engine, capped by the build run's credit hold (server/hosted/holds.ts). */
 async function buildEngineSelection(jobId?: string): Promise<{ engine: BuildEngine; budgetUsd: number }> {
   if (config.hosted) return { engine: 'themebot', budgetUsd: await hostedEngineCap(jobId).catch(() => 0) };
   try {
@@ -164,14 +165,14 @@ export function engineLedgerPath(jobId: string): string {
   return path.join(config.factory.workspaceRoot, '.factory', 'engine-ledger', `${jobId.replace(/[^\w-]/g, '_')}.jsonl`);
 }
 
-/** The server-wide AI usage log: every priced AI response of every ThemeBot Engine session (builds,
+/** The server-wide AI usage log: every priced AI response of every Manasites Engine session (builds,
  *  fix rounds, store setup, anything else), tagged with what it was for. Read by the usage dashboard
  *  and the spend limits (server/hosted/usage.ts). THEMEBOT_ENGINE_USAGE_LOG moves it. */
 export function aiUsageLogPath(): string {
   return process.env.THEMEBOT_ENGINE_USAGE_LOG?.trim() || path.join(config.factory.workspaceRoot, '.factory', 'ai-usage.jsonl');
 }
 
-/** How to start ThemeBot Engine: the bundled engine.mjs in the desktop app, else its source via tsx. */
+/** How to start Manasites Engine: the bundled engine.mjs in the desktop app, else its source via tsx. */
 export function engineLaunch(args: string[]): { command: string; args: string[] } {
   const bundled = resourcePath('engine', 'engine.mjs');
   if (existsSync(bundled)) return { command: process.execPath, args: [bundled, ...args] };
@@ -185,7 +186,7 @@ export function engineLaunch(args: string[]): { command: string; args: string[] 
 async function engineApiKey(): Promise<string | null> {
   const fromEnv = process.env.THEMEBOT_ENGINE_API_KEY?.trim();
   if (fromEnv) return fromEnv;
-  // Hosted mode bills ThemeBot's own key only — never a key someone saved in an operator screen.
+  // Hosted mode bills Manasites' own key only — never a key someone saved in an operator screen.
   if (config.hosted) return null;
   const saved = await providerKey('anthropic').catch(() => null);
   if (saved) return saved;
@@ -232,8 +233,8 @@ export function describeStreamEvent(message: Record<string, unknown>, cwd: strin
   const out: Array<Omit<BuildEvent, 'at'>> = [];
   const type = message.type;
   // Online, customers see "AI engine", never a model name (it is in the owner's Usage page).
-  if (type === 'system' && message.subtype === 'init') out.push({ kind: 'step', text: config.hosted ? 'Session started (AI engine)' : message.engine === 'themebot' ? `Session started (ThemeBot Engine · ${String(message.model ?? 'claude')})` : `Session started (${String(message.model ?? 'claude')})` });
-  // ThemeBot Engine's own notes (progress between tool calls, helpers starting, budget). Claude Code never sends these.
+  if (type === 'system' && message.subtype === 'init') out.push({ kind: 'step', text: config.hosted ? 'Session started (AI engine)' : message.engine === 'themebot' ? `Session started (Manasites Engine · ${String(message.model ?? 'claude')})` : `Session started (${String(message.model ?? 'claude')})` });
+  // Manasites Engine's own notes (progress between tool calls, helpers starting, budget). Claude Code never sends these.
   if (type === 'system' && message.subtype === 'themebot_progress' && typeof message.text === 'string' && message.text.trim()) {
     const kind = message.kind === 'step' || message.kind === 'err' ? message.kind : 'info';
     out.push({ kind, text: message.text.trim().replace(/\s+/g, ' ').slice(0, 220) });
@@ -292,7 +293,7 @@ function run(spec: RunSpec): RunHandle {
   let killedReason: string | null = null;
   let usageLimitSeen = false;
   let sessionId: string | null = null;
-  // ThemeBot Engine sessions only: set from its final result message.
+  // Manasites Engine sessions only: set from its final result message.
   let useEngine = false;
   let program = config.factory.claudePath;
   let budgetStop: string | null = null;
@@ -319,10 +320,10 @@ function run(spec: RunSpec): RunHandle {
     let logClosed = false;
     log.on('error', () => {});
     const writeLog = (text: string) => { if (!logClosed) { try { log.write(text); } catch { /* stream ended */ } } };
-    // Which engine runs this session: Claude Code unless the factory settings opted into ThemeBot Engine.
+    // Which engine runs this session: Claude Code unless the factory settings opted into Manasites Engine.
     const selection = await buildEngineSelection(spec.usageTag?.jobId);
     useEngine = selection.engine === 'themebot';
-    program = useEngine ? 'ThemeBot Engine' : config.factory.claudePath;
+    program = useEngine ? 'Manasites Engine' : config.factory.claudePath;
     writeLog(`\n[factory ${new Date().toISOString()}] spawn ${program} ${spec.args.join(' ')}${spec.stdin !== undefined ? ' (prompt on stdin)' : ''}\n`);
     const stopBeforeStart = (outcome: RunResult['outcome'], detail: string): RunResult => {
       writeLog(`[factory ${new Date().toISOString()}] ${detail}\n`);
@@ -340,7 +341,7 @@ function run(spec: RunSpec): RunHandle {
         // TEST HOOK: a scripted fake model (engine/src/cli.ts) needs no key.
         const scripted = Boolean(process.env.THEMEBOT_ENGINE_FAKE_SCRIPT);
         const key = scripted ? null : await engineApiKey();
-        if (!scripted && !key) return stopBeforeStart('spawn_error', 'ThemeBot Engine needs an Anthropic API key: add one in Settings → AI engines (Anthropic), or set THEMEBOT_ENGINE_API_KEY.');
+        if (!scripted && !key) return stopBeforeStart('spawn_error', 'Manasites Engine needs an Anthropic API key: add one in Settings → AI engines (Anthropic), or set THEMEBOT_ENGINE_API_KEY.');
         const tags = spec.usageTag ? { job: spec.usageTag.jobId, jobName: spec.usageTag.jobName.slice(0, 120), purpose: spec.usageTag.kind } : { purpose: 'internal' };
         env = buildSpawnEnv({ ...engineEnv(), ...(key ? { ANTHROPIC_API_KEY: key } : {}), CLAUDE_FACTORY_JOB: '1', THEMEBOT_ENGINE_USAGE_LOG: aiUsageLogPath(), THEMEBOT_ENGINE_USAGE_TAGS: JSON.stringify(tags) });
         launch = engineLaunch([...spec.args, '--max-budget-usd', String(selection.budgetUsd), ...(ledger ? ['--ledger', ledger] : [])]);
@@ -399,6 +400,7 @@ function run(spec: RunSpec): RunHandle {
     const replyUsage = new Map<string, { model: string } & Tokens>();   // latest usage per reply id
     const savedByModel = new Map<string, Tokens>();
     let resultSeen = false;
+    let sessionResult: Record<string, unknown> | null = null; // the final `result` message, for RunResult.usage
     const zero = (): Tokens => ({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
     const saveUsage = (current: Map<string, Tokens>, extra: Record<string, unknown> = {}) => {
       if (!spec.usageTag) return;
@@ -475,13 +477,14 @@ function run(spec: RunSpec): RunHandle {
                 // Streamed replies arrive one content block at a time and only carry a starting output
                 // count (the real total comes with "result"), so estimate output from what was written
                 // (~4 characters per token) and keep whichever is larger.
-                // (ThemeBot Engine prints each reply once, complete, with its final count: taken as is.)
+                // (Manasites Engine prints each reply once, complete, with its final count: taken as is.)
                 const previous = replyUsage.get(reply.id);
                 const written = Math.round(JSON.stringify(reply.content ?? []).length / 4);
                 const output = message.themebot_final === true ? Number(reply.usage.output_tokens ?? 0) : Math.max(Number(reply.usage.output_tokens ?? 0), (previous?.output ?? 0) + written);
                 replyUsage.set(reply.id, { model: reply.model ?? 'unknown', input: Number(reply.usage.input_tokens ?? 0), output, cacheRead: Number(reply.usage.cache_read_input_tokens ?? 0), cacheWrite: Number(reply.usage.cache_creation_input_tokens ?? 0) });
               }
             }
+            if (message.type === 'result') sessionResult = message;
             if (message.type === 'result' && spec.usageTag) {
               // The result's per-model totals are the truth; save only what the running totals missed.
               resultSeen = true;
@@ -551,7 +554,7 @@ function run(spec: RunSpec): RunHandle {
       child.on('exit', (code) => {
         void (async () => {
           // Grace window: the CLI may have written the signal file just before exiting. (A run we
-          // killed gets one look — it won't write anything more. So does a ThemeBot Engine session that
+          // killed gets one look — it won't write anything more. So does a Manasites Engine session that
           // printed its result: its tool calls, signal files included, finished before that.)
           const looks = killedReason || engineResultSeen ? 1 : 4;
           for (let attempt = 0; attempt < looks; attempt++) {
@@ -562,7 +565,7 @@ function run(spec: RunSpec): RunHandle {
           if (killedReason) { settle({ outcome: killedReason === 'timeout' ? 'timeout' : killedReason === 'inactivity' ? 'inactivity' : 'killed', exitCode: code }); return; }
           if (budgetStop) { settle({ outcome: 'budget', exitCode: code, detail: `${budgetStop} Raise "Budget per build" in Settings, then press Resume.` }); return; }
           if (usageLimitSeen) { settle({ outcome: 'usage_limit', exitCode: code, detail: limitResetsAt ? `AI plan limit reached — resets at ${new Date(limitResetsAt).toISOString()}` : 'CLI output mentioned a usage/rate limit' }); return; }
-          settle({ outcome: 'exit', exitCode: code, ...(engineError ? { detail: `ThemeBot Engine: ${engineError}` } : {}) });
+          settle({ outcome: 'exit', exitCode: code, ...(engineError ? { detail: `Manasites Engine: ${engineError}` } : {}) });
         })();
       });
     });
@@ -573,7 +576,8 @@ function run(spec: RunSpec): RunHandle {
     writeLog(`\n[factory ${new Date().toISOString()}] outcome=${outcome.outcome} exit=${outcome.exitCode ?? 'n/a'}${outcome.detail ? ` detail=${outcome.detail}` : ''}\n`);
     logClosed = true;
     log.end();
-    return outcome;
+    const usage = sessionUsage(sessionResult, replyTotals(), sessionId);
+    return usage ? { ...outcome, usage } : outcome;
   })();
 
   return { result, kill, logPath: spec.logPath, sessionId: () => sessionId };
@@ -634,7 +638,7 @@ export function spawnClone(job: FactoryJobRecord, scrub = true, timeouts: RunTim
 /**
  * Spawn a fix session for one iteration. Completion = fix-complete-<iter>.md sentinel.
  * Without `cloudPrompt` the session reads factory/fix-prompt-<iter>.md (rendered from the local
- * template). With it (ThemeBot Cloud builds) the prompt goes in on stdin and nothing of it touches
+ * template). With it (Manasites Cloud builds) the prompt goes in on stdin and nothing of it touches
  * the disk: no prompt file, no raw log, no saved session.
  */
 export function spawnFix(job: FactoryJobRecord, iteration: number, scrub = true, timeouts: RunTimeouts = {}, model: BotModel = 'opus', cloudPrompt?: string): RunHandle {
@@ -656,9 +660,9 @@ export function spawnFix(job: FactoryJobRecord, iteration: number, scrub = true,
   });
 }
 
-// --- ThemeBot Cloud build steps ------------------------------------------------------------------
+// --- Manasites Cloud build steps ------------------------------------------------------------------
 
-/** One step as ThemeBot Cloud hands it out (POST /v1/builds/:id/next). */
+/** One step as Manasites Cloud hands it out (POST /v1/builds/:id/next). */
 export interface CloudStep {
   id: string;
   kind: string;
@@ -697,7 +701,7 @@ export function modelCapNote(stepModel: unknown, userModel: BotModel, what: stri
   return `Using ${name(userModel)} for all steps (your setting) — ${what} normally use ${name(String(stepModel))}.`;
 }
 
-/** One line from ThemeBot itself in a session's activity (the build panel) and its readable log
+/** One line from Manasites itself in a session's activity (the build panel) and its readable log
  *  (`log` = 'clone-0' for the build, 'fix-<n>' for a fix round). Never fails the build. */
 export async function noteActivity(workspace: string, text: string, log = 'clone-0', kind: BuildEventKind = 'info') {
   const logs = path.join(workspace, 'factory', 'logs');
@@ -715,7 +719,7 @@ export async function noteActivity(workspace: string, text: string, log = 'clone
 export function spawnStep(job: FactoryJobRecord, step: CloudStep, model: BotModel, scrub = true, timeouts: RunTimeouts = {}): RunHandle {
   const reports = path.join(job.workspace_path, 'qa', 'reports');
   const signal = stepSignalPath(job.workspace_path, step.signal);
-  if (!signal) throw new Error(`ThemeBot Cloud sent an invalid signal file for step ${step.id}.`);
+  if (!signal) throw new Error(`Manasites Cloud sent an invalid signal file for step ${step.id}.`);
   return run({
     cwd: job.workspace_path,
     args: ['-p', '--model', model, ...(job.qa_engine === 'chrome' ? ['--chrome'] : []), '--no-session-persistence', ...STREAM_ARGS],

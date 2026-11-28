@@ -70,7 +70,7 @@ export function issueKindMeta(kind: string): { label: string; tone: 'destructive
 
 export type BotModel = 'opus' | 'sonnet' | 'haiku';
 
-/** How the wizard collects the Shopify app's Client ID + Secret. 'managed' drives ThemeBot's
+/** How the wizard collects the Shopify app's Client ID + Secret. 'managed' drives Manasites'
  *  own built-in browser (easy mode); the others are the expert wizard's options. */
 export type CollectionMethod = 'llm' | 'managed' | 'scripted' | 'bookmarklet' | 'partnerapi' | 'manual';
 
@@ -98,10 +98,10 @@ export interface EasyRun {
   storeName: string; siteUrl: string | null; reactFilesPath: string | null; intakeId: string | null;
   shop: string | null; jobId: string | null; error: string | null; liveSiteId: string | null;
   steps: EasyStep[]; startedAt: number; updatedAt: number;
-  /** 'scripted' = ThemeBot's own browser window (default); 'llm' = the AI bot in your Chrome. */
+  /** 'scripted' = Manasites' own browser window (default); 'llm' = the AI bot in your Chrome. */
   method?: 'scripted' | 'llm';
 }
-/** Read-only check: which Shopify login the ThemeBot window uses, and does it list this store? */
+/** Read-only check: which Shopify login the Manasites window uses, and does it list this store? */
 export interface StoreAccess { shop: string; access: 'yes' | 'no' | 'signed-out' | 'unknown'; account: string | null; storeName: string | null; reason?: 'window-open' | 'busy' | 'launch-failed' | 'timeout'; checkedAt: number }
 export interface EasyStatus { run: EasyRun | null; collector: { running: boolean; log: Array<{ at: number; text: string; kind?: 'thought' | 'action' | 'system' }> } }
 
@@ -110,16 +110,16 @@ export const FRAMEWORK_LABEL: Record<Framework, string> = {
   next: 'Next.js', vite: 'Vite + React', cra: 'Create React App', remix: 'Remix', gatsby: 'Gatsby', astro: 'Astro', unknown: 'a JavaScript project',
 };
 
-/** What runs the builds: the Claude Code CLI, or ThemeBot Engine (our agent on the Claude API). */
+/** What runs the builds: the Claude Code CLI, or Manasites Engine (our agent on the Claude API). */
 export type BuildEngine = 'claude-code' | 'themebot';
 
 export interface FactorySettings {
-  /** Which engine builds (hosted mode: always ThemeBot Engine). */
+  /** Which engine builds (hosted mode: always Manasites Engine). */
   buildEngine?: BuildEngine;
-  /** ThemeBot Engine: the most one build may spend on the Claude API, in USD. */
+  /** Manasites Engine: the most one build may spend on the Claude API, in USD. */
   engineBudgetUsd?: number;
   cloneModel: BotModel; collectorModel: BotModel;
-  /** Pages one build works on side by side (ThemeBot Cloud builds), 1–4. */
+  /** Pages one build works on side by side (Manasites Cloud builds), 1–4. */
   pageConcurrency: number;
   concurrency: number; launchStaggerSec: number; inactivityTimeoutMin: number; cloneTimeoutMin: number;
   fixTimeoutMin: number; qaTimeoutMin: number; defaultMaxIterations: number; defaultScoreThreshold: number;
@@ -130,7 +130,7 @@ export interface FactorySettings {
   browserQaSetup: { done: boolean; doneAt: string | null };
 }
 
-/** How ThemeBot checks its work. */
+/** How Manasites checks its work. */
 export type QaEngine = 'playwright' | 'headed' | 'chrome';
 
 export interface SchedulerStatus { running: string[]; queuePaused: boolean; queuePausedReason: string | null; }
@@ -230,7 +230,7 @@ export function plainDetail(detail: string | null | undefined): string {
     .replace(/no CLI activity for (\d+)m/i, 'nothing happened for $1 minutes')
     .replace(/^(?:CLI|Fix session) stalled:\s*wall-clock cap (\d+)m exceeded/i, 'Paused: this step ran longer than $1 minutes')
     .replace(/Headless \/clone-theme run in progress/i, 'Building the theme…')
-    .replace(/^Building with ThemeBot Cloud/, 'Building the theme')
+    .replace(/^Building with (?:ThemeBot|Manasites) Cloud/, 'Building the theme')
     .replace(/Waiting for a free slot/i, 'Waiting for its turn to start')
     .replace(/^Re-queued$/, 'Waiting for its turn to start')
     .replace(/^Canceled by user$/, 'Anything already built on the draft theme is kept.')
@@ -248,7 +248,7 @@ export function plainDetail(detail: string | null | undefined): string {
     .replace(/^QA failed:\s*QA capture failed\s*[—-]\s*/i, 'The check couldn’t run: ')
     .replace(/\bCLI\b/g, 'build session')
     .replace(/\bQA\b/g, 'checking')
-    // Server and Cloud text can still say ThemeBot / Vibeport until those are renamed too.
+    // Old builds keep their stored text, and the Cloud says ThemeBot until it is redeployed.
     .replace(/\b(?:ThemeBot|Vibeport)\b/g, 'Manasites');
 }
 
@@ -286,10 +286,10 @@ export function plainRoundStatus(status: string): string {
 /** Developer mode (Connections page) reveals terminal/browser/log tools. Never online (hosted mode). */
 export const isDeveloperMode = () => { if (isHosted()) return false; try { return localStorage.getItem('themebot-developer-mode') === '1'; } catch { return false; } };
 
-/** "Check in a real browser" needs the one-time Claude-in-Chrome setup only on Claude Code: ThemeBot
+/** "Check in a real browser" needs the one-time Claude-in-Chrome setup only on Claude Code: Manasites
  *  Engine (and so every hosted build) brings its own headless browser. */
 export const chromeSetupNeeded = (settings: FactorySettings | null | undefined) => (isHosted() || settings?.buildEngine === 'themebot' ? false : !settings?.browserQaSetup?.done);
-/** True when the "check in a browser" option runs on ThemeBot Engine's own browser. */
+/** True when the "check in a browser" option runs on Manasites Engine's own browser. */
 export const engineHasBrowser = (settings: FactorySettings | null | undefined) => isHosted() || settings?.buildEngine === 'themebot';
 
 /** Live code: theme files the build changed (see GET /jobs/:id/code). */
@@ -304,9 +304,9 @@ export interface BuildProgress {
   totals: { pagesPlanned: number; pagesStarted: number; pagesDone: number; sectionsPlanned: number; sectionsBuilt: number; changedThisRun: number };
   files: Record<string, number>;
   startedAt: number; elapsedMs: number; etaMs: number | null;
-  /** What the build has cost: hosted — credits; desktop on ThemeBot Engine — Claude API dollars. */
+  /** What the build has cost: hosted — credits; desktop on Manasites Engine — Claude API dollars. */
   cost?: { kind: 'credits' | 'engine'; usd: number; budgetUsd: number | null; live: boolean } | null;
-  /** ThemeBot Cloud builds: the real step list the Cloud planned (ids, titles, states — never prompts). */
+  /** Manasites Cloud builds: the real step list the Cloud planned (ids, titles, states — never prompts). */
   steps?: BuildStep[];
   /** What the build is doing or waiting on right now; null when no session runs. */
   live?: LiveStatus | null;

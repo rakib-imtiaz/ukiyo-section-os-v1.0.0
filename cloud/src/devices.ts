@@ -49,7 +49,7 @@ export function seatConflict(ctx: CloudContext, account: AccountRow, device: Dev
 }
 
 export function seatsFull(account: AccountRow, others: DeviceRow[], now: number) {
-  return new CloudError(409, 'SEATS_FULL', `ThemeBot is already in use on ${others.length} computer${others.length === 1 ? '' : 's'} — all ${account.seats} seat${account.seats === 1 ? '' : 's'} on this plan.`, {
+  return new CloudError(409, 'SEATS_FULL', `Manasites is already in use on ${others.length} computer${others.length === 1 ? '' : 's'} — all ${account.seats} seat${account.seats === 1 ? '' : 's'} on this plan.`, {
     seats: account.seats,
     devices: others.map((other) => publicDevice(other, now)),
   });
@@ -64,7 +64,7 @@ export function minAppVersion(ctx: CloudContext): string {
 export function requireAppVersion(ctx: CloudContext, appVersion: string) {
   const minimum = minAppVersion(ctx);
   if (compareVersions(appVersion, minimum) < 0) {
-    throw new CloudError(426, 'UPDATE_REQUIRED', `This version of ThemeBot (${appVersion}) is too old. Update to ${minimum} or newer.`, { minAppVersion: minimum });
+    throw new CloudError(426, 'UPDATE_REQUIRED', `This version of Manasites (${appVersion}) is too old. Update to ${minimum} or newer.`, { minAppVersion: minimum });
   }
 }
 
@@ -122,10 +122,10 @@ export function devicesRouter(ctx: CloudContext) {
     // The token only works from the computer it was issued to.
     if (!validFingerprint(body.fingerprint) || fingerprintHash(ctx, body.fingerprint) !== device.fingerprint_hash) {
       recordSecurityEvent(ctx, { kind: 'fingerprint_mismatch', accountId: account.id, deviceId: device.id, ip: request.ip, fingerprintHash: validFingerprint(body.fingerprint) ? fingerprintHash(ctx, body.fingerprint) : null });
-      throw new CloudError(401, 'SIGNED_OUT', 'This computer is signed out of ThemeBot. Sign in again.');
+      throw new CloudError(401, 'SIGNED_OUT', 'This computer is signed out of Manasites. Sign in again.');
     }
     const now = ctx.now();
-    if (!accountUsable(account, now)) throw new CloudError(403, 'ACCOUNT_INACTIVE', 'Your ThemeBot plan is not active.');
+    if (!accountUsable(account, now)) throw new CloudError(403, 'ACCOUNT_INACTIVE', 'Your Manasites plan is not active.');
     // A plan changed to web-only (or a web account signed in before this check existed) gets no new pass.
     if (!desktopIncluded(account)) throw desktopNotIncluded();
     requireAppVersion(ctx, body.appVersion);

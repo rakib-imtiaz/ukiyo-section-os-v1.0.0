@@ -1,5 +1,5 @@
 // What customers of the web version read about a build (server/factory/customer-text.ts), and the
-// session's last activity line (runner.ts): plain words, "AI engine", credits, Vibeport — and a
+// session's last activity line (runner.ts): plain words, "AI engine", credits, Manasites — and a
 // finished build never ends its log with an error.
 import { describe, expect, it } from 'vitest';
 import { HOSTED_BUDGET_STOP, hostedActivityText, hostedDetail } from '../server/factory/customer-text';
@@ -11,21 +11,21 @@ describe('hostedDetail (the status line online)', () => {
     expect(text).not.toMatch(/\$|whole budget/);
   });
 
-  it('drops server paths, and says Vibeport and "AI engine"', () => {
+  it('drops server paths, and says Manasites and "AI engine"', () => {
     expect(hostedDetail('Iterations exhausted at 85.0% (< 92%). Report: C:\\builds\\acc 1\\shop\\qa\\reports\\factory\\qa-summary-3.md · restored best iteration 2 (score 88.0%) over final (score 85.0%)'))
       .toBe('Stopped at 85% match (goal 92%): no fix rounds left. · restored best round 2 (score 88.0%) over final (score 85.0%)');
     expect(hostedDetail('Stopped: score stalled at 80.0% for two iterations. Report: /var/lib/builds/x/qa-summary.md')).toBe('Stopped: the match stayed at 80% for two rounds.');
-    expect(hostedDetail('Building with ThemeBot Cloud (2 of 9 steps done)')).toBe('Building the theme (2 of 9 steps done)');
-    expect(hostedDetail('Interrupted by several server restarts — press Resume when ThemeBot is stable')).toBe('Interrupted by several server restarts — press Resume when Vibeport is stable');
-    expect(hostedDetail('ThemeBot Cloud asked the app to slow down. Press Resume in a few minutes.')).toBe('Vibeport asked the app to slow down. Press Resume in a few minutes.');
+    expect(hostedDetail('Building with Manasites Cloud (2 of 9 steps done)')).toBe('Building the theme (2 of 9 steps done)');
+    expect(hostedDetail('Interrupted by several server restarts — press Resume when Manasites is stable')).toBe('Interrupted by several server restarts — press Resume when Manasites is stable');
+    expect(hostedDetail('Manasites Cloud asked the app to slow down. Press Resume in a few minutes.')).toBe('Manasites asked the app to slow down. Press Resume in a few minutes.');
   });
 
   it('never names the AI vendor or its key', () => {
-    for (const raw of ['ThemeBot Engine needs an Anthropic API key: add one in Settings → AI engines (Anthropic), or set THEMEBOT_ENGINE_API_KEY.', 'Could not launch the Claude CLI — check the path in Settings.']) {
+    for (const raw of ['Manasites Engine needs an Anthropic API key: add one in Settings → AI engines (Anthropic), or set THEMEBOT_ENGINE_API_KEY.', 'Could not launch the Claude CLI — check the path in Settings.']) {
       const text = hostedDetail(raw)!;
       expect(text).toBe('The AI engine could not start. Press Retry in a few minutes.');
     }
-    expect(hostedDetail('ThemeBot Engine: overloaded_error')).toBe('The AI engine stopped: overloaded_error');
+    expect(hostedDetail('Manasites Engine: overloaded_error')).toBe('The AI engine stopped: overloaded_error');
     expect(hostedDetail(null)).toBeNull();
   });
 
@@ -44,7 +44,7 @@ describe('hostedActivityText (the live activity online)', () => {
     expect(hostedActivityText('Helper started: Check the About page — haiku')).toBe('Helper started: Check the About page');
     expect(hostedActivityText('[About] Helper started: Compare the footer — sonnet (asked for opus; sub-agents never run above this session\'s sonnet tier)')).toBe('[About] Helper started: Compare the footer');
     expect(hostedActivityText('claude-opus-5-5 declined this request; claude-sonnet-5-5 continued it.')).toBe('The AI engine retried a request.');
-    expect(hostedActivityText('Session started (ThemeBot Engine · claude-opus-5-5)')).toBe('Session started (AI engine)');
+    expect(hostedActivityText('Session started (Manasites Engine · claude-opus-5-5)')).toBe('Session started (AI engine)');
     expect(hostedActivityText('Browser checks: a headless Chromium starts on the first browser tool call (React site, store and localhost only).')).toBe('Browser checks are on for this build.');
   });
 

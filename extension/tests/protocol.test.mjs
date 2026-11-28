@@ -64,9 +64,9 @@ describe('normalizeShop', () => {
 });
 
 describe('normalizeAppName', () => {
-  it('defaults to Vibeport and accepts sane names up to 30 characters', () => {
-    expect(normalizeAppName(undefined)).toBe('Vibeport');
-    expect(normalizeAppName('')).toBe('Vibeport');
+  it('defaults to Manasites and accepts sane names up to 30 characters', () => {
+    expect(normalizeAppName(undefined)).toBe('Manasites');
+    expect(normalizeAppName('')).toBe('Manasites');
     expect(normalizeAppName('  My  shop_bot ')).toBe('My shop_bot');
     expect(normalizeAppName('a'.repeat(30))).toBe('a'.repeat(30));
   });
@@ -81,13 +81,13 @@ describe('validateRequest', () => {
   it('accepts ping, cancel and a well-formed connect', () => {
     expect(validateRequest({ type: 'ping' })).toEqual({ ok: true, value: { type: 'ping' } });
     expect(validateRequest({ type: 'cancel' })).toEqual({ ok: true, value: { type: 'cancel' } });
-    expect(validateRequest({ type: 'connect', shop: 'Acme' })).toEqual({ ok: true, value: { type: 'connect', shop: 'acme.myshopify.com', appName: 'Vibeport' } });
+    expect(validateRequest({ type: 'connect', shop: 'Acme' })).toEqual({ ok: true, value: { type: 'connect', shop: 'acme.myshopify.com', appName: 'Manasites' } });
     expect(validateRequest({ type: 'connect', shop: 'acme.myshopify.com', appName: 'Acme bot' }).value.appName).toBe('Acme bot');
   });
 
   it('ignores extra fields such as scopes (the extension decides those)', () => {
     const checked = validateRequest({ type: 'connect', shop: 'acme', scopes: 'write_orders', redirect: 'https://evil.com' });
-    expect(checked.value).toEqual({ type: 'connect', shop: 'acme.myshopify.com', appName: 'Vibeport' });
+    expect(checked.value).toEqual({ type: 'connect', shop: 'acme.myshopify.com', appName: 'Manasites' });
   });
 
   it.each([

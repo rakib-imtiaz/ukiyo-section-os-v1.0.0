@@ -22,7 +22,7 @@
 }
 @media (max-width: 560px) {
   .hosted-signout span { display: none; }
-  .hosted-signout { width: 34px; min-height: 34px; padding: 0; justify-content: center; }
+  .hosted-signout { width: 40px; height: 40px; min-height: 40px; padding: 0; justify-content: center; }
   .hosted-topbar { gap: 8px; }
 }
 
@@ -57,3 +57,16 @@
 .ob-invite__state[data-state='ok'] { color: var(--mm-green); font-weight: 600; }
 .ob-invite__state[data-state='bad'] { color: var(--mm-red); font-weight: 600; }
 .ob-invite__state svg { flex: none; }
+
+/* Stores page: the setup-video preview card (SetupVideo.tsx WatchVideoCard) as a wide row — frame
+   left, words right — that stacks on phones. */
+.gvcard.store-video { flex-direction: row; align-items: center; gap: 6px; width: 100%; }
+.gvcard.store-video .gvcard__frame { flex: 0 0 min(48%, 320px); min-height: 0; }
+.gvcard.store-video .gvcard__text { min-width: 0; padding: 8px 14px; }
+.gvcard.store-video .gvcard__text b { font-size: 19px; }
+.gvcard.store-video .gvcard__play { width: 54px; height: 54px; margin: -27px 0 0 -27px; }
+@media (max-width: 560px) {
+  .gvcard.store-video { flex-direction: column; align-items: stretch; }
+  .gvcard.store-video .gvcard__frame { flex: none; width: 100%; }
+  .gvcard.store-video .gvcard__text { padding: 14px 8px 6px; }
+}

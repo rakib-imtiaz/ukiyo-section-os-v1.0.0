@@ -37,7 +37,7 @@ const RE = {
   storeAdmin: toRegExp(SELECTORS.storeAdminUrl),
 };
 
-const SIGN_IN_MESSAGE = 'Please sign in to Shopify in the tab that just opened. Vibeport carries on by itself once you are in. (We never see or type your password.)';
+const SIGN_IN_MESSAGE = 'Please sign in to Shopify in the tab that just opened. Manasites carries on by itself once you are in. (We never see or type your password.)';
 const isAdminUrl = (url) => typeof url === 'string' && url.startsWith('https://admin.shopify.com/');
 const pathStarts = (prefix) => (url) => typeof url === 'string' && (url === prefix || url.startsWith(`${prefix}/`) || url.startsWith(`${prefix}?`) || url.startsWith(`${prefix}#`));
 
@@ -92,7 +92,7 @@ export async function runConnectFlow(request, deps) {
         return await browser.run(tabId, name, args);
       } catch (error) {
         if (error instanceof TabClosedError) throw tabClosed();
-        if (attempt >= 4) throw fail(E.SELECTOR_CHANGED, `Vibeport could not read the Shopify page (${name}). The page may have changed.`);
+        if (attempt >= 4) throw fail(E.SELECTOR_CHANGED, `Manasites could not read the Shopify page (${name}). The page may have changed.`);
         await pause(timing.pollMs * 2);
       }
     }
@@ -173,7 +173,7 @@ export async function runConnectFlow(request, deps) {
     const adminUrl = await open(URLS.storeDevApps(handle), (url) => isAdminUrl(url) || RE.org.test(url));
     if (!adminUrl) throw fail(E.TIMEOUT, `Shopify admin did not open for ${shop}.`);
     // A redirect straight to some dashboard can't prove which org owns the store: stop safely.
-    if (!isAdminUrl(adminUrl)) throw fail(E.SELECTOR_CHANGED, `Shopify's store settings page for ${shop} changed, so Vibeport could not tell which organization owns it. Nothing was created.`);
+    if (!isAdminUrl(adminUrl)) throw fail(E.SELECTOR_CHANGED, `Shopify's store settings page for ${shop} changed, so Manasites could not tell which organization owns it. Nothing was created.`);
     const found = await op('orgFromStoreAdmin', { timeoutMs: timing.orgMs });
     const landed = await currentUrl();
     const storeInUrl = RE.storeAdmin.exec(landed ?? '')?.[1]?.toLowerCase() ?? null;
@@ -183,7 +183,7 @@ export async function runConnectFlow(request, deps) {
     if (found?.state === 'ok' && /^\d+$/.test(String(found.orgId))) orgId = String(found.orgId);
     else if (round === 0) await pause(timing.pollMs * 4);
   }
-  if (!orgId) throw fail(E.SELECTOR_CHANGED, `Vibeport could not tell which Shopify organization owns ${shop}, so it stopped before creating anything.`);
+  if (!orgId) throw fail(E.SELECTOR_CHANGED, `Manasites could not tell which Shopify organization owns ${shop}, so it stopped before creating anything.`);
 
   // ---------------------------------------------------------------- 2. create or reuse the app
   progress.start('create_app', `Looking for an app called "${appName}"…`);
@@ -231,7 +231,7 @@ export async function runConnectFlow(request, deps) {
   }
 
   // ---------------------------------------------------------------- 3. permissions (scopes)
-  progress.start('set_permissions', 'Setting the permissions Vibeport needs…');
+  progress.start('set_permissions', 'Setting the permissions Manasites needs…');
   const editorUrl = URLS.versionsNew(orgId, appId);
   const here = await currentUrl();
   if (!(here && here.includes(`/apps/${appId}/versions/new`))) {
@@ -293,7 +293,7 @@ export async function runConnectFlow(request, deps) {
       if (picker?.storeCount > 0) throw fail(E.STORE_NOT_IN_ORG, `${shop} is not in this Shopify organization's store list.`);
       throw fail(E.SELECTOR_CHANGED, "Could not read the organization's store list on the install page.");
     }
-    if (!isDriverUrl(picker.href) || !isAdminUrl(picker.href)) throw fail(E.SELECTOR_CHANGED, 'The install link pointed somewhere unexpected, so Vibeport stopped.');
+    if (!isDriverUrl(picker.href) || !isAdminUrl(picker.href)) throw fail(E.SELECTOR_CHANGED, 'The install link pointed somewhere unexpected, so Manasites stopped.');
     installUrl = await open(picker.href, isAdminUrl);
     if (!installUrl) throw fail(E.TIMEOUT, 'The Shopify install page did not open.');
   }

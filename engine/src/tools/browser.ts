@@ -1,4 +1,4 @@
-// Browser tools — ThemeBot Engine's counterpart of the Chrome tools Claude Code gets with --chrome:
+// Browser tools — Manasites Engine's counterpart of the Chrome tools Claude Code gets with --chrome:
 // open a page, set the viewport, take screenshots (saved in the project, looked at with Read), click,
 // type, scroll, read the visible text, the console errors and failed requests, and wait for the page
 // to settle. They drive the engine's headless Chromium (browser-session.ts); every agent works in a
@@ -25,7 +25,7 @@ const MAX_WIDTH = 3840;
 const CLICK_SETTLE_MS = 600;
 const DEFAULT_TEXT_CHARS = 20_000;
 
-const NO_BROWSER = 'There is no browser in this session: ThemeBot Engine runs one only when it is started with --chrome. Check pages with the project\'s own scripts instead.';
+const NO_BROWSER = 'There is no browser in this session: Manasites Engine runs one only when it is started with --chrome. Check pages with the project\'s own scripts instead.';
 
 const rel = (context: ToolContext, file: string) => path.relative(context.workspace, file).split(path.sep).join('/');
 const slug = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'agent';

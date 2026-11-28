@@ -1,6 +1,6 @@
-# ThemeBot
+# Manasites
 
-ThemeBot is an autonomous Shopify theme builder. It combines two spines in one local-first app:
+Manasites is an autonomous Shopify theme builder. It combines two spines in one local-first app:
 
 1. **Section OS** — a visual section platform. A platform-neutral JSON design contract is compiled deterministically into native Online Store 2.0 files (Liquid, schema, CSS, JS) and deployed to **unpublished themes only**, with pre-deploy snapshots, rollback, and an audit ledger.
 2. **Clone Factory** — an autonomous clone pipeline. Give it a React site URL, a Shopify store, and custom-app credentials; it scaffolds an isolated workspace, runs a headless `claude -p /clone-theme` build, then drives a Playwright QA convergence loop (section-presence, text-match, and interaction subscores) that spawns targeted fix sessions until the score threshold is met — with an optional post-convergence swap of the dev theme to live.

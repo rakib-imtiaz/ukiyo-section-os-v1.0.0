@@ -23,11 +23,11 @@ export const Step4: React.FC<{duration: number}> = ({duration}) => {
         title="Release it"
         sub="Leave the name and message blank — just click Release."
       />
-      <Browser url="dev.shopify.com/dashboard/apps/wild-sacred_bot">
+      <Browser url="dev.shopify.com/dashboard/apps/manasites">
         <DashShell
           sidebar={
             <>
-              <SideItem label="wild-sacred_bot" boxed icon="grid" />
+              <SideItem label="Manasites" boxed icon="grid" />
               <SideItem label="Monitoring" />
               <SideItem label="Logs" />
               <SideItem label="Versions" active />
@@ -152,7 +152,7 @@ export const Step4: React.FC<{duration: number}> = ({duration}) => {
         ]}
         clicks={[180]}
       />
-      <Toast text="wild-sacred_bot-1 released" from={205} />
+      <Toast text="manasites-1 released" from={205} />
       <Caption
         text="Click Release — no version name or message needed"
         from={18}

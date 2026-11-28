@@ -13,7 +13,7 @@ import { buildSpawnEnv, clearSignalFiles, cloneBlockerSignals, effectiveModel, f
 import { trustWorkspace } from './scaffolder';
 import { getFactorySettings } from './settings';
 import { pageProgress, readLocalBuild, readStepProgress, stepsDir, writeLocalBuild, writeStepProgress, type LocalBuild, type StepEntry, type StepProgress } from './progress';
-import type { FactorySettings, RunResult } from './types';
+import type { FactorySettings, RunResult, SessionUsage } from './types';
 import { resourcePath } from '../runtime-paths';
 import { killTree, ownProcessGroup } from '../platform/proc';
 
@@ -248,7 +248,7 @@ export async function driveJob(jobId: string, control: DriveControl) {
     // Hand-started check / fix rounds: straight to the loop, never the first build step.
     if (control.mode) { await runConvergenceLoop(job, settings, control); return; }
 
-    // --- Stage 1: the build. ThemeBot Cloud configured → the recipe arrives one step at a time;
+    // --- Stage 1: the build. Manasites Cloud configured → the recipe arrives one step at a time;
     // otherwise (internal edition, dev) one headless /clone-theme session from the local templates.
     const built = recipeFromCloud() ? await runCloudBuild(job, settings, control) : await runLocalClone(job, settings, control);
     if (!built) return;
@@ -276,7 +276,7 @@ async function setAsideEarlierChecks(job: FactoryJobRecord) {
 }
 
 /**
- * Stage 1 without ThemeBot Cloud: one headless `claude -p /clone-theme` session (the bundled
+ * Stage 1 without Manasites Cloud: one headless `claude -p /clone-theme` session (the bundled
  * command in .claude/commands). Skipped when final.md already exists. True = the clone is ready.
  */
 async function runLocalClone(job: FactoryJobRecord, settings: FactorySettings, control: DriveControl): Promise<boolean> {
@@ -297,7 +297,7 @@ async function runLocalClone(job: FactoryJobRecord, settings: FactorySettings, c
   const iterationRow = await recordIteration(job, 0, 'clone', path.join('factory', 'logs', 'clone-0.log'));
   const timeouts = { inactivityMs: min(settings.inactivityTimeoutMin), wallClockMs: min(settings.cloneTimeoutMin) };
   // An interrupted build (a restart, Pause → Resume, a stuck session restarted) carries on in its
-  // own AI session, so the work already done isn't paid for again. Claude Code only: ThemeBot
+  // own AI session, so the work already done isn't paid for again. Claude Code only: Manasites
   // Engine keeps no session to resume.
   const resumeId = settings.buildEngine !== 'themebot' ? await resumableCloneSession(job) : null;
   if (resumeId) await noteActivity(job.workspace_path, 'Carrying on in the same AI session, from where the build stopped', 'clone-0', 'step');
@@ -397,7 +397,7 @@ export async function finishBuildNow(jobId: string) {
   await transition(job.id, 'converged', FINISHED_EARLY, { finished_at: stamp });
 }
 
-// --- Stage 1 with ThemeBot Cloud: the recipe one step at a time ----------------------------------
+// --- Stage 1 with Manasites Cloud: the recipe one step at a time ----------------------------------
 //
 // The recipe never touches this computer's disk. For each step the Cloud hands out (after checking
 // the pass and that this account owns the build) the prompt is piped into `claude -p` on stdin;
@@ -407,7 +407,7 @@ export async function finishBuildNow(jobId: string) {
 // Claude Code's transcript for this workspace is deleted (the CLI also runs with
 // --no-session-persistence); logs hold only the readable events, never the raw stream.
 
-/** True when this server talks to ThemeBot Cloud (THEMEBOT_CLOUD_URL) — the recipe then comes from
+/** True when this server talks to Manasites Cloud (THEMEBOT_CLOUD_URL) — the recipe then comes from
  *  there. Not tied to the edition: an internal build with a Cloud configured uses it too. */
 export const recipeFromCloud = () => cloudRequired;
 
@@ -418,21 +418,21 @@ interface NextAnswer { step?: CloudStep; wait?: boolean; done?: boolean; blocked
 function cloudProblem(error: unknown): string {
   // No usable pass while a build runs (its text is about starting builds — this one stopped).
   if (error instanceof CloudPassError) {
-    if (error.code === 'OFFLINE') return "ThemeBot can't reach its servers, so the build paused before its next step. Check your internet connection, then press Resume.";
-    if (error.code === 'SIGNED_OUT') return 'Sign in to ThemeBot again, then press Resume — the build carries on where it stopped.';
+    if (error.code === 'OFFLINE') return "Manasites can't reach its servers, so the build paused before its next step. Check your internet connection, then press Resume.";
+    if (error.code === 'SIGNED_OUT') return 'Sign in to Manasites again, then press Resume — the build carries on where it stopped.';
     return error.message;
   }
   if (error instanceof CloudRequestError) {
     switch (error.code) {
-      case 'ACCOUNT_INACTIVE': return 'Your ThemeBot plan is not active, so the build stopped before its next step. Renew it, then press Resume.';
-      case 'SIGNED_OUT': case 'PASS_REQUIRED': case 'PASS_INVALID': return 'Sign in to ThemeBot again, then press Resume — the build carries on where it stopped.';
-      case 'PASS_EXPIRED': case 'OFFLINE': return "ThemeBot can't reach its servers, so the build paused before its next step. Check your internet connection, then press Resume.";
-      case 'RATE_LIMITED': return 'ThemeBot Cloud asked the app to slow down. Press Resume in a few minutes.';
-      case 'NOT_CONFIGURED': return 'ThemeBot Cloud is not configured for this copy of ThemeBot.';
-      default: return `ThemeBot Cloud: ${error.message}`;
+      case 'ACCOUNT_INACTIVE': return 'Your Manasites plan is not active, so the build stopped before its next step. Renew it, then press Resume.';
+      case 'SIGNED_OUT': case 'PASS_REQUIRED': case 'PASS_INVALID': return 'Sign in to Manasites again, then press Resume — the build carries on where it stopped.';
+      case 'PASS_EXPIRED': case 'OFFLINE': return "Manasites can't reach its servers, so the build paused before its next step. Check your internet connection, then press Resume.";
+      case 'RATE_LIMITED': return 'Manasites Cloud asked the app to slow down. Press Resume in a few minutes.';
+      case 'NOT_CONFIGURED': return 'Manasites Cloud is not configured for this copy of Manasites.';
+      default: return `Manasites Cloud: ${error.message}`;
     }
   }
-  return error instanceof Error ? error.message : 'ThemeBot Cloud could not be reached.';
+  return error instanceof Error ? error.message : 'Manasites Cloud could not be reached.';
 }
 
 const sameInstant = (a: unknown, b: unknown) => a != null && b != null && new Date(String(a)).getTime() === new Date(String(b)).getTime();
@@ -533,11 +533,11 @@ const isPageStep = (step: CloudStep) => step.kind === 'page' || step.kind === 'v
 const STEP_OUTCOME: Record<RunResult['outcome'], string> = {
   sentinel: 'done', final: 'done', blocked: 'blocked', aborted: 'aborted', exit: 'failed',
   timeout: 'timeout', inactivity: 'inactivity', killed: 'killed', usage_limit: 'usage_limit', spawn_error: 'spawn_error',
-  // ThemeBot Engine stopped at the build's budget cap: the Cloud knows it as a blocked step.
+  // Manasites Engine stopped at the build's budget cap: the Cloud knows it as a blocked step.
   budget: 'blocked',
 };
 
-/** Stage 1 on ThemeBot Cloud steps. True when the Cloud says every step is finished. */
+/** Stage 1 on Manasites Cloud steps. True when the Cloud says every step is finished. */
 async function runCloudBuild(job: FactoryJobRecord, settings: FactorySettings, control: DriveControl): Promise<boolean> {
   const workspace = job.workspace_path;
   const startedAt = job.started_at ?? new Date().toISOString();
@@ -579,17 +579,18 @@ async function runCloudBuild(job: FactoryJobRecord, settings: FactorySettings, c
     const titles = [...running.values()].map((entry) => entry.step.title);
     const done = progress.steps.filter((entry) => entry.status === 'done').length;
     const where = progress.steps.length ? ` (${done} of ${progress.steps.length} steps done)` : '';
-    return titles.length ? `${titles.slice(0, 2).join(' · ')}${titles.length > 2 ? ` +${titles.length - 2} more` : ''}${where}` : `Building with ThemeBot Cloud${where}`;
+    return titles.length ? `${titles.slice(0, 2).join(' · ')}${titles.length > 2 ? ` +${titles.length - 2} more` : ''}${where}` : `Building with Manasites Cloud${where}`;
   };
-  const report = async (stepId: string, outcome: string, detail?: string, later = false) => {
+  // usage: the AI tokens the step used on the person's own AI account (the owner's Builds & usage page).
+  const report = async (stepId: string, outcome: string, detail?: string, later = false, usage?: SessionUsage) => {
     try {
       if (later) throw new Error('deliver later');
-      const answer = await cloudFetch<{ plan?: PlanEntry[] }>(`/v1/builds/${build.buildId}/result`, { stepId, outcome, session, ...(detail ? { detail: detail.slice(0, 400) } : {}) });
+      const answer = await cloudFetch<{ plan?: PlanEntry[] }>(`/v1/builds/${build.buildId}/result`, { stepId, outcome, session, ...(detail ? { detail: detail.slice(0, 400) } : {}), ...(usage ? { usage } : {}) });
       await save(answer.plan);
     } catch {
       // Delivered with the next request instead (the Cloud would otherwise hand this step out again).
       // Meanwhile the local list shows how it ended (and a lost Cloud build can carry it over).
-      progress.unacked.push({ id: stepId, outcome, ...(detail ? { detail: detail.slice(0, 200) } : {}) });
+      progress.unacked.push({ id: stepId, outcome, ...(detail ? { detail: detail.slice(0, 200) } : {}), ...(usage ? { usage } : {}) });
       progress.steps = progress.steps.map((entry) => (entry.id !== stepId ? entry : { ...entry, status: outcome === 'done' ? 'done' : outcome === 'killed' ? 'pending' : 'failed' }));
       await save();
     }
@@ -625,7 +626,7 @@ async function runCloudBuild(job: FactoryJobRecord, settings: FactorySettings, c
   };
 
   if (control.signal.aborted) await db.updateFactoryJob(job.id, { started_at: startedAt });
-  else await transition(job.id, 'cloning', 'Building with ThemeBot Cloud', { started_at: startedAt });
+  else await transition(job.id, 'cloning', 'Building with Manasites Cloud', { started_at: startedAt });
   const iterationRow = await recordIteration(job, 0, 'clone', path.join('factory', 'logs', 'clone-0.log'));
   const killAll = (reason?: string) => Promise.all([...running.values()].map((entry) => entry.handle.kill(reason))).then(() => {});
   control.registerKill(killAll);
@@ -678,7 +679,7 @@ async function runCloudBuild(job: FactoryJobRecord, settings: FactorySettings, c
       if (running.size === 0) {
         if (!stop && !control.signal.aborted) {
           if (answer?.done) done = true;
-          else stop = { status: 'blocked', detail: answer?.blocked ?? 'ThemeBot Cloud had no step to run. Press Resume to try again.', iteration: 'failed' };
+          else stop = { status: 'blocked', detail: answer?.blocked ?? 'Manasites Cloud had no step to run. Press Resume to try again.', iteration: 'failed' };
         }
         break;
       }
@@ -705,7 +706,7 @@ async function runCloudBuild(job: FactoryJobRecord, settings: FactorySettings, c
       }
       // Stopped (pause, cancel, quit): no network on the way out — the result goes with the next run's
       // first request instead.
-      await report(entry.step.id, outcome, detail, control.signal.aborted);
+      await report(entry.step.id, outcome, detail, control.signal.aborted, result.usage);
       if (outcome === 'done' || outcome === 'failed') { if (running.size && !control.signal.aborted) await transition(job.id, 'cloning', describe()); continue; }
       if (outcome === 'killed' || stop) continue; // paused/cancelled, or already stopping: let the rest end
       // Anything else stops the build once the steps still running have ended (no new ones start).
@@ -749,7 +750,7 @@ async function runCloudBuild(job: FactoryJobRecord, settings: FactorySettings, c
   return false;
 }
 
-/** A fix round's prompt from ThemeBot Cloud (never written to disk). */
+/** A fix round's prompt from Manasites Cloud (never written to disk). */
 export async function fixPromptFromCloud(job: FactoryJobRecord, iteration: number, summaryPath: string, issueCount: number, regressed: boolean): Promise<{ prompt: string; model: string; signal: string }> {
   const ask = (build: LocalBuild) => cloudFetch<{ prompt: string; model: string; signal: string }>(`/v1/builds/${build.buildId}/fix`, {
     iter: iteration, summary: { reportPath: summaryPath.replace(/\\/g, '/'), issueCount, regressed },
@@ -763,7 +764,7 @@ export async function fixPromptFromCloud(job: FactoryJobRecord, iteration: numbe
 }
 
 /**
- * One QA pass. With ThemeBot Cloud this PC only captures the evidence and the Cloud scores it (the
+ * One QA pass. With Manasites Cloud this PC only captures the evidence and the Cloud scores it (the
  * scoring scripts don't ship); without it, the local scripts in qa/factory do everything. Same
  * result and the same report files either way. A Cloud capture that got nothing throws
  * QaCaptureError ("QA capture failed — …"), which the loop turns into a blocked check, never a 0%.
@@ -896,7 +897,7 @@ async function runFixSession(job: FactoryJobRecord, iteration: number, summaryPa
   // The snapshot can take minutes: a pause/cancel meanwhile set the status — keep it.
   if (control.signal.aborted) return false;
   await transition(job.id, 'fixing', `${label} — fixing ${issueCount} issue(s)`);
-  // ThemeBot Cloud builds get the fix prompt from the Cloud, on stdin; others render the local template.
+  // Manasites Cloud builds get the fix prompt from the Cloud, on stdin; others render the local template.
   let cloudFix: { prompt: string; model: string } | null = null;
   if (recipeFromCloud()) {
     try { cloudFix = await fixPromptFromCloud(job, iteration, summaryPath, issueCount, regressed); }
@@ -921,7 +922,7 @@ async function runFixSession(job: FactoryJobRecord, iteration: number, summaryPa
     await cleanTranscripts(job);
     const buildId = (await readLocalBuild(job.workspace_path))?.buildId;
     // (Not on the way out of a pause/cancel/quit: no network after a stop.)
-    if (buildId && !control.signal.aborted) await cloudFetch(`/v1/builds/${buildId}/result`, { stepId: `fix:${iteration}`, outcome: STEP_OUTCOME[outcome.outcome] ?? 'failed' }).catch(() => {});
+    if (buildId && !control.signal.aborted) await cloudFetch(`/v1/builds/${buildId}/result`, { stepId: `fix:${iteration}`, outcome: STEP_OUTCOME[outcome.outcome] ?? 'failed', ...(outcome.usage ? { usage: outcome.usage } : {}) }).catch(() => {});
   }
   if (outcome.outcome === 'killed') { await db.finishFactoryIteration(fixRow.id, 'killed'); return false; }
   if (outcome.outcome === 'spawn_error') {

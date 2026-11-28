@@ -1,4 +1,4 @@
-// Builds ThemeBot Cloud for production into one small folder (default build/cloud/):
+// Builds Manasites Cloud for production into one small folder (default build/cloud/):
 //   cloud.mjs      the whole server (cloud/src + Express) bundled by esbuild; runs on plain `node` (24+)
 //   recipe/        a copy of cloud/recipe, read once at start
 //   release.json   app version, git commit, recipe version, build time
@@ -37,7 +37,7 @@ function git(...args) {
 }
 
 // 1. Bundle ---------------------------------------------------------------------------------------
-step(`Bundling ThemeBot Cloud into ${path.relative(root, out) || '.'}`);
+step(`Bundling Manasites Cloud into ${path.relative(root, out) || '.'}`);
 await rm(out, { recursive: true, force: true });
 await build({
   entryPoints: [path.join(root, 'cloud/src/index.ts')],
@@ -118,7 +118,7 @@ async function folderSize(dir) {
   return total;
 }
 const size = await folderSize(out);
-console.log(`\n✓ ThemeBot Cloud ${release.version} (recipe ${release.recipeVersion}${release.commit ? `, ${release.commit}${release.dirty ? '+changes' : ''}` : ''}) built in ${path.relative(root, out) || '.'}/ — ${(size / 1024).toFixed(0)} kB`);
+console.log(`\n✓ Manasites Cloud ${release.version} (recipe ${release.recipeVersion}${release.commit ? `, ${release.commit}${release.dirty ? '+changes' : ''}` : ''}) built in ${path.relative(root, out) || '.'}/ — ${(size / 1024).toFixed(0)} kB`);
 console.log('  Run it: NODE_ENV=production node cloud.mjs (with the settings in deploy/cloud.env.example)');
 
 if (flag('--smoke')) await smoke(out);
@@ -152,7 +152,7 @@ async function smoke(dir) {
       CLOUD_SIGNING_KEY: pem.replace(/\n/g, '\\n'),
       CLOUD_PEPPER: randomBytes(32).toString('base64url'),
       RESEND_API_KEY: 're_smoke_test_not_a_real_key',
-      MAIL_FROM: 'ThemeBot <login@smoke-test.invalid>',
+      MAIL_FROM: 'Manasites <login@smoke-test.invalid>',
       ADMIN_TOKEN: `tba_${randomBytes(32).toString('base64url')}`,
       LEMONSQUEEZY_WEBHOOK_SECRET: randomBytes(16).toString('hex'),
       CLOUD_TRUST_PROXY: '1',
@@ -169,7 +169,7 @@ async function smoke(dir) {
     check(Boolean(health), `GET /v1/health answers 200 (pid ${server.pid})`);
     if (health) {
       const body = await health.json();
-      check(body.ok === true && body.name === 'ThemeBot Cloud', `/v1/health body: ${JSON.stringify(body)}`);
+      check(body.ok === true && body.name === 'Manasites Cloud', `/v1/health body: ${JSON.stringify(body)}`);
       check(/max-age=\d+/.test(health.headers.get('strict-transport-security') || ''), 'production sends Strict-Transport-Security');
       const keyResponse = await fetch(`${base_url}/v1/public-key`);
       const key = await keyResponse.json().catch(() => ({}));
@@ -182,7 +182,7 @@ async function smoke(dir) {
     }
     await stop(server);
     const logs = server.output();
-    check(/"level":"info"/.test(logs) && /ThemeBot Cloud listening/.test(logs), 'production logs are JSON lines');
+    check(/"level":"info"/.test(logs) && /Manasites Cloud listening/.test(logs), 'production logs are JSON lines');
     check(!logs.includes(production.ADMIN_TOKEN) && !logs.includes(production.CLOUD_PEPPER), 'the admin token and pepper never appear in the logs');
     if (failures.length) console.log(`\n--- server output ---\n${logs.trim()}\n---------------------`);
 

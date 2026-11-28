@@ -4,7 +4,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { mint, client, project, ROOT } from './lib.mjs';
 
 const { dev_theme_name } = project();
-const NAME = dev_theme_name || 'Vibeport draft';
+const NAME = dev_theme_name || 'Manasites draft';
 const { token, host } = await mint();
 const c = client(token, host);
 

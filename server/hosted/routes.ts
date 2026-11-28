@@ -1,18 +1,22 @@
 // /api/hosted — sign-in, account, credits and settings for the hosted web app.
 //
 //   GET  /me              { signedIn, account, credits, settings, demo }   (signedIn: false, never 401)
+//   GET  /signup-info     { mode, creditsUsd, google, supportEmail }  public: the sign-in page's "Create account"
+//                         copy (mode/creditsUsd null when the account service doesn't say)
+//   GET  /welcome         { show, welcomeCreditsUsd, availableUsd, supportEmail }  the new-user card on Builds
 //   POST /auth/start      { email, inviteCode? }        → a 6-digit code is emailed (dev: printed by the Cloud)
 //   POST /auth/verify     { email, code, inviteCode? }  → sets the session cookie; { account, credits, settings }
 //   GET  /invites/:code/check              → { ok, plan, days } or { ok: false, reason } (the Cloud's public check)
 //   POST /auth/signout                     → ends the session (Cloud + cookie)
 //   GET  /credits                          → { credits, ledger }
-//   GET  /settings, PUT /settings { budgetUsd }   "Budget per build" (credits); the engine is fixed
+//   GET  /settings, PUT /settings { budgetUsd }   "Budget per build" (credits); the engine is fixed. Also
+//                         availableUsd and buildBudgetUsd: what one build may really use (never more than is free)
 //   GET  /admin/usage, /admin/usage.csv, PUT /admin/limits   the owner's Usage page (see below)
 //   GET  /admin/app-settings, PUT /admin/app-settings { defaultBudgetUsd }   the admin Settings page's web-app part
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { MAX_BUDGET_USD, hostedConfig } from './config';
 import { HostedCloudError, hostedCloud } from './cloud';
-import { defaultBudget, hostedSettings, saveDefaultBudget, saveHostedSettings } from './accounts';
+import { MIN_RUN_USD, defaultBudget, effectiveBudget, hostedSettings, saveDefaultBudget, saveHostedSettings } from './accounts';
 import { getFactorySettings, lockedFields } from '../factory/settings';
 import { clearSessionCookie, clientIp, currentAccount, forgetSession, rememberCredits, rememberSession, requireHostedAccount, resolveSession, sessionToken, setSessionCookie } from './session';
 import type { CloudCredits } from './cloud';
@@ -45,9 +49,15 @@ export function inviteCodeOf(value: unknown): string | null {
   return code && code.length <= 32 && /^[A-Za-z0-9 -]+$/.test(code) ? code : null;
 }
 
-const settingsView = async (accountId: string, credits: CloudCredits | undefined) => ({
-  ...(await hostedSettings(accountId)), maxBudgetUsd: MAX_BUDGET_USD, markup: credits?.markup ?? null, engine: 'themebot' as const,
-});
+const settingsView = async (accountId: string, credits: CloudCredits | undefined) => {
+  const settings = await hostedSettings(accountId);
+  const build = effectiveBudget(settings.budgetUsd, credits?.availableUsd);
+  return {
+    ...settings, maxBudgetUsd: MAX_BUDGET_USD, markup: credits?.markup ?? null, engine: 'themebot' as const,
+    /** What one build may really use now: the budget, or the free credits when they are less. */
+    availableUsd: credits?.availableUsd ?? null, buildBudgetUsd: build.usd, budgetLimitedByCredits: build.clamped, minRunUsd: MIN_RUN_USD,
+  };
+};
 
 export function createHostedRouter() {
   const router = Router();
@@ -56,9 +66,17 @@ export function createHostedRouter() {
     let session;
     try { session = await resolveSession(request, request.query.fresh === '1'); }
     // cloudError = "the account service didn't answer", not "signed out": the app keeps a signed-in user in.
-    catch (error) { response.json({ signedIn: false, demo: hostedConfig.demo, cloudError: error instanceof Error ? error.message : 'Vibeport can’t reach its account service.' }); return; }
+    catch (error) { response.json({ signedIn: false, demo: hostedConfig.demo, cloudError: error instanceof Error ? error.message : 'Manasites can’t reach its account service.' }); return; }
     if (!session) { response.json({ signedIn: false, demo: hostedConfig.demo }); return; }
     response.json({ signedIn: true, demo: hostedConfig.demo, account: session.account, credits: session.credits, settings: await settingsView(session.account.id, session.credits), isOwner: isAdminEmail(session.account.email) });
+  }));
+
+  // The sign-in page's "Create an account": which sign-up mode is on and what a new account gets.
+  // Public (no session), cached 30 s. Starting credit always comes from the account service.
+  router.get('/signup-info', handle(async (_request, response) => {
+    response.setHeader('Cache-Control', 'no-store');
+    const info = await hostedCloud.signupInfo().catch(() => null);
+    response.json({ mode: info?.mode ?? null, creditsUsd: info?.creditsUsd ?? null, google: hostedConfig.google.enabled, supportEmail: hostedConfig.supportEmail });
   }));
 
   router.post('/auth/start', handle(async (request, response) => {
@@ -77,7 +95,7 @@ export function createHostedRouter() {
       const answer = await hostedCloud.verifySignIn(email, code, clientIp(request), String(request.headers['user-agent'] ?? '').slice(0, 200) || null, inviteCodeOf(request.body?.inviteCode));
       forgetSession(sessionToken(request)); // signing in as someone else replaces the old session here
       setSessionCookie(response, answer.sessionToken, answer.expiresAt);
-      const account = { id: answer.account.id, email: answer.account.email };
+      const account = { id: answer.account.id, email: answer.account.email, plan: answer.account.plan };
       rememberSession(answer.sessionToken, account, answer.credits);
       response.json({ account, credits: answer.credits, settings: await settingsView(account.id, answer.credits) });
     } catch (error) { cloudAnswer(response, error); }
@@ -107,6 +125,21 @@ export function createHostedRouter() {
       const answer = await hostedCloud.credits(account.id, 30);
       rememberCredits(account.id, answer.credits);
       response.json(answer);
+    } catch (error) { cloudAnswer(response, error); }
+  }));
+
+  // The welcome card on Builds, for an account on the free web plan that never bought credits:
+  // its welcome credits (from its own ledger), what is free now, and where to ask for more.
+  router.get('/welcome', requireHostedAccount, handle(async (_request, response) => {
+    const account = currentAccount(response)!;
+    response.setHeader('Cache-Control', 'no-store');
+    try {
+      const answer = await hostedCloud.credits(account.id, 100);
+      rememberCredits(account.id, answer.credits);
+      const bought = answer.ledger.some((entry) => entry.kind === 'purchase');
+      const welcome = answer.ledger.filter((entry) => entry.kind === 'signup').reduce((sum, entry) => sum + entry.amountUsd, 0);
+      const paidPlan = account.plan != null && account.plan !== 'web';
+      response.json({ show: !bought && !paidPlan, welcomeCreditsUsd: welcome > 0 ? Math.round(welcome * 100) / 100 : null, availableUsd: answer.credits.availableUsd, supportEmail: hostedConfig.supportEmail });
     } catch (error) { cloudAnswer(response, error); }
   }));
 

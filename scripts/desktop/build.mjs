@@ -1,4 +1,4 @@
-// Builds everything the ThemeBot desktop app ships, into build/:
+// Builds everything the Manasites desktop app ships, into build/:
 //   build/desktop-app/     Electron main + preload (bundled) and a tiny package.json — becomes app.asar
 //   build/resources/       server/server.mjs (bundled API), node_modules/ (Playwright, node-pty),
 //                          dist/ (UI), templates/, migrations/ — copied next to app.asar
@@ -21,7 +21,7 @@ const args = new Set(process.argv.slice(2));
 const step = (message) => console.log(`\n▸ ${message}`);
 const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
 
-// ThemeBot Cloud: with an address, the app requires signing in to a ThemeBot account and only builds
+// Manasites Cloud: with an address, the app requires signing in to a Manasites account and only builds
 // with a valid pass. The pass-signing public key is pinned here (the Cloud prints it at startup and
 // serves it at /v1/public-key). Unset = no account needed (dev, internal builds). Checked first, so
 // a bad value fails before anything is built.
@@ -63,9 +63,9 @@ await build({
   logLevel: 'warning',
 });
 
-// ThemeBot Engine (engine/): its own process, started by the runner when a build opts into it
+// Manasites Engine (engine/): its own process, started by the runner when a build opts into it
 // (server/factory/runner.ts engineLaunch looks for resources/engine/engine.mjs).
-step('Bundling ThemeBot Engine');
+step('Bundling Manasites Engine');
 await build({
   entryPoints: [path.join(root, 'engine/src/cli.ts')],
   outfile: path.join(resources, 'engine/engine.mjs'),
@@ -82,7 +82,7 @@ await build({
 // 3. Resources the server reads at runtime -----------------------------------------------------
 step('Staging resources');
 await cp(path.join(root, 'dist'), path.join(resources, 'dist'), { recursive: true });
-// With ThemeBot Cloud the build recipe and the QA scoring live in the Cloud and are served one step
+// With Manasites Cloud the build recipe and the QA scoring live in the Cloud and are served one step
 // at a time — they must not ship: the /clone-theme command, the fix-session prompt, the builder
 // conventions and the local QA scoring scripts. Kept: the generic workspace plumbing
 // (templates/factory/workspace/*) and the QA capture scripts (templates/factory/qa-capture/**).
@@ -94,7 +94,7 @@ await cp(templatesSrc, path.join(resources, 'templates'), {
   recursive: true,
   filter: (source) => !cloudUrl || !isRecipe(path.relative(templatesSrc, source).split(path.sep).join('/')),
 });
-if (cloudUrl) console.log(`  recipe left out (served by ThemeBot Cloud): ${RECIPE_ONLY.map((entry) => `templates/${entry}`).join(', ')}`);
+if (cloudUrl) console.log(`  recipe left out (served by Manasites Cloud): ${RECIPE_ONLY.map((entry) => `templates/${entry}`).join(', ')}`);
 await cp(path.join(root, 'migrations'), path.join(resources, 'migrations'), { recursive: true });
 const video = path.join(root, 'video/setup-guide/out/setup-guide.mp4');
 if (existsSync(video)) await cp(video, path.join(resources, 'video/setup-guide/out/setup-guide.mp4'));

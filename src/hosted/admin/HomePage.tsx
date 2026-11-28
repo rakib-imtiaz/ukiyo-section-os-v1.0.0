@@ -37,7 +37,7 @@ export function HomePage() {
                   <div key={`${row.kind}-${row.accountId ?? index}`}>
                     <span aria-hidden className="flex-none">{KIND_ICON[row.kind] ?? <AlertTriangle className="size-4" />}</span>
                     <span className="min-w-0 flex-1 text-[14px]">{row.text}</span>
-                    {row.accountId && <a className="adm-link text-[13.5px]" href={customerHref(row.accountId)}>{row.email ?? 'Open'}</a>}
+                    {row.accountId && <a className="adm-link text-[13.5px]" href={customerHref(row.accountId)} title={row.email ?? undefined}>{row.email ?? 'Open'}</a>}
                   </div>
                 ))}
               </div>
@@ -60,7 +60,7 @@ export function HomePage() {
                     <div key={row.id}>
                       <span className="adm-when w-32">{dateTimeText(row.at)}</span>
                       <span className="min-w-0 flex-1 text-[14px] font-semibold">{actionWord(row.action)}</span>
-                      {accountId && <a className="adm-link text-[13.5px]" href={customerHref(accountId)}>{row.email ?? 'Customer'}</a>}
+                      {accountId && <a className="adm-link text-[13.5px]" href={customerHref(accountId)} title={row.email ?? undefined}>{row.email ?? 'Customer'}</a>}
                     </div>
                   );
                 })}

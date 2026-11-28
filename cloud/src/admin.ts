@@ -154,7 +154,7 @@ export function adminRouter(ctx: CloudContext) {
     if (!Number.isFinite(amount) || amount === 0 || Math.abs(amount) > 10_000) throw new CloudError(400, 'BAD_REQUEST', 'amountUsd must be a non-zero number of dollars, at most 10000.');
     const note = typeof body.note === 'string' ? body.note.trim().slice(0, 200) : null;
     const now = ctx.now();
-    addCredits(ctx, account.id, amount, { kind: amount > 0 ? 'grant' : 'adjust', note: note || (amount > 0 ? 'Credits added by Manasites' : 'Credits adjusted by Vibeport') });
+    addCredits(ctx, account.id, amount, { kind: amount > 0 ? 'grant' : 'adjust', note: note || (amount > 0 ? 'Credits added by Manasites' : 'Credits adjusted by Manasites') });
     ctx.db.audit(now, 'admin', 'credits.granted', account.id, { amountUsd: Math.round(amount * 100) / 100, note, by: actorOf(response) });
     response.json({ credits: creditSummary(ctx, account.id), ledger: creditLedger(ctx, account.id, 20) });
   }));

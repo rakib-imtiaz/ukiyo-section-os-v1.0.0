@@ -1,4 +1,4 @@
-// The agent loop: ThemeBot Engine's replacement for Claude Code's harness.
+// The agent loop: Manasites Engine's replacement for Claude Code's harness.
 //
 // A manual streaming loop over the Messages API (beta namespace): send the conversation, run the
 // tool calls that come back, append everything, repeat until the model ends its turn. Owning the loop

@@ -80,8 +80,8 @@ function CustomerTable({ rows, onChanged }: { rows: CustomerRow[]; onChanged: ()
           {rows.map((row) => (
             <tr key={row.id}>
               <td className="is-name">
-                <CustomerLink id={row.id}>{row.name || row.email}</CustomerLink>
-                {(row.name || row.company) && <span className="is-sub">{[row.name ? row.email : null, row.company].filter(Boolean).join(' · ')}</span>}
+                <CustomerLink id={row.id} className="adm-trunc" title={row.name ? `${row.name} · ${row.email}` : row.email}>{row.name || row.email}</CustomerLink>
+                {(row.name || row.company) && <span className="is-sub adm-trunc" title={[row.name ? row.email : null, row.company].filter(Boolean).join(' · ')}>{[row.name ? row.email : null, row.company].filter(Boolean).join(' · ')}</span>}
               </td>
               <td className="is-nowrap">{planLabel(row.plan)}</td>
               <td className="is-num">{row.seats ?? '—'}</td>

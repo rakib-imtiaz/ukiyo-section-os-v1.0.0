@@ -1,4 +1,4 @@
-// Integration: the REAL ThemeBot Cloud app (cloud/src/app.ts with every router wired: accounts,
+// Integration: the REAL Manasites Cloud app (cloud/src/app.ts with every router wired: accounts,
 // seats, passes, the step engine with watermarked prompts, QA scoring, security) + the local
 // factory driving a job in Cloud mode with the FAKE Claude CLI (tests/fixtures/fake-claude.mjs — no
 // AI, no Shopify, nothing beyond 127.0.0.1).
@@ -485,7 +485,7 @@ describe('piracy drills', () => {
       await crackedConvergence.driveJob(job.id, control().value);
       const stopped = (await crackedDb.db.getFactoryJob(job.id))!;
       expect(stopped.status).toBe('blocked');
-      expect(stopped.status_detail).toMatch(/Sign in to ThemeBot again/);
+      expect(stopped.status_detail).toMatch(/Sign in to Manasites again/);
       expect(await startsIn(job.workspace_path)).toEqual([]);
       const qaRefusals: string[] = [];
       for (const route of ['/v1/qa/sections', '/v1/qa/interactions/plan', '/v1/qa/summary', '/v1/qa/calibrate']) {

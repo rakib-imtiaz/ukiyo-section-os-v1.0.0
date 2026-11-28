@@ -1,0 +1,138 @@
+{
+  "width": 1200,
+  "height": 1630,
+  "sections": [
+    {
+      "name": "Announcement bar",
+      "top": 0,
+      "height": 2.086,
+      "px": 34
+    },
+    {
+      "name": "Header",
+      "top": 2.086,
+      "height": 4.663,
+      "px": 76
+    },
+    {
+      "name": "Hero",
+      "top": 6.748,
+      "height": 28.221,
+      "px": 460
+    },
+    {
+      "name": "Marquee",
+      "top": 34.969,
+      "height": 3.681,
+      "px": 60
+    },
+    {
+      "name": "Product grid",
+      "top": 38.65,
+      "height": 26.38,
+      "px": 430
+    },
+    {
+      "name": "Image with text",
+      "top": 65.031,
+      "height": 18.405,
+      "px": 300
+    },
+    {
+      "name": "Newsletter",
+      "top": 83.436,
+      "height": 7.362,
+      "px": 120
+    },
+    {
+      "name": "Footer",
+      "top": 90.798,
+      "height": 9.202,
+      "px": 150
+    }
+  ],
+  "cards": [
+    {
+      "x": 48,
+      "y": 758,
+      "w": 261,
+      "h": 266,
+      "name": "Nº 7 Minuit"
+    },
+    {
+      "x": 329,
+      "y": 758,
+      "w": 261,
+      "h": 266,
+      "name": "Nº 5 Figue Verte"
+    },
+    {
+      "x": 610,
+      "y": 758,
+      "w": 261,
+      "h": 266,
+      "name": "Nº 3 Rose Noire"
+    },
+    {
+      "x": 891,
+      "y": 758,
+      "w": 261,
+      "h": 266,
+      "name": "Nº 9 Velours"
+    }
+  ],
+  "grid": {
+    "x": 0,
+    "y": 630,
+    "w": 1200,
+    "h": 430
+  },
+  "marks": {
+    "kicker": {
+      "l": 4,
+      "t": 12.02,
+      "w": 43.33,
+      "h": 0.71
+    },
+    "sub": {
+      "l": 4,
+      "t": 26.37,
+      "w": 35,
+      "h": 3.24
+    },
+    "subscribe": {
+      "l": 85.83,
+      "t": 85.64,
+      "w": 10.17,
+      "h": 2.94
+    },
+    "legal": {
+      "l": 4,
+      "t": 98.61,
+      "w": 17.08,
+      "h": 1.01
+    },
+    "footer": {
+      "l": 0,
+      "t": 90.8,
+      "w": 100,
+      "h": 9.2
+    },
+    "heading": {
+      "l": 4,
+      "t": 13.96,
+      "w": 43.33,
+      "h": 11.07
+    }
+  },
+  "pages": {
+    "shop": 1188,
+    "atelier": 1368,
+    "contact": 1016
+  },
+  "colors": {
+    "kicker": "#11070c",
+    "subscribe": "#621c26",
+    "legal": "#11070c"
+  }
+}

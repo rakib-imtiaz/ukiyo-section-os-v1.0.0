@@ -1,10 +1,11 @@
-// Assembles the ThemeBot Cloud HTTP API. index.ts runs it; tests build it with their own clock,
+// Assembles the Manasites Cloud HTTP API. index.ts runs it; tests build it with their own clock,
 // mailer and data folder and listen on port 0.
 //
 //   /v1/health, /v1/public-key          public
 //   /v1/webhooks/lemonsqueezy           signed by Lemon Squeezy (raw body)
 //   /v1/webhooks/stripe                 signed by Stripe (raw body; src/billing)
 //   /v1/billing/*                       Stripe Checkout: catalog, checkout links, confirm (public; src/billing)
+//   /v1/downloads                       installer links for the landing page (public; src/public-downloads.ts)
 //   /v1/auth/start, /v1/auth/verify     email-code sign-in
 //   /v1/devices/heartbeat|signout|release   a signed-in install (refresh token)
 //   /v1/session                         a valid pass (the pattern the build and QA routes follow)
@@ -22,6 +23,7 @@
 import express from 'express';
 import { publicAccount } from './accounts';
 import { adminRouter } from './admin';
+import { registerInsightsRoutes } from './admin-insights';
 import { authRouter } from './auth';
 import { billingRouter, stripeWebhookRouter, type FetchLike } from './billing';
 import type { CloudConfig } from './config';
@@ -32,6 +34,7 @@ import { invitesRouter } from './invites';
 import { createMailer, type Mailer } from './mailer';
 import { errorHandler, notFound, requirePass, securityHeaders, type PassLocals } from './middleware';
 import { rawPublicKey } from './passes';
+import { publicDownloadsRouter } from './public-downloads';
 import { pruneQaRounds, registerQaRoutes } from './qa';
 import { RateLimiter, limitByIp } from './rate-limit';
 import { pruneSecurityEvents, registerSecurityRoutes } from './security';
@@ -66,13 +69,14 @@ export function createCloud(options: CreateCloudOptions) {
   registerWebRoutes(app, ctx);
   app.use(limitByIp(ctx, 'global', 1200, 5 * 60_000));
 
-  app.get('/v1/health', (_request, response) => { response.json({ ok: true, name: 'ThemeBot Cloud', time: new Date(now()).toISOString() }); });
+  app.get('/v1/health', (_request, response) => { response.json({ ok: true, name: 'Manasites Cloud', time: new Date(now()).toISOString() }); });
   /** The key the desktop app pins at build time (THEMEBOT_CLOUD_PUBKEY) to verify passes. */
   app.get('/v1/public-key', (_request, response) => { response.json({ algorithm: 'Ed25519', publicKey }); });
 
   app.use('/v1/webhooks', webhooksRouter(ctx)); // raw body — must come before the JSON parser
   app.use('/v1/webhooks', stripeWebhookRouter(ctx, { fetch: options.stripeFetch })); // raw body too
   app.use('/v1/billing', billingRouter(ctx, { fetch: options.stripeFetch })); // CORS for the landing page, then its own 4 kB parser
+  app.use('/v1/downloads', publicDownloadsRouter(ctx)); // public installer links, CORS for the landing page (GET only)
   // Large bodies, each router with its own parser behind its auth check (creates its tables too):
   registerQaRoutes(app, ctx); // /v1/qa — pass, then up to 8 MB of captured evidence
   registerSecurityRoutes(app, ctx); // /v1/admin/security — admin token, then up to 1 MB (leaked texts)
@@ -84,6 +88,7 @@ export function createCloud(options: CreateCloudOptions) {
     const { pass, account, device } = response.locals as PassLocals;
     response.json({ account: publicAccount(account), device: { id: device.id, name: device.name }, passExpiresAt: new Date(pass.exp * 1000).toISOString() });
   }));
+  registerInsightsRoutes(app, ctx); // /v1/admin/insights — Builds & usage (src/admin-insights.ts)
   app.use('/v1/admin', adminRouter(ctx));
   app.use('/v1/invites', invitesRouter(ctx)); // public: is this invite code still good? (src/invites.ts)
   // The recipe, one step at a time; every prompt is watermarked for the account/build/step it goes to.

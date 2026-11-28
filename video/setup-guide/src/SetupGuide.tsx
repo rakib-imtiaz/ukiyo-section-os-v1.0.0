@@ -23,7 +23,7 @@ export const T = {
   s3: 420, // step 6 — access scopes
   s4: 270, // step 7 — release
   s5: 420, // step 8 — install on store
-  s6: 390, // step 9 — credentials + ThemeBot
+  s6: 390, // step 9 — credentials, paste into Manasites
   closing: 180,
 };
 export const TOTAL =

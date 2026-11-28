@@ -4,9 +4,9 @@
 // - Authenticity: X-Signature is the hex HMAC-SHA256 of the raw body with the webhook secret.
 // - Idempotent: a redelivered event (same body) is acknowledged without being applied again, and
 //   subscription events older than the last one applied are ignored (deliveries can arrive out of order).
-//   Events ignored because of configuration (another store, test mode, not a ThemeBot product, no
+//   Events ignored because of configuration (another store, test mode, not a Manasites product, no
 //   allowlist) are not marked delivered, so resending them after fixing the settings applies them.
-// - Only ThemeBot purchases grant access. The allowlist is the variant → seats mapping
+// - Only Manasites purchases grant access. The allowlist is the variant → seats mapping
 //   (LEMONSQUEEZY_VARIANT_SEATS + the admin `variantSeats` setting) plus LEMONSQUEEZY_PRODUCT_IDS.
 //   Anything else sold in the store is acknowledged (200, so Lemon Squeezy doesn't retry) and audited
 //   as ignored. With no allowlist at all, production grants nothing (index.ts warns at start); dev
@@ -50,7 +50,7 @@ const SUBSCRIPTION_EVENTS = ['subscription_created', 'subscription_updated', 'su
 const PAYMENT_EVENTS = ['subscription_payment_success', 'subscription_payment_failed', 'subscription_payment_recovered'];
 /** Events that can give access — the ones the product allowlist gates. */
 const GRANTING_EVENTS = [...SUBSCRIPTION_EVENTS, ...PAYMENT_EVENTS, 'order_created'];
-const NO_ALLOWLIST = 'no ThemeBot product allowlist configured (LEMONSQUEEZY_VARIANT_SEATS, LEMONSQUEEZY_PRODUCT_IDS or the admin variantSeats setting)';
+const NO_ALLOWLIST = 'no Manasites product allowlist configured (LEMONSQUEEZY_VARIANT_SEATS, LEMONSQUEEZY_PRODUCT_IDS or the admin variantSeats setting)';
 
 type Attributes = Record<string, unknown>;
 interface LsEvent { meta?: { event_name?: string; test_mode?: boolean }; data?: { id?: string | number; type?: string; attributes?: Attributes } }
@@ -103,19 +103,19 @@ export function seatsForVariant(ctx: CloudContext, variantId: string | null): nu
 
 export interface ProductAllowlist { configured: boolean; variants: string[]; products: string[] }
 
-/** The ThemeBot variants (env + admin seat mapping) and products (LEMONSQUEEZY_PRODUCT_IDS). */
+/** The Manasites variants (env + admin seat mapping) and products (LEMONSQUEEZY_PRODUCT_IDS). */
 export function productAllowlist(ctx: CloudContext): ProductAllowlist {
   const variants = [...new Set([...Object.keys(ctx.config.lemonSqueezy.variantSeats), ...Object.keys(storedVariantSeats(ctx))])];
   const products = ctx.config.lemonSqueezy.productIds;
   return { configured: variants.length > 0 || products.length > 0, variants, products };
 }
 
-/** Why a purchase of this product/variant grants nothing, or null for a ThemeBot product. */
+/** Why a purchase of this product/variant grants nothing, or null for a Manasites product. */
 function notThemeBot(ctx: CloudContext, productId: string | null, variantId: string | null): string | null {
   const list = productAllowlist(ctx);
   if (!list.configured) return ctx.config.production ? NO_ALLOWLIST : null; // dev: every product counts
   if ((variantId && list.variants.includes(variantId)) || (productId && list.products.includes(productId))) return null;
-  return `not a ThemeBot product (product ${productId ?? 'none'}, variant ${variantId ?? 'none'})`;
+  return `not a Manasites product (product ${productId ?? 'none'}, variant ${variantId ?? 'none'})`;
 }
 
 /** Printed by index.ts at start. Production with no allowlist keeps running (fail closed: grants nothing). */
@@ -125,8 +125,8 @@ export function lemonSqueezyStartupWarnings(ctx: CloudContext): string[] {
   const warnings: string[] = [];
   if (!productAllowlist(ctx).configured) {
     warnings.push(ctx.config.production
-      ? `Lemon Squeezy purchases grant NOTHING: ${NO_ALLOWLIST}. Events are acknowledged and audited as ignored; set your ThemeBot variant or product ids, then resend the missed events from Lemon Squeezy.`
-      : 'No ThemeBot product allowlist (LEMONSQUEEZY_VARIANT_SEATS / LEMONSQUEEZY_PRODUCT_IDS): dev accepts a purchase of any product in the store; production would grant nothing.');
+      ? `Lemon Squeezy purchases grant NOTHING: ${NO_ALLOWLIST}. Events are acknowledged and audited as ignored; set your Manasites variant or product ids, then resend the missed events from Lemon Squeezy.`
+      : 'No Manasites product allowlist (LEMONSQUEEZY_VARIANT_SEATS / LEMONSQUEEZY_PRODUCT_IDS): dev accepts a purchase of any product in the store; production would grant nothing.');
   }
   if (ctx.config.production && settings.allowTestMode) warnings.push('LEMONSQUEEZY_ALLOW_TEST_MODE=1: test-mode purchases create real accounts in production.');
   return warnings;

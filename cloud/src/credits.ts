@@ -11,6 +11,7 @@
 // Holds left open (an app server that died mid-build) stop counting after HOLD_TTL_MS and are marked
 // expired by the hourly prune (db.ts) — the customer is then not charged for that run.
 import { CloudError, iso, type CloudContext } from './context';
+import { claimSignupGrant } from './signup';
 
 export const HOLD_TTL_MS = 48 * 60 * 60 * 1000;
 const MICROS = 1_000_000;
@@ -51,11 +52,14 @@ export function creditLedger(ctx: CloudContext, accountId: string, limit = 50) {
 
 /**
  * Adds (or, negative, removes) credits. With a `ref` the entry is applied once: a repeat with the
- * same ref changes nothing and returns false. Plain SQL — safe inside a caller's transaction.
+ * same ref changes nothing and returns false. A `signup` entry (welcome credits) is also applied only
+ * once per email key (src/signup.ts claimSignupGrant). Plain SQL — safe inside a caller's transaction.
  */
 export function addCredits(ctx: CloudContext, accountId: string, usd: number, entry: { kind: CreditKind; ref?: string | null; note?: string | null }): boolean {
   const micros = toMicros(usd);
   if (!Number.isFinite(micros) || micros === 0) return false;
+  // Welcome credits: once per person (email key), whatever path created the account.
+  if (entry.kind === 'signup' && (creditRefExists(ctx, entry.ref ?? '') || !claimSignupGrant(ctx, accountId))) return false;
   const result = ctx.db.sql.prepare('INSERT INTO credit_ledger (account_id, amount_micros, kind, ref, note, created_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (ref) DO NOTHING')
     .run(accountId, micros, entry.kind, entry.ref ?? null, entry.note?.slice(0, 200) ?? null, ctx.now());
   return Number(result.changes) > 0;

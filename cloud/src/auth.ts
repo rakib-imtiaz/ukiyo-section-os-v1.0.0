@@ -136,7 +136,7 @@ export function authRouter(ctx: CloudContext) {
 
     const account = ctx.db.accountByEmail(email);
     if (!account) throw invalidCode('That code has expired. Ask for a new one.', { expired: true });
-    if (!accountUsable(account, now)) throw new CloudError(403, 'ACCOUNT_INACTIVE', 'Your ThemeBot plan is not active.');
+    if (!accountUsable(account, now)) throw new CloudError(403, 'ACCOUNT_INACTIVE', 'Your Manasites plan is not active.');
     if (!desktopIncluded(account)) throw desktopNotIncluded();
 
     const fpHash = fingerprintHash(ctx, device.fingerprint);

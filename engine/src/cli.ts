@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// ThemeBot Engine — entry point. Started by the factory runner in a build's workspace, in place of
+// Manasites Engine — entry point. Started by the factory runner in a build's workspace, in place of
 // `claude -p`, with the same arguments plus the build's budget (see args.ts). It prints stream-json
 // on stdout (events.ts) and exits 0 when the task finished, 1 otherwise.
 //
@@ -38,10 +38,10 @@ async function main(): Promise<number> {
   const emitter = new Emitter((line) => { process.stdout.write(line); }, sessionId);
   const fail = (text: string) => { emitter.result({ subtype: 'error_during_execution', is_error: true, result: text, duration_ms: Date.now() - started, num_turns: 0, total_cost_usd: 0 }); return 1; };
 
-  if (args.errors.length) return fail(`ThemeBot Engine: ${args.errors.join('; ')}`);
+  if (args.errors.length) return fail(`Manasites Engine: ${args.errors.join('; ')}`);
   const workspace = await realpath(process.cwd());
   const raw = args.prompt ?? (await readStdin());
-  if (!raw.trim()) return fail('ThemeBot Engine: no task was given (pass it after -p or on stdin).');
+  if (!raw.trim()) return fail('Manasites Engine: no task was given (pass it after -p or on stdin).');
   const task = await expandSlashCommand(raw, workspace);
 
   // TEST HOOK — the automated tests (and nothing else) set THEMEBOT_ENGINE_FAKE_SCRIPT to a JSON list of
@@ -52,7 +52,7 @@ async function main(): Promise<number> {
     client = new ScriptedModelClient(JSON.parse(readFileSync(script, 'utf8')) as ScriptedTurn[]);
   } else {
     const key = process.env.ANTHROPIC_API_KEY?.trim();
-    if (!key) return fail('authentication_error: ThemeBot Engine has no Anthropic API key (ANTHROPIC_API_KEY is not set).');
+    if (!key) return fail('authentication_error: Manasites Engine has no Anthropic API key (ANTHROPIC_API_KEY is not set).');
     client = createAnthropicClient(key);
   }
   delete process.env.ANTHROPIC_API_KEY;
@@ -70,7 +70,7 @@ async function main(): Promise<number> {
       browser = hub;
       abort.signal.addEventListener('abort', () => { void hub.close(); }, { once: true });
     } else {
-      browserNote = 'Browser checks are not available: Playwright was not found next to ThemeBot Engine — verify with the project\'s own scripts and screenshots.';
+      browserNote = 'Browser checks are not available: Playwright was not found next to Manasites Engine — verify with the project\'s own scripts and screenshots.';
     }
   }
 
@@ -119,7 +119,7 @@ async function main(): Promise<number> {
 main().then(
   (code) => { process.stdout.write('', () => process.exit(code)); },
   (error) => {
-    process.stderr.write(`ThemeBot Engine crashed: ${error instanceof Error ? error.stack ?? error.message : String(error)}\n`);
+    process.stderr.write(`Manasites Engine crashed: ${error instanceof Error ? error.stack ?? error.message : String(error)}\n`);
     process.exit(1);
   },
 );

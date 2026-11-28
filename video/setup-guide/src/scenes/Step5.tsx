@@ -48,11 +48,11 @@ const OverviewPhase: React.FC = () => {
   const menuOpen = frame >= 128;
   return (
     <>
-      <Browser url="dev.shopify.com/dashboard/apps/wild-sacred_bot">
+      <Browser url="dev.shopify.com/dashboard/apps/manasites">
         <DashShell
           sidebar={
             <>
-              <SideItem label="wild-sacred_bot" boxed icon="grid" active />
+              <SideItem label="Manasites" boxed icon="grid" active />
               <SideItem label="Monitoring" />
               <SideItem label="Logs" />
               <SideItem label="Versions" />
@@ -136,7 +136,7 @@ const OverviewPhase: React.FC = () => {
                 <div style={{fontSize: 16, fontWeight: 700, color: C.text}}>Activity</div>
                 <div style={{marginTop: 10, fontSize: 14, color: C.dim}}>Today</div>
                 <div style={{marginTop: 10, fontSize: 14, color: C.text, fontFamily: MONO}}>
-                  <span style={{color: C.blue}}>wild-sacred_bot-1</span>{' '}
+                  <span style={{color: C.blue}}>manasites-1</span>{' '}
                   <span style={{color: C.dim, fontFamily: FONT}}>released · just now</span>
                 </div>
               </div>
@@ -178,7 +178,7 @@ const OverviewPhase: React.FC = () => {
                     fontSize: 14,
                   }}
                 >
-                  <span style={{color: C.text, fontFamily: MONO, fontSize: 13}}>wild-sacred_bot-1</span>
+                  <span style={{color: C.text, fontFamily: MONO, fontSize: 13}}>manasites-1</span>
                   <span
                     style={{
                       color: C.success,
@@ -393,7 +393,7 @@ const ConsentPhase: React.FC<{duration: number}> = ({duration}) => {
                 </div>
                 <div>
                   <div style={{fontSize: 15.5, fontWeight: 750, color: C.lightText, fontFamily: MONO}}>
-                    wild-sacred_bot
+                    Manasites
                   </div>
                   <div style={{fontSize: 13.5, color: C.lightDim}}>wild-sacred</div>
                 </div>

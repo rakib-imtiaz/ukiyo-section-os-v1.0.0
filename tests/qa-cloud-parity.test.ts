@@ -38,7 +38,7 @@ function workspace(prefix: string) {
   return dir;
 }
 
-describe.skipIf(!E2E)('QA parity: local scripts vs capture + ThemeBot Cloud', () => {
+describe.skipIf(!E2E)('QA parity: local scripts vs capture + Manasites Cloud', () => {
   let sites: FixtureSites;
   let cloud: QaTestCloud;
   let oldWs: string;

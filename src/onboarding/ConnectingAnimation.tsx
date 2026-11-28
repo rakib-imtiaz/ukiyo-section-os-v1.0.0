@@ -1,5 +1,5 @@
 // The "checking your AI sign-in" animation (Remotion, played live with @remotion/player).
-// ThemeBot's tile sends a "ping" along an arc to the AI; the AI lights up and a "pong" comes back
+// Manasites' tile sends a "ping" along an arc to the AI; the AI lights up and a "pong" comes back
 // with a tick — which is literally what the check does (a tiny test message). Loops seamlessly:
 // every periodic motion is a whole number of cycles per loop, and both trips finish inside it.
 import { Player } from '@remotion/player';

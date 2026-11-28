@@ -394,7 +394,7 @@ describe.runIf(Boolean(playwright))('the browser in a session', () => {
   it('gives the main agent and its sub-agent a tab each, and closes them as each one finishes', async () => {
     const hub = new BrowserHub({ workspace, launchArgs: LOCAL_ONLY });
     const script: ScriptHandler = (params) => {
-      const sub = systemText(params).includes('sub-agent of ThemeBot Engine');
+      const sub = systemText(params).includes('sub-agent of Manasites Engine');
       const turn = params.messages.filter((message) => message.role === 'assistant').length;
       if (sub) {
         if (turn === 0) return { content: [tool('s1', 'BrowserNavigate', { url: `${sites.shopifyBase}/pages/about` }), tool('s2', 'BrowserScreenshot', { path: 'qa/sub.png' })] };
@@ -414,7 +414,7 @@ describe.runIf(Boolean(playwright))('the browser in a session', () => {
       expect(session.mainToolNames()).toContain('BrowserScreenshot');
       const outcome = await session.run('Check both sites.');
       expect(outcome).toMatchObject({ status: 'done', text: 'All checked.' });
-      const subRequest = client.requests.find((params) => systemText(params).includes('sub-agent of ThemeBot Engine'))!;
+      const subRequest = client.requests.find((params) => systemText(params).includes('sub-agent of Manasites Engine'))!;
       expect(subRequest.model).toBe('claude-haiku-5-5');
       expect(subRequest.tools?.map((entry) => (entry as { name: string }).name)).toContain('BrowserNavigate');
       expect(systemText(client.requests[0])).toContain('- Browser: a headless Chromium through the Browser* tools');

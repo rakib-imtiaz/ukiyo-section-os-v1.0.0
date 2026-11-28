@@ -108,7 +108,7 @@ describe('scaffoldWorkspace', () => {
     expect(apiTxt).toContain('b'.repeat(32));
   });
 
-  it('places no recipe in the workspace when the recipe comes from ThemeBot Cloud', async () => {
+  it('places no recipe in the workspace when the recipe comes from Manasites Cloud', async () => {
     const workspace = path.join(root, 'ws-cloud');
     await scaffoldWorkspace({ job: job(workspace), clientId: 'a'.repeat(32), clientSecret: 'shpss_x', reactFilesPath: reactSource, recipe: 'cloud' });
     // Generic plumbing is there…

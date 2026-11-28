@@ -1,17 +1,17 @@
 // What a customer of the web version (hosted mode) reads about a build. The server keeps its own
 // wording (desktop app, logs, tests); these turn it into the words the web app shows: "AI engine",
-// never a model or vendor name; credits, never engine dollars; Vibeport, not ThemeBot; no server
+// never a model or vendor name; credits, never engine dollars; Manasites, never an old name; no server
 // paths or file names from the build's own notes. Callers apply them only when config.hosted is on.
 
-const BRAND = 'Vibeport';
+const BRAND = 'Manasites';
 
 /** The budget stop in credits terms: the engine's own text counts engine dollars against its cap. */
 export const HOSTED_BUDGET_STOP = 'This build stopped at its budget: what is left is not enough for its next step. Raise "Budget per build" in Settings, then press Resume.';
 
 const rebrand = (text: string) => text
-  .replace(/\bThemeBot Engine\b/g, 'the AI engine')
-  .replace(/\bThemeBot Cloud\b/g, BRAND)
-  .replace(/\bThemeBot\b/g, BRAND);
+  .replace(/\b(?:ThemeBot|Manasites) Engine\b/g, 'the AI engine')
+  .replace(/\b(?:ThemeBot|Manasites) Cloud\b/g, BRAND)
+  .replace(/\b(?:ThemeBot|Vibeport)\b/g, BRAND);
 
 /** A build's status line (status_detail / error) as the web version shows it. */
 export function hostedDetail(text: string | null): string | null {
@@ -21,8 +21,8 @@ export function hostedDetail(text: string | null): string | null {
   if (/Anthropic|API key|Claude CLI|Cannot launch/i.test(text)) return 'The AI engine could not start. Press Retry in a few minutes.';
   const pct = (value: string) => `${value.replace(/\.0$/, '')}%`;
   return rebrand(text
-    .replace(/^Building with ThemeBot Cloud/, 'Building the theme')
-    .replace(/^ThemeBot Engine: /, 'The AI engine stopped: ')
+    .replace(/^Building with (?:ThemeBot|Manasites) Cloud/, 'Building the theme')
+    .replace(/^(?:ThemeBot|Manasites) Engine: /, 'The AI engine stopped: ')
     // "… Report: C:\builds\…\qa-summary-3.md" — a path on the server.
     .replace(/\s*Report: .*?(?= · |$)/, '')
     // How a build ended, in the words the build panel uses (the status toasts show this text as is).
@@ -33,7 +33,7 @@ export function hostedDetail(text: string | null): string | null {
     .replace(/^Stopped: score stalled at ([\d.]+)% for two iterations\./, (_all, score: string) => `Stopped: the match stayed at ${pct(score)} for two rounds.`)
     .replace(/^(?:CLI|Fix session) stalled:\s*no CLI activity for (\d+)m/i, 'Paused: nothing happened for $1 minutes')
     .replace(/^(?:CLI|Fix session) stalled:\s*wall-clock cap (\d+)m exceeded/i, 'Paused: this step ran longer than $1 minutes')
-    .replace(/^Interrupted by server (?:restart|shutdown) — press Retry to resume/i, 'Paused because Vibeport restarted')
+    .replace(/^Interrupted by server (?:restart|shutdown) — press Retry to resume/i, 'Paused because Manasites restarted')
     .replace(/^Paused by user — press Retry to resume/i, 'Paused by you')
     .replace(/^Canceled by user$/, 'Anything already built on the draft theme is kept.')
     .replace(/\biteration\(s\)/g, 'round(s)')

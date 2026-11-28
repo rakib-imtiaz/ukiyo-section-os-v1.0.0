@@ -1,4 +1,4 @@
-// ThemeBot's 3D cube, a picture on all six sides: ThemeBot, your site's builder (React, Lovable,
+// Manasites' 3D cube, a picture on all six sides: Manasites, your site's builder (React, Lovable,
 // Bolt, v0, Replit or Kimi — changes every loop), Liquid (the theme
 // code), Shopify, Checked (compared with your site) and Live (the finished store). Used in the Home
 // picture (spinning a full 360°) and in the intro splash, where the faces fly in one by one.

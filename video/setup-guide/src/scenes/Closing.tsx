@@ -7,6 +7,7 @@ import {
   useVideoConfig,
 } from 'remotion';
 import {C, FONT} from '../theme';
+import {Wordmark} from '../brand';
 
 export const Closing: React.FC<{duration: number}> = ({duration}) => {
   const frame = useCurrentFrame();
@@ -90,9 +91,8 @@ export const Closing: React.FC<{duration: number}> = ({duration}) => {
           gap: 14,
         }}
       >
-        Paste the keys into <span style={{color: C.green, fontWeight: 750}}>ThemeBot</span>
-        <span style={{color: C.faint}}>→</span> Test connection
-        <span style={{color: C.faint}}>→</span> done
+        Your store is connected to
+        <Wordmark size={30} />
       </div>
     </AbsoluteFill>
   );

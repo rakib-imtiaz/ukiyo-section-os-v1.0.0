@@ -1,4 +1,4 @@
-// Hosted settings: the build engine (always ThemeBot Engine online, shown as "the Vibeport AI engine"),
+// Hosted settings: the build engine (always Manasites Engine online, shown as "the Manasites AI engine"),
 // "Budget per build", and the account's credits with their history.
 import { useEffect, useState } from 'react';
 import { Bot, Coins, Gauge, Save, Wallet } from 'lucide-react';

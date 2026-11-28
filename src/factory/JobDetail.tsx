@@ -402,7 +402,7 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
     finally { setActing(false); }
   };
 
-  // The store admin opens in ThemeBot's own window: it is signed in to the Shopify account that
+  // The store admin opens in Manasites' own window: it is signed in to the Shopify account that
   // owns the store (the user's everyday Chrome may be on another account).
   const openAdmin = async (adminPath: string) => {
     if (!job) return;

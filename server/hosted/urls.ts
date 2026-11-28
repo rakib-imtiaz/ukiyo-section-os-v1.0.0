@@ -1,6 +1,6 @@
 // Hosted mode fetches customer-given websites from OUR servers (the preview picture, the build's
 // comparisons), so a link must not point at this machine or its private network — that would let
-// a customer read internal services through ThemeBot. Checked when a build or preview is created:
+// a customer read internal services through Manasites. Checked when a build or preview is created:
 // the host name, and every address it resolves to. (The per-build sandboxes planned next close the
 // remaining gap — a name that changes its address after the check — with an egress firewall.)
 import { lookup } from 'node:dns/promises';
@@ -36,10 +36,10 @@ export async function publicUrlProblem(raw: string): Promise<string | null> {
   if (!/^https?:$/.test(url.protocol)) return 'The website link must start with http:// or https://';
   if (hostedConfig.allowPrivateUrls) return null;
   const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  if (host === 'localhost' || /\.(localhost|local|internal|lan|home\.arpa)$/.test(host)) return 'Vibeport can only open websites that are online — not one on your own computer or network.';
-  if (isIP(host)) return privateAddress(host) ? 'Vibeport can only open websites that are online — not one on your own computer or network.' : null;
+  if (host === 'localhost' || /\.(localhost|local|internal|lan|home\.arpa)$/.test(host)) return 'Manasites can only open websites that are online — not one on your own computer or network.';
+  if (isIP(host)) return privateAddress(host) ? 'Manasites can only open websites that are online — not one on your own computer or network.' : null;
   let addresses: Array<{ address: string }>;
-  try { addresses = await lookup(host, { all: true, verbatim: true }); } catch { return `Vibeport could not find ${host}. Check the website link.`; }
-  if (!addresses.length || addresses.some((entry) => privateAddress(entry.address))) return 'Vibeport can only open websites that are online — not one on your own computer or network.';
+  try { addresses = await lookup(host, { all: true, verbatim: true }); } catch { return `Manasites could not find ${host}. Check the website link.`; }
+  if (!addresses.length || addresses.some((entry) => privateAddress(entry.address))) return 'Manasites can only open websites that are online — not one on your own computer or network.';
   return null;
 }

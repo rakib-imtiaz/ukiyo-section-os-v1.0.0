@@ -280,7 +280,7 @@ store, or iterate on a design.
   2026-10-27). It is pinned by its full id, not by an alias, at effort `low`: short chat answers
   don't need more.
   - Desktop: the Claude CLI with `--model claude-haiku-5-5`, every tool off and no MCP servers.
-  - Online: ThemeBot Engine, whose `haiku` tier is already `claude-haiku-5-5` (`engine/src/models.ts`).
+  - Online: Manasites Engine, whose `haiku` tier is already `claude-haiku-5-5` (`engine/src/models.ts`).
 - **Price:** $0.10 per million input tokens and $0.50 per million output tokens (prompts under 100K
   tokens).
   - A question is about 5,000 tokens in and about 200 out: roughly **$0.0006**, well under a tenth

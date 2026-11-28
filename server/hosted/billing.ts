@@ -1,8 +1,9 @@
 // Credits around builds in hosted mode.
 //
 //   start a run   (new build, Start, Resume/Retry, Rebuild, Fix)  → placeRunHold: the Cloud holds
-//                 "Budget per build" minus what this build was already charged; refused (402) when
-//                 the account's free balance is smaller. The engine may spend hold ÷ markup.
+//                 "Budget per build" minus what this build was already charged, but never more than
+//                 the account's free credits (a $10 budget with $5 free holds $5); refused (402) only
+//                 when less than $1 is free. The engine may spend hold ÷ markup.
 //   run ends      (the scheduler goes idle for the job: done, blocked, paused, cancelled, failed)
 //                 → settleRun: the Cloud charges the run's engine cost × markup (never more than
 //                 the hold) and frees the rest.
@@ -14,7 +15,7 @@ import { db, type FactoryJobRecord } from '../db';
 import { engineLedgerPath } from '../factory/runner';
 import { factoryScheduler } from '../factory/scheduler';
 import { ACTIVE_STATUSES } from '../factory/types';
-import { hostedSettings } from './accounts';
+import { MIN_RUN_USD, effectiveBudget, hostedSettings } from './accounts';
 import { HostedCloudError, hostedCloud } from './cloud';
 import { addCharge, holdFor, readCharges, readHolds, writeHold, type RunHold } from './holds';
 import { rememberCredits } from './session';
@@ -25,10 +26,8 @@ export class BillingError extends Error {
 }
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
-/** The least budget (credits) a run may start with. */
-const MIN_RUN_USD = 1;
 
-/** Engine dollars this build has spent, all runs (ThemeBot Engine's ledger for the job). */
+/** Engine dollars this build has spent, all runs (Manasites Engine's ledger for the job). */
 export const engineSpent = (jobId: string) => ledgerTotal(engineLedgerPath(jobId));
 
 /** BillingError / HostedCloudError → an HTTP answer for the routes. */
@@ -40,13 +39,19 @@ export function billingAnswer(error: unknown): { status: number; payload: Record
   return { status: 500, payload: { error: error instanceof Error ? error.message : 'Credits could not be checked.' } };
 }
 
-/** Before a new build is created: is there enough free balance for one "Budget per build"? */
+/** Credits too low to start any run: the message names what to do (no prices: payments come later). */
+const tooLittleCredit = (availableUsd: number, neededUsd: number) => new BillingError(402, 'INSUFFICIENT_CREDITS',
+  `A build needs at least $${MIN_RUN_USD.toFixed(2)} of free credit and $${Math.max(0, availableUsd).toFixed(2)} is free. Ask Manasites support to add credits.`,
+  { neededUsd, availableUsd });
+
+/**
+ * Before a new build is created: is there enough free credit to start one? A "Budget per build"
+ * above the free credits is not a refusal: the build gets what is free (effectiveBudget).
+ */
 export async function precheckCredits(accountId: string): Promise<void> {
   await assertSpendAllowed();
   const [{ credits }, settings] = await Promise.all([hostedCloud.credits(accountId, 1), hostedSettings(accountId)]);
-  if (credits.availableUsd + 1e-9 < settings.budgetUsd) {
-    throw new BillingError(402, 'INSUFFICIENT_CREDITS', `A build needs up to $${settings.budgetUsd.toFixed(2)} of credits ("Budget per build") and $${Math.max(0, credits.availableUsd).toFixed(2)} is free. Lower "Budget per build" in Settings, or ask Vibeport support to add credits.`, { neededUsd: settings.budgetUsd, availableUsd: credits.availableUsd });
-  }
+  if (effectiveBudget(settings.budgetUsd, credits.availableUsd).usd < MIN_RUN_USD) throw tooLittleCredit(credits.availableUsd, Math.min(settings.budgetUsd, MIN_RUN_USD));
 }
 
 /** Holds the credits for one run of this build (see the file comment). Throws BillingError / HostedCloudError (402 when short). */
@@ -56,8 +61,12 @@ export async function placeRunHold(job: FactoryJobRecord): Promise<RunHold> {
   await assertSpendAllowed();
   const [{ credits }, settings, spent, charges] = await Promise.all([hostedCloud.credits(job.account_id, 1), hostedSettings(job.account_id), engineSpent(job.id), readCharges()]);
   const charged = charges[job.id]?.totalUsd ?? 0;
-  const amount = round2(settings.budgetUsd - charged);
-  if (amount < 0.01) throw new BillingError(402, 'BUDGET_USED', `This build has used its whole budget ($${settings.budgetUsd.toFixed(2)} of credits). Raise "Budget per build" in Settings, then press Resume.`, { budgetUsd: settings.budgetUsd, chargedUsd: charged });
+  const left = round2(settings.budgetUsd - charged);
+  if (left < 0.01) throw new BillingError(402, 'BUDGET_USED', `This build has used its whole budget ($${settings.budgetUsd.toFixed(2)} of credits). Raise "Budget per build" in Settings, then press Resume.`, { budgetUsd: settings.budgetUsd, chargedUsd: charged });
+  // Never hold more than is free: the run gets what the account has (the server side of the build
+  // form's "limited to your free credit").
+  const { usd: amount, clamped } = effectiveBudget(left, credits.availableUsd);
+  if (clamped && amount < MIN_RUN_USD) throw tooLittleCredit(credits.availableUsd, Math.min(left, MIN_RUN_USD));
   // A few cents can't pay for one AI step: the run would start and stop again at once.
   if (amount < MIN_RUN_USD) throw new BillingError(402, 'BUDGET_USED', `This build has only $${amount.toFixed(2)} of its budget left, not enough for its next step. Raise "Budget per build" in Settings, then press Resume.`, { budgetUsd: settings.budgetUsd, chargedUsd: charged });
   const run = (charges[job.id]?.runs ?? 0) + 1;
@@ -65,7 +74,7 @@ export async function placeRunHold(job: FactoryJobRecord): Promise<RunHold> {
   await addCharge(job.id, 0, run); // the run number is used even if the hold is refused (refs are never reused)
   const answer = await hostedCloud.hold(job.account_id, ref, amount, job.name.slice(0, 120));
   rememberCredits(job.account_id, answer.credits);
-  const hold: RunHold = { ref, accountId: job.account_id, jobName: job.name, budgetUsd: settings.budgetUsd, markup: credits.markup, amountUsd: amount, ledgerBefore: spent, at: new Date().toISOString() };
+  const hold: RunHold = { ref, accountId: job.account_id, jobName: job.name, budgetUsd: clamped ? round2(charged + amount) : settings.budgetUsd, markup: credits.markup, amountUsd: amount, ledgerBefore: spent, at: new Date().toISOString() };
   await writeHold(job.id, hold);
   return hold;
 }

@@ -22,6 +22,8 @@ function start() {
   const toggle = $('.nv__toggle');
   const menu = $('[data-nv-menu]');
   const menuLinks = $$('a[data-nv]', menu);
+  // A page of its own (download.html) marks its link aria-current="page"; it stays marked there.
+  const pageLink = links.find((a) => a.getAttribute('aria-current') === 'page') || null;
   const fills = $$('[data-nv-fill]');
   const targets = $$('[data-nv-target]');
   const hero = document.querySelector('.hx');
@@ -85,10 +87,11 @@ function start() {
     for (let i = 0; i < sections.length; i++) if (tops[i] <= line) id = sections[i].id;
     if (id === currentId) return;
     currentId = id;
-    const link = id ? linkFor(id) : null;
-    const item = id ? itemFor(id) : null;
-    links.forEach((a) => { if (a === link) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
-    menuLinks.forEach((a) => { if (a.dataset.nv === item) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+    const link = id ? linkFor(id) : pageLink;
+    const item = id ? itemFor(id) : pageLink?.dataset.nv ?? null;
+    const mark = (a, on) => { if (on) a.setAttribute('aria-current', a.dataset.nv === pageLink?.dataset.nv ? 'page' : 'true'); else a.removeAttribute('aria-current'); };
+    links.forEach((a) => mark(a, a === link));
+    menuLinks.forEach((a) => mark(a, a.dataset.nv === item));
     const changed = link !== active;
     active = link;
     if (changed) settle(true);

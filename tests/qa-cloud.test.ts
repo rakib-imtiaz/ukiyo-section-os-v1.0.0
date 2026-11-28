@@ -75,7 +75,7 @@ describe('runQaCloudPipeline', () => {
     expect(summary).toContain('## FIX THESE (5, in priority order)\n\n1. **[missing_section]**');
     expect(Object.keys(result.payloadBytes).sort()).toEqual(['interactions/plan', 'interactions/score', 'sections', 'summary']);
     expect(existsSync(path.join(ws, 'qa/capture/factory/1/plan.json'))).toBe(true);
-    expect(readFileSync(path.join(ws, 'factory/logs/qa-1.log'), 'utf8')).toMatch(/scored by ThemeBot Cloud: \d+\.\d% \(5 issue\(s\)\)/);
+    expect(readFileSync(path.join(ws, 'factory/logs/qa-1.log'), 'utf8')).toMatch(/scored by Manasites Cloud: \d+\.\d% \(5 issue\(s\)\)/);
   });
 
   it('lists what was fixed since the previous iteration from the N-1 reports on disk, and retries a crashed capture', async () => {
@@ -126,9 +126,9 @@ describe('runQaCloudPipeline', () => {
     expect(existsSync(path.join(ws, 'qa/reports/factory/qa-summary-1.capture-failed.md'))).toBe(false);
   });
 
-  it('says so when this PC is not signed in to ThemeBot', async () => {
+  it('says so when this PC is not signed in to Manasites', async () => {
     client.handleHostMessage({ type: 'signed-out' });
-    await expect(adapter.runQaCloudPipeline(options())).rejects.toThrow(/ThemeBot Cloud could not score this check \(\/v1\/qa\/sections\): Sign in to ThemeBot/);
+    await expect(adapter.runQaCloudPipeline(options())).rejects.toThrow(/Manasites Cloud could not score this check \(\/v1\/qa\/sections\): Sign in to Manasites/);
   });
 
   it('runs the self-test with Cloud scoring', async () => {

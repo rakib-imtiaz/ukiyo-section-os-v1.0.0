@@ -1,6 +1,6 @@
 // Hosted mode settings (THEMEBOT_HOSTED=1). Read once from the environment; see docs/HOSTED.md.
 //
-//   THEMEBOT_CLOUD_URL               ThemeBot Cloud (accounts, web sessions, credits) — required
+//   THEMEBOT_CLOUD_URL               Manasites Cloud (accounts, web sessions, credits) — required
 //   THEMEBOT_HOSTED_SERVICE_TOKEN    the Cloud's HOSTED_SERVICE_TOKEN — required
 //   THEMEBOT_HOSTED_BUDGET_USD       default "Budget per build" for a new account, in credits (10)
 //   THEMEBOT_HOSTED_DEMO=1           local demo: no Shopify store is ever contacted (connection tests,
@@ -14,6 +14,10 @@
 //                                    to a browser.
 //   THEMEBOT_AI_DAILY_CAP_USD / THEMEBOT_AI_MONTHLY_CAP_USD   default spend limits (usage.ts); the
 //                                    owner's Usage page overrides them
+//   GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET   "Continue with Google" (google.ts). Both unset = no button,
+//                                    and the Google routes answer 404
+//   THEMEBOT_SUPPORT_EMAIL           the address new users are told to write to for more credit (none =
+//                                    the welcome card says payments are coming soon, without an address)
 import { config } from '../config';
 import { cloudBaseUrl } from '../cloud-client';
 
@@ -34,13 +38,28 @@ export const hostedConfig = {
   cookieName: 'tb_session',
   extraOrigins: env('THEMEBOT_HOSTED_ORIGINS').split(',').map((origin) => origin.trim()).filter(Boolean),
   adminEmails: env('THEMEBOT_ADMIN_EMAILS').split(',').map((email) => email.trim().toLowerCase()).filter(Boolean),
+  /** Read when used (the tests switch them). */
+  get supportEmail() { const value = env('THEMEBOT_SUPPORT_EMAIL'); return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) ? value : null; },
+  get google() {
+    const clientId = env('GOOGLE_CLIENT_ID');
+    const clientSecret = env('GOOGLE_CLIENT_SECRET');
+    // The endpoints can point at a fake Google in tests and local demos, never in production.
+    const local = (name: string, fallback: string) => (!config.production && env(name)) || fallback;
+    return {
+      enabled: Boolean(clientId && clientSecret),
+      clientId, clientSecret,
+      authUrl: local('GOOGLE_OAUTH_AUTH_URL', 'https://accounts.google.com/o/oauth2/v2/auth'),
+      tokenUrl: local('GOOGLE_OAUTH_TOKEN_URL', 'https://oauth2.googleapis.com/token'),
+      redirectUri: `${config.appUrl}/api/hosted/auth/google/callback`,
+    };
+  },
 };
 
 /** Refuses to start a hosted server that could not work (or would be unsafe). */
 export function validateHostedConfig() {
   if (!config.hosted) return;
   const problems: string[] = [];
-  if (!hostedConfig.cloudUrl) problems.push('THEMEBOT_CLOUD_URL (the ThemeBot Cloud address) is required in hosted mode.');
+  if (!hostedConfig.cloudUrl) problems.push('THEMEBOT_CLOUD_URL (the Manasites Cloud address) is required in hosted mode.');
   if (!hostedConfig.serviceToken) problems.push('THEMEBOT_HOSTED_SERVICE_TOKEN (the Cloud\'s HOSTED_SERVICE_TOKEN) is required in hosted mode.');
   if (config.production && hostedConfig.cloudUrl && !hostedConfig.cloudUrl.startsWith('https://')) problems.push('THEMEBOT_CLOUD_URL must use https:// in production.');
   if (config.production && hostedConfig.demo) problems.push('THEMEBOT_HOSTED_DEMO is for local demos only.');

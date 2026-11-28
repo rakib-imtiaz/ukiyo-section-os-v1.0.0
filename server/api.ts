@@ -37,7 +37,7 @@ export function createApiRouter(){
       const ws=await getWorkspaceState().catch(()=>null);
       workspace={path:ws?.path??null,name:ws?.name??null,ready:Boolean(ws?.ready),projectCount:ws?.projects.length??0};
     }
-    // cloud: the ThemeBot account, for desktop builds that require sign-in ({required:false} otherwise).
+    // cloud: the Manasites account, for desktop builds that require sign-in ({required:false} otherwise).
     response.json({authenticated:Boolean(record),shop:domain,persistent:db.persistent,shopify:shopifyStatus(),billing,claude,workspace,edition:config.edition,desktop:config.desktop,cloud:cloudStatus()});
   }));
   router.get('/shopify/status',(_request,response)=>response.json(shopifyStatus()));

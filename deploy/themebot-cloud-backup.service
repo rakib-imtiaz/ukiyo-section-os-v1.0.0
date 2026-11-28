@@ -1,4 +1,4 @@
-# Nightly SQLite backup of ThemeBot Cloud — run by themebot-cloud-backup.timer.
+# Nightly SQLite backup of Manasites Cloud — run by themebot-cloud-backup.timer.
 # Installed by setup-server.sh as /etc/systemd/system/themebot-cloud-backup.service.
 # Run one now:      sudo systemctl start themebot-cloud-backup
 # See the result:   journalctl -u themebot-cloud-backup -n 20

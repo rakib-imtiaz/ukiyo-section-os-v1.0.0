@@ -1,5 +1,5 @@
-// "Is this the right store?" — shown on Ready to go only when ThemeBot is about to reuse a store an
-// earlier attempt made. Checks (read-only) which Shopify login the ThemeBot window uses and whether
+// "Is this the right store?" — shown on Ready to go only when Manasites is about to reuse a store an
+// earlier attempt made. Checks (read-only) which Shopify login the Manasites window uses and whether
 // that login can open the store, lets the user look at it, and needs one click to confirm.
 import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, ExternalLink, Info, Plus, RefreshCw, Store } from 'lucide-react';

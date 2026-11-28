@@ -26,7 +26,7 @@ function onPath(): string | null {
   return null;
 }
 
-/** Where ThemeBot expects Claude Code when nothing is installed yet (shown in "not found" messages). */
+/** Where Manasites expects Claude Code when nothing is installed yet (shown in "not found" messages). */
 export const defaultClaudePath = path.join(homedir(), '.local', 'bin', exe);
 
 export function findClaudePath(): string {

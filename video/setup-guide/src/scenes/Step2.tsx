@@ -13,7 +13,7 @@ import {
   TypeText,
 } from '../ui';
 
-const APP_NAME = 'wild-sacred_bot';
+const APP_NAME = 'Manasites';
 const TYPE_START = 90;
 const CPF = 0.3;
 
@@ -29,7 +29,7 @@ export const Step2: React.FC<{duration: number}> = ({duration}) => {
       <StepHeader
         n={5}
         title="Create the app"
-        sub="Name it wild-sacred_bot — after your project."
+        sub="Name it Manasites, so you always know what it is for."
       />
       <Browser url="dev.shopify.com/dashboard/apps/create">
         <DashShell
@@ -192,7 +192,7 @@ export const Step2: React.FC<{duration: number}> = ({duration}) => {
         clicks={[76, 230]}
       />
       <Caption
-        text="Name the app after your project so you always know which store it belongs to"
+        text="Type Manasites as the app name, then click Create"
         from={16}
       />
     </Panel>

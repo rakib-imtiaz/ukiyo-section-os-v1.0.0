@@ -1,4 +1,4 @@
-// ThemeBot Cloud storage: one SQLite file (node:sqlite, built into Node 24 — no native addon).
+// Manasites Cloud storage: one SQLite file (node:sqlite, built into Node 24 — no native addon).
 //
 // Schema changes are append-only migrations tracked with PRAGMA user_version. Every timestamp is
 // Unix milliseconds. Modules keep their own queries next to their routes and use `db.sql`
@@ -8,6 +8,7 @@
 // tokens rotate (cloud/src/tokens.ts).
 import { DatabaseSync } from 'node:sqlite';
 import { newId } from './crypto';
+import { emailKey } from './email-key';
 
 export type AccountStatus = 'active' | 'inactive';
 
@@ -243,7 +244,7 @@ const MIGRATIONS: Migration[] = [
     }
     sql.exec('CREATE INDEX IF NOT EXISTS refresh_tokens_superseded ON refresh_tokens (superseded_at)');
   },
-  // 4 — hosted mode (src/web.ts, src/credits.ts): browser sessions for the ThemeBot web app, and
+  // 4 — hosted mode (src/web.ts, src/credits.ts): browser sessions for the Manasites web app, and
   // a per-account credit balance. credit_ledger is append-only (balance = SUM), amounts are signed
   // micro-dollars; `ref` makes grants and purchases idempotent. credit_holds reserve a build run's
   // budget while it runs (available = balance − open holds) and are settled with what it cost.
@@ -428,6 +429,22 @@ const MIGRATIONS: Migration[] = [
         'stripe-session:' || c.session_id, 'from before purchase amounts were recorded', 'stripe'
       FROM stripe_checkouts c;
     `);
+  },
+  // 8 — welcome credits once per person (src/signup.ts): one row per email key (src/email-key.ts)
+  // that has had them. No foreign key: the row outlives its account, so deleting an account and
+  // signing up again with the same address (or a Gmail dot/plus variant) gets nothing new.
+  // Accounts that already had welcome credits are written in.
+  (sql) => {
+    sql.exec(`
+      CREATE TABLE IF NOT EXISTS signup_grants (
+        email_key TEXT PRIMARY KEY,
+        account_id TEXT NOT NULL,
+        at INTEGER NOT NULL
+      );
+    `);
+    const rows = sql.prepare("SELECT a.id, a.email, MIN(l.created_at) AS at FROM credit_ledger l JOIN accounts a ON a.id = l.account_id WHERE l.kind = 'signup' GROUP BY a.id").all() as Array<{ id: string; email: string; at: number }>;
+    const insert = sql.prepare('INSERT OR IGNORE INTO signup_grants (email_key, account_id, at) VALUES (?, ?, ?)');
+    for (const row of rows) insert.run(emailKey(row.email), row.id, row.at);
   },
 ];
 

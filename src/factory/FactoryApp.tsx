@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pause, Play, Plus } from 'lucide-react';
 import './theme.css';
 import { Button, LiveDot, ToastProvider, useToast } from './ui';
@@ -16,8 +16,8 @@ export type FactoryTab = 'dashboard' | 'new' | 'settings';
 
 /** The factory surface is driven by the app sidebar: Builds → dashboard, "Build a new store" →
  *  new, Settings → settings. It no longer draws its own brand bar or tab strip. */
-function FactoryInner({ onNavigate, tab, onTabChange, focusJobId }: {
-  onNavigate?: FactoryNavigate; tab: FactoryTab; onTabChange: (tab: FactoryTab) => void; focusJobId?: string | null;
+function FactoryInner({ onNavigate, tab, onTabChange, focusJobId, banner }: {
+  onNavigate?: FactoryNavigate; tab: FactoryTab; onTabChange: (tab: FactoryTab) => void; focusJobId?: string | null; banner?: ReactNode;
 }) {
   const toast = useToast();
   const [openJobId, setOpenJobId] = useState<string | null>(focusJobId ?? null);
@@ -76,6 +76,7 @@ function FactoryInner({ onNavigate, tab, onTabChange, focusJobId }: {
                 <Button onClick={() => onTabChange('new')}><Plus /> {isHosted() ? 'New build' : 'Build a new store'}</Button>
               </div>
             </div>
+            {banner}
             <Dashboard jobs={jobs} scheduler={data?.scheduler ?? null} loading={loading} refresh={refresh} onOpen={setOpenJobId} onNew={() => onTabChange('new')} />
           </>
         )}
@@ -93,8 +94,9 @@ function FactoryInner({ onNavigate, tab, onTabChange, focusJobId }: {
   );
 }
 
-export default function FactoryApp({ onNavigate, tab = 'dashboard', onTabChange, focusJobId }: {
-  onNavigate?: FactoryNavigate; tab?: FactoryTab; onTabChange?: (tab: FactoryTab) => void; focusJobId?: string | null;
+/** banner: shown on the dashboard under its heading (the web app's welcome card, src/hosted/WelcomeCard.tsx). */
+export default function FactoryApp({ onNavigate, tab = 'dashboard', onTabChange, focusJobId, banner }: {
+  onNavigate?: FactoryNavigate; tab?: FactoryTab; onTabChange?: (tab: FactoryTab) => void; focusJobId?: string | null; banner?: ReactNode;
 } = {}) {
   const initial = typeof localStorage !== 'undefined' && localStorage.getItem('factory-theme') === 'dark' ? 'dark' : 'light';
   const [localTab, setLocalTab] = useState<FactoryTab>(tab);
@@ -103,7 +105,7 @@ export default function FactoryApp({ onNavigate, tab = 'dashboard', onTabChange,
   return (
     <div className="factory-root" data-theme={initial}>
       <ToastProvider>
-        <FactoryInner onNavigate={onNavigate} tab={localTab} onTabChange={changeTab} focusJobId={focusJobId} />
+        <FactoryInner onNavigate={onNavigate} tab={localTab} onTabChange={changeTab} focusJobId={focusJobId} banner={banner} />
       </ToastProvider>
     </div>
   );

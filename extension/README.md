@@ -1,10 +1,10 @@
-# Vibeport Connect (Chrome extension)
+# Manasites Connect (Chrome extension)
 
-Connects a customer's Shopify store to the Vibeport web app in one click.
+Connects a customer's Shopify store to the Manasites web app in one click.
 
 ## What it does, and why
 
-To build into a store, Vibeport needs the **Client ID** (32 hex characters) and **Client Secret**
+To build into a store, Manasites needs the **Client ID** (32 hex characters) and **Client Secret**
 (`shpss_…`) of a custom app installed on that store. Today the customer makes that app by hand in
 Shopify's Dev Dashboard and pastes the two keys into **Your store**. That takes about ten steps and
 it's easy to get wrong.
@@ -16,13 +16,13 @@ With the extension installed, the **Your store** page can ask it to do those ste
    do it; it never types or reads a password, and the customer solves any captcha);
 2. reads which Shopify **organization owns the store**, from the store's own admin
    (Settings → Apps → Develop apps). Nothing is ever created in another organization;
-3. creates an app called **Vibeport**, or reuses one with exactly that name;
+3. creates an app called **Manasites**, or reuses one with exactly that name;
 4. puts the required scopes into the version editor's first (required) scopes box and **releases** a
    version;
 5. **installs** it on the store, picked by its real `*.myshopify.com` domain from the organization's
    install list (display names can be renamed; the domain can't);
 6. presses **Reveal client secret** on the app's Settings tab and reads both keys;
-7. sends the keys to the Vibeport page that asked, closes the tab, and brings Vibeport back to the front.
+7. sends the keys to the Manasites page that asked, closes the tab, and brings Manasites back to the front.
 
 If something fails, the Shopify tab **stays open** so the customer can see where it stopped, and the
 page gets a clear error code.
@@ -66,7 +66,7 @@ Deliberately **not** requested:
 - **`storage`**: the keys are never stored, not even briefly.
 - **`<all_urls>`**, `activeTab`, `cookies`, `webRequest`: none of these are needed.
 
-`externally_connectable.matches` is exactly `https://app.getvibeport.com/*` and `http://127.0.0.1:5187/*`
+`externally_connectable.matches` is exactly `https://app.manasites.com/*`, the old `https://app.getvibeport.com/*` and `http://127.0.0.1:5187/*`
 (the local demo, `npm run hosted:dev`). Pages anywhere else don't even get `chrome.runtime`. The service
 worker checks again in code (`isAllowedSender`): `sender.origin` and `sender.url` must both be on the
 allowlist and agree with each other, and the sender must be the top frame. Other extensions can't connect.
@@ -89,7 +89,7 @@ chrome.runtime.sendMessage(EXTENSION_ID, { type: 'ping' }, (answer) => { /* … 
 
 ```js
 const port = chrome.runtime.connect(EXTENSION_ID, { name: 'vibeport-connect' });
-port.postMessage({ type: 'connect', shop: 'acme.myshopify.com', appName: 'Vibeport' }); // appName optional
+port.postMessage({ type: 'connect', shop: 'acme.myshopify.com', appName: 'Manasites' }); // appName optional
 port.onMessage.addListener((message) => { /* progress events, then one result */ });
 port.postMessage({ type: 'cancel' }); // optional: stop the run
 ```
@@ -184,7 +184,7 @@ Use a **development store you own**, never a client store.
 2. In the same Chrome, sign in to <https://dev.shopify.com> with the Shopify account that owns the dev
    store. (Not signing in first is fine too: that tests the "waiting for sign-in" path.)
 3. Start the local demo: `npm run hosted:dev`, open <http://127.0.0.1:5187>, sign in as
-   `owner@themebot.test`. (Once the Store page has the button, `https://app.getvibeport.com` works the
+   `owner@themebot.test`. (Once the Store page has the button, `https://app.manasites.com` works the
    same way.)
 4. Until the button exists, use the DevTools console on that page:
    ```js
@@ -196,10 +196,10 @@ Use a **development store you own**, never a client store.
    ```
 5. Watch the new tab: dashboard → store settings → app created/reused → scopes → Release → install →
    Settings → tab closes. The console shows each progress step, then the result.
-6. Check in Shopify: Dev Dashboard → Apps → **Vibeport** exists once, has a released version with the
+6. Check in Shopify: Dev Dashboard → Apps → **Manasites** exists once, has a released version with the
    scopes, and is installed on the dev store. Paste the keys into **Your store** and press **Test**,
    which proves they work.
-7. Run it again: it should **reuse** the app (no second "Vibeport"), and finish.
+7. Run it again: it should **reuse** the app (no second "Manasites"), and finish.
 8. Worth trying: a store with no plan (expect `NO_PLAN`), a store of another account (expect
    `STORE_NOT_IN_ORG`), closing the tab mid-run (expect `CANCELLED`).
 9. If a step fails with `SELECTOR_CHANGED`, the tab stays open on the page that changed. Compare it with
@@ -219,7 +219,7 @@ Publishing needs a **Chrome Web Store developer account** (one-time registration
 Google account. Then: Developer Dashboard → New item → upload the zip → store listing (description,
 screenshots, the icons, a privacy policy URL) → privacy tab. The extension handles authentication
 information (the app keys) and website content, so declare that, along with the single purpose
-"connect a Shopify store to Vibeport". Then submit for review. **Nothing has been published.**
+"connect a Shopify store to Manasites". Then submit for review. **Nothing has been published.**
 
 ## Known risks
 
@@ -241,7 +241,7 @@ information (the app keys) and website content, so declare that, along with the 
   If Shopify removes that link, the run stops (`SELECTOR_CHANGED`) **before** creating anything, by design.
 - **Background tabs.** The tab is opened in the foreground on purpose. Chrome slows timers in background
   tabs, and the customer should see what is happening.
-- **The keys reach the page.** Anything running on `app.getvibeport.com` can ask the extension for keys
+- **The keys reach the page.** Anything running on `app.manasites.com` can ask the extension for keys
   (that's the point). An XSS hole on the web app would therefore matter more. Keep the web app's CSP
   strict.
 - **Not live-tested yet.** Everything above was verified against fixtures that copy the calibrated

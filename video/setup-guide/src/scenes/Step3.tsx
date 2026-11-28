@@ -273,13 +273,13 @@ export const Step3: React.FC<{duration: number}> = ({duration}) => {
       <StepHeader
         n={6}
         title="Add the access scopes"
-        sub="Versions → New version → Select scopes → tick what ThemeBot needs."
+        sub="Versions → New version → Select scopes → tick what Manasites needs."
       />
-      <Browser url="dev.shopify.com/dashboard/apps/wild-sacred_bot">
+      <Browser url="dev.shopify.com/dashboard/apps/manasites">
         <DashShell
           sidebar={
             <>
-              <SideItem label="wild-sacred_bot" boxed icon="grid" />
+              <SideItem label="Manasites" boxed icon="grid" />
               <SideItem label="Monitoring" />
               <SideItem label="Logs" />
               <SideItem label="Versions" active />
@@ -426,7 +426,7 @@ export const Step3: React.FC<{duration: number}> = ({duration}) => {
       </Sequence>
       <Sequence from={140} layout="none">
         <Caption
-          text="Tick the scopes ThemeBot needs — or paste the list from the wizard checklist"
+          text="Tick the scopes Manasites needs, or paste the list that Manasites gives you"
           from={10}
         />
       </Sequence>

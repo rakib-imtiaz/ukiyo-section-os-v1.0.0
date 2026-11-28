@@ -50,7 +50,7 @@ function control() {
 beforeAll(async () => {
   for (const key of ENV) saved[key] = process.env[key];
   tmp = await mkdtemp(path.join(tmpdir(), 'tb-resume-'));
-  delete process.env.THEMEBOT_CLOUD_URL; // the local /clone-theme path, not ThemeBot Cloud steps
+  delete process.env.THEMEBOT_CLOUD_URL; // the local /clone-theme path, not Manasites Cloud steps
   delete process.env.THEMEBOT_BUILD_ENGINE;
   delete process.env.CLAUDE_FAKE_HANG_FRESH;
   delete process.env.CLAUDE_FAKE_RESUME_FAIL;

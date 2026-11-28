@@ -1,6 +1,6 @@
-// ThemeBot Cloud, as the local server sees it (desktop builds that require sign-in).
+// Manasites Cloud, as the local server sees it (desktop builds that require sign-in).
 //
-// The desktop app's main process signs in to ThemeBot Cloud and heartbeats every 5 minutes. Each
+// The desktop app's main process signs in to Manasites Cloud and heartbeats every 5 minutes. Each
 // heartbeat brings a fresh pass (valid 15 minutes) that main hands to this server over the IPC
 // channel: { type: 'pass', token, account }. The pass is checked against the Cloud's public key,
 // which the app was built with (THEMEBOT_CLOUD_PUBKEY). New builds may only start while the held
@@ -25,7 +25,7 @@ const publicKey: KeyObject | null = (() => {
   try { return publicKeyFromRaw(raw); } catch { return null; }
 })();
 
-/** True when this server was started by a desktop build that requires a ThemeBot account. Hosted
+/** True when this server was started by a desktop build that requires a Manasites account. Hosted
  *  mode uses the same Cloud for web sessions and credits instead: no desktop pass, and builds run on
  *  the server's own recipe templates (the server is ours). */
 export const cloudRequired = Boolean(cloudUrl) && !hosted;
@@ -89,9 +89,9 @@ export type PassProblem = 'DAMAGED' | 'OFFLINE' | 'SIGNED_OUT';
 
 function passProblem(): { code: PassProblem; reason: string } | null {
   if (!cloudRequired || currentPass()) return null;
-  if (!publicKey) return { code: 'DAMAGED', reason: 'This copy of ThemeBot is damaged (its sign-in key is missing). Reinstall ThemeBot.' };
-  if (offline || held) return { code: 'OFFLINE', reason: "ThemeBot can't reach its servers, so new builds can't start right now. Check your internet connection — builds can start again as soon as ThemeBot is back online." };
-  return { code: 'SIGNED_OUT', reason: 'Sign in to ThemeBot to start builds.' };
+  if (!publicKey) return { code: 'DAMAGED', reason: 'This copy of Manasites is damaged (its sign-in key is missing). Reinstall Manasites.' };
+  if (offline || held) return { code: 'OFFLINE', reason: "Manasites can't reach its servers, so new builds can't start right now. Check your internet connection — builds can start again as soon as Manasites is back online." };
+  return { code: 'SIGNED_OUT', reason: 'Sign in to Manasites to start builds.' };
 }
 
 /** Null when builds may start; otherwise why not, in words for the person at the keyboard. */
@@ -112,7 +112,7 @@ export function requireValidPass(): { token: string; payload: PassPayload } | nu
   return currentPass();
 }
 
-/** For /api/session and /api/health: what the UI shows about the ThemeBot account. */
+/** For /api/session and /api/health: what the UI shows about the Manasites account. */
 export function cloudStatus() {
   const pass = currentPass();
   return {
@@ -143,13 +143,13 @@ export async function encodeBody(body: unknown): Promise<{ payload: string | Uin
 }
 
 /**
- * Calls a pass-protected ThemeBot Cloud route (the build recipe steps, QA scoring).
+ * Calls a pass-protected Manasites Cloud route (the build recipe steps, QA scoring).
  * POST with a JSON body, or GET when body is undefined.
  */
 export async function cloudFetch<T = unknown>(route: string, body?: unknown): Promise<T> {
-  if (!cloudRequired) throw new CloudRequestError(0, 'NOT_CONFIGURED', 'ThemeBot Cloud is not configured for this build.');
+  if (!cloudRequired) throw new CloudRequestError(0, 'NOT_CONFIGURED', 'Manasites Cloud is not configured for this build.');
   const pass = requireValidPass();
-  if (!pass) throw new CloudPassError('Sign in to ThemeBot first.', 'SIGNED_OUT');
+  if (!pass) throw new CloudPassError('Sign in to Manasites first.', 'SIGNED_OUT');
   const encoded = body === undefined ? null : await encodeBody(body);
   // Big uploads (QA evidence, up to a few MB) get extra time on a slow line: 1 s per 64 kB sent.
   const sent = encoded ? (typeof encoded.payload === 'string' ? Buffer.byteLength(encoded.payload) : encoded.payload.byteLength) : 0;
@@ -162,13 +162,13 @@ export async function cloudFetch<T = unknown>(route: string, body?: unknown): Pr
       signal: AbortSignal.timeout(30_000 + Math.ceil(sent / 65_536) * 1000),
     });
   } catch {
-    throw new CloudRequestError(0, 'OFFLINE', "ThemeBot can't reach its servers. Check your internet connection.");
+    throw new CloudRequestError(0, 'OFFLINE', "Manasites can't reach its servers. Check your internet connection.");
   }
   // The timeout covers reading the answer too: a body cut off half way (or not JSON) is a failed
   // call, never an empty success ({} would read as "no step to run" or an empty QA report).
   const data = await response.json().then((value: unknown) => value, () => undefined) as { code?: string; message?: string } | undefined;
-  if (!response.ok) throw new CloudRequestError(response.status, data?.code ?? 'ERROR', data?.message ?? `ThemeBot Cloud answered ${response.status}.`);
-  if (!data || typeof data !== 'object') throw new CloudRequestError(0, 'OFFLINE', "ThemeBot Cloud's answer didn't arrive in full. Check your internet connection.");
+  if (!response.ok) throw new CloudRequestError(response.status, data?.code ?? 'ERROR', data?.message ?? `Manasites Cloud answered ${response.status}.`);
+  if (!data || typeof data !== 'object') throw new CloudRequestError(0, 'OFFLINE', "Manasites Cloud's answer didn't arrive in full. Check your internet connection.");
   return data as T;
 }
 

@@ -1,6 +1,6 @@
 // One-click "grab keys" bookmarklet. The user creates the app by hand (they're signed in, so no
 // captcha), lands on its Settings / API-credentials page, and clicks this bookmarklet — it scrapes
-// the Client ID + Secret from the page and copies them to the clipboard. Back in ThemeBot, the
+// the Client ID + Secret from the page and copies them to the clipboard. Back in Manasites, the
 // paste box parses them. Copying to the clipboard is CSP-safe (no network request leaves the
 // admin.shopify.com page, so its strict connect-src never blocks us) and captcha-proof (the user,
 // not an automated browser, did the navigation).

@@ -1,16 +1,16 @@
-# ThemeBot desktop app
+# Manasites desktop app
 
-The same ThemeBot UI and engine, packaged as an installable app for Windows, macOS and Linux
+The same Manasites UI and engine, packaged as an installable app for Windows, macOS and Linux
 (Electron — the same approach as the Claude, ChatGPT and Codex desktop apps).
 
 > **Hosted mode** — the same web app run as a multi-customer service (`THEMEBOT_HOSTED=1`, sign-in
-> with accounts in ThemeBot Cloud, per-account builds and stores, credits, ThemeBot Engine only) —
+> with accounts in Manasites Cloud, per-account builds and stores, credits, Manasites Engine only) —
 > is described in [docs/HOSTED.md](HOSTED.md). Try it locally with `npm run hosted:dev`.
 
 ## How it fits together
 
 ```
-ThemeBot.exe / ThemeBot.app / themebot   (Electron main: desktop/main.ts)
+Manasites.exe / Manasites.app / themebot   (Electron main: desktop/main.ts)
  ├─ window  → loads http://127.0.0.1:<port>  (the normal React UI, sandboxed; preload: desktop/preload.ts)
  └─ server  → bundled Node.js runtime running resources/server/server.mjs  (desktop/server-host.ts)
                └─ Claude Code, QA scripts, npm … (the customer's own Claude Code + Chrome)
@@ -20,7 +20,7 @@ ThemeBot.exe / ThemeBot.app / themebot   (Electron main: desktop/main.ts)
   it serves the built UI, keeps its data in the app's data folder, and saves builds in the folder the
   user picks during setup.
 - Node.js + npm ship inside the app (`resources/runtime`), so customers never install Node.
-- The main process owns: single instance, the window, native folder picker, the ThemeBot account
+- The main process owns: single instance, the window, native folder picker, the Manasites account
   sign-in, starting/restarting/stopping the server, and automatic updates.
 
 | Where | Windows | macOS | Linux |
@@ -50,14 +50,14 @@ doesn't spend the private repo's Actions minutes on every push.
 | Variable | Effect |
 |---|---|
 | `THEMEBOT_EDITION=internal` | Keeps the operator tools (Terminal, Browser, developer mode). Default: `customer` (hidden) |
-| `THEMEBOT_CLOUD_URL` | ThemeBot Cloud address (`https://…`; `http://` only for 127.0.0.1/localhost). Set = the app requires signing in to a ThemeBot account. Unset = no account needed (dev, internal builds) |
+| `THEMEBOT_CLOUD_URL` | Manasites Cloud address (`https://…`; `http://` only for 127.0.0.1/localhost). Set = the app requires signing in to a Manasites account. Unset = no account needed (dev, internal builds) |
 | `THEMEBOT_CLOUD_PUBKEY` | The Cloud's pass-signing public key (base64 Ed25519, from `GET <cloud>/v1/public-key`). Required with `THEMEBOT_CLOUD_URL`; pinned into the app |
 | `THEMEBOT_UPDATE_URL` | Turns on automatic updates from that address (generic feed: `latest.yml` + installers) |
 | `THEMEBOT_NODE_VERSION` | Node.js version to bundle (default: the version building it) |
 
-## ThemeBot account (desktop/account.ts, signed in to ThemeBot Cloud)
+## Manasites account (desktop/account.ts, signed in to Manasites Cloud)
 
-Builds made with `THEMEBOT_CLOUD_URL` require a ThemeBot account; there is no licence key to copy.
+Builds made with `THEMEBOT_CLOUD_URL` require a Manasites account; there is no licence key to copy.
 
 ```
 signin.html ──email──▶ Cloud /v1/auth/start ──6-digit code by email──▶ signin.html ──▶ /v1/auth/verify
@@ -91,14 +91,14 @@ main.ts ──every 5 min──▶ /v1/devices/heartbeat ──▶ pass (Ed25519
 - **Older builds** don't send `rotate` and keep one token, exactly as before; a session they saved
   starts rotating at its first heartbeat from an updated app (the key is saved first). Raise
   `minAppVersion` once every install rotates, so a non-rotating build can't share a sign-in.
-- **Seats** (AutoCAD-style): a computer holds a seat while it heartbeats. Opening ThemeBot on more
+- **Seats** (AutoCAD-style): a computer holds a seat while it heartbeats. Opening Manasites on more
   computers than the plan's seats → "already open on every computer your plan covers", listing
   where. Closing the app hands the seat back at once; a computer that just goes quiet frees it after
   15 minutes; Help → **Sign out of this PC…** frees it and forgets the session.
 - **Passes**: the local server refuses to start builds (403 with the reason) unless it holds a
   valid pass — new jobs, Easy-mode runs, check / fix / rebuild / retry / start / resume, and queued
   jobs waiting in the scheduler. Running builds carry on.
-- **Offline**: no grace period. The app stays open, the top bar says "Can't reach ThemeBot — check
+- **Offline**: no grace period. The app stays open, the top bar says "Can't reach Manasites — check
   your internet", heartbeats retry (30 s → 5 min), and new builds wait until the next pass.
 - **Refusals** close the engine (builds pause and resume after the next sign-in) and show the
   sign-in screen with the reason: signed out, plan not active, seats full. **Update required**
@@ -106,7 +106,7 @@ main.ts ──every 5 min──▶ /v1/devices/heartbeat ──▶ pass (Ed25519
 - With no Cloud in the build (dev, `THEMEBOT_EDITION=internal` builds without the variable) the app
   runs without an account, as before.
 
-## ThemeBot Cloud (cloud/)
+## Manasites Cloud (cloud/)
 
 Our server for accounts, devices/seats and passes, the build recipe (served one step at a time) and
 the QA scoring. Express + `node:sqlite` (built into Node 24), `node:crypto` for Ed25519/HMAC — no
@@ -154,7 +154,7 @@ node scripts/desktop/build.mjs --skip-runtime && npx electron build/desktop-app
 | `STRIPE_WEBHOOK_SECRET` | Signing secret(s) of the Stripe webhook endpoint (`whsec_…`, comma-separated during a roll; unset = `/v1/webhooks/stripe` answers 503) |
 | `STRIPE_CATALOG` | JSON: buy key → `{price, plan, seats[, days]}` (subscription, or one-time license with `days`) or `{price, credits}` (credit pack). Also the allowlist; the admin `stripeCatalog` setting wins per key |
 | `STRIPE_ALLOW_TEST_MODE` | `1` = production applies test-mode payments too (default: ignored and audited). Dev always applies them |
-| `STRIPE_SUCCESS_URL`, `STRIPE_CANCEL_URL`, `STRIPE_SITE_ORIGINS` | Where Checkout returns the buyer (default getvibeport.com `thanks.html?session_id={CHECKOUT_SESSION_ID}` and `/#pricing`; dev: the local landing page on :5199); browser origins allowed to call the billing routes (default: those URLs' origins) |
+| `STRIPE_SUCCESS_URL`, `STRIPE_CANCEL_URL`, `STRIPE_SITE_ORIGINS` | Where Checkout returns the buyer (default manasites.com `thanks.html?session_id={CHECKOUT_SESSION_ID}` and `/#pricing`; dev: the local landing page on :5199); browser origins allowed to call the billing routes (default: those URLs' origins) |
 | `NODE_ENV=production` | Enforces the required settings above, HSTS, JSON logs; never prints codes or tokens |
 
 **API** (JSON; errors are `{ code, message, … }` with stable codes)
@@ -173,6 +173,7 @@ node scripts/desktop/build.mjs --skip-runtime && npx electron build/desktop-app
 | `POST /v1/webhooks/lemonsqueezy` | `X-Signature` HMAC | Orders + subscription events → accounts (idempotent) |
 | `POST /v1/webhooks/stripe` | `Stripe-Signature` (HMAC, 5 min) | Stripe events → accounts; each object is read back from Stripe before it grants anything; other products' events are acknowledged and ignored (idempotent) |
 | `GET /v1/billing/catalog` | — (CORS for the landing page) | What is on sale: `{enabled, items: {key: {kind, plan?, seats?, days?, creditsUsd?}}}` (no price ids) |
+| `GET /v1/downloads` | — (CORS for the landing page, GET only; 300 / 5 min per IP; `Cache-Control: public, max-age=300`) | Installer links for `site/download.html`: `{windows, macArm, macIntel: {url, version}, updatedAt}` from the admin `downloads` setting, never its `note` (src/public-downloads.ts) |
 | `GET /v1/billing/checkout/:key[?email=]` | — (30 / 10 min per IP) | Creates a Stripe Checkout Session → 303 to Stripe; unknown key 404 |
 | `POST /v1/billing/confirm {sessionId}` | — (CORS; 60 / 10 min per IP) | The thanks page: reads the session back from Stripe and applies it once (shared with the webhook) → `{status: paid/pending/expired, applied, held, kind, …}` |
 | `/v1/admin/*` | `Authorization: Bearer $ADMIN_TOKEN` | Below (security: `/v1/admin/security/*`, see SECURITY.md) |
@@ -216,9 +217,9 @@ one-time order creates an account with no end date; a full refund of that order 
 (partial refunds change nothing). Lemon Squeezy has no chargeback/dispute webhook: it settles a
 chargeback by refunding the order in full, so it arrives as `order_refunded` and is handled the same.
 
-- *Only ThemeBot products count*: an order or subscription whose variant isn't in the seat
+- *Only Manasites products count*: an order or subscription whose variant isn't in the seat
   mapping and whose product isn't in `LEMONSQUEEZY_PRODUCT_IDS` is answered 200 and audited as
-  ignored (`not a ThemeBot product`). Production with no allowlist ignores every purchase.
+  ignored (`not a Manasites product`). Production with no allowlist ignores every purchase.
 - *Test mode*: production ignores events with `test_mode` (on the order/subscription/invoice, or
   `meta.test_mode`) unless `LEMONSQUEEZY_ALLOW_TEST_MODE=1`.
 - Events ignored for those reasons (or another store) aren't marked delivered: after fixing the
@@ -338,7 +339,7 @@ Publishing a release is deploying: it happens only on an explicit go-ahead.
   Unsigned builds show an "unknown publisher" / "unidentified developer" warning.
 - Test the macOS and Linux builds on real machines (Finder launch, Keychain sign-in, Chrome profile,
   AppImage/deb).
-- Host ThemeBot Cloud (HTTPS, persistent volume for `CLOUD_DATA_DIR`, backups of `cloud.sqlite`),
+- Host Manasites Cloud (HTTPS, persistent volume for `CLOUD_DATA_DIR`, backups of `cloud.sqlite`),
   then build installers with its `THEMEBOT_CLOUD_URL` / `THEMEBOT_CLOUD_PUBKEY`.
 - A real-build quality-parity run on a test store (Cloud steps vs the local `/clone-theme` session).
 - Production secrets for the hosted Cloud (Resend, the Lemon Squeezy webhook secret,

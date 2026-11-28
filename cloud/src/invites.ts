@@ -101,6 +101,52 @@ export function createInvite(ctx: CloudContext, input: NewInvite, by: string): I
   throw new CloudError(500, 'INTERNAL', 'Could not make a unique code. Try again.');
 }
 
+export interface InvitePatch {
+  label?: string; note?: string | null; plan?: string; seats?: number; days?: number; creditsUsd?: number; maxUses?: number; expiresAt?: number; active?: boolean;
+}
+
+/** Edits a code (never the code string). Throws 400 when max uses is below the uses already made. Returns the changed field names. */
+export function updateInvite(ctx: CloudContext, row: InviteRow, patch: InvitePatch, by: string): string[] {
+  if (patch.maxUses !== undefined && patch.maxUses < row.uses) throw new CloudError(400, 'BAD_REQUEST', `maxUses cannot be below the ${row.uses} use${row.uses === 1 ? '' : 's'} already made.`);
+  const now = ctx.now();
+  const sets: string[] = [];
+  const args: Array<string | number | null> = [];
+  const changed: string[] = [];
+  const put = (field: string, column: string, value: string | number | null, current: string | number | null) => {
+    if (value === current) return;
+    sets.push(`${column} = ?`); args.push(value); changed.push(field);
+  };
+  if (patch.label !== undefined) put('label', 'label', patch.label, row.label);
+  if (patch.note !== undefined) put('note', 'note', patch.note, row.note);
+  if (patch.plan !== undefined) put('plan', 'plan', patch.plan, row.plan);
+  if (patch.seats !== undefined) put('seats', 'seats', patch.seats, row.seats);
+  if (patch.days !== undefined) put('days', 'days', patch.days, row.days);
+  if (patch.creditsUsd !== undefined) put('creditsUsd', 'credits_usd', patch.creditsUsd, row.credits_usd);
+  if (patch.maxUses !== undefined) put('maxUses', 'max_uses', patch.maxUses, row.max_uses);
+  if (patch.expiresAt !== undefined) put('expiresAt', 'expires_at', patch.expiresAt, row.expires_at);
+  if (patch.active === false && row.revoked_at == null) {
+    sets.push('revoked_at = ?', 'revoked_by = ?'); args.push(now, by); changed.push('active');
+  } else if (patch.active === true && row.revoked_at != null) {
+    sets.push('revoked_at = NULL', 'revoked_by = NULL'); changed.push('active');
+  }
+  if (sets.length === 0) return [];
+  ctx.db.sql.prepare(`UPDATE invite_codes SET ${sets.join(', ')} WHERE id = ?`).run(...args, row.id);
+  const after = inviteById(ctx, row.id)!;
+  ctx.db.audit(now, 'admin', 'invite.updated', null, {
+    inviteId: row.id, code: maskCode(row.code), label: after.label, changed, active: after.revoked_at == null,
+    plan: after.plan, seats: after.seats, days: after.days, creditsUsd: after.credits_usd, maxUses: after.max_uses, expiresAt: iso(after.expires_at), by,
+  });
+  return changed;
+}
+
+/** Hard-deletes a code nobody redeemed. A code with uses or redemptions throws 409 (turn it off instead). */
+export function deleteInvite(ctx: CloudContext, row: InviteRow, by: string): void {
+  const redeemed = Number((ctx.db.sql.prepare('SELECT COUNT(*) AS n FROM invite_redemptions WHERE code_id = ?').get(row.id) as { n: number }).n);
+  if (row.uses > 0 || redeemed > 0) throw new CloudError(409, 'CONFLICT', 'This code was already used, so it cannot be deleted. Turn it off instead.');
+  ctx.db.sql.prepare('DELETE FROM invite_codes WHERE id = ? AND uses = 0').run(row.id);
+  ctx.db.audit(ctx.now(), 'admin', 'invite.deleted', null, { inviteId: row.id, code: maskCode(row.code), label: row.label, plan: row.plan, by });
+}
+
 export const invalidInvite = (reason: InviteState | 'unknown' | 'account_revoked' | 'signup_closed') => {
   const messages: Record<string, string> = {
     unknown: "That invite code isn't right. Check it and try again.",

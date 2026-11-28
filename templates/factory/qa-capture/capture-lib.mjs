@@ -1,6 +1,6 @@
 // QA capture library — runs on the customer's PC and only COLLECTS evidence: raw layout dumps,
 // click inventories, click effects, page health and screenshots. It contains no scoring rule:
-// segmentation thresholds, matching, click planning, verdicts and scores live in ThemeBot Cloud
+// segmentation thresholds, matching, click planning, verdicts and scores live in Manasites Cloud
 // (cloud/src/qa). It deliberately does not import templates/factory/qa/qa-shared.mjs.
 //
 // The browser helpers (Playwright loading, password wall, overlay dismissal, settle, SPA route

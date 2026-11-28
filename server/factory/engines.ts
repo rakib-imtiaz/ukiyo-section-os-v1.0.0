@@ -1,9 +1,9 @@
-// AI engines: which AI does the building, which accounts are connected, and how much ThemeBot has
+// AI engines: which AI does the building, which accounts are connected, and how much Manasites has
 // used. Today only Claude (the Claude Code CLI) can build; other engines are listed so they can be
 // plugged in later — each one only needs to start a session, stream what it is doing, and report
 // tokens/cost when it finishes (see runner.ts: the command comes from engineCommand()).
 //
-// Usage is ThemeBot's OWN usage, read from each session's final "result" message (tokens + cost)
+// Usage is Manasites' OWN usage, read from each session's final "result" message (tokens + cost)
 // and appended to <workspace>/.factory/usage.jsonl. The Claude plan's remaining allowance is not
 // available to other apps, so we record when a limit was hit and the reset time Claude printed.
 import { appendFile, mkdir, readFile, readdir, stat } from 'node:fs/promises';
@@ -13,7 +13,7 @@ import { config } from '../config';
 import { db } from '../db';
 import { decrypt, encrypt } from '../security';
 
-// 'themebot' = ThemeBot Engine (engine/), our own agent on the Claude API. It is chosen per build by the
+// 'themebot' = Manasites Engine (engine/), our own agent on the Claude API. It is chosen per build by the
 // factory setting `buildEngine` (not by setActiveEngine) and appears here only as a usage label.
 export type EngineId = 'claude' | 'themebot' | 'openrouter' | 'openai' | 'gemini' | 'kimi' | 'glm' | 'meta' | 'deepseek' | 'qwen' | 'mistral';
 
@@ -126,8 +126,8 @@ export async function keyStatuses(): Promise<KeyStatus[]> {
 }
 
 // ---- accounts: sign-ins that already exist on this computer ----
-// ThemeBot never reads tokens — it only notices that a provider's own app is signed in, and lets
-// the user link that sign-in with one click. Claude signs in through ThemeBot's own login.
+// Manasites never reads tokens — it only notices that a provider's own app is signed in, and lets
+// the user link that sign-in with one click. Claude signs in through Manasites' own login.
 export type AccountProvider = 'claude' | 'openai' | 'gemini' | 'kimi';
 export interface AccountStatus { provider: AccountProvider; name: string; via: string; detected: boolean; linked: boolean; account: string | null; plan: string | null; signInHelp: string }
 const linkSetting = (provider: AccountProvider) => `factory_link_${provider}`;

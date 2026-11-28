@@ -171,7 +171,7 @@ function AnimationsCard() {
 
 type BrowserPage = 'shopify' | 'shopify-accounts' | 'google-add' | 'google-manage';
 
-/** The ThemeBot browser: its own Chrome profile the setup script signs in with. Lets the user
+/** The Manasites browser: its own Chrome profile the setup script signs in with. Lets the user
  *  open it on the account pages to add or remove Google / Shopify accounts, or sign out of all. */
 function ThemeBotBrowser() {
   const toast = useToast();

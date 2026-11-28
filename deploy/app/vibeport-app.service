@@ -1,4 +1,4 @@
-# Vibeport web app (ThemeBot hosted mode). Installed by deploy/app/setup-app.sh as
+# Manasites web app (hosted mode). Installed by deploy/app/setup-app.sh as
 # /etc/systemd/system/vibeport-app.service. Listens on 127.0.0.1:8797 only; Caddy is the front door.
 [Unit]
 Description=Vibeport web app (hosted builds)

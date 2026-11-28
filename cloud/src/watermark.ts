@@ -21,7 +21,7 @@
 //
 // What was sent is logged (`watermarks`: mark → account/build; `watermark_sends`: step, hashes and
 // a few fingerprint n-grams; `watermark_contents` + `watermark_shingles`: the variant-neutral text's
-// eligible spots and a sampled 5-gram index). identifyLeak() finds the texts a leak overlaps, reads
+// eligible spots, the original wording at each, and a sampled 5-gram index). identifyLeak() finds the texts a leak overlaps, reads
 // the zero-width marks and the wording bits, and ranks the accounts that received them.
 import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
@@ -70,11 +70,13 @@ export function ensureWatermarkSchema(db: WatermarkDb) {
     CREATE INDEX IF NOT EXISTS watermark_sends_mark ON watermark_sends (mark);
     CREATE INDEX IF NOT EXISTS watermark_sends_content ON watermark_sends (content_id, sent_at);
     CREATE INDEX IF NOT EXISTS watermark_sends_account ON watermark_sends (account_id, sent_at);
-    -- A variant-neutral prompt text (shared by every account it was sent to): its eligible spots.
+    -- A variant-neutral prompt text (shared by every account it was sent to): its eligible spots,
+    -- and per spot the wording the unmarked original uses (0/1, null = unknown or not one value).
     CREATE TABLE IF NOT EXISTS watermark_contents (
       id TEXT PRIMARY KEY,
       words INTEGER NOT NULL,
       slot_keys TEXT NOT NULL,
+      original_bits TEXT,
       created_at INTEGER NOT NULL
     );
     -- Sampled word 5-gram hashes of each content: finds the texts a leaked excerpt came from.
@@ -87,6 +89,8 @@ export function ensureWatermarkSchema(db: WatermarkDb) {
   // Columns added after the table first shipped (a database created by an earlier build of this module).
   const columns = new Set((sql.prepare('PRAGMA table_info(watermark_sends)').all() as unknown as Array<{ name: string }>).map((column) => column.name));
   for (const column of ['device_id', 'recipe_version']) if (!columns.has(column)) sql.exec(`ALTER TABLE watermark_sends ADD COLUMN ${column} TEXT`);
+  const contentColumns = new Set((sql.prepare('PRAGMA table_info(watermark_contents)').all() as unknown as Array<{ name: string }>).map((column) => column.name));
+  if (!contentColumns.has('original_bits')) sql.exec('ALTER TABLE watermark_contents ADD COLUMN original_bits TEXT');
   ensured.add(sql);
 }
 
@@ -403,7 +407,14 @@ function styled(target: string, original: string, apostrophe: string): string {
   return out;
 }
 
-interface Applied { text: string; slotKeys: number[]; tokens: Token[]; zeroWidthCopies: number }
+interface Applied {
+  text: string;
+  slotKeys: number[];
+  /** Per entry of `slotKeys`: the wording bit the unmarked original uses at that spot. */
+  originalBits: Array<0 | 1>;
+  tokens: Token[];
+  zeroWidthCopies: number;
+}
 
 /** Writes `mark` into `text` (pure: same text + mark → same output). */
 export function applyWatermark(text: string, mark: string): Applied {
@@ -412,6 +423,8 @@ export function applyWatermark(text: string, mark: string): Applied {
   const lines = classifyLines(text);
   const apostrophe = (text.match(/’/g) ?? []).length > (text.match(/'/g) ?? []).length ? '’' : "'";
   const slotKeys: number[] = [];
+  const originalBits: Array<0 | 1> = [];
+  const slot = (key: number, original: 0 | 1) => { slotKeys.push(key); originalBits.push(original); };
   let tokenIndex = 0;
 
   const edited = lines.map((line, lineIndex) => {
@@ -434,7 +447,7 @@ export function applyWatermark(text: string, mark: string): Applied {
       if (/[A-Za-z0-9]/.test(line.text[end] ?? '') || !isFree(ranges, local, end)) continue;
       if (pair.after && !pair.after[token.form].test(line.text.slice(end))) continue;
       const key = phraseKey(tokens, index);
-      slotKeys.push(key);
+      slot(key, token.form);
       const bit = chooseBit(seed, key);
       if (bit !== token.form) edits.push({ start: local, end, text: styled(pair.forms[bit], line.text.slice(local, end), apostrophe) });
     }
@@ -444,12 +457,12 @@ export function applyWatermark(text: string, mark: string): Applied {
       const { markerStart, markerEnd, marker } = line.list;
       if (marker === '-' || marker === '*') {
         const key = afterKey('bullet', tokens, line.start + markerEnd);
-        slotKeys.push(key);
+        slot(key, marker === '*' ? 1 : 0);
         const want = chooseBit(seed, key) ? '*' : '-';
         if (want !== marker) edits.push({ start: markerStart, end: markerEnd, text: want });
       } else if (/^\d+[.)]$/.test(marker)) {
         const key = afterKey('olist', tokens, line.start + markerEnd);
-        slotKeys.push(key);
+        slot(key, marker.endsWith(')') ? 1 : 0);
         const want = chooseBit(seed, key) ? ')' : '.';
         if (want !== marker.slice(-1)) edits.push({ start: markerEnd - 1, end: markerEnd, text: want });
       }
@@ -463,7 +476,7 @@ export function applyWatermark(text: string, mark: string): Applied {
         const hasPeriod = /[a-z]{2}\.$/.test(before);
         if (hasPeriod || /[a-z]$/.test(before)) {
           const key = eolKey(tokens, line.start + trimmedEnd);
-          slotKeys.push(key);
+          slot(key, hasPeriod ? 1 : 0);
           const bit = chooseBit(seed, key);
           if (bit === 1 && !hasPeriod) edits.push({ start: trimmedEnd, end: trimmedEnd, text: '.' });
           if (bit === 0 && hasPeriod) edits.push({ start: trimmedEnd - 1, end: trimmedEnd, text: '' });
@@ -478,7 +491,7 @@ export function applyWatermark(text: string, mark: string): Applied {
         const at = match.index + 1;
         if (at < line.contentStart || !isFree(ranges, at, at + 1)) continue;
         const key = aroundKey(family, tokens, line.start + at);
-        slotKeys.push(key);
+        slot(key, 0); // the original is always the typographic form
         if (chooseBit(seed, key)) edits.push({ start: at, end: at + 1, text: replacement });
       }
     }
@@ -490,7 +503,7 @@ export function applyWatermark(text: string, mark: string): Applied {
       if (open < line.contentStart || /[A-Za-z0-9]/.test(line.text[open - 1] ?? '') || /[A-Za-z0-9]/.test(line.text[close + 2] ?? '')) continue;
       if (!isFree(ranges, open, open + 2) || !isFree(ranges, close, close + 2)) continue;
       const key = afterKey('bold', tokens, line.start + open + 2);
-      slotKeys.push(key);
+      slot(key, match[1] === '__' ? 1 : 0);
       const want = chooseBit(seed, key) ? '__' : '**';
       if (want !== match[1]) edits.push({ start: open, end: open + 2, text: want }, { start: close, end: close + 2, text: want });
     }
@@ -501,7 +514,7 @@ export function applyWatermark(text: string, mark: string): Applied {
       const nextWord = spaces + match[1].length;
       if (spaces < line.contentStart || !isFree(ranges, spaces - 1, nextWord + 1)) continue;
       const key = aroundKey('space', tokens, line.start + nextWord);
-      slotKeys.push(key);
+      slot(key, match[1].length === 2 ? 1 : 0);
       const want = chooseBit(seed, key) ? '  ' : ' ';
       if (want !== match[1]) edits.push({ start: spaces, end: nextWord, text: want });
     }
@@ -512,7 +525,7 @@ export function applyWatermark(text: string, mark: string): Applied {
       const conjunction = comma + 2;
       if (comma < line.contentStart || !isFree(ranges, comma, comma + 1) || !isFree(ranges, conjunction, conjunction + match[1].length)) continue;
       const key = aroundKey('conj', tokens, line.start + conjunction);
-      slotKeys.push(key);
+      slot(key, 1); // the comma is there in the original
       if (!chooseBit(seed, key)) edits.push({ start: comma, end: comma + 1, text: '' });
     }
 
@@ -544,7 +557,7 @@ export function applyWatermark(text: string, mark: string): Applied {
     edited[spot.line] = lineText.slice(0, spot.at) + payload + lineText.slice(spot.at);
   }
 
-  return { text: edited.join('\n'), slotKeys, tokens, zeroWidthCopies: chosen.length };
+  return { text: edited.join('\n'), slotKeys, originalBits, tokens, zeroWidthCopies: chosen.length };
 }
 
 // ---- logging ------------------------------------------------------------------------------------
@@ -603,6 +616,16 @@ function allocateMark(sql: DatabaseSync, secret: string, accountId: string, buil
   throw new Error('Could not allocate a unique watermark.');
 }
 
+/** Per key of `uniqueKeys`: the original wording bit, or null where one key covers spots with different originals. */
+function originalBitsFor(uniqueKeys: number[], applied: Applied): Array<0 | 1 | null> {
+  const byKey = new Map<number, 0 | 1 | null>();
+  applied.slotKeys.forEach((key, index) => {
+    const bit = applied.originalBits[index];
+    byKey.set(key, byKey.has(key) && byKey.get(key) !== bit ? null : bit);
+  });
+  return uniqueKeys.map((key) => byKey.get(key) ?? null);
+}
+
 /** Watermarks a prompt for one account/build/step and logs what was sent. Throws on database errors. */
 export function watermarkPromptDetailed(text: string, options: WatermarkOptions): WatermarkResult {
   const sql = sqlOf(options.db);
@@ -617,8 +640,16 @@ export function watermarkPromptDetailed(text: string, options: WatermarkOptions)
     const wordList = applied.tokens.map((token) => token.word);
     const slotKeys = [...new Set(applied.slotKeys)].sort((left, right) => left - right);
     const contentId = createHash('sha256').update(`${wordList.join(' ')}|${slotKeys.join(',')}`).digest('hex');
-    const content = sql.prepare('INSERT OR IGNORE INTO watermark_contents (id, words, slot_keys, created_at) VALUES (?, ?, ?, ?)').run(contentId, wordList.length, JSON.stringify(slotKeys), sentAt);
-    if (Number(content.changes) > 0) {
+    const originals = originalBitsFor(slotKeys, applied);
+    const content = sql.prepare('INSERT OR IGNORE INTO watermark_contents (id, words, slot_keys, original_bits, created_at) VALUES (?, ?, ?, ?, ?)').run(contentId, wordList.length, JSON.stringify(slotKeys), JSON.stringify(originals), sentAt);
+    if (Number(content.changes) === 0) {
+      // Known text: fill in the original wording on a row logged before it was recorded, and
+      // forget spots where two source versions of the same text used different wording.
+      const row = sql.prepare('SELECT original_bits FROM watermark_contents WHERE id = ?').get(contentId) as { original_bits: string | null };
+      const stored = row.original_bits == null ? null : JSON.parse(row.original_bits) as Array<0 | 1 | null>;
+      const merged = stored && stored.length === originals.length ? stored.map((bit, index) => (bit === originals[index] ? bit : null)) : originals;
+      if (JSON.stringify(merged) !== row.original_bits) sql.prepare('UPDATE watermark_contents SET original_bits = ? WHERE id = ?').run(JSON.stringify(merged), contentId);
+    } else {
       const insertShingle = sql.prepare('INSERT OR IGNORE INTO watermark_shingles (shingle, content_id) VALUES (?, ?)');
       for (const shingle of sampledShingles(wordList).slice(0, MAX_SHINGLES_PER_CONTENT)) insertShingle.run(shingle, contentId);
     }
@@ -723,13 +754,22 @@ const DISAGREE = Math.log(2 * NOISE);
 const ZERO_WIDTH_EVIDENCE = 25;
 /** A family showing one form at this many spots or more was probably normalised by the leaker. */
 const UNIFORM_FAMILY = 5;
+/**
+ * Wording evidence for a send counts only if the text has at least this many spots where that
+ * send's wording differs from the unmarked original (or the original is unknown). With fewer, the
+ * send reads almost like the original, and a chance match is too likely.
+ */
+const MIN_INFORMATIVE = 3;
 
 export interface LeakCandidate {
   accountId: string;
   email: string | null;
   /** Posterior probability that this account received the leaked text (0..1). */
   confidence: number;
-  /** Log-likelihood ratio of the best-matching send, in nats (> 0 = evidence for). */
+  /**
+   * Log-likelihood ratio of the best-matching send against the best "none of them" explanation
+   * (coin-flip wording, or the unmarked original), in nats (> 0 = evidence for).
+   */
   score: number;
   zeroWidth: boolean;
   wording: { agree: number; disagree: number; spots: number };
@@ -792,9 +832,14 @@ export function analyzeLeak(text: string, db: WatermarkDb, options: LeakOptions 
   interface Scored { accountId: string; confidence: number; score: number; zeroWidth: boolean; agree: number; disagree: number; spots: number; overlap: number; send: SendRow }
   const best = new Map<string, Scored>();
   for (const contentId of contents) {
-    const content = sql.prepare('SELECT slot_keys FROM watermark_contents WHERE id = ?').get(contentId) as { slot_keys: string } | undefined;
+    const content = sql.prepare('SELECT slot_keys, original_bits FROM watermark_contents WHERE id = ?').get(contentId) as { slot_keys: string; original_bits: string | null } | undefined;
     if (!content) continue;
-    const eligible = new Set(JSON.parse(content.slot_keys) as number[]);
+    const slotKeys = JSON.parse(content.slot_keys) as number[];
+    const eligible = new Set(slotKeys);
+    // The unmarked original's wording per spot (empty for a content logged before it was recorded).
+    const originalBits = content.original_bits == null ? [] : JSON.parse(content.original_bits) as Array<0 | 1 | null>;
+    const original = new Map<number, 0 | 1>();
+    slotKeys.forEach((key, index) => { const bit = originalBits[index]; if (bit === 0 || bit === 1) original.set(key, bit); });
     let relevant = observations.filter((observation) => eligible.has(observation.key));
     const families = new Map<Family, Set<number>>();
     const counts = new Map<Family, number>();
@@ -809,28 +854,47 @@ export function analyzeLeak(text: string, db: WatermarkDb, options: LeakOptions 
     for (const send of sends) if (!byMark.has(send.mark)) byMark.set(send.mark, send);
     const overlap = leakShingles.length ? Math.min(1, (hits.get(contentId) ?? 0) / leakShingles.length) : 0;
 
+    // "The unmarked original" is an alternative too: it predicts the original wording at every spot
+    // where that is known (with the same noise), and a coin flip elsewhere. Without it, a random
+    // mark that happens to match the original at most of a few spots looks like a strong match.
+    let originalScore = 0;
+    for (const observation of relevant) {
+      const bit = original.get(observation.key);
+      if (bit != null) originalScore += bit === observation.bit ? AGREE : DISAGREE;
+    }
+    const nullScore = Math.max(0, originalScore); // the best "none of them" explanation
+
     const scored = [...byMark.values()].map((send) => {
       const seed = markSeed(send.mark);
       let agree = 0;
-      for (const observation of relevant) if (chooseBit(seed, observation.key) === observation.bit) agree += 1;
+      let informative = 0;
+      for (const observation of relevant) {
+        const bit = chooseBit(seed, observation.key);
+        if (bit === observation.bit) agree += 1;
+        if (original.get(observation.key) !== bit) informative += 1; // unknown original counts too
+      }
       const disagree = relevant.length - agree;
       const zeroWidth = zeroWidthSet.has(send.mark);
-      return { send, agree, disagree, zeroWidth, score: agree * AGREE + disagree * DISAGREE + (zeroWidth ? ZERO_WIDTH_EVIDENCE : 0) };
+      let wording = agree * AGREE + disagree * DISAGREE;
+      if (informative < MIN_INFORMATIVE) wording = Math.min(wording, 0);
+      return { send, agree, disagree, zeroWidth, likelihood: wording + (zeroWidth ? ZERO_WIDTH_EVIDENCE : 0) };
     });
-    // Posterior over the sends of this prompt, with a "none of them" alternative of weight 1.
-    const top = scored.reduce((max, entry) => Math.max(max, entry.score), 0);
-    const denominator = Math.exp(-top) + scored.reduce((sum, entry) => sum + Math.exp(entry.score - top), 0);
+    // Posterior over the sends of this prompt, with two "none of them" alternatives of weight 1
+    // each: some other text (coin-flip wording) and the unmarked original.
+    const top = scored.reduce((max, entry) => Math.max(max, entry.likelihood), nullScore);
+    const denominator = Math.exp(-top) + Math.exp(originalScore - top) + scored.reduce((sum, entry) => sum + Math.exp(entry.likelihood - top), 0);
     const perAccount = new Map<string, { confidence: number; best: (typeof scored)[number] }>();
     for (const entry of scored) {
-      const posterior = Math.exp(entry.score - top) / denominator;
+      const posterior = Math.exp(entry.likelihood - top) / denominator;
       const current = perAccount.get(entry.send.account_id);
       if (!current) perAccount.set(entry.send.account_id, { confidence: posterior, best: entry });
-      else { current.confidence += posterior; if (entry.score > current.best.score) current.best = entry; }
+      else { current.confidence += posterior; if (entry.likelihood > current.best.likelihood) current.best = entry; }
     }
     for (const [accountId, { confidence, best: entry }] of perAccount) {
       const previous = best.get(accountId);
       if (previous && previous.confidence >= confidence) continue;
-      best.set(accountId, { accountId, confidence, score: entry.score, zeroWidth: entry.zeroWidth, agree: entry.agree, disagree: entry.disagree, spots: relevant.length, overlap, send: entry.send });
+      // Score: evidence for this send over the best "none of them" explanation.
+      best.set(accountId, { accountId, confidence, score: entry.likelihood - nullScore, zeroWidth: entry.zeroWidth, agree: entry.agree, disagree: entry.disagree, spots: relevant.length, overlap, send: entry.send });
     }
   }
   // A zero-width mark logged in `watermarks` but without a send row (e.g. a partial log).

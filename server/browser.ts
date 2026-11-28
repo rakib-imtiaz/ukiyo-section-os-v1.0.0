@@ -189,7 +189,7 @@ const NEW_TAB_HTML = `<!doctype html><html><head><meta charset="utf-8"><title>Ne
   @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 </style></head><body><main>
   <div class="logo"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7"><circle cx="12" cy="12" r="9.2"/><path d="M2.8 12h18.4M12 2.8c2.6 2.5 4 5.7 4 9.2s-1.4 6.7-4 9.2c-2.6-2.5-4-5.7-4-9.2s1.4-6.7 4-9.2z"/></svg></div>
-  <h1>New tab &middot; <span>ThemeBot Browser</span></h1>
+  <h1>New tab &middot; <span>Manasites Browser</span></h1>
   <form action="https://www.google.com/search"><input name="q" placeholder="Search Google or enter a URL&hellip;" autofocus autocomplete="off"><button type="submit">Search</button></form>
   <nav>
     <a href="https://www.google.com"><i style="color:#8ab4ff">G</i>Google</a>
@@ -197,7 +197,7 @@ const NEW_TAB_HTML = `<!doctype html><html><head><meta charset="utf-8"><title>Ne
     <a href="https://github.com"><i style="font-size:14px">GH</i>GitHub</a>
     <a href="https://admin.shopify.com"><i style="color:#7fe0a6">S</i>Shopify</a>
     <a href="https://claude.ai"><i style="color:#f5b678">C</i>Claude</a>
-    <a href="http://localhost:5173"><i style="color:#8ab4ff">T</i>ThemeBot</a>
+    <a href="http://localhost:5173"><i style="color:#8ab4ff">M</i>Manasites</a>
   </nav>
 </main><script>
   document.querySelector('form').addEventListener('submit', function (event) {

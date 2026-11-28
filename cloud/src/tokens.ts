@@ -46,7 +46,7 @@ export interface FoundToken {
 
 export const TOKEN_REUSE_MESSAGE = "This computer's sign-in was used somewhere else, so it was signed out. Sign in again.";
 
-const signedOut = () => new CloudError(401, 'SIGNED_OUT', 'This computer is signed out of ThemeBot. Sign in again.');
+const signedOut = () => new CloudError(401, 'SIGNED_OUT', 'This computer is signed out of Manasites. Sign in again.');
 const tokenHash = (ctx: CloudContext, raw: string) => hashSecret(ctx.config.pepper, 'refresh', raw);
 const rotationKeyHash = (ctx: CloudContext, key: string) => hashSecret(ctx.config.pepper, 'rotation-key', key);
 

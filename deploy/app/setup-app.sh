@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Vibeport web app + landing page: one-time server setup (safe to run again). Run as root ON THE
+# Manasites web app + landing page: one-time server setup (safe to run again). Run as root ON THE
 # SERVER, after deploy/setup-server.sh (the Cloud's setup) has run once:
 #
 #   DOMAIN=getvibeport.com OWNER_EMAILS=you@example.com bash setup-app.sh
@@ -69,7 +69,7 @@ if [[ ! -f "$APP_ENV" ]]; then
   db_pass="$(openssl rand -hex 24)"
   umask 027
   cat > "$APP_ENV" <<EOF
-# Vibeport web app settings + secrets. Written by setup-app.sh on $(date -u +%F). root:$APP_USER 0640.
+# Manasites web app settings + secrets. Written by setup-app.sh on $(date -u +%F). root:$APP_USER 0640.
 # BACK THIS FILE UP (password manager): APP_ENCRYPTION_KEY unlocks every saved store key.
 APP_URL=https://app.$DOMAIN
 DATABASE_URL=postgres://vibeport:$db_pass@127.0.0.1:5432/vibeport
@@ -78,7 +78,7 @@ SESSION_SECRET=$(openssl rand -hex 32)
 API_KEY_PEPPER=$(openssl rand -hex 32)
 THEMEBOT_CLOUD_URL=https://api.$DOMAIN
 THEMEBOT_HOSTED_SERVICE_TOKEN=$token
-# ThemeBot's own Anthropic key: hosted builds bill to it. Empty = builds refuse to start.
+# Manasites' own Anthropic key: hosted builds bill to it. Empty = builds refuse to start.
 THEMEBOT_ENGINE_API_KEY=
 THEMEBOT_HOSTED_BUDGET_USD=10
 THEMEBOT_DATA_DIR=/var/lib/vibeport-app/data

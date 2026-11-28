@@ -2,12 +2,13 @@
 // with page → template from qa/state/handles.json) against what exists on disk. Used by the build
 // panel's progress card and by Rebuild, which tells the AI which pages are already done.
 //
-// ThemeBot Cloud builds also keep the step model locally (factory/steps/): build.json (which Cloud
+// Manasites Cloud builds also keep the step model locally (factory/steps/): build.json (which Cloud
 // build this job is) and progress.json (the latest step list and states the Cloud reported, with
 // the steps running right now). Neither holds any recipe text — only ids, titles and states.
 import { mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { FactoryJobRecord } from '../db';
+import type { SessionUsage } from './types';
 
 export interface PageProgress { route: string; name: string; template: string | null; planned: number; built: number; hasTemplate: boolean; sections: string[] }
 
@@ -75,7 +76,7 @@ export async function writeAlreadyBuilt(job: FactoryJobRecord): Promise<{ done: 
   const done = pages.filter((page) => page.built >= page.planned);
   const target = path.join(job.workspace_path, 'qa', 'state', 'already-built.json');
   await writeFile(target, JSON.stringify({
-    _note: 'Written by ThemeBot when Rebuild was pressed. These pages already have their template and every planned section on disk from an earlier run. Verify each one renders; do not rewrite them unless the check finds a real problem.',
+    _note: 'Written by Manasites when Rebuild was pressed. These pages already have their template and every planned section on disk from an earlier run. Verify each one renders; do not rewrite them unless the check finds a real problem.',
     written_at: new Date().toISOString(),
     pages: done.map((page) => ({ route: page.route, template: page.template, sections: page.sections })),
     still_to_build: pages.filter((page) => page.built < page.planned).map((page) => ({ route: page.route, template: page.template, have: page.built, planned: page.planned })),
@@ -83,7 +84,7 @@ export async function writeAlreadyBuilt(job: FactoryJobRecord): Promise<{ done: 
   return { done: done.length, total: pages.length };
 }
 
-// --- ThemeBot Cloud step model ------------------------------------------------------------------
+// --- Manasites Cloud step model ------------------------------------------------------------------
 
 export type StepState = 'pending' | 'running' | 'done' | 'failed' | 'skipped';
 export interface StepEntry { id: string; kind: string; title: string; status: StepState; page?: string }
@@ -108,7 +109,7 @@ export interface StepProgress {
   detail: string | null;
   steps: StepEntry[];
   /** Results the Cloud hasn't acknowledged yet (sent with the next request). */
-  unacked: Array<{ id: string; outcome: string; detail?: string }>;
+  unacked: Array<{ id: string; outcome: string; detail?: string; usage?: SessionUsage }>;
 }
 
 export const stepsDir = (workspace: string) => path.join(workspace, 'factory', 'steps');

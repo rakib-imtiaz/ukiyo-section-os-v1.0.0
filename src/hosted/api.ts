@@ -1,7 +1,16 @@
 // /api/hosted — sign-in, account, credits, settings (server/hosted/routes.ts).
 export interface HostedCredits { balanceUsd: number; heldUsd: number; availableUsd: number; markup: number }
-export interface HostedAccount { id: string; email: string }
-export interface HostedSettings { budgetUsd: number; maxBudgetUsd: number; markup: number | null; engine: 'themebot' }
+export interface HostedAccount { id: string; email: string; plan?: string }
+export interface HostedSettings {
+  budgetUsd: number; maxBudgetUsd: number; markup: number | null; engine: 'themebot';
+  /** What one build may really use now: the budget, or the free credits when they are less (server/hosted/accounts.ts effectiveBudget). */
+  availableUsd?: number | null; buildBudgetUsd?: number; budgetLimitedByCredits?: boolean; minRunUsd?: number;
+}
+export type SignupMode = 'open' | 'invite' | 'closed';
+/** The sign-in page's "Create account" copy. mode/creditsUsd are null when the account service doesn't say. */
+export interface SignupInfo { mode: SignupMode | null; creditsUsd: number | null; google: boolean; supportEmail: string | null }
+/** The welcome card on Builds (new accounts on the free web plan that never bought credits). */
+export interface WelcomeInfo { show: boolean; welcomeCreditsUsd: number | null; availableUsd: number; supportEmail: string | null }
 export interface HostedMe { signedIn: boolean; demo: boolean; account?: HostedAccount; credits?: HostedCredits; settings?: HostedSettings; cloudError?: string; isOwner?: boolean }
 export interface LedgerEntry { id: number; amountUsd: number; kind: string; note: string | null; at: string | null }
 
@@ -41,6 +50,8 @@ export const hostedApi = {
   verifySignIn: (email: string, code: string, inviteCode?: string | null) => request<{ account: HostedAccount; credits: HostedCredits; settings: HostedSettings }>('/auth/verify', { method: 'POST', body: JSON.stringify({ email, code, ...(inviteCode ? { inviteCode } : {}) }) }),
   /** The sign-in page's live check of an invite code (never says who the code is for). */
   checkInvite: (code: string) => request<InviteCheck>(`/invites/${encodeURIComponent(code)}/check`),
+  signupInfo: () => request<SignupInfo>('/signup-info'),
+  welcome: () => request<WelcomeInfo>('/welcome'),
   signOut: () => request<void>('/auth/signout', { method: 'POST' }),
   credits: () => request<{ credits: HostedCredits; ledger: LedgerEntry[] }>('/credits'),
   settings: () => request<HostedSettings>('/settings'),

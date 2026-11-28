@@ -2,14 +2,16 @@
 // Client Secret — the same keys the build factory already uses. Saved per account, encrypted on the
 // server; the secret is never sent back to the browser, and the Client ID only as its last 4 characters.
 //
-// Guided flow (without the extension): a numbered how-to for Shopify's Dev Dashboard with a
-// "Copy permissions" button, a "Grab keys" bookmark that copies both keys off the app's Settings page,
-// a "Paste keys" button, and a connection test with Shopify BEFORE the keys are saved.
-// With the Vibeport Connect extension installed (Chrome on a computer), "Connect automatically" lets
+// The page is three short steps under the 2-minute setup video: 1. create the app in Shopify (Dev
+// Dashboard link, "Copy permissions"; the detailed how-to and the "Grab keys" bookmark fold away),
+// 2. paste the two keys, 3. Test & connect — a connection test with Shopify BEFORE the keys are saved.
+// "Test only", the storefront password and the name sit under "More options".
+// With the Manasites Connect extension installed (Chrome on a computer), "Connect automatically" lets
 // the extension do the Dev Dashboard steps in this browser and bring the keys back (extensionConnect.ts).
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Bookmark, CheckCircle2, ChevronDown, Circle, ClipboardPaste, Copy, ExternalLink, KeyRound, Link2, Plug, ShieldCheck, Sparkles, Store, Trash2, XCircle } from 'lucide-react';
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, ConfirmDialog, Field, Input, Spinner, useToast } from '../factory/ui';
+import { WatchVideoCard } from '../SetupVideo';
 import { api } from '../factory/api';
 import { BOOKMARKLET_HREF, parsePastedKeys } from '../factory/bookmarklet';
 import { SCOPES } from '../factory/SetupChecklist';
@@ -27,6 +29,43 @@ export function normalizeStoreInput(value: string) {
 }
 
 const DASHBOARD = 'https://dev.shopify.com/dashboard';
+
+/** A connect test that failed because the store shows a password page (the shop's storefront is locked). */
+export function mentionsPasswordPage(result: CredCheckResult | null) {
+  return Boolean(result && !result.ok && /password/i.test(result.detail ?? ''));
+}
+
+/** One of the three numbered steps of the connect card. */
+function Step({ number, title, line, children }: { number: number; title: string; line?: string; children: ReactNode }) {
+  return (
+    <section className="store-step flex min-w-0 gap-3 sm:gap-4" aria-label={`Step ${number}: ${title}`}>
+      <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-[13px] font-bold tabular-nums text-primary-foreground" aria-hidden>{number}</span>
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <div>
+          <h3 className="text-[15.5px] font-bold leading-snug">{title}</h3>
+          {line && <p className="mt-0.5 text-[13.5px] font-medium leading-relaxed text-muted-foreground">{line}</p>}
+        </div>
+        {children}
+      </div>
+    </section>
+  );
+}
+
+/** A fold-away part of the card ("Show the detailed steps", "More options"). */
+function Disclosure({ open, onToggle, label, hint, children }: { open: boolean; onToggle: () => void; label: string; hint?: string; children: ReactNode }) {
+  return (
+    <div className="rounded-xl border border-border bg-muted/30">
+      <button type="button" className="flex w-full items-center justify-between gap-3 px-3 py-3 text-left sm:px-4" onClick={onToggle} aria-expanded={open}>
+        <span className="min-w-0">
+          <span className="block text-[14px] font-bold">{label}</span>
+          {hint && <span className="mt-0.5 block text-[12.5px] font-medium text-muted-foreground">{hint}</span>}
+        </span>
+        <ChevronDown className={`size-4 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && <div className="border-t border-border px-3 py-4 sm:px-4">{children}</div>}
+    </div>
+  );
+}
 
 /** The "Grab keys" bookmark. React 19 refuses `javascript:` hrefs, so the link gets its href after
  *  mount, outside React — dragging it to the bookmarks bar then saves the real bookmarklet. */
@@ -118,9 +157,9 @@ function CheckResult({ result }: { result: CredCheckResult }) {
   const missing = result.scopes?.required.filter((entry) => !entry.granted).map((entry) => entry.scope) ?? [];
   return (
     <div className={`flex flex-col gap-1.5 rounded-xl border p-3.5 text-[13px] font-semibold ${result.ok ? 'border-success/40 bg-success/10' : 'border-warning/50 bg-warning/10'}`} role="status">
-      <p className="flex items-center gap-2">{result.ok ? <CheckCircle2 className="size-4 shrink-0 text-success" /> : <XCircle className="size-4 shrink-0 text-warning" />}{result.ok ? `Connected${result.shopName ? ` to “${result.shopName}”` : ''} — Manasites can build themes in this store.` : result.detail ?? 'The keys did not work.'}</p>
-      {!result.ok && missing.length > 0 && <p className="font-medium text-muted-foreground">Add the missing permissions in the app (step 3), release a new version (step 4), then test again.</p>}
-      {!result.ok && missing.length === 0 && /mint|HTTP 4/i.test(result.detail ?? '') && <p className="font-medium text-muted-foreground">Check that the app is installed on this store (step 5) and that both keys come from that app’s Settings page.</p>}
+      <p className="flex items-center gap-2 [overflow-wrap:anywhere]">{result.ok ? <CheckCircle2 className="size-4 shrink-0 text-success" /> : <XCircle className="size-4 shrink-0 text-warning" />}{result.ok ? `Connected${result.shopName ? ` to “${result.shopName}”` : ''} — Manasites can build themes in this store.` : result.detail ?? 'The keys did not work.'}</p>
+      {!result.ok && missing.length > 0 && <p className="font-medium text-muted-foreground">Add the missing permissions in the Shopify app (Copy permissions in step 1), release a new version, then test again.</p>}
+      {!result.ok && missing.length === 0 && /mint|HTTP 4/i.test(result.detail ?? '') && <p className="font-medium text-muted-foreground">Check that the app is installed on this store and that both keys come from that app’s Settings page.</p>}
     </div>
   );
 }
@@ -139,7 +178,9 @@ export function StorePage({ onBuild }: { onBuild: () => void }) {
   const [saving, setSaving] = useState(false);
   const [checking, setChecking] = useState(false);
   const [check, setCheck] = useState<CredCheckResult | null>(null);
-  const [guideOpen, setGuideOpen] = useState<boolean | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const passwordRef = useRef<HTMLDivElement>(null);
   const [removing, setRemoving] = useState<FactoryStore | null>(null);
   const [testing, setTesting] = useState<string | null>(null);
   const [results, setResults] = useState<Record<string, CredCheckResult>>({});
@@ -151,8 +192,19 @@ export function StorePage({ onBuild }: { onBuild: () => void }) {
 
   const load = () => api.listStores().then((answer) => setStores(answer.stores)).catch(() => setStores([]));
   useEffect(() => { void load(); }, []);
-  // The how-to starts open until a store is connected.
-  const showGuide = guideOpen ?? (stores !== null && stores.length === 0);
+  // The detailed how-to starts folded: the video and the three steps cover it.
+  const showGuide = guideOpen;
+  // A test that hit the store's password page: open More options and point at the password field.
+  const passwordPage = mentionsPasswordPage(check);
+  useEffect(() => {
+    if (!passwordPage) return;
+    setMoreOpen(true);
+    window.setTimeout(() => {
+      const input = passwordRef.current?.querySelector('input');
+      input?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      input?.focus({ preventScroll: true });
+    }, 60);
+  }, [passwordPage]);
 
   const shop = normalizeStoreInput(storeUrl);
   const shopOk = /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(shop);
@@ -191,7 +243,7 @@ export function StorePage({ onBuild }: { onBuild: () => void }) {
     } finally { setChecking(false); }
   };
 
-  /** Vibeport Connect: the extension creates the app in this browser's Shopify session and returns the keys. */
+  /** Manasites Connect: the extension creates the app in this browser's Shopify session and returns the keys. */
   const connectAutomatically = async () => {
     if (!shopOk) { setAttempted(true); return; }
     setAutoBusy(true);
@@ -252,64 +304,84 @@ export function StorePage({ onBuild }: { onBuild: () => void }) {
       <Card className="rise-in">
         <CardHeader>
           <CardTitle>Connect your store</CardTitle>
-          <CardDescription>Manasites builds the new theme in your store as a draft — your current theme stays live until you publish the new one. A build also adds the pages, menus, blog posts and products your site needs. It works through a small app you create in Shopify’s Dev Dashboard (about 3 minutes, once per store).</CardDescription>
+          <CardDescription>Manasites builds your new theme in your store as a draft. Your current theme stays live until you publish the new one. Setup takes about 3 minutes, once per store.</CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col gap-5">
-          <div className="rounded-xl border border-border bg-muted/30">
-            <button type="button" className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-[14px] font-bold" onClick={() => setGuideOpen(!showGuide)} aria-expanded={showGuide}>
-              How to get the two keys
-              <ChevronDown className={`size-4 shrink-0 transition-transform ${showGuide ? 'rotate-180' : ''}`} />
-            </button>
-            {showGuide && <div className="border-t border-border px-4 py-4"><KeysGuide /></div>}
-          </div>
+        <CardContent className="flex flex-col gap-7">
+          <WatchVideoCard
+            className="store-video"
+            eyebrow="Video guide · start here"
+            title="Watch the 2-minute setup"
+            text="See every step in Shopify, from creating the app to copying the two keys."
+            label="Watch the 2-minute setup"
+          />
 
-          <form className="flex flex-col gap-5" onSubmit={(event) => void save(event)} aria-label="Connect your store">
-            <Field label="Store address" icon={<Store />} error={attempted && !shopOk ? 'Paste the store address — it looks like something.myshopify.com' : null} ok={shopOk ? `Connecting ${shop}` : null}>
-              <Input value={storeUrl} onChange={(event) => setStoreUrl(event.target.value)} placeholder="wild-sacred.myshopify.com" aria-label="Store address" autoComplete="off" />
-            </Field>
+          <Step number={1} title="Create the Manasites app in Shopify" line="Make a small app in Shopify’s Dev Dashboard and give it these permissions.">
+            <div className="flex flex-wrap items-center gap-2">
+              <a className="inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-md bg-primary px-3.5 text-sm font-semibold text-primary-foreground shadow-sm transition-all hover:bg-primary/85 [&_svg]:size-4 [&_svg]:shrink-0" href={DASHBOARD} target="_blank" rel="noreferrer"><ExternalLink /> Open Shopify Dev Dashboard</a>
+              <CopyButton text={SCOPES} label="Copy permissions" done="Copied — paste it in Shopify" />
+            </div>
+            <Disclosure open={showGuide} onToggle={() => setGuideOpen(!showGuide)} label="Show the detailed steps" hint="Six short steps, plus a bookmark that copies both keys for you.">
+              <KeysGuide />
+            </Disclosure>
+          </Step>
 
-            {extension?.installed && (
-              <div className="flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
-                <p className="flex items-center gap-2 text-[14px] font-bold"><Sparkles className="size-4 text-primary" /> Connect automatically</p>
-                <p className="text-[13px] font-medium leading-relaxed text-foreground/85">Manasites Connect is installed in this browser. It opens Shopify’s Dev Dashboard in a new tab, creates the app, installs it on the store above and brings both keys back here. If Shopify asks you to sign in, do that in the new tab — it waits for you.</p>
-                {autoProgress ? <AutoProgress progress={autoProgress} /> : (
-                  <div><Button type="button" onClick={() => void connectAutomatically()} disabled={autoBusy || !shopOk}><Plug /> Connect automatically</Button>{!shopOk && <span className="ml-3 text-[12.5px] font-medium text-muted-foreground">Type the store address first.</span>}</div>
-                )}
+          <form className="flex flex-col gap-7" onSubmit={(event) => void save(event)} aria-label="Connect your store">
+            <Step number={2} title="Paste the two keys" line="In Shopify, open the app’s Settings page. Copy the Client ID and the Client secret.">
+              <Field label="Store address" icon={<Store />} error={attempted && !shopOk ? 'Paste the store address — it looks like something.myshopify.com' : null} ok={shopOk ? `Connecting ${shop}` : null}>
+                <Input value={storeUrl} onChange={(event) => setStoreUrl(event.target.value)} placeholder="wild-sacred.myshopify.com" aria-label="Store address" autoComplete="off" />
+              </Field>
+
+              {extension?.installed && (
+                <div className="flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
+                  <p className="flex items-center gap-2 text-[14px] font-bold"><Sparkles className="size-4 text-primary" /> Connect automatically</p>
+                  <p className="text-[13px] font-medium leading-relaxed text-foreground/85">Manasites Connect is installed in this browser. It opens Shopify’s Dev Dashboard in a new tab, creates the app, installs it on the store above and brings both keys back here. If Shopify asks you to sign in, do that in the new tab — it waits for you.</p>
+                  {autoProgress ? <AutoProgress progress={autoProgress} /> : (
+                    <div><Button type="button" onClick={() => void connectAutomatically()} disabled={autoBusy || !shopOk}><Plug /> Connect automatically</Button>{!shopOk && <span className="ml-3 text-[12.5px] font-medium text-muted-foreground">Type the store address first.</span>}</div>
+                  )}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <Button type="button" variant="outline" onClick={() => void pasteKeys()}><ClipboardPaste /> Paste keys</Button>
+                <span className="min-w-0 text-[12.5px] font-medium text-muted-foreground">Fills both keys from what you copied.</span>
               </div>
-            )}
+              {pasteBox && (
+                <Field label="Paste the copied keys here" help="Your browser didn’t allow reading the clipboard — paste with Ctrl+V / ⌘V instead.">
+                  <Input value={pasteText} onChange={(event) => { setPasteText(event.target.value); if (applyKeys(event.target.value)) { setPasteBox(false); setPasteText(''); } }} placeholder="Paste here" spellCheck={false} autoComplete="off" aria-label="Paste the copied keys" />
+                </Field>
+              )}
 
-            <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" variant="outline" onClick={() => void pasteKeys()}><ClipboardPaste /> Paste keys</Button>
-              <span className="text-[12.5px] font-medium text-muted-foreground">Fills both keys from what you copied (works with the Grab keys bookmark).</span>
-            </div>
-            {pasteBox && (
-              <Field label="Paste the copied keys here" help="Your browser didn’t allow reading the clipboard — paste with Ctrl+V / ⌘V instead.">
-                <Input value={pasteText} onChange={(event) => { setPasteText(event.target.value); if (applyKeys(event.target.value)) { setPasteBox(false); setPasteText(''); } }} placeholder="Paste here" spellCheck={false} autoComplete="off" aria-label="Paste the copied keys" />
+              <Field label="Client ID" icon={<KeyRound />} error={attempted && !idOk ? 'A Client ID is 32 letters and numbers.' : null}>
+                <Input value={clientId} onChange={(event) => setClientId(event.target.value)} placeholder="186c0a1b…" spellCheck={false} autoComplete="off" aria-label="Client ID" />
               </Field>
-            )}
-
-            <Field label="Client ID" icon={<KeyRound />} error={attempted && !idOk ? 'A Client ID is 32 letters and numbers.' : null}>
-              <Input value={clientId} onChange={(event) => setClientId(event.target.value)} placeholder="186c0a1b…" spellCheck={false} autoComplete="off" aria-label="Client ID" />
-            </Field>
-            <Field label="Client Secret" icon={<ShieldCheck />} error={attempted && !secretOk ? 'The Client Secret starts with shpss_' : null} help="Stored encrypted. Manasites never shows it again — not even to you.">
-              <Input type="password" value={clientSecret} onChange={(event) => setClientSecret(event.target.value)} placeholder="shpss_…" spellCheck={false} autoComplete="off" aria-label="Client Secret" />
-            </Field>
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Field label="Storefront password" help="Needed when your store shows a password page — development stores always do (Online Store → Preferences). Manasites uses it only to check the rebuilt pages.">
-                <Input type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="•••••" autoComplete="off" aria-label="Storefront password" />
+              <Field label="Client Secret" icon={<ShieldCheck />} error={attempted && !secretOk ? 'The Client Secret starts with shpss_' : null} help="Stored encrypted. Manasites never shows it again — not even to you.">
+                <Input type="password" value={clientSecret} onChange={(event) => setClientSecret(event.target.value)} placeholder="shpss_…" spellCheck={false} autoComplete="off" aria-label="Client Secret" />
               </Field>
-              <Field label="Name (optional)" help="How the store shows in your lists.">
-                <Input value={label} onChange={(event) => setLabel(event.target.value)} placeholder="My store" aria-label="Store name" />
-              </Field>
-            </div>
+            </Step>
 
-            {check && <CheckResult result={check} />}
+            <Step number={3} title="Connect" line="Manasites tests the keys with Shopify, then saves them.">
+              {check && <CheckResult result={check} />}
 
-            <div className="flex flex-wrap items-center gap-2">
-              <Button type="submit" disabled={saving || checking}>{saving || checking ? <Spinner className="text-primary-foreground" /> : <Plug />} {checking ? 'Testing with Shopify…' : 'Test & connect'}</Button>
-              {!demo && <Button type="button" variant="outline" onClick={() => void runCheck()} disabled={checking || saving}>{checking ? <Spinner /> : <ShieldCheck />} Test only</Button>}
-              {demo && <span className="text-[12.5px] font-medium text-muted-foreground">Local demo: the keys aren’t tested with Shopify.</span>}
-            </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button type="submit" disabled={saving || checking}>{saving || checking ? <Spinner className="text-primary-foreground" /> : <Plug />} {checking ? 'Testing with Shopify…' : 'Test & connect'}</Button>
+                {demo && <span className="text-[12.5px] font-medium text-muted-foreground">Local demo: the keys aren’t tested with Shopify.</span>}
+              </div>
+
+              <Disclosure open={moreOpen} onToggle={() => setMoreOpen(!moreOpen)} label="More options" hint="Storefront password (development stores need it), a name, or a test without saving.">
+                <div className="flex flex-col gap-5">
+                  <div ref={passwordRef} className="flex flex-col gap-2">
+                    {passwordPage && <p className="rounded-lg border border-warning/50 bg-warning/10 px-3 py-2 text-[13px] font-semibold" role="status">Your store shows a password page. Type the storefront password here, then press Test &amp; connect again.</p>}
+                    <Field label="Storefront password" help="Needed when your store shows a password page — development stores always do (Online Store → Preferences). Manasites uses it only to check the rebuilt pages.">
+                      <Input type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="•••••" autoComplete="off" aria-label="Storefront password" />
+                    </Field>
+                  </div>
+                  <Field label="Name (optional)" help="How the store shows in your lists.">
+                    <Input value={label} onChange={(event) => setLabel(event.target.value)} placeholder="My store" aria-label="Store name" />
+                  </Field>
+                  {!demo && <div><Button type="button" variant="outline" onClick={() => void runCheck()} disabled={checking || saving}>{checking ? <Spinner /> : <ShieldCheck />} Test only</Button><p className="mt-2 text-[12.5px] font-medium text-muted-foreground">Checks the keys with Shopify without saving them.</p></div>}
+                </div>
+              </Disclosure>
+            </Step>
           </form>
         </CardContent>
       </Card>
@@ -328,8 +400,8 @@ export function StorePage({ onBuild }: { onBuild: () => void }) {
               <div key={store.id} className="hosted-store rounded-xl border border-border bg-card p-4" data-store={store.shop_domain}>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="flex items-center gap-2 text-[15px] font-bold"><Link2 className="size-4 text-muted-foreground" /> {store.label}</p>
-                    <p className="mt-0.5 text-[13px] font-medium text-muted-foreground">{store.shop_domain} · Client ID {store.client_id} · secret saved{store.has_storefront_password ? ' · storefront password saved' : ''}</p>
+                    <p className="flex items-center gap-2 text-[15px] font-bold [overflow-wrap:anywhere]"><Link2 className="size-4 shrink-0 text-muted-foreground" /> {store.label}</p>
+                    <p className="mt-0.5 text-[13px] font-medium text-muted-foreground [overflow-wrap:anywhere]">{store.shop_domain} · Client ID {store.client_id} · secret saved{store.has_storefront_password ? ' · storefront password saved' : ''}</p>
                   </div>
                   <div className="flex items-center gap-2">
                     {/* The badge follows the latest Test of this store. */}

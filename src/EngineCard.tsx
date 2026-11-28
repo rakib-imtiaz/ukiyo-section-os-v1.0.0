@@ -1,7 +1,7 @@
 // Sidebar "AI engine" card: which AI builds your themes, its connected account and plan, and how
-// much ThemeBot has used. Opens a panel with every engine (switch between them; future ones show
+// much Manasites has used. Opens a panel with every engine (switch between them; future ones show
 // "Coming soon"), usage for today / the last 7 days / recent builds, and the last usage-limit hit.
-// Usage is ThemeBot's own (from each session's final report) — Claude doesn't share the plan's
+// Usage is Manasites' own (from each session's final report) — Claude doesn't share the plan's
 // remaining allowance with other apps, so we never pretend to show it.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -91,7 +91,7 @@ function KeyRow({ status, onChange }: { status: KeyStatus; onChange: () => void 
   );
 }
 
-/** A sign-in that exists (or could exist) on this computer. Claude: ThemeBot's own sign-in. Others:
+/** A sign-in that exists (or could exist) on this computer. Claude: Manasites' own sign-in. Others:
  *  the provider's own app — when it is already signed in, one click links it. */
 function AccountRow({ status, onChange }: { status: AccountStatus; onChange: () => void }) {
   const [busy, setBusy] = useState(false);

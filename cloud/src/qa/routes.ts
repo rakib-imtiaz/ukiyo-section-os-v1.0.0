@@ -1,4 +1,4 @@
-// ThemeBot Cloud QA scoring API. The desktop app only CAPTURES evidence (layout dumps, click
+// Manasites Cloud QA scoring API. The desktop app only CAPTURES evidence (layout dumps, click
 // inventories, click effects, page health); every rule that turns evidence into a score lives here.
 //
 //   POST /v1/qa/sections            { iter, reactBase, shopifyBase, routes:[capture] }       → { report, markdown }
@@ -87,7 +87,7 @@ export function qaRouter(ctx: CloudContext): Router {
     const { account } = response.locals as PassLocals;
     const plan = clean.obj(body.plan) as ClickPlan | null;
     if (!plan || typeof plan.sig !== 'string' || !secureEqual(plan.sig, signPlan(ctx.config.pepper, account.id, plan))) {
-      throw new CloudError(400, 'PLAN_INVALID', 'This click plan was not issued by ThemeBot Cloud for this account (or was changed). Run the check again.');
+      throw new CloudError(400, 'PLAN_INVALID', 'This click plan was not issued by Manasites Cloud for this account (or was changed). Run the check again.');
     }
     const result = scoreInteractions({ plan, effects: clean.effects(body.effects), reactBase: clean.base(body.reactBase), shopifyBase: clean.base(body.shopifyBase) });
     response.json(result);

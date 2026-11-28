@@ -10,7 +10,7 @@ import { MatchRuler } from './MatchRuler';
 import { WatchVideoButton } from '../SetupVideo';
 import { chromeSetupNeeded, type CredCheckResult, type FactorySettings, type FactoryStore, type QaEngine } from './types';
 import { brand, isHosted, isHostedDemo, money } from '../hosted/mode';
-import { hostedApi } from '../hosted/api';
+import { hostedApi, type HostedSettings } from '../hosted/api';
 
 const slugify = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
 const derivePrefix = (name: string) => {
@@ -83,6 +83,18 @@ export function NewJobWizard({ defaults, onCreated, onCancel, onOpenBrowser }: {
 /** The stepper when this flow runs on its own (not embedded in the one flow). */
 const STEPS = ['Your store', 'Store connection', 'Review & start'];
 
+/** The review step's credit line online: the budget, limited to the free credits when they are less. */
+export function HostedBudgetLine({ settings }: { settings: HostedSettings | null }) {
+  const usable = settings?.buildBudgetUsd ?? settings?.budgetUsd ?? null;
+  if (settings?.budgetLimitedByCredits && usable != null && usable < (settings.minRunUsd ?? 1)) {
+    return <li className="text-destructive"><XCircle aria-hidden /><span>You have <b>{money(settings.availableUsd)}</b> of free credit. A build needs at least <b>{money(settings.minRunUsd ?? 1)}</b> to start. Ask Manasites support for more credit first.</span></li>;
+  }
+  if (settings?.budgetLimitedByCredits) {
+    return <li><Check aria-hidden /><span>It can use up to <b>{money(usable)}</b> of credits: all your free credit. Your “Budget per build” is {money(settings.budgetUsd)}, so this build is limited to what you have. You are charged only what it uses.</span></li>;
+  }
+  return <li><Check aria-hidden /><span>It can use up to <b>{money(usable)}</b> of credits (your “Budget per build”). You are charged only what it uses.</span></li>;
+}
+
 /** The manual store + keys + review steps. `embedded` = shown as step 4 of the one flow: the
  *  website details come from step 1 (and are not asked again), Back on its first screen returns
  *  to the store-setup choice. */
@@ -99,8 +111,10 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
   const [startError, setStartError] = useState<string | null>(null);
   useEffect(() => { setStartError(null); }, [step]);
   const [manualStore, setManualStore] = useState(false);
-  const [hostedBudget, setHostedBudget] = useState<number | null>(null);
-  useEffect(() => { if (hosted) void hostedApi.settings().then((value) => setHostedBudget(value.budgetUsd)).catch(() => {}); }, [hosted]);
+  // "Budget per build", and what one build may really use: never more than the free credits (the
+  // server limits the hold the same way, server/hosted/billing.ts).
+  const [hostedBudget, setHostedBudget] = useState<HostedSettings | null>(null);
+  useEffect(() => { if (hosted) void hostedApi.settings().then(setHostedBudget).catch(() => {}); }, [hosted]);
   const [attempted, setAttempted] = useState(false);
   const [discardConfirm, setDiscardConfirm] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -138,7 +152,7 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
   const [prefixTouched, setPrefixTouched] = useState(stored?.prefixTouched ?? false);
   const [devThemeName, setDevThemeName] = useState(stored?.devThemeName ?? '');
   // Auto-derived from the project name until the user edits it by hand (otherwise the first
-  // keystroke of the name would lock in "E (Vibeport draft)"). Customers see it in Shopify's themes.
+  // keystroke of the name would lock in "E (Manasites draft)"). Customers see it in Shopify's themes.
   const [devThemeTouched, setDevThemeTouched] = useState(stored?.devThemeTouched ?? false);
   const [autoswap, setAutoswap] = useState(demo ? false : stored?.autoswap ?? false);
   const [autoswapConfirm, setAutoswapConfirm] = useState(false);
@@ -147,7 +161,7 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
   const [qaEngine, setQaEngine] = useState<QaEngine>((['playwright', 'headed', 'chrome'].includes(stored?.qaEngine ?? '') ? stored?.qaEngine : 'playwright') as QaEngine);
   const [settings, setSettings] = useState<FactorySettings | null>(defaults);
   useEffect(() => { if (defaults && !settings) setSettings(defaults); }, [defaults, settings]);
-  // The one-time Claude-in-Chrome setup only matters on Claude Code — ThemeBot Engine has its own browser.
+  // The one-time Claude-in-Chrome setup only matters on Claude Code — Manasites Engine has its own browser.
   const chromeSetupMissing = autoQa && qaEngine === 'chrome' && chromeSetupNeeded(settings);
   const [browser, setBrowser] = useState<{ ready: boolean; hasChromium: boolean; installing: boolean } | null>(null);
   const [maxIterations, setMaxIterations] = useState(stored?.maxIterations ?? defaults?.defaultMaxIterations ?? 5);
@@ -286,7 +300,7 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
     toast.push({ title: 'Enter the new keys', detail: 'Paste the new Client ID and Secret, then press Test connection.', variant: 'default' });
   };
 
-  /** Remove this store's credentials from every place ThemeBot keeps anything. */
+  /** Remove this store's credentials from every place Manasites keeps anything. */
   const purgeKeys = async () => {
     setPurging(true);
     try {
@@ -492,7 +506,7 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
               <ul className="mm-checks">
                 <li><Check aria-hidden />{autoQa ? <span>It compares the two sites and fixes differences, up to <b>{maxIterations}</b> round{maxIterations === 1 ? '' : 's'}, until they match at least <b>{Math.round(threshold * 100)}%</b>{qaEngine === 'chrome' ? (hosted ? ' (also in its own browser)' : ' (in your own Chrome)') : qaEngine === 'headed' ? ' (in a window you can watch)' : ''}.</span> : <span>Automatic checking is turned off — you review the result yourself.</span>}</li>
                 {autoQa && <li><Check aria-hidden /><span>The match counts sections present (50%), text (30%) and interactions (20%).</span></li>}
-                {hosted && <li><Check aria-hidden /><span>It can use up to <b>{money(hostedBudget)}</b> of credits (your “Budget per build”). You are charged only what it uses.</span></li>}
+                {hosted && <HostedBudgetLine settings={hostedBudget} />}
               </ul>
             </section>
             <section className="mm-review__card" aria-label="Where it goes">

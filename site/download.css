@@ -1,0 +1,78 @@
+/* Download page (download.html). Loaded after styles.css and next.css; same dark look as the landing page.
+   Mobile first. */
+
+.dlp main { overflow-x: clip; }
+.dl { border-top: 0; padding-block: clamp(40px, 7vw, 96px) clamp(48px, 7vw, 96px); }
+.dl__head { max-width: 760px; margin-bottom: clamp(28px, 4vw, 44px); }
+.dl h1 { font-size: clamp(36px, 5.4vw, 68px); line-height: 1.02; letter-spacing: -.045em; color: #F7F6F2; }
+
+/* The three installer buttons */
+.dl__opts { display: grid; gap: 14px; }
+@media (min-width: 760px) { .dl__opts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; } }
+.dl__opt {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "icon os" "icon arch" "ver ver" "go go";
+  column-gap: 14px; row-gap: 2px; padding: 22px 22px 20px; border: 1px solid #262B3B; border-radius: 16px;
+  background: linear-gradient(180deg, #161a27, #131622); color: var(--on-dark); text-decoration: none;
+  transition: border-color var(--t-hover) ease, transform var(--t-press) ease;
+}
+.dl__icon { grid-area: icon; width: 34px; height: 34px; align-self: center; fill: currentColor; color: #D5D8E0; }
+.dl__os { grid-area: os; font: 600 22px/1.15 var(--font-head); letter-spacing: -.02em; color: #F7F6F2; }
+.dl__arch { grid-area: arch; font-size: 12.5px; letter-spacing: .02em; color: var(--on-dark-2); }
+.dl__ver { grid-area: ver; min-height: 1.4em; margin-top: 16px; font-size: 12.5px; color: var(--on-dark-3); }
+.dl__go {
+  grid-area: go; display: flex; align-items: center; justify-content: center; min-height: 48px; margin-top: 10px; border-radius: 8px;
+  background: var(--blue); color: #fff; font: 600 15px/1.1 var(--font-body);
+}
+.dl__go::before { content: ""; width: 14px; height: 14px; margin-right: 9px; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M7 1h2v8.6l3.3-3.3 1.4 1.4L8 13.4 2.3 7.7l1.4-1.4L7 9.6zM2 14h12v2H2z'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M7 1h2v8.6l3.3-3.3 1.4 1.4L8 13.4 2.3 7.7l1.4-1.4L7 9.6zM2 14h12v2H2z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.dl__opt:focus-visible { outline: 2px solid var(--blue-line); outline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) {
+  .dl__opt:not(.is-off):hover { border-color: var(--blue-line); }
+  .dl__opt:not(.is-off):hover .dl__go { background: var(--blue-press); }
+}
+.dl__opt:not(.is-off):active { transform: scale(.99); }
+
+/* The visitor's computer: the logo's corner marks around the card and a yellow "Your computer" tag */
+.dl__opt.is-pick { border-color: rgba(141, 155, 255, .55); }
+.dl__opt.is-pick::before {
+  content: ""; position: absolute; inset: -7px; pointer-events: none; --c: var(--blue-line); --l: 14px; --w: 2px;
+  background:
+    linear-gradient(var(--c), var(--c)) top left / var(--l) var(--w), linear-gradient(var(--c), var(--c)) top left / var(--w) var(--l),
+    linear-gradient(var(--c), var(--c)) top right / var(--l) var(--w), linear-gradient(var(--c), var(--c)) top right / var(--w) var(--l),
+    linear-gradient(var(--c), var(--c)) bottom left / var(--l) var(--w), linear-gradient(var(--c), var(--c)) bottom left / var(--w) var(--l),
+    linear-gradient(var(--c), var(--c)) bottom right / var(--l) var(--w), linear-gradient(var(--c), var(--c)) bottom right / var(--w) var(--l);
+  background-repeat: no-repeat;
+}
+.dl__pick { position: absolute; top: 18px; right: 18px; padding: 4px 7px 3px; border-radius: 4px; background: var(--yellow); color: var(--ink); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; }
+.dl__pick[hidden] { display: none; }
+
+/* No link (yet), or still loading */
+.dl__opt.is-off { cursor: default; }
+.dl__opt.is-off .dl__go { background: transparent; border: 1px solid #2C3145; color: var(--on-dark-3); }
+.dl__opt.is-off .dl__go::before { display: none; }
+.dl__opt.is-off .dl__icon, .dl__opt.is-off .dl__os { opacity: .7; }
+
+.dl__status { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 22px; font-size: 15px; color: var(--on-dark-2); }
+.dl__status.is-empty { display: none; }
+.dl__status [hidden] { display: none; }
+.dl__mac { margin-top: 18px; max-width: 62ch; font-size: 14px; line-height: 1.5; color: var(--on-dark-3); }
+.dl__mac[hidden] { display: none; }
+
+/* Steps and the two notes */
+.dl__steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; counter-reset: none; }
+@media (min-width: 760px) { .dl__steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; } }
+.dl__steps li { padding: 20px 0 0; border-top: 1px solid #262B3B; }
+.dl__steps b { display: inline-grid; place-items: center; min-width: 30px; height: 22px; padding: 0 6px; border: 1px solid var(--blue-line); border-radius: 5px; font-size: 12px; font-weight: 500; color: var(--blue-line); }
+.dl__steps h3 { margin-top: 14px; font-size: 20px; letter-spacing: -.02em; color: #F7F6F2; }
+.dl__steps p { margin-top: 8px; font-size: 15.5px; line-height: 1.55; color: var(--on-dark-2); }
+
+.dl__grid { display: grid; gap: 16px; margin-top: clamp(36px, 5vw, 56px); }
+@media (min-width: 900px) { .dl__grid { grid-template-columns: 1fr 1fr; gap: 20px; } }
+.dl__box { padding: 24px 24px 26px; border: 1px solid #262B3B; border-radius: 16px; background: #131622; color: var(--on-dark-2); }
+.dl__box h3 { font-size: 22px; letter-spacing: -.02em; color: #F7F6F2; }
+.dl__box p { margin-top: 12px; font-size: 15px; line-height: 1.55; }
+.dl__box strong { font-weight: 600; color: var(--on-dark); }
+.dl__box-kicker { margin-top: 18px !important; font-size: 11.5px !important; letter-spacing: .08em; text-transform: uppercase; color: var(--blue-line); }
+.dl__box .btn { margin-top: 18px; }
+@media (max-width: 560px) { .dl__opt { padding: 18px 18px 16px; } .dl__box { padding: 20px 18px 22px; } }

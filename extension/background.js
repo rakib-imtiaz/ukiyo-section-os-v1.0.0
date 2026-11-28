@@ -1,4 +1,4 @@
-// Vibeport Connect — service worker. Listens ONLY to the Vibeport web app (externally_connectable
+// Manasites Connect — service worker. Listens ONLY to the Manasites web app (externally_connectable
 // in manifest.json, re-checked here by isAllowedSender), runs one connect flow at a time, and hands
 // the two keys back to the page that asked — nowhere else. Nothing is stored and nothing is
 // logged: the keys live in memory for the few milliseconds it takes to post them.
@@ -24,7 +24,7 @@ function cancelActive(message) {
  */
 async function runSession(request, sender, channel) {
   if (active) {
-    channel.finish(errorResult(E.BUSY, 'Vibeport Connect is already connecting a store. Finish or cancel that one first.'));
+    channel.finish(errorResult(E.BUSY, 'Manasites Connect is already connecting a store. Finish or cancel that one first.'));
     return;
   }
   const session = { controller: new AbortController(), tabId: null, port: channel.port ?? null };
@@ -44,11 +44,11 @@ async function runSession(request, sender, channel) {
     // Failure: leave the Shopify tab open so the user can see where it stopped.
     result = error instanceof FlowError
       ? errorResult(error.code, redact(error.message), error.step ? { step: error.step } : {})
-      : errorResult(E.INTERNAL, 'Something went wrong inside Vibeport Connect. The Shopify tab is still open so you can see where it stopped.');
+      : errorResult(E.INTERNAL, 'Something went wrong inside Manasites Connect. The Shopify tab is still open so you can see where it stopped.');
   } finally {
     if (active === session) active = null;
   }
-  // Bring the Vibeport page back to the front: it shows the outcome.
+  // Bring the Manasites page back to the front: it shows the outcome.
   if (sender.tab?.id !== undefined) await browser.focusTab(sender.tab.id).catch(() => {});
   channel.finish(result);
   result = null;
@@ -57,14 +57,14 @@ async function runSession(request, sender, channel) {
 // --- One-shot messages: chrome.runtime.sendMessage(EXTENSION_ID, message, callback) -------------
 chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
   if (!isAllowedSender(sender)) {
-    sendResponse(errorResult(E.FORBIDDEN, 'This page is not allowed to use Vibeport Connect.'));
+    sendResponse(errorResult(E.FORBIDDEN, 'This page is not allowed to use Manasites Connect.'));
     return false;
   }
   const checked = validateRequest(message);
   if (!checked.ok) { sendResponse(checked.error); return false; }
   const request = checked.value;
   if (request.type === 'ping') { sendResponse({ ok: true, version: VERSION }); return false; }
-  if (request.type === 'cancel') { cancelActive('Cancelled from Vibeport.'); sendResponse({ ok: true }); return false; }
+  if (request.type === 'cancel') { cancelActive('Cancelled from Manasites.'); sendResponse({ ok: true }); return false; }
   // connect without progress events: answer once, when done.
   void runSession(request, sender, { finish: (result) => { try { sendResponse(result); } catch { /* page gone */ } } });
   return true; // keep sendResponse open
@@ -79,7 +79,7 @@ chrome.runtime.onConnectExternal.addListener((port) => {
 
   port.onDisconnect.addListener(() => {
     open = false;
-    if (active && active.port === port) cancelActive('The Vibeport page was closed or reloaded, so connecting stopped.');
+    if (active && active.port === port) cancelActive('The Manasites page was closed or reloaded, so connecting stopped.');
   });
 
   port.onMessage.addListener((message) => {
@@ -87,7 +87,7 @@ chrome.runtime.onConnectExternal.addListener((port) => {
     if (!checked.ok) { post({ type: 'error', ...checked.error }); return; }
     const request = checked.value;
     if (request.type === 'ping') { post({ type: 'pong', ok: true, version: VERSION }); return; }
-    if (request.type === 'cancel') { if (active && active.port === port) cancelActive('Cancelled from Vibeport.'); return; }
+    if (request.type === 'cancel') { if (active && active.port === port) cancelActive('Cancelled from Manasites.'); return; }
     if (started) { post({ type: 'error', ...errorResult(E.BAD_REQUEST, 'This connection already ran. Open a new one to connect again.') }); return; }
     started = true;
     void runSession(request, port.sender, {

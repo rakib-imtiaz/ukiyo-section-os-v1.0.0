@@ -136,6 +136,9 @@ export const adminApi = {
   createInvite: (body: { label: string; note?: string; plan: string; seats: number; days: number; creditsUsd?: number; maxUses: number; validDays: number }) =>
     send<InviteRow & { invite?: InviteRow; link?: string }>('POST', '/invites', body),
   revokeInvite: (inviteId: string) => send<unknown>('POST', `/invites/${id(inviteId)}/revoke`),
+  updateInvite: (inviteId: string, body: Partial<{ label: string; note: string; plan: string; seats: number; days: number; creditsUsd: number; maxUses: number; expiresAt: string; active: boolean }>) =>
+    send<{ invite: InviteRow }>('PATCH', `/invites/${id(inviteId)}`, body),
+  deleteInvite: (inviteId: string) => request<unknown>(`/invites/${id(inviteId)}`, { method: 'DELETE' }),
   downloads: () => request<Downloads | { downloads: Downloads }>('/downloads'),
   saveDownloads: (body: Downloads) => send<unknown>('PUT', '/downloads', body),
   activity: (params: ListParams) => request<Paged<AuditRow>>(`/activity${query(params)}`),

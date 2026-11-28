@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// ThemeBot Cloud secrets helper. Plain Node (18+), no dependencies; runs on your PC or on the server.
+// Manasites Cloud secrets helper. Plain Node (18+), no dependencies; runs on your PC or on the server.
 //
 //   node deploy/gen-secrets.mjs
 //       Prints a fresh CLOUD_SIGNING_KEY, CLOUD_PEPPER and ADMIN_TOKEN as cloud.env lines, plus the

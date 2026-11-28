@@ -1,4 +1,4 @@
-// Where ThemeBot finds its bundled resources and keeps its own data.
+// Where Manasites finds its bundled resources and keeps its own data.
 //
 // Run from the repo (dev, tests): resources sit next to server/, data lives in ~/.themebot.
 // Run from the desktop app: the Electron host sets THEMEBOT_RESOURCES to the app's resources

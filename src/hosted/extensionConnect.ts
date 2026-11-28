@@ -1,4 +1,4 @@
-// Web-app side of the "Vibeport Connect" Chrome extension (extension/ in this repo). The extension
+// Web-app side of the "Manasites Connect" Chrome extension (extension/ in this repo). The extension
 // creates the custom app in the customer's own Shopify Dev Dashboard, in their signed-in browser,
 // and hands back its Client ID + Client Secret. This module only talks to the extension; saving
 // the keys stays with the Store page (api.validateCreds → api.saveStore).
@@ -14,7 +14,7 @@
 // extension/manifest.json. The Chrome Web Store gives the published extension its own id. Either
 // set VITE_VIBEPORT_EXTENSION_ID to that id when building the web app, or (simpler) copy the Web
 // Store item's public key into manifest.json "key" so unpacked and published share one id, and
-// update DEV_EXTENSION_ID. The extension only answers app.getvibeport.com and the local demo
+// update DEV_EXTENSION_ID. The extension only answers app.manasites.com (and the old app.getvibeport.com) and the local demo
 // (http://127.0.0.1:5187).
 
 /** Id of the unpacked dev build (derived from the manifest "key"; `node extension/scripts/extension-id.mjs`). */

@@ -9,7 +9,7 @@
 // - Shared Stripe account: other products (Manahouse) send events here too. Only our objects count:
 //   a price in the catalog, a session / subscription / customer / payment intent we stored, and the
 //   metadata.product = "vibeport" mark on every session we create. Everything else is answered 200
-//   and audited as "not a Vibeport object", without reading anything from Stripe where possible.
+//   and audited as "not a Manasites object", without reading anything from Stripe where possible.
 // - Catalog kinds (billing/catalog.ts):
 //     subscription  plan + seats; status and end date follow Stripe (below)
 //     license       plan + seats for `days`, one-time; extends from the current end date if active
@@ -41,8 +41,8 @@ import { isStripeId, type StripeClient, type StripeObject } from './stripe-api';
 
 const DAY = 24 * 60 * 60 * 1000;
 export const RENEWAL_GRACE_MS = 7 * DAY;
-export const NOT_OURS = 'not a Vibeport object';
-const NOT_LINKED = 'a Vibeport subscription not linked to an account yet; its paid checkout applies its current state';
+export const NOT_OURS = 'not a Manasites object';
+const NOT_LINKED = 'a Manasites subscription not linked to an account yet; its paid checkout applies its current state';
 /** Stripe subscription statuses that keep access. */
 const ACTIVE_SUBSCRIPTION = new Set(['active', 'trialing', 'past_due']);
 const LS_ACTIVE = new Set(['on_trial', 'active', 'past_due', 'cancelled']);
@@ -148,7 +148,7 @@ function accountByStripe(ctx: CloudContext, column: 'stripe_subscription_id' | '
 const ourCustomer = (ctx: CloudContext, customer: string | null) => Boolean(accountByStripe(ctx, 'stripe_customer_id', customer) ?? checkoutBy(ctx, 'customer_id', customer));
 const ourSubscription = (ctx: CloudContext, subscription: string | null) => Boolean(accountByStripe(ctx, 'stripe_subscription_id', subscription) ?? checkoutBy(ctx, 'subscription_id', subscription));
 
-/** Does this charge belong to a Vibeport purchase? (payment intent, customer, or our metadata mark) */
+/** Does this charge belong to a Manasites purchase? (payment intent, customer, or our metadata mark) */
 function ourCharge(ctx: CloudContext, charge: StripeObject): boolean {
   const invoice = objectOr(charge.invoice);
   return Boolean(checkoutBy(ctx, 'payment_intent_id', idOf(charge.payment_intent))) || ourCustomer(ctx, idOf(charge.customer)) || isVibeport(charge)
@@ -291,7 +291,7 @@ export function applyPaidSession(ctx: CloudContext, session: StripeObject, by: '
   if (lines.length !== 1) return { action: 'ignored', reason: `expected one line item, found ${lines.length}` };
   const price = idOf(lines[0].price);
   const item = itemByPrice(stripeCatalog(ctx).catalog, price);
-  if (!item) return { action: 'ignored', reason: `price ${price ?? 'none'} is not in the Vibeport catalog`, replayable: true };
+  if (!item) return { action: 'ignored', reason: `price ${price ?? 'none'} is not in the Manasites catalog`, replayable: true };
   const mode = item.kind === 'subscription' ? 'subscription' : 'payment';
   if (session.mode !== mode) return { action: 'ignored', reason: `the catalog sells "${item.key}" as a ${item.kind}, but the checkout was in ${String(session.mode)} mode`, replayable: true };
   const email = normalizeEmail(session.customer_details?.email ?? session.customer_email);

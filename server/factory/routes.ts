@@ -85,7 +85,7 @@ const accountOf = (response: Response): HostedAccount | null => (config.hosted ?
 const storeScope = (response: Response) => (config.hosted ? { accountId: accountOf(response)?.id ?? '' } : undefined);
 const ownsStore = (store: { account_id: string | null } | null, response: Response) => Boolean(store) && (!config.hosted || store!.account_id === (accountOf(response)?.id ?? null));
 /** Local demo: these would contact a Shopify store, so they answer this instead. */
-const DEMO_STORE = 'Local demo: Vibeport does not contact Shopify stores here. Connect a real store on the hosted service.';
+const DEMO_STORE = 'Local demo: Manasites does not contact Shopify stores here. Connect a real store on the hosted service.';
 
 async function fileExists(target: string) { return access(target).then(() => true, () => false); }
 
@@ -277,7 +277,7 @@ export function createFactoryRouter() {
       qa_mode: ['sections', 'interactions', 'both'].includes(String(body.qaMode)) ? String(body.qaMode) : 'both',
       // 'playwright' = quiet headless check; 'headed' = same, in a visible window; 'chrome' =
       // Claude also verifies in the user's own Chrome (needs the one-time extension setup).
-      // Hosted builds run on a server: no visible window; 'chrome' there is ThemeBot Engine's own
+      // Hosted builds run on a server: no visible window; 'chrome' there is Manasites Engine's own
       // headless browser (its Browser tools), never anyone's Chrome.
       qa_engine: (account ? ['playwright', 'chrome'] : ['playwright', 'headed', 'chrome']).includes(requestedQa) ? requestedQa : 'playwright',
       max_iterations: Math.min(10, Math.max(1, Number(body.maxIterations) || settings.defaultMaxIterations)),
@@ -319,7 +319,7 @@ export function createFactoryRouter() {
   // Customer builds need the "I own this site / have permission" confirmation, kept as a record.
   const rightsMissing = (body: { rightsConfirmed?: unknown } | undefined) => (config.edition === 'customer' || config.hosted) && body?.rightsConfirmed !== true;
   const recordRights = (site: string, store: string) => db.audit(null, 'build.rights_confirmed', 'user', { site, store, at: new Date().toISOString() }).catch(() => {});
-  // Desktop builds that require a ThemeBot account start builds only with a valid pass (see
+  // Desktop builds that require a Manasites account start builds only with a valid pass (see
   // cloud-client.ts): signed out, or offline for 15+ minutes, is refused with the reason.
   const passMissing = (response: Response) => {
     const reason = buildsBlockedReason();
@@ -571,7 +571,7 @@ export function createFactoryRouter() {
 
   /** Build progress for the panel: the plan (qa/state/inventory.json — every page and how many
    *  sections it needs) against what exists on disk (each page's template and the section files it
-   *  uses), the current step, and a time estimate from the pace so far. ThemeBot Cloud builds report
+   *  uses), the current step, and a time estimate from the pace so far. Manasites Cloud builds report
    *  their real steps (factory/steps/progress.json, written as the Cloud hands them out); builds on
    *  the local /clone-theme command name the newest "Phase N" their log mentions. */
   /** The live status for the panel. Online, helper and job names get the same plain wording as the activity feed. */
@@ -613,7 +613,7 @@ export function createFactoryRouter() {
     if (['qa_running', 'fixing'].includes(job.status)) step = { n: cloudSteps ? 'qa' : '5', label: job.status === 'fixing' ? 'Fixing differences' : 'Checking against your website' };
 
     // What the build has cost: hosted — credits (charged runs + the running one at the markup);
-    // desktop on ThemeBot Engine — the API dollars in its ledger, against "Budget per build".
+    // desktop on Manasites Engine — the API dollars in its ledger, against "Budget per build".
     let cost: { kind: 'credits' | 'engine'; usd: number; budgetUsd: number | null; live: boolean } | null = null;
     if (config.hosted) {
       const entry = (await costsFor([job], response)).get(job.id);
@@ -864,14 +864,14 @@ export function createFactoryRouter() {
   /** One-time Shopify sign-in for the script's own Chrome profile: a PLAIN Chrome window (no
    *  automation attached) on that profile, so Google/Shopify sign-in works normally. The session
    *  is saved in the profile and the script reuses it; the user closes the window when done. */
-  // Pages the ThemeBot browser window may open on (fixed list — never an arbitrary URL).
+  // Pages the Manasites browser window may open on (fixed list — never an arbitrary URL).
   const SIGNIN_PAGES: Record<string, string> = {
     shopify: 'https://admin.shopify.com/',
     'shopify-accounts': 'https://accounts.shopify.com/select',
     'google-add': 'https://accounts.google.com/AddSession',
     'google-manage': 'https://accounts.google.com/SignOutOptions',
   };
-  // Read-only: which Shopify login the ThemeBot window uses and whether it can open this store.
+  // Read-only: which Shopify login the Manasites window uses and whether it can open this store.
   // Cached for 5 minutes per store; ?force=1 re-checks.
   const storeChecks = new Map<string, StoreAccess>();
   // The store an earlier attempt made for this name (what Start would reuse), if any.
@@ -890,7 +890,7 @@ export function createFactoryRouter() {
   }));
 
   router.post('/easy/signin-window', handle(async (request, response) => {
-    if (collect.status === 'working' && collect.method === 'scripted') { response.status(409).json({ error: 'The setup script is using the ThemeBot window right now — stop it first.' }); return; }
+    if (collect.status === 'working' && collect.method === 'scripted') { response.status(409).json({ error: 'The setup script is using the Manasites window right now — stop it first.' }); return; }
     const page = typeof request.body?.page === 'string' && SIGNIN_PAGES[request.body.page] ? request.body.page as string : 'shopify';
     const engines = detectEngines();
     const target = engines.find((engine) => engine.id === 'chrome' && engine.available) ?? engines.find((engine) => engine.id === 'msedge' && engine.available);
@@ -908,7 +908,7 @@ export function createFactoryRouter() {
     response.json({ ok: true, browser: target.label });
   }));
 
-  // ---- AI engines: accounts, which one builds, and ThemeBot's own usage ----
+  // ---- AI engines: accounts, which one builds, and Manasites' own usage ----
   router.get('/engines', handle(async (_request, response) => {
     response.json({ active: await activeEngine(), engines: await listEngines(), accounts: await accountStatuses(), keys: await keyStatuses(), usage: await usageSummary() });
   }));
@@ -924,7 +924,7 @@ export function createFactoryRouter() {
     const esc = (value: unknown) => { const text = String(value ?? ''); return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text; };
     const lines = rows.map((e) => e.type === 'session' ? [new Date(e.at).toISOString(), e.jobName, e.kind, Object.keys(e.models).join(' ') || e.modelSetting, e.inputTokens, e.outputTokens, e.cacheReadTokens, e.cacheWriteTokens, e.costUsd ?? '', e.estUsd?.toFixed(4) ?? '', e.durationMs ? Math.round(e.durationMs / 1000) : '', e.apiMs ? Math.round(e.apiMs / 1000) : '', e.turns ?? '', e.isError ? 'yes' : ''].map(esc).join(',') : '');
     response.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    response.setHeader('Content-Disposition', 'attachment; filename="themebot-usage.csv"');
+    response.setHeader('Content-Disposition', 'attachment; filename="manasites-usage.csv"');
     response.send([header, ...lines].join('\n'));
   }));
   // API keys (any provider): checked with the provider, stored encrypted, never sent back.
@@ -959,16 +959,16 @@ export function createFactoryRouter() {
   // "Sign out of everything": the profile folder is moved aside (kept as a backup, not deleted),
   // so the next window starts signed out of every Google and Shopify account.
   router.post('/easy/profile-reset', handle(async (_request, response) => {
-    if (collect.status === 'working' && collect.method === 'scripted') { response.status(409).json({ error: 'The setup script is using the ThemeBot browser right now — stop it first.' }); return; }
+    if (collect.status === 'working' && collect.method === 'scripted') { response.status(409).json({ error: 'The setup script is using the Manasites browser right now — stop it first.' }); return; }
     const dir = SCRIPT_PROFILE_DIR();
     if (!(await stat(dir).catch(() => null))) { response.json({ ok: true, backup: null }); return; }
     // On macOS/Linux a folder in use can still be renamed, so check for a running Chrome first.
-    if (chromeProfileInUse(dir)) { response.status(409).json({ error: 'Close the ThemeBot browser window first, then try again.' }); return; }
+    if (chromeProfileInUse(dir)) { response.status(409).json({ error: 'Close the Manasites browser window first, then try again.' }); return; }
     const backup = `${dir}.signed-out-${new Date().toISOString().replace(/[:.]/g, '-')}`;
     try { await rename(dir, backup); }
     catch (error) {
       const code = (error as NodeJS.ErrnoException).code;
-      if (code === 'EBUSY' || code === 'EPERM' || code === 'EACCES') { response.status(409).json({ error: 'Close the ThemeBot browser window first, then try again.' }); return; }
+      if (code === 'EBUSY' || code === 'EPERM' || code === 'EACCES') { response.status(409).json({ error: 'Close the Manasites browser window first, then try again.' }); return; }
       throw error;
     }
     response.json({ ok: true, backup });
@@ -1046,7 +1046,7 @@ export function createFactoryRouter() {
           if (/tabs_create|navigate/.test(name)) return { text: 'Opening your store admin in Chrome…', kind: 'action' };
           if (/read_page|get_page_text|find/.test(name)) return { text: 'Reading the page…', kind: 'action' };
           if (/computer|form_input/.test(name)) return { text: 'Clicking in your Chrome…', kind: 'action' };
-          if (name === 'Bash') return { text: 'Delivering the keys to ThemeBot…', kind: 'action' };
+          if (name === 'Bash') return { text: 'Delivering the keys to Manasites…', kind: 'action' };
           return { text: `Using ${name.replace(/^mcp__claude-in-chrome__/, 'chrome: ')}…`, kind: 'action' };
         }
         // Extended-thinking blocks (when present) and plain narration both read as "thoughts".
@@ -1144,7 +1144,7 @@ export function createFactoryRouter() {
 
     // --- Method: Scripted Playwright bot (deterministic, no LLM) -----------------------------
     if (method === 'scripted') {
-      pushCollectLog('Launching the ThemeBot browser window…');
+      pushCollectLog('Launching the Manasites browser window…');
       collectTimer = setTimeout(() => stopCollector('failed', 'The scripted bot timed out.'), createStore || input.createIfUnreachable ? COLLECT_TIMEOUT_CREATE_MS : COLLECT_TIMEOUT_MS);
       try {
         collectScripted = runScriptedCollector({
@@ -1157,9 +1157,9 @@ export function createFactoryRouter() {
             collectTarget = { shop: createdShop, label: collectTarget?.label ?? (projectName || storeName) };
             if (password) collectStorefrontPassword = password;
           },
-          // Default: ThemeBot's OWN Chrome profile (a separate window next to the user's everyday
+          // Default: Manasites' OWN Chrome profile (a separate window next to the user's everyday
           // Chrome — the user signs in to Shopify there once, it persists). The user's real profile
-          // is opt-in only, because it requires closing every Chrome window (and ThemeBot's UI
+          // is opt-in only, because it requires closing every Chrome window (and Manasites' UI
           // itself runs in Chrome).
           useRealProfile: request.body?.useRealProfile === true,
           chromeProfile: String(request.body?.chromeProfile ?? '').trim() || undefined,
@@ -1183,22 +1183,22 @@ export function createFactoryRouter() {
 
     // --- Method: LLM bot (default; spawns a Claude agent) --------------------------------------
     // 'llm'     → drives the USER'S Chrome through the Claude-in-Chrome extension (--chrome).
-    // 'managed' → drives ThemeBot's OWN built-in browser through the local MCP endpoint, so the
+    // 'managed' → drives Manasites' OWN built-in browser through the local MCP endpoint, so the
     //             whole run is visible in the app's Browser view and the sign-in the user did
     //             there is what the bot rides on. Easy mode uses this and may create the store.
     const managed = method === 'managed';
     collectToken = newSecret(24);
     pushCollectLog(managed ? 'Bot process starting — the agent takes ~30s to boot before the built-in browser moves…' : 'Bot process starting — the agent takes ~30s to boot before Chrome moves…');
     const deliverUrl = `http://127.0.0.1:${config.port}/api/factory/collect-keys/deliver`;
-    const overlayJs = `(()=>{if(document.getElementById('themebot-bot-overlay'))return;var s=document.createElement('style');s.textContent='@keyframes tbring{0%{transform:scale(.4);opacity:.9}100%{transform:scale(2.6);opacity:0}}';document.head.appendChild(s);var w=document.createElement('div');w.id='themebot-bot-overlay';w.style.cssText='position:fixed;inset:0;z-index:2147483647;pointer-events:none;border:4px solid #00a47c;box-shadow:inset 0 0 0 2000px rgba(0,164,124,.06),inset 0 0 80px rgba(0,164,124,.18)';var b=document.createElement('div');b.style.cssText='position:fixed;top:0;left:50%;transform:translateX(-50%);pointer-events:none;background:#00a47c;color:#fff;font:700 13px system-ui;padding:9px 18px;border-radius:0 0 10px 10px;box-shadow:0 4px 14px rgba(0,0,0,.3);max-width:92vw;text-align:center';b.textContent='🤖 ThemeBot started working in this tab — hands off. If a login appears, log in; the bot continues on its own.';var c=document.createElement('div');c.style.cssText='position:fixed;right:14px;bottom:14px;pointer-events:none;display:flex;align-items:center;gap:8px;background:rgba(10,25,20,.85);color:#7ef0c6;font:600 12px system-ui;padding:8px 14px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.35)';c.innerHTML='<span style="width:8px;height:8px;border-radius:50%;background:#00e69a;animation:tbring 1.4s ease-out infinite"></span>ThemeBot is driving this page…';w.appendChild(b);w.appendChild(c);document.documentElement.appendChild(w);var r=function(e){var d=document.createElement('div');d.style.cssText='position:fixed;left:'+(e.clientX-18)+'px;top:'+(e.clientY-18)+'px;width:36px;height:36px;border:3px solid #00e69a;border-radius:50%;pointer-events:none;animation:tbring .7s ease-out forwards';w.appendChild(d);setTimeout(function(){d.remove()},750)};document.addEventListener('mousedown',r,true)})()`;
-    const pausedJs = `(()=>{var w=document.getElementById('themebot-bot-overlay');if(w&&w.firstChild){w.firstChild.style.background='#b45309';w.firstChild.textContent='⏸ ThemeBot is PAUSED — log in on this page; the bot resumes automatically once you are in.'}})()`;
+    const overlayJs = `(()=>{if(document.getElementById('themebot-bot-overlay'))return;var s=document.createElement('style');s.textContent='@keyframes tbring{0%{transform:scale(.4);opacity:.9}100%{transform:scale(2.6);opacity:0}}';document.head.appendChild(s);var w=document.createElement('div');w.id='themebot-bot-overlay';w.style.cssText='position:fixed;inset:0;z-index:2147483647;pointer-events:none;border:4px solid #00a47c;box-shadow:inset 0 0 0 2000px rgba(0,164,124,.06),inset 0 0 80px rgba(0,164,124,.18)';var b=document.createElement('div');b.style.cssText='position:fixed;top:0;left:50%;transform:translateX(-50%);pointer-events:none;background:#00a47c;color:#fff;font:700 13px system-ui;padding:9px 18px;border-radius:0 0 10px 10px;box-shadow:0 4px 14px rgba(0,0,0,.3);max-width:92vw;text-align:center';b.textContent='🤖 Manasites started working in this tab — hands off. If a login appears, log in; the bot continues on its own.';var c=document.createElement('div');c.style.cssText='position:fixed;right:14px;bottom:14px;pointer-events:none;display:flex;align-items:center;gap:8px;background:rgba(10,25,20,.85);color:#7ef0c6;font:600 12px system-ui;padding:8px 14px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.35)';c.innerHTML='<span style="width:8px;height:8px;border-radius:50%;background:#00e69a;animation:tbring 1.4s ease-out infinite"></span>Manasites is driving this page…';w.appendChild(b);w.appendChild(c);document.documentElement.appendChild(w);var r=function(e){var d=document.createElement('div');d.style.cssText='position:fixed;left:'+(e.clientX-18)+'px;top:'+(e.clientY-18)+'px;width:36px;height:36px;border:3px solid #00e69a;border-radius:50%;pointer-events:none;animation:tbring .7s ease-out forwards';w.appendChild(d);setTimeout(function(){d.remove()},750)};document.addEventListener('mousedown',r,true)})()`;
+    const pausedJs = `(()=>{var w=document.getElementById('themebot-bot-overlay');if(w&&w.firstChild){w.firstChild.style.background='#b45309';w.firstChild.textContent='⏸ Manasites is PAUSED — log in on this page; the bot resumes automatically once you are in.'}})()`;
     const toolRules = managed
-      ? `Use ONLY the themebot-browser MCP tools (browser_navigate, browser_read_page, browser_click, browser_type, browser_screenshot, browser_evaluate, browser_back, browser_reload). They drive ThemeBot's built-in browser, which the user is watching live in the app. There is exactly one active tab — do not try to open new tabs; browser_navigate replaces the current page. "Run this JavaScript in the page" means browser_evaluate.`
+      ? `Use ONLY the themebot-browser MCP tools (browser_navigate, browser_read_page, browser_click, browser_type, browser_screenshot, browser_evaluate, browser_back, browser_reload). They drive Manasites' built-in browser, which the user is watching live in the app. There is exactly one active tab — do not try to open new tabs; browser_navigate replaces the current page. "Run this JavaScript in the page" means browser_evaluate.`
       : `Use ONLY the claude-in-chrome browser MCP tools (load them via ToolSearch first if they are deferred). They drive the user's real, already-signed-in Chrome. "Run this JavaScript in the page" means the browser javascript tool.`;
     const speedRules = managed
       ? `SPEED RULES — the user is watching and waiting, so keep every step tight: (a) prefer browser_read_page to learn a page — take a screenshot only when the text is genuinely not enough (e.g. verifying a visual state or finding click coordinates). (b) Never take a screenshot just to confirm a click worked; read the page instead. (c) Navigate directly by URL when you already know the destination instead of clicking through menus. (d) Do not re-verify steps you already completed this run.`
       : `SPEED RULES — the user is watching and waiting, so keep every step tight: (a) prefer read_page / find / get_page_text to learn a page — take a screenshot only when the accessibility tree genuinely is not enough (e.g. verifying a visual state). (b) Never take a screenshot just to confirm a click worked; read the page instead. (c) Navigate directly by URL when you already know the destination instead of clicking through menus. (d) Chain independent actions with browser_batch where available. (e) Do not re-verify steps you already completed this run.`;
-    const loginRule = `If a login or captcha page appears at ANY point, the user has to complete it themselves — do NOT fail and do NOT touch the login form. Instead: (a) say exactly this in your output so the app can alert the user: WAITING FOR LOGIN — please log in in the ${managed ? 'built-in browser (Browser tab in ThemeBot)' : 'Chrome window'}. (b) switch the banner to paused mode by running this JavaScript in the page: ${pausedJs} (c) then WAIT: re-check the page every ~20 seconds for up to 6 minutes until you are past the login, then continue. Only if it is still blocked after ~6 minutes, deliver status "failed" with note "not logged in" (final step) and stop.`;
+    const loginRule = `If a login or captcha page appears at ANY point, the user has to complete it themselves — do NOT fail and do NOT touch the login form. Instead: (a) say exactly this in your output so the app can alert the user: WAITING FOR LOGIN — please log in in the ${managed ? 'built-in browser (Browser tab in Manasites)' : 'Chrome window'}. (b) switch the banner to paused mode by running this JavaScript in the page: ${pausedJs} (c) then WAIT: re-check the page every ~20 seconds for up to 6 minutes until you are past the login, then continue. Only if it is still blocked after ~6 minutes, deliver status "failed" with note "not logged in" (final step) and stop.`;
     const storeSteps = createStore ? [
       `0. CREATE THE STORE FIRST (the user has no store yet). Wanted store name: "${storeName}". Open https://admin.shopify.com/ — this is the store picker for the signed-in account. ${loginRule}`,
       `0a. Look for a "Create store" / "Create another store" / "Add store" / "Start free trial" control and click it. Shopify then asks a few onboarding questions ("What do you want to sell?", "Where would you like to sell?", "Which of these best describes you?" and so on): pick the "Skip" / "Skip all" / "I'm just starting" option on every one of them. When it asks for the store name, type exactly "${storeName}". If it offers to pick a plan, a free trial with a card, or asks for ANY payment method, card, or billing details: click "Skip", "Skip for now", "Decide later", "Continue without a plan" or close the dialog — you must NEVER enter payment details. If a payment step has no way to skip at all, deliver status "failed" with note "Shopify required a payment method to create the store" and stop.`,
@@ -1208,7 +1208,7 @@ export function createFactoryRouter() {
     ] : [];
     const shopLabel = createStore ? 'SHOP (the domain you read in step 0c)' : shop!;
     const prompt = [
-      `You are ThemeBot's setup autopilot. The user is watching ${managed ? "ThemeBot's built-in browser" : 'their own Chrome window'} and has asked you to set up their Shopify ${createStore ? 'store and ' : ''}custom app end-to-end and fetch its credentials. Work autonomously, never wait for user input except for a login page (see the login rule).`,
+      `You are Manasites' setup autopilot. The user is watching ${managed ? "Manasites' built-in browser" : 'their own Chrome window'} and has asked you to set up their Shopify ${createStore ? 'store and ' : ''}custom app end-to-end and fetch its credentials. Work autonomously, never wait for user input except for a login page (see the login rule).`,
       toolRules,
       speedRules,
       `Mission: ${createStore ? `create the Shopify store "${storeName}" (if it does not exist yet), then ` : ''}make sure a custom app with the right scopes exists in the Shopify Dev Dashboard, is released, and is installed on the store ${shopLabel} — then deliver its Client ID + Client Secret${createStore ? ' together with the store domain' : ''}.`,
@@ -1347,7 +1347,7 @@ export function createFactoryRouter() {
     notifyCollectFinished();
   }));
 
-  // Nuke a store's credentials from every place ThemeBot keeps anything: saved-store records
+  // Nuke a store's credentials from every place Manasites keeps anything: saved-store records
   // (encrypted secret), job credential ciphers, workspace API.txt files (public id), and the
   // in-memory collector state. Note: secrets were never on disk to begin with — API.txt only
   // ever held the public Client ID.
@@ -1378,7 +1378,7 @@ export function createFactoryRouter() {
   // Sanity-check the QA scoring pipeline (Playwright + segmentation + alignment + scoring)
   // against a known-good pair BEFORE trusting job scores. Localhost-only like mint-token:
   // it spawns a local browser process, which has no business being reachable off-box.
-  // With ThemeBot Cloud the scoring lives there: capture the fixture pair locally, the Cloud scores
+  // With Manasites Cloud the scoring lives there: capture the fixture pair locally, the Cloud scores
   // it (needs a valid pass, like any Cloud call). Without it: the local calibrate.mjs.
   router.post('/qa-selftest', handle(async (request, response) => {
     if (!isLoopback(request)) { response.status(403).json({ error: 'The QA self-test is available on localhost only.' }); return; }
@@ -1553,16 +1553,16 @@ export function createFactoryRouter() {
     storeName: string; siteUrl: string | null; reactFilesPath: string | null; intakeId: string | null; qaEngine: string;
     shop: string | null; jobId: string | null; error: string | null; liveSiteId: string | null;
     steps: EasyStep[]; startedAt: number; updatedAt: number; canceled: boolean;
-    /** 'scripted' (default): deterministic Playwright script in ThemeBot's own Chrome window.
+    /** 'scripted' (default): deterministic Playwright script in Manasites' own Chrome window.
      *  'llm': the Claude-in-Chrome AI bot — kept as an opt-in fallback. */
     method: 'scripted' | 'llm';
   }
   const EASY_STEPS: Array<{ id: EasyStepId; label: string }> = [
-    { id: 'signin', label: 'Get the ThemeBot browser window ready' },
+    { id: 'signin', label: 'Get the Manasites browser window ready' },
     { id: 'store', label: 'Create your Shopify store (no card needed)' },
-    { id: 'app', label: 'Set up the connection between ThemeBot and your store' },
+    { id: 'app', label: 'Set up the connection between Manasites and your store' },
     { id: 'keys', label: 'Save the connection keys to your project' },
-    { id: 'test', label: 'Test that ThemeBot can edit the store' },
+    { id: 'test', label: 'Test that Manasites can edit the store' },
     { id: 'site', label: 'Get your website ready to compare against' },
     { id: 'clone', label: 'Start building your Shopify theme' },
   ];
@@ -1585,7 +1585,7 @@ export function createFactoryRouter() {
     const text = collectLog.map((entry) => entry.text).join('\n');
     const onDevDashboard = /dev\.shopify|Dev Dashboard|Create app|scopes|Release|Install app/i.test(text);
     if (onDevDashboard && easyStep('store').state === 'active') { setEasyStep('store', 'done', 'Store is ready.'); setEasyStep('app', 'active', 'Creating the app and installing it on your store…'); }
-    if (/WAITING FOR LOGIN/i.test(text)) { const active = easy.steps.find((step) => step.state === 'active'); if (active) active.detail = easy.method === 'scripted' ? 'Paused — please sign in to Shopify in the ThemeBot window (first time only). It continues by itself once you are in.' : 'Paused — please sign in to Shopify in the Chrome window the bot opened. The bot continues by itself once you are in.'; }
+    if (/WAITING FOR LOGIN/i.test(text)) { const active = easy.steps.find((step) => step.state === 'active'); if (active) active.detail = easy.method === 'scripted' ? 'Paused — please sign in to Shopify in the Manasites window (first time only). It continues by itself once you are in.' : 'Paused — please sign in to Shopify in the Chrome window the bot opened. The bot continues by itself once you are in.'; }
   };
 
   const runEasy = async (run: EasyRun) => {
@@ -1597,9 +1597,9 @@ export function createFactoryRouter() {
       const engines = detectEngines();
       const chromeOk = engines.some((engine) => (engine.id === 'chrome' || engine.id === 'msedge') && engine.available);
       if (run.method === 'scripted') {
-        // The script drives ThemeBot's OWN Chrome profile (a separate window) — no extension, no
+        // The script drives Manasites' OWN Chrome profile (a separate window) — no extension, no
         // AI, and the user's everyday Chrome stays open. First run: sign in to Shopify there once.
-        setEasyStep('signin', 'done', chromeOk ? 'ThemeBot opens its own Chrome window. First time only: sign in to Shopify there when it asks.' : 'ThemeBot opens its own browser window. First time only: sign in to Shopify there when it asks.');
+        setEasyStep('signin', 'done', chromeOk ? 'Manasites opens its own Chrome window. First time only: sign in to Shopify there when it asks.' : 'Manasites opens its own browser window. First time only: sign in to Shopify there when it asks.');
       }
       if (run.method === 'llm') setEasyStep('signin', 'active', 'Checking Chrome and the Claude extension…');
       const extensionOk = run.method === 'scripted' || resolveExtensions().some((extension) => extension.isClaude);
@@ -1633,7 +1633,7 @@ export function createFactoryRouter() {
         started = await startCollector({ method: run.method, storeUrl: run.shop, projectName: run.storeName, createIfUnreachable: true });
       } else {
         setEasyStep('store', 'active', run.method === 'scripted'
-          ? `Creating "${run.storeName}" on Shopify in the ThemeBot window… (pressing Skip on every payment step)`
+          ? `Creating "${run.storeName}" on Shopify in the Manasites window… (pressing Skip on every payment step)`
           : `Creating "${run.storeName}" on Shopify in your Chrome… (skipping every payment step)`);
         started = await startCollector({ method: run.method, createStore: true, storeName: run.storeName, projectName: run.storeName });
       }
@@ -1645,7 +1645,7 @@ export function createFactoryRouter() {
       const shop = reused ? run.shop : (collectTarget?.shop || null);
       if (outcome.status !== 'delivered' || !outcome.clientId || !outcome.clientSecret || !shop) {
         const note = outcome.note ?? 'The setup bot could not finish.';
-        if (/not logged in/i.test(note)) { setEasyStep(easy!.steps.find((step) => step.state === 'active')?.id ?? 'store', 'failed', run.method === 'scripted' ? 'First time only: ThemeBot needs your Shopify sign-in. Press "Open the sign-in window", sign in there (Google works), close the window, then press Continue.' : 'Shopify asked for a sign-in and nobody signed in. Sign in to Shopify in your Chrome window, then press Continue.'); run.phase = 'needs_login'; run.updatedAt = Date.now(); return; }
+        if (/not logged in/i.test(note)) { setEasyStep(easy!.steps.find((step) => step.state === 'active')?.id ?? 'store', 'failed', run.method === 'scripted' ? 'First time only: Manasites needs your Shopify sign-in. Press "Open the sign-in window", sign in there (Google works), close the window, then press Continue.' : 'Shopify asked for a sign-in and nobody signed in. Sign in to Shopify in your Chrome window, then press Continue.'); run.phase = 'needs_login'; run.updatedAt = Date.now(); return; }
         // Remember a store the bot managed to create before it stopped, so Continue can pick up
         // from the app setup instead of creating a second store.
         if (!run.shop && collectTarget?.shop) { run.shop = collectTarget.shop; setEasyStep('store', 'done', `Store created: ${run.shop}`); }
@@ -1677,7 +1677,7 @@ export function createFactoryRouter() {
       if (reactUrl) {
         setEasyStep('site', 'done', `Comparing against ${reactUrl}`);
       } else if (run.reactFilesPath) {
-        setEasyStep('site', 'active', 'Starting your project on this computer so ThemeBot can compare against it…');
+        setEasyStep('site', 'active', 'Starting your project on this computer so Manasites can compare against it…');
         const preview = startPreview({ path: run.reactFilesPath }, true);
         run.liveSiteId = preview.id;
         const finished = await awaitPreview(preview.id);

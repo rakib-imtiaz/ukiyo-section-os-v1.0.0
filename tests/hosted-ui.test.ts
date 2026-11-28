@@ -195,3 +195,19 @@ describe('fonts in production', () => {
     expect(html).toMatch(/family=IBM\+Plex\+Mono/);
   });
 });
+
+describe('the Stores page', () => {
+  it('spots a connect test that hit the store password page (More options then opens at the password field)', async () => {
+    const { mentionsPasswordPage } = await import('../src/hosted/StorePage');
+    expect(mentionsPasswordPage({ ok: false, detail: 'The store shows a password page.' })).toBe(true);
+    expect(mentionsPasswordPage({ ok: false, detail: 'Shopify said HTTP 401 while minting a token.' })).toBe(false);
+    expect(mentionsPasswordPage({ ok: true, detail: 'password' })).toBe(false);
+    expect(mentionsPasswordPage(null)).toBe(false);
+  });
+  it('the setup video is served in hosted mode too, and the web-app package carries it', () => {
+    const server = readFileSync('server/index.ts', 'utf8');
+    expect(server.indexOf("app.get('/api/setup-video'")).toBeGreaterThan(-1);
+    expect(server.indexOf("app.get('/api/setup-video'")).toBeLessThan(server.indexOf('if(config.hosted){'));
+    expect(readFileSync('deploy/app/deploy-app.sh', 'utf8')).toContain('video/setup-guide/out/setup-guide.mp4');
+  });
+});

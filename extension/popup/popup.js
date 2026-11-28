@@ -6,6 +6,6 @@ chrome.runtime.sendMessage({ type: 'status' }, (answer) => {
   const status = document.getElementById('status');
   status.textContent = answer.busy
     ? 'Connecting a store right now. Follow along in the Shopify tab it opened.'
-    : 'Idle. Start from the "Your store" page on app.getvibeport.com.';
+    : 'Idle. Start from the "Your store" page on app.manasites.com.';
   status.hidden = false;
 });

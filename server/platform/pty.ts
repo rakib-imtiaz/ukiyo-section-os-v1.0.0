@@ -1,5 +1,5 @@
 // node-pty is a native module. It is loaded on first use (terminal session, in-app `claude login`)
-// instead of at startup, so a machine without a working binary for it still runs ThemeBot —
+// instead of at startup, so a machine without a working binary for it still runs Manasites —
 // only those two features report an error.
 import type * as NodePty from 'node-pty';
 

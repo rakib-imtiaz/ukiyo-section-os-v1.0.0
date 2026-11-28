@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// npm run hosted:dev — ThemeBot hosted mode, all on this computer, to click through in a browser:
+// npm run hosted:dev — Manasites hosted mode, all on this computer, to click through in a browser:
 // sign in → connect a store → build → watch progress and cost → sign out.
 //
-//   ThemeBot Cloud   http://127.0.0.1:8810   accounts, sign-in codes (printed here), credits
+//   Manasites Cloud   http://127.0.0.1:8810   accounts, sign-in codes (printed here), credits
 //   App server       http://127.0.0.1:8797   THEMEBOT_HOSTED=1, local demo (no store is ever contacted)
 //   Web app (Vite)   http://127.0.0.1:5187   ← open this
 //   Demo website     http://127.0.0.1:5197   a small site to build from
 //
-// No real AI and no Shopify: builds run ThemeBot Engine on a scripted fake model
+// No real AI and no Shopify: builds run Manasites Engine on a scripted fake model
 // (scripts/hosted/demo-model.json). Everything is kept in .hosted-dev/ (gitignored); delete it to
 // start fresh. Ports: HOSTED_CLOUD_PORT, HOSTED_API_PORT, HOSTED_UI_PORT, HOSTED_SITE_PORT.
 // Ctrl+C stops everything.
@@ -103,7 +103,7 @@ try {
     NODE_ENV: 'development', CLOUD_PORT: String(ports.cloud), CLOUD_HOST: '127.0.0.1', CLOUD_DATA_DIR: path.join(dataDir, 'cloud'),
     HOSTED_SERVICE_TOKEN: serviceToken, ADMIN_TOKEN: adminToken, CLOUD_SIGNUP_CREDITS_USD: '15', CLOUD_CREDIT_MARKUP: '2', CLOUD_WEB_SIGNUP: 'open', RESEND_API_KEY: '',
   });
-  await waitFor(`${urls.cloud}/v1/health`, 'ThemeBot Cloud');
+  await waitFor(`${urls.cloud}/v1/health`, 'Manasites Cloud');
 
   run('app', ['--import', 'tsx', 'server/index.ts'], {
     NODE_ENV: 'development', PORT: String(ports.api), HOST: '127.0.0.1', APP_URL: urls.ui,
@@ -124,7 +124,7 @@ try {
   process.stdout.write([
     '',
     '────────────────────────────────────────────────────────────────────────',
-    ` ThemeBot hosted mode (local demo) is running — open ${urls.ui}`,
+    ` Manasites hosted mode (local demo) is running — open ${urls.ui}`,
     ` Sign in with any email: the 6-digit code is printed above/below as "[cloud] … sign-in code".`,
     ` Owner's Usage page and Admin console (#usage, #admin): sign in as owner@themebot.test.`,
     ' New accounts get $15 of demo credits. Builds use a scripted fake AI and never contact Shopify.',

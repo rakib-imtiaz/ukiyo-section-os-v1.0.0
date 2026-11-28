@@ -1,4 +1,4 @@
-// End to end: a real ThemeBot Cloud (step routes wired, real clock) + the local factory driving a
+// End to end: a real Manasites Cloud (step routes wired, real clock) + the local factory driving a
 // build with the FAKE Claude CLI (tests/fixtures/fake-claude.mjs — no AI, no Shopify, no network
 // beyond 127.0.0.1). Proves: every step comes from the Cloud on stdin, no recipe text lands on disk
 // (canaries), logs hold no raw prompts, transcript cleanup touches only this job's folder, resume
@@ -136,7 +136,7 @@ afterAll(async () => {
   if (tmp) await rm(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 });
 
-describe('a ThemeBot Cloud build with the fake Claude CLI', () => {
+describe('a Manasites Cloud build with the fake Claude CLI', () => {
   it('runs every step from the Cloud, leaves no recipe on disk and cleans only its own transcripts', async () => {
     const job = await newJob('Full Run Shop');
     const workspace = job.workspace_path;
@@ -285,7 +285,8 @@ describe('a ThemeBot Cloud build with the fake Claude CLI', () => {
       // The finished step's result couldn't be delivered; it is kept for the next request.
       const saved = await progress.readStepProgress(job.workspace_path);
       expect(saved?.state).toBe('blocked');
-      expect(saved?.unacked).toEqual([{ id: 'store-setup', outcome: 'done' }]);
+      // (with the session's AI tokens, delivered late with it — the owner's Builds & usage page)
+      expect(saved?.unacked).toEqual([{ id: 'store-setup', outcome: 'done', usage: expect.objectContaining({ input: expect.any(Number), output: expect.any(Number), estimated: true }) }]);
       expect(existsSync(path.join(job.workspace_path, 'factory', 'steps', 'store-setup.done'))).toBe(true);
 
       // Plan renewed → Resume: the undelivered result goes in first, so store setup is not redone.

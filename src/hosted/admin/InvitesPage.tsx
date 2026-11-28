@@ -1,9 +1,10 @@
 // Invite codes for early users: "New invite code" (who it's for, plan, users, access days, web
 // credits, uses, valid days, private note) → a link card to copy; the table (Code, For, Plan, Days,
 // Uses, State, Created) with Copy link / Revoke, and the sign-ups under each row.
-// Data: GET/POST /api/hosted/admin/invites, POST /invites/:id/revoke.
+// Edit (all fields, on/off) and Delete (never-used codes only; a used code gets "Turn off").
+// Data: GET/POST /api/hosted/admin/invites, POST /invites/:id/revoke, PATCH|DELETE /invites/:id.
 import { useState, type FormEvent } from 'react';
-import { Ban, ChevronDown, Copy, Link2, Plus, Ticket } from 'lucide-react';
+import { Ban, ChevronDown, Copy, Link2, Pencil, Plus, Power, Ticket, Trash2 } from 'lucide-react';
 import { Button, Field, Input, Select } from '../../factory/ui';
 import { PLANS, adminApi, planLabel, type InviteRow } from './api';
 import { Chips, CopyButton, Empty, LoadError, Modal, PageHeader, Pager, Panel, RowsSkeleton, SearchBox, Spin, TableScroll, agoText, copyText, dateText, plural, useConfirm, useDebounced, usePaged, useRun, usdText } from './parts';
@@ -58,15 +59,24 @@ export function InvitesPage() {
 
 function InviteTable({ rows, onChanged }: { rows: InviteRow[]; onChanged: () => void }) {
   const [open, setOpen] = useState<string | null>(null);
+  const [editing, setEditing] = useState<InviteRow | null>(null);
   const confirm = useConfirm();
   const toast = useToast();
   const { busy, run } = useRun();
   const revoke = async (row: InviteRow) => {
-    if (!(await confirm({ title: `Revoke the code for ${row.label}?`, body: 'Nobody can use it any more. People who already joined with it keep their access.', confirmLabel: 'Revoke', destructive: true }))) return;
-    if (await run(row.id, () => adminApi.revokeInvite(row.id), 'Code revoked')) onChanged();
+    if (!(await confirm({ title: `Turn off the code for ${row.label}?`, body: 'Nobody can use it any more. People who already joined with it keep their access.', confirmLabel: 'Turn off', destructive: true }))) return;
+    if (await run(row.id, () => adminApi.revokeInvite(row.id), 'Code turned off')) onChanged();
+  };
+  const turnOn = async (row: InviteRow) => {
+    if (await run(row.id, () => adminApi.updateInvite(row.id, { active: true }), 'Code turned on')) onChanged();
+  };
+  const remove = async (row: InviteRow) => {
+    if (!(await confirm({ title: `Delete the code for ${row.label}?`, body: 'Nobody has used this code, so it is removed for good. A code that people used can only be turned off, so their sign-up history stays with their purchase records.', confirmLabel: 'Delete code', destructive: true }))) return;
+    if (await run(row.id, () => adminApi.deleteInvite(row.id), 'Code deleted')) onChanged();
   };
   const copy = async (row: InviteRow) => { const ok = await copyText(inviteLink(row)); toast.push({ title: ok ? 'Link copied' : 'Could not copy', variant: ok ? 'success' : 'warning' }); };
   return (
+    <>
     <TableScroll stickyMenu>
       <table className="adm-table">
         <thead><tr><th>Code</th><th>For</th><th>Plan</th><th className="is-num">Days</th><th>Uses</th><th>State</th><th>Created</th><th className="adm-menu-col adm-menu-col--wide !w-auto"><span className="sr-only">Actions</span></th></tr></thead>
@@ -89,12 +99,13 @@ function InviteTable({ rows, onChanged }: { rows: InviteRow[]; onChanged: () => 
                 <td><InviteState state={row.state} /></td>
                 <td className="is-nowrap adm-num" title={row.createdAt ?? undefined}>{agoText(row.createdAt)}<span className="is-sub">{row.state === 'open' ? `Valid until ${dateText(row.expiresAt)}` : row.state === 'revoked' ? `Revoked ${dateText(row.revokedAt)}` : row.state === 'expired' ? `Expired ${dateText(row.expiresAt)}` : 'Used up'}</span></td>
                 <td className="adm-menu-col adm-menu-col--wide !w-auto">
-                  {row.state === 'open' && (
-                    <div className="flex items-center justify-end gap-2 whitespace-nowrap">
-                      <Button size="sm" variant="outline" onClick={() => void copy(row)}><Link2 /> Copy link</Button>
-                      <Button size="sm" variant="ghost" className="text-destructive" disabled={busy === row.id} onClick={() => void revoke(row)}>{busy === row.id ? <Spin /> : <Ban />} Revoke</Button>
-                    </div>
-                  )}
+                  <div className="flex flex-wrap items-center justify-end gap-2 whitespace-nowrap">
+                    {row.state === 'open' && <Button size="sm" variant="outline" onClick={() => void copy(row)}><Link2 /> Copy link</Button>}
+                    <Button size="sm" variant="outline" onClick={() => setEditing(row)}><Pencil /> Edit</Button>
+                    {row.state === 'revoked' && <Button size="sm" variant="outline" disabled={busy === row.id} onClick={() => void turnOn(row)}>{busy === row.id ? <Spin /> : <Power />} Turn on</Button>}
+                    {row.state !== 'revoked' && row.uses > 0 && <Button size="sm" variant="ghost" className="text-destructive" disabled={busy === row.id} onClick={() => void revoke(row)}>{busy === row.id ? <Spin /> : <Ban />} Turn off</Button>}
+                    {row.uses === 0 && <Button size="sm" variant="ghost" className="text-destructive" disabled={busy === row.id} onClick={() => void remove(row)}>{busy === row.id ? <Spin /> : <Trash2 />} Delete</Button>}
+                  </div>
                 </td>
               </tr>,
               expanded ? (
@@ -120,6 +131,8 @@ function InviteTable({ rows, onChanged }: { rows: InviteRow[]; onChanged: () => 
         </tbody>
       </table>
     </TableScroll>
+    <EditInviteDialog row={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); onChanged(); }} />
+    </>
   );
 }
 
@@ -172,6 +185,70 @@ function NewInviteDialog({ open, onClose, onMade }: { open: boolean; onClose: ()
         <div className="adm-span flex flex-wrap justify-end gap-2.5 pt-1">
           <Button variant="outline" onClick={close} disabled={busy === 'make'}>Cancel</Button>
           <Button type="submit" disabled={busy === 'make'}>{busy === 'make' ? <Spin /> : <Plus />} Make the code</Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** The date input shows the end date in the viewer's own time zone (the same day the table shows). */
+const dayInput = (iso: string | null) => {
+  if (!iso) return '';
+  const date = new Date(iso);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+};
+
+function EditInviteDialog({ row, onClose, onSaved }: { row: InviteRow | null; onClose: () => void; onSaved: () => void }) {
+  const [form, setForm] = useState<Record<string, string>>({});
+  const [active, setActive] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [seen, setSeen] = useState<string | null>(null);
+  const { busy, run } = useRun();
+  if (row && seen !== row.id) {
+    setSeen(row.id); setError(null); setActive(row.state !== 'revoked');
+    setForm({ label: row.label, note: row.note ?? '', plan: row.plan, seats: String(row.seats), days: String(row.days), credits: String(row.creditsUsd ?? 0), maxUses: String(row.maxUses), expires: dayInput(row.expiresAt) });
+  }
+  if (!row && seen !== null) setSeen(null);
+  const set = (key: string) => (event: { target: { value: string } }) => setForm((current) => ({ ...current, [key]: event.target.value }));
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!row) return;
+    const n = { seats: Number(form.seats), days: Number(form.days), credits: Number(form.credits || 0), maxUses: Number(form.maxUses) };
+    if (!form.label.trim()) { setError('Say who it is for.'); return; }
+    if (!Number.isInteger(n.seats) || n.seats < 1 || n.seats > 1000) { setError('Users is a whole number from 1.'); return; }
+    if (!Number.isInteger(n.days) || n.days < 1 || n.days > 365) { setError('Access is 1 to 365 days.'); return; }
+    if (!Number.isFinite(n.credits) || n.credits < 0 || n.credits > 500) { setError('Web credits are $0 to $500.'); return; }
+    if (!Number.isInteger(n.maxUses) || n.maxUses < 1 || n.maxUses > 50) { setError('Uses is 1 to 50.'); return; }
+    if (n.maxUses < row.uses) { setError(`Uses cannot be below ${row.uses}, the number already made.`); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(form.expires)) { setError('Pick an end date.'); return; }
+    setError(null);
+    // A changed end date runs to the end of the picked day (viewer's time zone).
+    const expiresAt = dayInput(row.expiresAt) === form.expires ? undefined : new Date(`${form.expires}T23:59:59`).toISOString();
+    const answer = await run('edit', () => adminApi.updateInvite(row.id, { label: form.label.trim(), note: form.note.trim(), plan: form.plan, seats: n.seats, days: n.days, creditsUsd: n.credits, maxUses: n.maxUses, ...(expiresAt ? { expiresAt } : {}), active }), 'Code saved');
+    if (answer) onSaved();
+  };
+  return (
+    <Modal open={Boolean(row)} onClose={() => { if (busy !== 'edit') onClose(); }} busy={busy === 'edit'} wide title="Edit invite code" description={row ? `${row.code} stays the same. Changes count for people who use it from now on.` : undefined}>
+      <form className="adm-form" onSubmit={(event) => void submit(event)}>
+        <div className="adm-span"><Field label="Who it's for"><Input value={form.label ?? ''} onChange={set('label')} maxLength={80} required /></Field></div>
+        <Field label="Plan"><Select value={form.plan ?? ''} onChange={set('plan')}>{PLANS.map((plan) => <option key={plan.id} value={plan.id}>{plan.label}</option>)}</Select></Field>
+        <Field label="Users"><Input type="number" min={1} max={1000} value={form.seats ?? ''} onChange={set('seats')} /></Field>
+        <Field label="Access (days)"><Input type="number" min={1} max={365} value={form.days ?? ''} onChange={set('days')} /></Field>
+        <Field label="Web credits ($)" help="0 to 500."><Input type="number" min={0} max={500} step={1} value={form.credits ?? ''} onChange={set('credits')} /></Field>
+        <Field label="Uses" help={row?.uses ? `${row.uses} already made. Up to 50.` : 'Up to 50.'}><Input type="number" min={Math.max(1, row?.uses ?? 1)} max={50} value={form.maxUses ?? ''} onChange={set('maxUses')} /></Field>
+        <Field label="Works until"><Input type="date" value={form.expires ?? ''} onChange={set('expires')} /></Field>
+        <div className="adm-span"><Field label="Private note"><Input value={form.note ?? ''} onChange={set('note')} maxLength={300} /></Field></div>
+        <div className="adm-span flex flex-col gap-2">
+          <span className="adm-field-label" id="invite-active">Code is</span>
+          <div className="adm-seg" role="group" aria-labelledby="invite-active">
+            <button type="button" aria-pressed={active} onClick={() => setActive(true)}>On</button>
+            <button type="button" aria-pressed={!active} onClick={() => setActive(false)}>Off</button>
+          </div>
+        </div>
+        {error && <p className="adm-span text-[13px] font-semibold text-destructive" role="alert">{error}</p>}
+        <div className="adm-span flex flex-wrap justify-end gap-2.5 pt-1">
+          <Button variant="outline" onClick={onClose} disabled={busy === 'edit'}>Cancel</Button>
+          <Button type="submit" disabled={busy === 'edit'}>{busy === 'edit' ? <Spin /> : <Pencil />} Save changes</Button>
         </div>
       </form>
     </Modal>

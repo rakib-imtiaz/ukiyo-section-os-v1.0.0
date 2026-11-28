@@ -1,8 +1,8 @@
-# Vibeport (ThemeBot) — working notes for Claude
+# Manasites (code name ThemeBot, formerly Vibeport) — working notes for Claude
 
 The product turns AI-built ("vibe-coded") React sites into editable Shopify themes. WordPress and
-Squarespace come later. It is being renamed from **ThemeBot** to **Vibeport** (getvibeport.com); the
-code and UI still say ThemeBot. This folder is the desktop app, the web version (hosted mode), the
+Squarespace come later. Since 2026-11-26 the product is **Manasites** (manasites.com); it was **ThemeBot**, then
+**Vibeport** (getvibeport.com). Code names (env vars, paths, ids) keep "themebot"/"vibeport". This folder is the desktop app, the web version (hosted mode), the
 Cloud, the AI engine and the landing page. Branch: `desktop-electron`.
 
 ## Shared checklist: TODO.md (always)

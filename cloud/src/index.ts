@@ -1,5 +1,5 @@
-// ThemeBot Cloud — entry point. `npm run cloud:dev` (or: node --import tsx cloud/src/index.ts).
-// See docs/DESKTOP.md ("ThemeBot Cloud") for the environment variables and admin calls.
+// Manasites Cloud — entry point. `npm run cloud:dev` (or: node --import tsx cloud/src/index.ts).
+// See docs/DESKTOP.md ("Manasites Cloud") for the environment variables and admin calls.
 import type { Server } from 'node:http';
 import { createCloud } from './app';
 import { loadConfig } from './config';
@@ -11,7 +11,7 @@ const cloud = createCloud({ config });
 const { log } = cloud.ctx;
 
 const server: Server = cloud.app.listen(config.port, config.host, () => {
-  log.info(`ThemeBot Cloud listening on http://${config.host}:${config.port}`, { production: config.production });
+  log.info(`Manasites Cloud listening on http://${config.host}:${config.port}`, { production: config.production });
   log.info('pass signing public key (build the app with THEMEBOT_CLOUD_PUBKEY set to this)', { publicKey: cloud.publicKey });
   if (!config.production) {
     log.info(`data folder: ${config.dataDir}`);

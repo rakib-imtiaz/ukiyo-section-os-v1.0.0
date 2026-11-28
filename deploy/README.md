@@ -1,14 +1,14 @@
-# ThemeBot Cloud on a Hostinger VPS: runbook
+# Manasites Cloud on a Hostinger VPS: runbook
 
-This folder holds everything needed to run ThemeBot Cloud (accounts, seats, passes, the build recipe
+This folder holds everything needed to run Manasites Cloud (accounts, seats, passes, the build recipe
 and QA scoring) on one small Linux server. Nothing here runs by itself. Every step below is one you
 start yourself.
 
 ```
-customer's ThemeBot app ──HTTPS──▶ Caddy (ports 80/443, automatic certificate)
+customer's Manasites app ──HTTPS──▶ Caddy (ports 80/443, automatic certificate)
                                      │
                                      ▼ 127.0.0.1:8800 (not reachable from outside)
-                                   ThemeBot Cloud (Node 24, user "themebot")
+                                   Manasites Cloud (Node 24, user "themebot")
                                      │
                                      ▼
                                    /var/lib/themebot-cloud/cloud.sqlite  ──nightly──▶ /var/backups/themebot-cloud
@@ -48,15 +48,15 @@ On the server, files end up here:
    - Domains → **Add Domain**, for example `mail.yourdomain.com`. Add the DNS records Resend shows you
      and wait until the domain says **Verified**.
    - API Keys → **Create API Key** with "Sending access". Copy the key (`re_…`).
-   - Choose the sender, for example `ThemeBot <login@mail.yourdomain.com>`. Its domain must be the
+   - Choose the sender, for example `Manasites <login@mail.yourdomain.com>`. Its domain must be the
      verified one.
 4. **Lemon Squeezy** (payments), which can wait until you sell:
    - Settings → Webhooks → **+**. URL: `https://cloud.yourdomain.com/v1/webhooks/lemonsqueezy`.
      Make up a **signing secret**; to generate one, run
      `node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"`.
      Events: `order_created`, `order_refunded` and every `subscription_*` event.
-   - Write down your **store id**, the **product id** of ThemeBot and the **variant id** of each
-     plan, plus how many computers (seats) each plan allows. Only these grant a ThemeBot account
+   - Write down your **store id**, the **product id** of Manasites and the **variant id** of each
+     plan, plus how many computers (seats) each plan allows. Only these grant a Manasites account
      (`LEMONSQUEEZY_VARIANT_SEATS` / `LEMONSQUEEZY_PRODUCT_IDS`); anything else your store sells is
      ignored. With neither set, the live Cloud grants nothing. Test-mode purchases are ignored on
      the live Cloud unless `LEMONSQUEEZY_ALLOW_TEST_MODE=1`.
@@ -65,7 +65,7 @@ On the server, files end up here:
      the repository folder.
    - **Node.js 24**.
    - This repository on branch `desktop-electron`, with `npm ci` done.
-6. **A password manager entry** called "ThemeBot Cloud". It will hold the settings file from step 3e.
+6. **A password manager entry** called "Manasites Cloud". It will hold the settings file from step 3e.
 
 ## 2. DNS: point the domain at the server
 
@@ -122,7 +122,7 @@ token) into `/etc/themebot-cloud/cloud.env`. At the end it prints what is still 
 nano /etc/themebot-cloud/cloud.env
 ```
 
-Fill in `RESEND_API_KEY=` and `MAIL_FROM="ThemeBot <login@mail.yourdomain.com>"` (keep the quotes).
+Fill in `RESEND_API_KEY=` and `MAIL_FROM="Manasites <login@mail.yourdomain.com>"` (keep the quotes).
 If you already have them, also fill in the `LEMONSQUEEZY_…` lines. To save in nano, press **Ctrl+O**,
 then **Enter**, then **Ctrl+X**.
 
@@ -145,7 +145,7 @@ HOST=YOUR_SERVER_IP ./deploy/deploy.sh
 **h. Check it from your PC:**
 
 ```bash
-curl https://cloud.yourdomain.com/v1/health        # {"ok":true,"name":"ThemeBot Cloud",...}
+curl https://cloud.yourdomain.com/v1/health        # {"ok":true,"name":"Manasites Cloud",...}
 curl https://cloud.yourdomain.com/v1/public-key    # {"algorithm":"Ed25519","publicKey":"..."}
 ```
 
@@ -372,7 +372,7 @@ folder's `Caddyfile`, or the next `setup-server.sh` run will undo it.
 | `deploy.sh` says "fill in … in /etc/themebot-cloud/cloud.env" | Step 3e. The Cloud refuses to start without the signing key, pepper, Resend key and sender. |
 | HTTPS does not work, but `--status` says healthy | DNS is not pointing at the server yet, or ports 80/443 are closed in Hostinger's firewall (step 3b). Check with `journalctl -u caddy -n 50`. |
 | Sign-in emails do not arrive | Check `journalctl -u themebot-cloud \| grep "mail send failed"`. Usually the Resend domain is not verified or `MAIL_FROM` uses another domain. |
-| Purchases do not create accounts | `LEMONSQUEEZY_WEBHOOK_SECRET` must match the webhook's signing secret exactly. Lemon Squeezy shows each delivery and its answer: `not a ThemeBot product` or `no ThemeBot product allowlist` means the variant/product ids are missing from `LEMONSQUEEZY_VARIANT_SEATS` / `LEMONSQUEEZY_PRODUCT_IDS`; `test mode` means a test purchase on the live Cloud. Fix the setting, restart, then resend the delivery from Lemon Squeezy. |
+| Purchases do not create accounts | `LEMONSQUEEZY_WEBHOOK_SECRET` must match the webhook's signing secret exactly. Lemon Squeezy shows each delivery and its answer: `not a Manasites product` or `no Manasites product allowlist` means the variant/product ids are missing from `LEMONSQUEEZY_VARIANT_SEATS` / `LEMONSQUEEZY_PRODUCT_IDS`; `test mode` means a test purchase on the live Cloud. Fix the setting, restart, then resend the delivery from Lemon Squeezy. |
 | A purchase did not change an existing account | Another purchase under an email that already has access is held, not applied. See `billingConflicts` with `GET /v1/admin/billing-conflicts`, then adopt or dismiss it (docs/DESKTOP.md, "Admin calls"). |
 | Customers see "update required" | `MIN_APP_VERSION`, or the admin setting `minAppVersion`, is newer than their app. |
 | The service will not start and the log says "Operation not permitted" | A locked-down system call blocked something. In `/etc/systemd/system/themebot-cloud.service`, put `#` in front of the `SystemCallFilter=` lines, then run `systemctl daemon-reload && systemctl restart themebot-cloud`, and tell your developer. |

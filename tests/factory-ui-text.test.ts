@@ -86,7 +86,7 @@ describe('the paused box', () => {
   it('does not contradict the budget line, and never claims the store is untouched or fine', () => {
     const budget = blockedHint('This build stopped at its budget: what is left is not enough for its next step. Raise "Budget per build" in Settings, then press Resume.');
     expect(budget).toBe('Everything built so far is kept.');
-    for (const detail of ['Build budget reached: $2.50 of the $2.50 cap is spent.', 'CLI stalled: no CLI activity for 20m', 'QA failed: boom', 'QA failed: QA capture failed — timeout', 'Sign in to Vibeport again, then press Resume']) {
+    for (const detail of ['Build budget reached: $2.50 of the $2.50 cap is spent.', 'CLI stalled: no CLI activity for 20m', 'QA failed: boom', 'QA failed: QA capture failed — timeout', 'Sign in to Manasites again, then press Resume']) {
       expect(blockedHint(detail)).not.toMatch(/store (and its connection )?(is|are) fine|untouched|not touched/i);
     }
   });

@@ -1,4 +1,4 @@
-// THE model + price table for ThemeBot Engine. Every model id, price and per-model API setting the
+// THE model + price table for Manasites Engine. Every model id, price and per-model API setting the
 // engine uses lives here and nowhere else.
 //
 // Verified 2026-10-14 against the claude-api skill (models catalog cached 2026-10-06):

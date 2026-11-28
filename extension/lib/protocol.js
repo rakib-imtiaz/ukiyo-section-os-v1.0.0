@@ -1,4 +1,4 @@
-// The message protocol between the Vibeport web app and the extension, and the sender checks.
+// The message protocol between the Manasites web app and the extension, and the sender checks.
 // Documented in extension/README.md. The web-app side lives in src/hosted/extensionConnect.ts.
 import { DEFAULT_APP_NAME } from './scopes.js';
 

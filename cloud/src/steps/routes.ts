@@ -1,4 +1,4 @@
-// ThemeBot Cloud step engine — the build recipe, one step at a time, to a signed-in app.
+// Manasites Cloud step engine — the build recipe, one step at a time, to a signed-in app.
 //
 //   POST /v1/builds               { name, prefix, storeHost|storeUrl, reactUrl, root, devThemeName?, qaEngine?, pages?, rebuiltRoutes?, appVersion? }
 //                                 → 201 { buildId, recipeVersion, plan }
@@ -6,7 +6,9 @@
 //   POST /v1/builds/:id/pages     { pages: [...], replace?: true }      → { pages, plan }   (from qa/state/inventory.json)
 //   POST /v1/builds/:id/next      { session, running?, finished?, facts?: { blocked?, aborted?, files?: { inventory, theme, bootstrap, handles, final, … } } }
 //                                 → { step } | { wait: true } | { done: true } | { blocked: reason }   (+ plan, recipeVersion)
-//   POST /v1/builds/:id/result    { stepId, outcome, detail?, session? } → { ok, plan }
+//   POST /v1/builds/:id/result    { stepId, outcome, detail?, session?, usage? } → { ok, plan }
+//                                 usage: { session, model?, input, output, cacheRead, cacheWrite, costUsd?, estimated? } — the AI
+//                                 tokens the step used on the customer's own AI account (admin Builds & usage; also on /next `finished`)
 //   POST /v1/builds/:id/fix       { iter, summary: { reportPath, issueCount?, regressed? }, session? }
 //                                 → { prompt, model, signal, title, recipeVersion }
 //
@@ -16,6 +18,7 @@
 // (identity by default; the watermark plugs in there) and never stored.
 import { Router, type Express } from 'express';
 import { CloudError, bodyOf, handle, iso, type CloudContext } from '../context';
+import { recordStepUsage } from '../admin-insights';
 import { requirePass, type PassLocals } from '../middleware';
 import { limitByIp } from '../rate-limit';
 import { decideNext, issueCap, missingOutputs, normalizePages, pageModel, planSteps, planView, signalFor, slugForRoute, MAX_PAGES, REQUIRED_OUTPUTS, type BuildPage, type PlannedStep } from './plan';
@@ -209,6 +212,7 @@ export function stepsRouter(ctx: CloudContext, options: StepRouteOptions = {}) {
       if (!known.has(stepId) || !STEP_OUTCOMES.includes(outcome)) continue;
       const step = plan.find((candidate) => candidate.id === stepId)!;
       recordResult(ctx, build.row.id, stepId, step.kind, outcome, text(item.detail, 300) || 'reported later by the app', session, device.id);
+      recordStepUsage(ctx, build.row.id, account.id, stepId, item.usage); // AI tokens on the customer's own account (newer apps)
     }
 
     const facts = body.facts && typeof body.facts === 'object' ? body.facts as Record<string, unknown> : {};
@@ -261,6 +265,7 @@ export function stepsRouter(ctx: CloudContext, options: StepRouteOptions = {}) {
     if (!step && !stepId.startsWith('fix:')) throw bad('stepId is not a step of this build.');
     const session = SESSION.test(text(body.session, 64)) ? text(body.session, 64) : null;
     recordResult(ctx, build.row.id, stepId, step?.kind ?? 'fix', outcome, text(body.detail, 500) || null, session, device.id);
+    recordStepUsage(ctx, build.row.id, account.id, stepId, body.usage); // AI tokens on the customer's own account (newer apps)
     response.json({ ok: true, plan: viewOf(build, session) });
   }));
 

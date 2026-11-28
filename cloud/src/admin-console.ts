@@ -16,7 +16,7 @@ import { addCredits, creditLedger, creditSummary, DAY_LENGTH_MS, toUsd, utcDay }
 import { newId } from './crypto';
 import type { AccountPatch, AccountRow } from './db';
 import { ACTIVE_WINDOW_MS } from './devices';
-import { createInvite, INVITE_PLANS, inviteById, inviteStateSql, inviteView, maskCode, type InviteRow } from './invites';
+import { createInvite, deleteInvite, INVITE_PLANS, inviteById, inviteStateSql, inviteView, maskCode, updateInvite, type InvitePatch, type InviteRow } from './invites';
 import { PURCHASE_METHODS, purchaseView, purchasesCsv, recordPurchase, type PurchaseMethod, type PurchaseRow } from './purchases';
 import { accountsWithConflicts, openConflicts } from './webhooks';
 
@@ -524,6 +524,47 @@ export function registerConsoleRoutes(router: Router, ctx: CloudContext) {
       ctx.db.audit(now, 'admin', 'invite.revoked', null, { inviteId: invite.id, code: maskCode(invite.code), label: invite.label, by });
     }
     response.json({ invite: inviteView(ctx, inviteById(ctx, invite.id)!, now) });
+  }));
+
+  /** PATCH /v1/admin/invites/:id { label?, note?, plan?, seats?, days?, creditsUsd?, maxUses?, expiresAt?, active? } → { invite } */
+  router.patch('/invites/:id', handle((request, response) => {
+    const invite = inviteById(ctx, String(request.params.id));
+    if (!invite) throw new CloudError(404, 'NOT_FOUND', 'No such invite code.');
+    const body = bodyOf(request);
+    const patch: InvitePatch = {};
+    if (body.label !== undefined) {
+      const label = optionalText(body.label, 'label', 120);
+      if (!label) throw bad('label cannot be empty.');
+      patch.label = label;
+    }
+    if (body.note !== undefined) patch.note = optionalText(body.note, 'note', 1000) ?? null;
+    if (body.plan !== undefined) {
+      if (!INVITE_PLANS.includes(body.plan as typeof INVITE_PLANS[number])) throw bad(`plan must be one of: ${INVITE_PLANS.join(', ')}.`);
+      patch.plan = String(body.plan);
+    }
+    if (body.seats !== undefined) patch.seats = wholeNumber(body.seats, 'seats', 1, 1000);
+    if (body.days !== undefined) patch.days = wholeNumber(body.days, 'days', 1, 365);
+    if (body.creditsUsd !== undefined) patch.creditsUsd = money(body.creditsUsd, 'creditsUsd', 0, 500);
+    if (body.maxUses !== undefined) patch.maxUses = wholeNumber(body.maxUses, 'maxUses', 1, 50);
+    if (body.expiresAt !== undefined) {
+      const at = typeof body.expiresAt === 'string' ? Date.parse(body.expiresAt) : NaN;
+      if (!Number.isFinite(at)) throw bad('expiresAt must be a date.');
+      patch.expiresAt = at;
+    }
+    if (body.active !== undefined) {
+      if (typeof body.active !== 'boolean') throw bad('active must be true or false.');
+      patch.active = body.active;
+    }
+    updateInvite(ctx, invite, patch, actorOf(response));
+    response.json({ invite: inviteView(ctx, inviteById(ctx, invite.id)!, ctx.now()) });
+  }));
+
+  /** DELETE /v1/admin/invites/:id → { ok: true } (409 when the code was ever used: turn it off instead) */
+  router.delete('/invites/:id', handle((request, response) => {
+    const invite = inviteById(ctx, String(request.params.id));
+    if (!invite) throw new CloudError(404, 'NOT_FOUND', 'No such invite code.');
+    deleteInvite(ctx, invite, actorOf(response));
+    response.json({ ok: true });
   }));
 
   // ---- downloads -----------------------------------------------------------------------------------------

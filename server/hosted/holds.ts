@@ -2,7 +2,7 @@
 // the app database (two settings rows). The Cloud holds the money; this remembers which hold
 // belongs to which build run and what the engine had spent when the run started.
 //
-// The runner reads hostedEngineCap() to give ThemeBot Engine its budget for the build: everything
+// The runner reads hostedEngineCap() to give Manasites Engine its budget for the build: everything
 // spent before this run plus what this run's hold covers (hold ÷ markup). No hold → nothing more
 // may be spent.
 import { db } from '../db';
@@ -78,7 +78,7 @@ export function forgetJob(jobId: string): Promise<void> {
   });
 }
 
-/** ThemeBot Engine's cap for this build, in engine dollars (see the file comment). */
+/** Manasites Engine's cap for this build, in engine dollars (see the file comment). */
 export async function hostedEngineCap(jobId: string | undefined): Promise<number> {
   const hold = jobId ? await holdFor(jobId) : null;
   if (!hold || !(hold.markup > 0)) return 0;

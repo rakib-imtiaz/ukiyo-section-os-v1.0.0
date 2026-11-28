@@ -1,5 +1,5 @@
 // Hosted mode's API surface, mounted by server/index.ts (and by the tests, on their own Express app).
-// Only these exist under /api in hosted mode: /api/health (index.ts), /api/session, /api/hosted/*
+// Only these exist under /api in hosted mode: /api/health and /api/setup-video (index.ts), /api/session, /api/hosted/*
 // (with /api/hosted/admin/*, admin.ts)
 // and the account-scoped /api/factory/* (server/factory/routes.ts). The desktop's onboarding,
 // workspace, Claude-connection, terminal, browser and local-MCP routes are never mounted.
@@ -8,6 +8,8 @@ import { db } from '../db';
 import { createFactoryRouter } from '../factory/routes';
 import { hostedConfig } from './config';
 import { createAdminRouter } from './admin';
+import { createAdminInsightsRouter } from './admin-insights';
+import { createGoogleRouter } from './google';
 import { createHostedRouter } from './routes';
 import { requireSameOrigin, resolveSession } from './session';
 
@@ -20,7 +22,7 @@ export function mountHostedApi(app: Express) {
   app.get('/api/session', handle(async (request, response) => {
     let session = null;
     let cloudError: string | null = null;
-    try { session = await resolveSession(request); } catch (error) { cloudError = error instanceof Error ? error.message : 'Vibeport can’t reach its account service.'; }
+    try { session = await resolveSession(request); } catch (error) { cloudError = error instanceof Error ? error.message : 'Manasites can’t reach its account service.'; }
     response.json({
       hosted: true, demo: hostedConfig.demo, authenticated: Boolean(session), account: session?.account ?? null, credits: session?.credits ?? null, cloudError,
       // The shape the desktop UI also reads, so nothing there waits for an onboarding step.
@@ -30,7 +32,9 @@ export function mountHostedApi(app: Express) {
     });
   }));
   // The owner's Admin console (proxy to the Cloud's admin API); paths it doesn't list fall through.
+  app.use('/api/hosted/admin/insights', createAdminInsightsRouter()); // Builds & usage (admin-insights.ts)
   app.use('/api/hosted/admin', createAdminRouter());
+  app.use('/api/hosted/auth/google', createGoogleRouter()); // 404 unless GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET are set
   app.use('/api/hosted', createHostedRouter());
   app.use('/api/factory', createFactoryRouter());
   app.use('/api', (_request: Request, response: Response) => { response.status(404).json({ error: 'Not available.' }); });

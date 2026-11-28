@@ -1,6 +1,6 @@
-// ThemeBot desktop — Electron main process.
+// Manasites desktop — Electron main process.
 //
-// The window is the same React UI as the web build. It is served by the ThemeBot server, which
+// The window is the same React UI as the web build. It is served by the Manasites server, which
 // runs as a child process on a bundled Node.js runtime (see server-host.ts). This process owns
 // only what a desktop app must: one instance, the window, native dialogs, the server's lifetime,
 // and where everything lives on disk.
@@ -15,13 +15,13 @@ import { checkForUpdatesNow, startAutoUpdates } from './updater';
 const PREFERRED_PORT = 8797; // not 8787: that's the repo dev server's port
 const isDev = !app.isPackaged;
 
-// Dev runs keep their own data so they never touch an installed ThemeBot.
+// Dev runs keep their own data so they never touch an installed Manasites.
 if (isDev) app.setPath('userData', path.join(app.getPath('appData'), 'ThemeBot-Dev'));
 else app.setPath('userData', path.join(app.getPath('appData'), 'ThemeBot')); // keep existing installs' sign-in and settings after the rename
 const userData = app.getPath('userData');
 const logDir = path.join(userData, 'logs');
 
-// One ThemeBot per computer: a second launch just focuses the open window (see 'second-instance').
+// One Manasites per computer: a second launch just focuses the open window (see 'second-instance').
 // app.quit() is asynchronous and would let this copy carry on starting, so exit right away.
 const isPrimaryInstance = app.requestSingleInstanceLock();
 if (!isPrimaryInstance) app.exit(0);
@@ -49,7 +49,7 @@ function edition(): 'customer' | 'internal' {
   return appPkg.themebot?.edition === 'internal' ? 'internal' : 'customer';
 }
 
-// Builds made with a ThemeBot Cloud address require signing in (see account.ts); others don't.
+// Builds made with a Manasites Cloud address require signing in (see account.ts); others don't.
 const cloud = cloudConfigFrom(appPkg);
 const account = new Account(userData, cloud, app.getVersion());
 
@@ -172,7 +172,7 @@ function createWindow() {
   return win;
 }
 
-// ---- ThemeBot account (builds with a Cloud address) ---------------------------------------------
+// ---- Manasites account (builds with a Cloud address) ---------------------------------------------
 // A heartbeat every 5 minutes brings a pass (valid 15) that the server needs to start builds.
 // Offline, the app stays open and retries sooner; the pass simply runs out and builds wait.
 // A refusal (signed out, plan inactive, seats full, update required) closes the engine.
@@ -274,7 +274,7 @@ async function openApp() {
     if (!account.hasSession()) { stopHeartbeat(); lastPass = null; await host?.stop(); if (current()) showSignIn(); return; }
     const result = await heartbeat();
     if (!result || !current()) return;
-    // Offline: open anyway — builds wait until ThemeBot is reachable (the UI says so).
+    // Offline: open anyway — builds wait until Manasites is reachable (the UI says so).
     if (!result.ok && !isTransient(result)) { await refuse(result); return; }
   }
   if (host?.running && !starting) { await mainWindow?.loadURL(`${serverOrigin}/`); return; }

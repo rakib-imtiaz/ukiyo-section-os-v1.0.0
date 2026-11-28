@@ -96,7 +96,7 @@ describe('sub-agents', () => {
   it('run on the tier asked for, never above the session\'s, side by side, and report back', async () => {
     const spans: Record<string, [number, number]> = {};
     const handler: ScriptHandler = async (params) => {
-      if (systemText(params).includes('sub-agent of ThemeBot Engine')) {
+      if (systemText(params).includes('sub-agent of Manasites Engine')) {
         const started = Date.now();
         await new Promise((resolve) => setTimeout(resolve, 300));
         spans[params.model] = [started, Date.now()];
@@ -109,7 +109,7 @@ describe('sub-agents', () => {
     const { client, session, lines } = setup(handler, { tier: 'sonnet' });
     const outcome = await session.run('Delegate.');
     expect(outcome.status).toBe('done');
-    const subs = client.requests.filter((params) => systemText(params).includes('sub-agent of ThemeBot Engine'));
+    const subs = client.requests.filter((params) => systemText(params).includes('sub-agent of Manasites Engine'));
     expect(subs.map((params) => params.model).sort()).toEqual(['claude-haiku-5-5', 'claude-sonnet-5-5']); // opus capped to sonnet
     expect(subs.every((params) => !params.tools?.some((entry) => (entry as { name: string }).name === 'Agent'))).toBe(true);
     const [haiku, sonnet] = [spans['claude-haiku-5-5'], spans['claude-sonnet-5-5']];

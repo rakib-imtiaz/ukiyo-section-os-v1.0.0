@@ -1,4 +1,4 @@
-// The hosted server's line to ThemeBot Cloud's /v1/web routes (cloud/src/web.ts): sign-in codes, web
+// The hosted server's line to Manasites Cloud's /v1/web routes (cloud/src/web.ts): sign-in codes, web
 // sessions and credits. Every call carries the service token; the browser's address rides along so
 // the Cloud rate-limits per person, not per app server.
 import { hostedConfig } from './config';
@@ -23,7 +23,7 @@ export interface CloudUsageReport {
 interface CallOptions { body?: unknown; session?: string; clientIp?: string | null }
 
 async function call<T>(method: 'GET' | 'POST', route: string, options: CallOptions = {}): Promise<T> {
-  if (!hostedConfig.cloudUrl || !hostedConfig.serviceToken) throw new HostedCloudError(503, 'NOT_CONFIGURED', 'Hosted mode is not configured (ThemeBot Cloud address or service token missing).');
+  if (!hostedConfig.cloudUrl || !hostedConfig.serviceToken) throw new HostedCloudError(503, 'NOT_CONFIGURED', 'Hosted mode is not configured (Manasites Cloud address or service token missing).');
   let response: Response;
   try {
     response = await fetch(`${hostedConfig.cloudUrl}/v1/web${route}`, {
@@ -38,12 +38,12 @@ async function call<T>(method: 'GET' | 'POST', route: string, options: CallOptio
       signal: AbortSignal.timeout(15_000),
     });
   } catch {
-    throw new HostedCloudError(503, 'OFFLINE', "Vibeport can't reach its account service right now. Try again in a moment.");
+    throw new HostedCloudError(503, 'OFFLINE', "Manasites can't reach its account service right now. Try again in a moment.");
   }
   const data = await response.json().catch(() => null) as ({ code?: string; message?: string } & Record<string, unknown>) | null;
   if (!response.ok) {
     const { code, message, ...details } = data ?? {};
-    throw new HostedCloudError(response.status, typeof code === 'string' ? code : 'ERROR', typeof message === 'string' ? message : `ThemeBot Cloud answered ${response.status}.`, details);
+    throw new HostedCloudError(response.status, typeof code === 'string' ? code : 'ERROR', typeof message === 'string' ? message : `Manasites Cloud answered ${response.status}.`, details);
   }
   if (!data || typeof data !== 'object') throw new HostedCloudError(503, 'OFFLINE', "The account service's answer didn't arrive in full. Try again.");
   return data as T;
@@ -79,6 +79,40 @@ async function checkInvite(code: string, clientIp: string | null): Promise<Invit
   }
 }
 
+export type SignupMode = 'open' | 'invite' | 'closed';
+export interface SignupInfo { mode: SignupMode; creditsUsd: number }
+const SIGNUP_MODES: SignupMode[] = ['open', 'invite', 'closed'];
+let signupCache: { at: number; info: SignupInfo } | null = null;
+const SIGNUP_CACHE_MS = 30_000;
+
+/**
+ * The sign-up mode and the welcome credits, for the sign-in page (cached 30 s). From the Cloud's
+ * GET /v1/web/signup; a Cloud without that route yet answers through its admin settings when this
+ * server has the admin token. null when neither answers (the page then shows neutral copy).
+ */
+async function signupInfo(): Promise<SignupInfo | null> {
+  if (signupCache && Date.now() - signupCache.at < SIGNUP_CACHE_MS) return signupCache.info;
+  const clean = (data: Record<string, unknown> | null, modeKey: string, creditsKey: string): SignupInfo | null => {
+    const mode = String(data?.[modeKey] ?? '') as SignupMode;
+    const credits = Number(data?.[creditsKey]);
+    return SIGNUP_MODES.includes(mode) && Number.isFinite(credits) && credits >= 0 ? { mode, creditsUsd: Math.round(credits * 100) / 100 } : null;
+  };
+  let info: SignupInfo | null = null;
+  try { info = clean(await call<Record<string, unknown>>('GET', '/signup'), 'mode', 'creditsUsd'); }
+  catch (error) {
+    if (error instanceof HostedCloudError && error.status === 404 && hostedConfig.adminToken && hostedConfig.cloudUrl) {
+      try {
+        const response = await fetch(`${hostedConfig.cloudUrl}/v1/admin/settings`, { headers: { Authorization: `Bearer ${hostedConfig.adminToken}` }, signal: AbortSignal.timeout(10_000) });
+        if (response.ok) info = clean(await response.json() as Record<string, unknown>, 'webSignup', 'signupCreditsUsd');
+      } catch { /* unknown */ }
+    }
+  }
+  if (info) signupCache = { at: Date.now(), info };
+  return info;
+}
+/** Tests and admin saves: forget the cached sign-up info. */
+export function forgetSignupInfo() { signupCache = null; }
+
 const accountPath = (accountId: string) => `/accounts/${encodeURIComponent(accountId)}`;
 
 export const hostedCloud = {
@@ -87,6 +121,10 @@ export const hostedCloud = {
   verifySignIn: (email: string, code: string, clientIp: string | null, userAgent: string | null, inviteCode: string | null = null) =>
     call<{ sessionToken: string; expiresAt: string; account: CloudWebAccount; credits: CloudCredits }>('POST', '/auth/verify', { body: { email, code, userAgent, ...(inviteCode ? { inviteCode } : {}) }, clientIp }),
   checkInvite,
+  signupInfo,
+  /** Sign-in with an address Google verified (google.ts checked the ID token). Same sign-up rules as the code. */
+  verifiedEmailSignIn: (email: string, clientIp: string | null, userAgent: string | null, inviteCode: string | null = null) =>
+    call<{ sessionToken: string; expiresAt: string; account: CloudWebAccount; credits: CloudCredits; created?: boolean }>('POST', '/auth/verified-email', { body: { email, provider: 'google', userAgent, ...(inviteCode ? { inviteCode } : {}) }, clientIp }),
   session: (token: string, clientIp: string | null) => call<{ account: CloudWebAccount; credits: CloudCredits; expiresAt: string }>('GET', '/session', { session: token, clientIp }),
   signOut: (token: string) => call<{ ok: boolean }>('POST', '/signout', { session: token }),
   credits: (accountId: string, limit = 50) => call<{ credits: CloudCredits; ledger: CloudLedgerEntry[] }>('GET', `${accountPath(accountId)}/credits?limit=${limit}`),

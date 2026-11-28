@@ -6,14 +6,14 @@ import { lemonSqueezyStartupWarnings } from '../src/webhooks';
 import { MINUTE, startTestCloud, type TestCloud } from './helpers';
 
 const DAY = 24 * 60 * MINUTE;
-// ThemeBot is product 5. Variants: 111 Studio Monthly (5 seats), 222 Solo (1), 333 Agency (10); any
+// Manasites is product 5. Variants: 111 Studio Monthly (5 seats), 222 Solo (1), 333 Agency (10); any
 // other variant of product 5 (e.g. 999) counts with the default 3 seats. Product 42 is something else.
 const ENV = { LEMONSQUEEZY_VARIANT_SEATS: '111:5,222:1,333:10', LEMONSQUEEZY_PRODUCT_IDS: '5' };
 const PRODUCTION = {
   NODE_ENV: 'production',
   CLOUD_SIGNING_KEY: generateKeyPairSync('ed25519').privateKey.export({ format: 'pem', type: 'pkcs8' }).toString(),
   RESEND_API_KEY: 're_test_only',
-  MAIL_FROM: 'ThemeBot <login@example.com>',
+  MAIL_FROM: 'Manasites <login@example.com>',
 };
 const RENEWS = '2026-11-01T12:00:00.000Z';
 const renewalExpiry = (renews: string) => new Date(Date.parse(renews) + 7 * DAY).toISOString();
@@ -158,17 +158,17 @@ describe('Lemon Squeezy webhooks', () => {
   });
 });
 
-describe('only ThemeBot products grant access', () => {
+describe('only Manasites products grant access', () => {
   it('an order or subscription for another product is acknowledged (200), ignored and audited', async () => {
     const other = await t.webhook(order('ord_mug', {}, { product_id: 42, variant_id: 4242, product_name: 'Coffee mug' }));
     expect(other.status).toBe(200);
-    expect(other.body).toMatchObject({ ok: true, action: 'ignored', reason: expect.stringMatching(/not a ThemeBot product \(product 42, variant 4242\)/) });
+    expect(other.body).toMatchObject({ ok: true, action: 'ignored', reason: expect.stringMatching(/not a Manasites product \(product 42, variant 4242\)/) });
     const otherSubscription = await t.webhook(subscription('subscription_created', { product_id: 42, variant_id: 4242 }, 'sub_other'));
-    expect(otherSubscription.body).toMatchObject({ action: 'ignored', reason: expect.stringMatching(/not a ThemeBot product/) });
+    expect(otherSubscription.body).toMatchObject({ action: 'ignored', reason: expect.stringMatching(/not a Manasites product/) });
     expect(await account('once@example.com')).toBeUndefined();
     expect(await account()).toBeUndefined();
     const [audited] = await auditOf(t, 'billing.order_created');
-    expect(audited.detail).toMatchObject({ action: 'ignored', reason: expect.stringMatching(/not a ThemeBot product/), object: 'ord_mug' });
+    expect(audited.detail).toMatchObject({ action: 'ignored', reason: expect.stringMatching(/not a Manasites product/), object: 'ord_mug' });
 
     // An existing customer buying something else in the store keeps their account as it is.
     await t.webhook(subscription('subscription_created', {}));
@@ -204,11 +204,11 @@ describe('only ThemeBot products grant access', () => {
       const created = subscription('subscription_created', {});
       const result = await prod.webhook(created);
       expect(result.status).toBe(200);
-      expect(result.body).toMatchObject({ action: 'ignored', reason: expect.stringMatching(/no ThemeBot product allowlist/) });
+      expect(result.body).toMatchObject({ action: 'ignored', reason: expect.stringMatching(/no Manasites product allowlist/) });
       expect((await prod.webhook(order('ord_1'))).body.action).toBe('ignored');
       expect((await prod.webhook(invoice('subscription_payment_success', 'inv_1', 'sub_1', 'paid'))).body.action).toBe('ignored');
       expect((await prod.admin('GET', '/accounts')).body.accounts).toEqual([]);
-      expect((await auditOf(prod, 'billing.subscription_created'))[0].detail).toMatchObject({ action: 'ignored', reason: expect.stringMatching(/no ThemeBot product allowlist/) });
+      expect((await auditOf(prod, 'billing.subscription_created'))[0].detail).toMatchObject({ action: 'ignored', reason: expect.stringMatching(/no Manasites product allowlist/) });
       expect((await prod.admin('GET', '/settings')).body.productAllowlist.configured).toBe(false);
 
       // The admin fills in the mapping; Lemon Squeezy's "resend" of the missed event now applies.

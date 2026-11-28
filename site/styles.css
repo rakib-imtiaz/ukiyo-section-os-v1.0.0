@@ -359,7 +359,7 @@ html.motion .brand:hover .brand__pt::after, html.motion .brand:focus-visible .br
 @media (min-width: 1000px) { .proc { grid-template-columns: 1fr 1fr; } }
 
 /* Page slices: the demo screenshot cropped to one part (top t%, height h% of the page) */
-.vis-measure__shot, .slice, .vis-rebuild__preview, .vis-match__shot { background: url("img/site-golden-crumb-1200.webp") no-repeat; background-color: #F3E6CF; }
+.vis-measure__shot, .slice, .vis-rebuild__preview, .vis-match__shot { background: url("img/showcase/home-1200.webp") no-repeat; background-color: #F3E6CF; }
 .vis-measure__frame { margin: 8px; border-radius: 6px; }
 .vis-measure__shot { aspect-ratio: 1200 / 454; border: 1px solid var(--grey); border-radius: 6px; background-size: 100% calc(10000% / 38.44); background-position: 0 9.5%; }
 .vis-measure__scan { position: absolute; inset: 0; transform: translateY(46%); pointer-events: none; }

@@ -74,7 +74,7 @@ function encryptionKey(): Buffer {
 export const config = {
   production,
   desktop,
-  /** Hosted mode: many customers, accounts in ThemeBot Cloud, ThemeBot Engine only (server/hosted/). */
+  /** Hosted mode: many customers, accounts in Manasites Cloud, Manasites Engine only (server/hosted/). */
   hosted,
   edition,
   port: Number(value('PORT', '8787')),

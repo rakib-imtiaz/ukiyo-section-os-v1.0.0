@@ -1,4 +1,4 @@
-// desktop/account.ts against a real ThemeBot Cloud (cloud/tests/helpers) on 127.0.0.1: saving and
+// desktop/account.ts against a real Manasites Cloud (cloud/tests/helpers) on 127.0.0.1: saving and
 // rotating the refresh token. Electron's safeStorage is mocked with a reversible "seal".
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

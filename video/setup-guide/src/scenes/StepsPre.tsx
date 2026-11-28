@@ -283,7 +283,7 @@ export const StepStore: React.FC<{duration: number}> = ({duration}) => {
       <StepHeader
         n={2}
         title="Create your store"
-        sub="Name it after your ThemeBot project."
+        sub="Pick a name that fits your site."
       />
       <Browser url="admin.shopify.com/signup">
         <div style={{position: 'absolute', inset: 0, background: '#101211', fontFamily: FONT}}>
@@ -384,7 +384,7 @@ export const StepStore: React.FC<{duration: number}> = ({duration}) => {
         clicks={[72, 220]}
       />
       <Caption
-        text="This becomes wild-sacred.myshopify.com — use your ThemeBot project name"
+        text="This becomes wild-sacred.myshopify.com — pick a name that fits your site"
         from={18}
       />
     </Panel>

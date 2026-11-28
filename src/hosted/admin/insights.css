@@ -1,0 +1,24 @@
+/* Builds & usage (BuildsPage.tsx, AccountBuilds.tsx). Every selector starts with "ins-" (global bundle).
+   Matchmark tokens only; the table itself is the admin console's .adm-table. */
+
+.ins-top { flex: 0 1 260px; min-width: 200px; }
+.ins-sort { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; white-space: nowrap; }
+.ins-sort:hover { color: var(--mm-text); }
+.ins-sort[data-active] { color: var(--mm-blue-text); }
+.ins-sort svg { width: 12px; height: 12px; }
+.ins-sort:focus-visible { outline: 2px solid var(--mm-blue); outline-offset: 2px; border-radius: 2px; }
+.adm-table th.is-num .ins-sort { justify-content: flex-end; }
+.ins-table tr.ins-total > td { background: var(--mm-surface-2); font-weight: 600; }
+.ins-strong { font-weight: 600; }
+.ins-live { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--mm-green); }
+.ins-live::before { content: ''; width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
+.ins-split { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 1280px) { .ins-split { grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); } }
+.ins-stage { min-width: 13rem; }
+.ins-who { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.ins-who .adm-pill { height: 20px; font-size: 11.5px; padding: 0 7px; }
+/* Give credit: the gift icon on a wide screen (the word is in its tooltip), icon + word on a phone card. */
+.ins-gift { padding-inline: 10px; }
+.ins-gift__word { display: none; }
+@media (max-width: 640px) { .ins-gift__word { display: inline; } }
+.ins-table .is-name { min-width: 12rem; }

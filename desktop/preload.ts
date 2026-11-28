@@ -1,4 +1,4 @@
-// The only bridge between the ThemeBot window and the desktop app. The page runs sandboxed with
+// The only bridge between the Manasites window and the desktop app. The page runs sandboxed with
 // no Node access; it can ask for these few native things and nothing else.
 import { contextBridge, ipcRenderer } from 'electron';
 
@@ -15,9 +15,9 @@ contextBridge.exposeInMainWorld('themebotDesktop', {
   openPath: (target: string): Promise<string> => ipcRenderer.invoke('themebot:open-path', target),
   /** Sign-in screen: emails a 6-digit sign-in code. */
   signinStart: (email: string): Promise<SigninResult> => ipcRenderer.invoke('themebot:signin-start', email),
-  /** Sign-in screen: checks the code; on success the window moves on to ThemeBot by itself. */
+  /** Sign-in screen: checks the code; on success the window moves on to Manasites by itself. */
   signinVerify: (email: string, code: string): Promise<SigninResult> => ipcRenderer.invoke('themebot:signin-verify', email, code),
-  /** Sign-in / update screens: try opening ThemeBot again (signed out elsewhere, renewed, updated). */
+  /** Sign-in / update screens: try opening Manasites again (signed out elsewhere, renewed, updated). */
   signinRetry: (): Promise<void> => ipcRenderer.invoke('themebot:signin-retry'),
   /** Update screen: starts downloading the latest version; false when this build can't self-update. */
   checkForUpdates: (): Promise<boolean> => ipcRenderer.invoke('themebot:check-updates'),

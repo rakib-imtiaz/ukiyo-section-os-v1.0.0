@@ -16,6 +16,8 @@
   Stripe). Since 2026-11-26 they point at app.manasites.com and api.manasites.com (same server and services
   as the old getvibeport.com names). Change them here and in thanks.html together. Opened from
   127.0.0.1/localhost, main.js uses the local demo app and the local Cloud (http://127.0.0.1:8800) instead.
+  Sign-up links: data-app="signup" opens the web app at <app url>?signup=1 ("Create an account"); plain
+  data-app ("Sign in") opens the app's address as is. download.html is the desktop app's download page.
 
   Prices and plan text: ONE place, the <script id="pricing-config"> block in the Pricing section (PENDING CLIENT
   APPROVAL). main.js draws the price cards, the agencies seat picker and the phone bar's "From ..." line from it.
@@ -36,7 +38,7 @@
   <meta property="og:title" content="Manasites: from AI-built website to editable Shopify theme">
   <meta property="og:description" content="Measure. Section. Rebuild. Match. Your site rebuilt as an editable Shopify draft theme, checked against the original.">
   <meta property="og:type" content="website">
-  <meta property="og:image" content="https://manasites.com/img/site-golden-crumb.webp">
+  <meta property="og:image" content="https://manasites.com/img/showcase/home-1200.webp">
   <link rel="canonical" href="https://manasites.com/">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#0E1016">
@@ -58,6 +60,7 @@
   <link rel="preload" href="fonts/inter-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css?v=dev">
   <link rel="stylesheet" href="next.css?v=dev">
+  <link rel="stylesheet" href="showcase.css?v=dev">
   <!-- three.js for the 3D scene: loaded only when scene3d.js asks for it (after first paint). -->
   <script type="importmap">
   {
@@ -96,10 +99,11 @@
         <a href="#receive" data-nv="receive" class="nv__wide">What you get</a>
         <a href="#pricing" data-nv="pricing">Pricing</a>
         <a href="#faq" data-nv="faq">FAQ</a>
+        <a href="download.html" data-nv="download">Download</a>
       </nav>
       <div class="nv__end">
         <a class="nv__signin" href="#pricing" data-app>Sign in</a>
-        <a class="btn btn--primary nv__cta" href="#pricing" data-app>Start a build</a>
+        <a class="btn btn--primary nv__cta" href="#pricing" data-app="signup">Sign up</a>
         <button class="nv__toggle" type="button" aria-controls="nv-menu" aria-expanded="false">
           <span class="nv__burger" aria-hidden="true"><i></i><i></i><i></i></span>
           <span class="sr">Menu</span>
@@ -117,10 +121,11 @@
           <li style="--i:3"><a href="#draft" data-nv="draft"><b class="mono">04</b><span>Draft first<small class="mono">You publish</small></span></a></li>
           <li style="--i:4"><a href="#pricing" data-nv="pricing"><b class="mono">05</b><span>Pricing<small class="mono">Per site</small></span></a></li>
           <li style="--i:5"><a href="#faq" data-nv="faq"><b class="mono">06</b><span>FAQ<small class="mono">Good to know</small></span></a></li>
+          <li style="--i:6"><a href="download.html" data-nv="download"><b class="mono">07</b><span>Download<small class="mono">Desktop app for agencies</small></span></a></li>
         </ol>
       </nav>
-      <div class="nv__menu-end" style="--i:6">
-        <a class="btn btn--primary btn--lg btn--block" href="#pricing" data-app>Start a build</a>
+      <div class="nv__menu-end" style="--i:7">
+        <a class="btn btn--primary btn--lg btn--block" href="#pricing" data-app="signup">Sign up</a>
         <a class="nv__menu-signin" href="#pricing" data-app>Sign in</a>
       </div>
     </div>
@@ -156,14 +161,15 @@
           <h1 id="hero-title">Your site,<br> rebuilt in<br> Shopify.</h1>
           <p class="hx__lede">Manasites turns your AI-built website into an editable Shopify theme.<span class="hx__more"> Native sections, in a draft theme, checked against your original.</span></p>
           <div class="hx__actions" id="hero-actions">
-            <a class="btn btn--primary btn--lg" href="#pricing" data-app data-cta>Start a build</a>
+            <a class="btn btn--primary btn--lg" href="#pricing" data-app="signup" data-cta>Start a build</a>
             <a class="btn btn--line btn--lg" href="#how">See how it works</a>
           </div>
           <p class="hx__assure"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l3.5 3.5L16 5.5"/></svg>Your current theme stays live until you publish.</p>
+          <p class="hx__agency"><a href="download.html">Agency? Get the desktop app <span aria-hidden="true">→</span></a></p>
         </div>
       </div>
       <div class="wrap hx__foot">
-        <p class="hx__cap"><span class="ex mono">Example</span> A demo bakery site, rebuilt as a Shopify draft theme.</p>
+        <p class="hx__cap"><span class="ex mono">Example</span> A demo fragrance store, rebuilt as a Shopify draft theme.</p>
         <button class="hx__replay mono" type="button" data-replay hidden>
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10a5.5 5.5 0 1 0 1.7-4M4.5 3.5v3h3"/></svg>Replay
         </button>
@@ -185,16 +191,17 @@
             <!-- 02 Section: the settings of the one section that is X-rayed -->
             <div class="sx-layer sx-set" data-layer="set">
               <p class="sx-set__kicker mono">Section settings</p>
-              <p class="sx-set__title">Product cards</p>
-              <div class="sx-row" data-row="0"><span>Heading</span><em class="sx-ph">Optional</em></div>
-              <div class="sx-row" data-row="1"><span>Colour scheme</span><em><i class="sx-sw"></i>Cream</em></div>
-              <div class="sx-row" data-row="2"><span>Columns</span><em class="sx-seg sx-seg--static"><i>2</i><i class="on">3</i><i>4</i></em></div>
-              <div class="sx-row" data-row="3"><span>Padding</span><em class="mono">64 px · 64 px</em></div>
-              <p class="sx-set__kicker sx-set__kicker--blocks mono">Blocks <b>3</b></p>
+              <p class="sx-set__title">Product grid</p>
+              <div class="sx-row" data-row="0"><span>Heading</span><em>Four nights, four signatures.</em></div>
+              <div class="sx-row" data-row="1"><span>Colour scheme</span><em><i class="sx-sw"></i>Porcelain</em></div>
+              <div class="sx-row" data-row="2"><span>Columns</span><em class="sx-seg sx-seg--static"><i>2</i><i>3</i><i class="on">4</i></em></div>
+              <div class="sx-row" data-row="3"><span>Padding</span><em class="mono">40 px · 36 px</em></div>
+              <p class="sx-set__kicker sx-set__kicker--blocks mono">Blocks <b>4</b></p>
               <ol class="sx-blocks" data-row="4">
-                <li><b class="mono">B1</b>Card<span>Slow sourdough</span></li>
-                <li><b class="mono">B2</b>Card<span>Butter croissants</span></li>
-                <li><b class="mono">B3</b>Card<span>Seasonal tarts</span></li>
+                <li><b class="mono">B1</b>Product<span>Nº 7 Minuit</span></li>
+                <li><b class="mono">B2</b>Product<span>Nº 5 Figue Verte</span></li>
+                <li><b class="mono">B3</b>Product<span>Nº 3 Rose Noire</span></li>
+                <li><b class="mono">B4</b>Product<span>Nº 9 Velours</span></li>
               </ol>
               <p class="sx-set__add">+ Add block</p>
             </div>
@@ -202,7 +209,7 @@
             <!-- 03 Rebuild: the Shopify theme editor at work -->
             <div class="sx-layer sx-ed" data-layer="ed">
               <div class="sx-ed__bar">
-                <span class="sx-ed__gc">GC</span><b>Golden Crumb</b><span class="sx-ed__sep"></span><span class="sx-ed__pg">Home page</span>
+                <span class="sx-ed__gc">AU</span><b>Aurelune</b><span class="sx-ed__sep"></span><span class="sx-ed__pg">Home page</span>
                 <span class="sx-ed__chip mono">Draft theme</span>
                 <span class="sx-ed__save" data-save><span>Save</span><span>Saved</span></span>
               </div>
@@ -210,35 +217,75 @@
                 <div class="sx-ed__side">
                   <div class="sx-ed__panel" data-panel="hero">
                     <p class="sx-ed__crumb mono">Sections <i>/</i> Hero</p>
-                    <div class="sx-field is-live"><p class="sx-field__l">Heading</p><div class="sx-input"><span data-heading-input>Bread worth getting up for</span><i class="sx-caret"></i></div></div>
-                    <div class="sx-field"><p class="sx-field__l">Subheading</p><div class="sx-input sx-input--area">Sourdough, croissants and seasonal tarts — baked every morning in small batches.</div></div>
-                    <div class="sx-field"><p class="sx-field__l">Button label</p><div class="sx-input">Order for pickup</div></div>
+                    <div class="sx-field is-live"><p class="sx-field__l">Heading</p><div class="sx-input"><span data-heading-input>Bottled after dark.</span><i class="sx-caret"></i></div></div>
+                    <div class="sx-field"><p class="sx-field__l">Subheading</p><div class="sx-input sx-input--area">Amber, smoked oud and night-blooming jasmine, composed in Grasse and poured by hand.</div></div>
+                    <div class="sx-field"><p class="sx-field__l">Button label</p><div class="sx-input">Shop the collection</div></div>
                   </div>
                   <div class="sx-ed__panel" data-panel="cards">
-                    <p class="sx-ed__crumb mono">Sections <i>/</i> Product cards</p>
+                    <p class="sx-ed__crumb mono">Sections <i>/</i> Product grid</p>
                     <div class="sx-field is-live"><p class="sx-field__l">Columns</p><div class="sx-seg" data-cols><i>2</i><i>3</i><i>4</i><b class="sx-seg__thumb"></b></div></div>
-                    <div class="sx-field"><p class="sx-field__l">Colour scheme</p><div class="sx-input"><i class="sx-sw"></i>Cream</div></div>
-                    <div class="sx-field"><p class="sx-field__l">Blocks</p><ul class="sx-mini"><li>Slow sourdough</li><li>Butter croissants</li><li>Seasonal tarts</li></ul></div>
+                    <div class="sx-field"><p class="sx-field__l">Colour scheme</p><div class="sx-input"><i class="sx-sw"></i>Porcelain</div></div>
+                    <div class="sx-field"><p class="sx-field__l">Blocks</p><ul class="sx-mini"><li>Nº 7 Minuit</li><li>Nº 5 Figue Verte</li><li>Nº 3 Rose Noire</li><li>Nº 9 Velours</li></ul></div>
                   </div>
                   <div class="sx-ed__files" data-files>
                     <p class="mono">Theme files</p>
-                    <ul class="mono"><li>sections/hero.liquid</li><li>sections/product-cards.liquid</li><li class="is-hot">templates/index.json <em>saved</em></li></ul>
+                    <ul class="mono"><li>sections/hero.liquid</li><li>sections/product-grid.liquid</li><li class="is-hot">templates/index.json <em>saved</em></li></ul>
                   </div>
                 </div>
                 <div class="sx-ed__preview">
                   <div class="sx-ed__win">
                     <div class="sx-ed__page" data-page>
-                      <div class="gc" data-gc="ed">
-                        <div class="gc__hd"><b>Golden Crumb</b><span>Home</span><span>About</span><span>Order</span></div>
-                        <div class="gc__hero"><p class="gc__h" data-gc-heading>Bread worth getting up for</p><p class="gc__sub"><span class="gc__sub-a">Sourdough, croissants and seasonal tarts — baked every morning in small batches.</span></p><span class="gc__btn">Order for pickup</span></div>
-                        <div class="gc__cards">
-                          <div class="gc__card" style="--x3:7.5;--x2:7.5;--y2:0"><b>Slow sourdough</b><span>36-hour fermentation, stone-milled flour.</span></div>
-                          <div class="gc__card" style="--x3:36.5;--x2:51.1;--y2:0"><b>Butter croissants</b><span>Laminated by hand, 27 layers.</span></div>
-                          <div class="gc__card" style="--x3:65.5;--x2:7.5;--y2:16.2"><b>Seasonal tarts</b><span>Whatever the farm sends us this week.</span></div>
-                        </div>
-                        <div class="gc__cta"><b>Fresh at 7am, every day</b><span class="gc__btn gc__btn--tan">Visit us</span></div>
-                        <div class="gc__ft">Golden Crumb Bakery · Open daily from 7am</div>
-                        <span class="gc__sel" data-sel></span>
+                      <div class="ds" data-ds="ed">
+                        <div class="ds-ann" data-ds-sec="1"><span>Complimentary samples with every order</span><i>✦</i><span>Free shipping over $150</span></div>
+                        <header class="ds-hd" data-ds-sec="2">
+                          <nav><i class="ds-ico ds-ico--menu"></i><span>Fragrances</span><span>Candles</span><span>Discovery set</span></nav>
+                          <b class="ds-logo">AURELUNE</b>
+                          <nav><span>Atelier</span><span>Journal</span><i class="ds-ico ds-ico--search"></i><i class="ds-ico ds-ico--bag"><b>2</b></i></nav>
+                        </header>
+                        <section class="ds-hero" data-ds-sec="3">
+                          <i class="ds-hero__ring"></i><i class="ds-hero__moon"></i>
+                          <i class="ds-b ds-b--b"><i class="ds-b__cap"></i><i class="ds-b__neck"></i><i class="ds-b__glass"><i class="ds-b__liq"></i><i class="ds-b__shine"></i></i></i>
+                          <i class="ds-b ds-b--c"><i class="ds-b__cap"></i><i class="ds-b__neck"></i><i class="ds-b__glass"><i class="ds-b__liq"></i><i class="ds-b__shine"></i></i></i>
+                          <i class="ds-b ds-b--a"><i class="ds-b__cap"></i><i class="ds-b__neck"></i><i class="ds-b__glass"><i class="ds-b__liq"></i><i class="ds-b__lab">Nº 7</i><i class="ds-b__shine"></i></i></i>
+                          <div class="ds-hero__copy">
+                            <p class="ds-kick" data-ds-kick>Eau de parfum · Collection Nº 7</p>
+                            <h1 class="ds-hero__h">Bottled <i data-ds-heading>after dark.</i></h1>
+                            <p class="ds-hero__sub" data-ds-subline><span class="ds-sub-a">Amber, smoked oud and night-blooming jasmine, composed in Grasse and poured by hand.</span><span class="ds-sub-b">Amber, oud and jasmine, made in Grasse and poured by hand.</span></p>
+                            <div class="ds-hero__btns"><span class="ds-btn">Shop the collection</span><span class="ds-btn ds-btn--ghost">Discovery set</span></div>
+                          </div>
+                          <div class="ds-tag"><b>Nº 7 Minuit</b><span>Eau de parfum · 50 ml</span><em>$185</em></div>
+                          <div class="ds-hero__dots"><i></i><i></i><i></i></div>
+                        </section>
+                        <div class="ds-mq" data-ds-sec="4">Amber <b>✦</b> Smoked oud <b>✦</b> Fig leaf <b>✦</b> Bergamot <b>✦</b> Night jasmine <b>✦</b> Vetiver <b>✦</b> Tonka bean <b>✦</b> Iris</div>
+                        <section class="ds-grid" data-ds-sec="5">
+                          <div class="ds-grid__head"><div><p class="ds-kick ds-kick--ink">The collection</p><h2>Four nights, <i>four signatures.</i></h2></div><span class="ds-link">View all fragrances</span></div>
+                          <div class="ds-cards">
+                            <article class="ds-card" data-ds-card style="--x4:0;--x2:0;--y2:0;--g1:#F2B45A;--g2:#7A2A14"><div class="ds-card__img"><span class="ds-badge">New</span><i class="ds-b" style="--l1:#FFD58A;--l2:#B0551E"><i class="ds-b__cap"></i><i class="ds-b__neck"></i><i class="ds-b__glass"><i class="ds-b__liq"></i><i class="ds-b__lab">7</i><i class="ds-b__shine"></i></i></i></div><div class="ds-card__meta"><b>Nº 7 Minuit</b><em>$185</em><span>Amber · Oud · Jasmine</span><span class="ds-dots"><i></i><i></i></span></div></article>
+                            <article class="ds-card" data-ds-card style="--x4:281;--x2:562;--y2:0;--g1:#4E9A7C;--g2:#0F2A22"><div class="ds-card__img"><i class="ds-b" style="--l1:#CDEBBF;--l2:#2E6B4F"><i class="ds-b__cap"></i><i class="ds-b__neck"></i><i class="ds-b__glass"><i class="ds-b__liq"></i><i class="ds-b__lab">5</i><i class="ds-b__shine"></i></i></i></div><div class="ds-card__meta"><b>Nº 5 Figue Verte</b><em>$150</em><span>Fig leaf · Vetiver · Cedar</span><span class="ds-dots"><i></i><i></i></span></div></article>
+                            <article class="ds-card" data-ds-card style="--x4:562;--x2:0;--y2:1;--g1:#E79AA0;--g2:#6A1A2C"><div class="ds-card__img"><span class="ds-badge ds-badge--dark">Limited</span><i class="ds-b" style="--l1:#FFD0D0;--l2:#A03048"><i class="ds-b__cap"></i><i class="ds-b__neck"></i><i class="ds-b__glass"><i class="ds-b__liq"></i><i class="ds-b__lab">3</i><i class="ds-b__shine"></i></i></i></div><div class="ds-card__meta"><b>Nº 3 Rose Noire</b><em>$165</em><span>Rose · Saffron · Leather</span><span class="ds-dots"><i></i><i></i></span></div></article>
+                            <article class="ds-card" data-ds-card style="--x4:843;--x2:562;--y2:1;--g1:#5A68C0;--g2:#12163A"><div class="ds-card__img"><i class="ds-b" style="--l1:#D0D6FF;--l2:#323C8A"><i class="ds-b__cap"></i><i class="ds-b__neck"></i><i class="ds-b__glass"><i class="ds-b__liq"></i><i class="ds-b__lab">9</i><i class="ds-b__shine"></i></i></i></div><div class="ds-card__meta"><b>Nº 9 Velours</b><em>$175</em><span>Iris · Tonka · Musk</span><span class="ds-dots"><i></i><i></i></span></div></article>
+                          </div>
+                        </section>
+                        <section class="ds-feat" data-ds-sec="6">
+                          <div class="ds-feat__img"><i class="ds-leaf ds-leaf--1"></i><i class="ds-plinth"></i><i class="ds-b ds-b--a" style="--l1:#FFD58A;--l2:#B0551E"><i class="ds-b__cap"></i><i class="ds-b__neck"></i><i class="ds-b__glass"><i class="ds-b__liq"></i><i class="ds-b__lab">7</i><i class="ds-b__shine"></i></i></i><i class="ds-leaf ds-leaf--2"></i><i class="ds-leaf ds-leaf--3"></i></div>
+                          <div class="ds-feat__copy">
+                            <p class="ds-kick">The atelier</p>
+                            <h2>Composed slowly, <i>in small batches.</i></h2>
+                            <p>Every fragrance rests for six weeks before it is filtered, poured and sealed by hand in Grasse.</p>
+                            <dl class="ds-stats"><div><dt>38</dt><dd>Natural notes</dd></div><div><dt>6 wk</dt><dd>Maceration</dd></div><div><dt>Nº 1–9</dt><dd>Compositions</dd></div></dl>
+                          </div>
+                        </section>
+                        <section class="ds-news" data-ds-sec="7">
+                          <div><h2>Letters from <i>the atelier</i></h2><p>New compositions and private previews, once a month.</p></div>
+                          <div class="ds-news__form"><span class="ds-news__in">Email address</span><span class="ds-btn" data-ds-subscribe>Subscribe</span></div>
+                        </section>
+                        <footer class="ds-ft" data-ds-sec="8">
+                          <div><b class="ds-logo">AURELUNE</b><p class="ds-ft__tag">Maison de parfum · Grasse</p></div>
+                          <dl><dt>Shop</dt><dd>Fragrances</dd><dd>Candles</dd><dd>Discovery set</dd></dl>
+                          <dl><dt>Maison</dt><dd>The atelier</dd><dd>Journal</dd><dd>Stockists</dd></dl>
+                          <dl><dt>Help</dt><dd>Shipping</dd><dd>Returns</dd><dd>Contact</dd></dl>
+                          <div class="ds-ft__base"><span data-ds-legal>© 2026 Aurelune Parfums · Demo store</span><span class="ds-soc"><i></i><i></i><i></i></span></div>
+                        </footer>
                       </div>
                     </div>
                   </div>
@@ -250,26 +297,67 @@
             <div class="sx-layer sx-cmp" data-layer="cmp">
               <ol class="sx-rounds"><li data-round="1">Round 1<b class="mono">85%</b></li><li data-round="2">Round 2<b class="mono">91%</b></li><li data-round="3">Round 3<b class="mono">94%</b></li></ol>
               <div class="sx-frame">
-                <img class="sx-frame__orig" src="img/site-golden-crumb-1200.webp" width="1200" height="1180" alt="" decoding="async" loading="lazy">
+                <img class="sx-frame__orig" src="img/showcase/home-1200.webp" width="1200" height="1630" alt="" decoding="async" loading="lazy">
                 <div class="sx-frame__draft" data-draft>
-                  <div class="gc gc--draft" data-gc="draft">
-                    <div class="gc__hd"><b>Golden Crumb</b><span>Home</span><span>About</span><span>Order</span></div>
-                    <div class="gc__hero"><p class="gc__h">Bread worth getting up for</p><p class="gc__sub"><span class="gc__sub-a">Sourdough, croissants and seasonal tarts — baked every morning in small batches.</span><span class="gc__sub-b">Sourdough, croissants and tarts, baked fresh every morning.</span></p><span class="gc__btn">Order for pickup</span></div>
-                    <div class="gc__cards">
-                      <div class="gc__card" style="--x3:7.5;--x2:7.5;--y2:0"><b>Slow sourdough</b><span>36-hour fermentation, stone-milled flour.</span></div>
-                      <div class="gc__card" style="--x3:36.5;--x2:51.1;--y2:0"><b>Butter croissants</b><span>Laminated by hand, 27 layers.</span></div>
-                      <div class="gc__card" style="--x3:65.5;--x2:7.5;--y2:16.2"><b>Seasonal tarts</b><span>Whatever the farm sends us this week.</span></div>
-                    </div>
-                    <div class="gc__cta"><b>Fresh at 7am, every day</b><span class="gc__btn gc__btn--tan">Visit us</span></div>
-                    <div class="gc__ft">Golden Crumb Bakery · Open daily from 7am</div>
-                    <div class="gc__missing mono">No footer yet</div>
+                  <div class="ds" data-ds="draft">
+                    <div class="ds-ann" data-ds-sec="1"><span>Complimentary samples with every order</span><i>✦</i><span>Free shipping over $150</span></div>
+                    <header class="ds-hd" data-ds-sec="2">
+                      <nav><i class="ds-ico ds-ico--menu"></i><span>Fragrances</span><span>Candles</span><span>Discovery set</span></nav>
+                      <b class="ds-logo">AURELUNE</b>
+                      <nav><span>Atelier</span><span>Journal</span><i class="ds-ico ds-ico--search"></i><i class="ds-ico ds-ico--bag"><b>2</b></i></nav>
+                    </header>
+                    <section class="ds-hero" data-ds-sec="3">
+                      <i class="ds-hero__ring"></i><i class="ds-hero__moon"></i>
+                      <i class="ds-b ds-b--b"><i class="ds-b__cap"></i><i class="ds-b__neck"></i><i class="ds-b__glass"><i class="ds-b__liq"></i><i class="ds-b__shine"></i></i></i>
+                      <i class="ds-b ds-b--c"><i class="ds-b__cap"></i><i class="ds-b__neck"></i><i class="ds-b__glass"><i class="ds-b__liq"></i><i class="ds-b__shine"></i></i></i>
+                      <i class="ds-b ds-b--a"><i class="ds-b__cap"></i><i class="ds-b__neck"></i><i class="ds-b__glass"><i class="ds-b__liq"></i><i class="ds-b__lab">Nº 7</i><i class="ds-b__shine"></i></i></i>
+                      <div class="ds-hero__copy">
+                        <p class="ds-kick" data-ds-kick>Eau de parfum · Collection Nº 7</p>
+                        <h1 class="ds-hero__h">Bottled <i data-ds-heading>after dark.</i></h1>
+                        <p class="ds-hero__sub" data-ds-subline><span class="ds-sub-a">Amber, smoked oud and night-blooming jasmine, composed in Grasse and poured by hand.</span><span class="ds-sub-b">Amber, oud and jasmine, made in Grasse and poured by hand.</span></p>
+                        <div class="ds-hero__btns"><span class="ds-btn">Shop the collection</span><span class="ds-btn ds-btn--ghost">Discovery set</span></div>
+                      </div>
+                      <div class="ds-tag"><b>Nº 7 Minuit</b><span>Eau de parfum · 50 ml</span><em>$185</em></div>
+                      <div class="ds-hero__dots"><i></i><i></i><i></i></div>
+                    </section>
+                    <div class="ds-mq" data-ds-sec="4">Amber <b>✦</b> Smoked oud <b>✦</b> Fig leaf <b>✦</b> Bergamot <b>✦</b> Night jasmine <b>✦</b> Vetiver <b>✦</b> Tonka bean <b>✦</b> Iris</div>
+                    <section class="ds-grid" data-ds-sec="5">
+                      <div class="ds-grid__head"><div><p class="ds-kick ds-kick--ink">The collection</p><h2>Four nights, <i>four signatures.</i></h2></div><span class="ds-link">View all fragrances</span></div>
+                      <div class="ds-cards">
+                        <article class="ds-card" data-ds-card style="--x4:0;--x2:0;--y2:0;--g1:#F2B45A;--g2:#7A2A14"><div class="ds-card__img"><span class="ds-badge">New</span><i class="ds-b" style="--l1:#FFD58A;--l2:#B0551E"><i class="ds-b__cap"></i><i class="ds-b__neck"></i><i class="ds-b__glass"><i class="ds-b__liq"></i><i class="ds-b__lab">7</i><i class="ds-b__shine"></i></i></i></div><div class="ds-card__meta"><b>Nº 7 Minuit</b><em>$185</em><span>Amber · Oud · Jasmine</span><span class="ds-dots"><i></i><i></i></span></div></article>
+                        <article class="ds-card" data-ds-card style="--x4:281;--x2:562;--y2:0;--g1:#4E9A7C;--g2:#0F2A22"><div class="ds-card__img"><i class="ds-b" style="--l1:#CDEBBF;--l2:#2E6B4F"><i class="ds-b__cap"></i><i class="ds-b__neck"></i><i class="ds-b__glass"><i class="ds-b__liq"></i><i class="ds-b__lab">5</i><i class="ds-b__shine"></i></i></i></div><div class="ds-card__meta"><b>Nº 5 Figue Verte</b><em>$150</em><span>Fig leaf · Vetiver · Cedar</span><span class="ds-dots"><i></i><i></i></span></div></article>
+                        <article class="ds-card" data-ds-card style="--x4:562;--x2:0;--y2:1;--g1:#E79AA0;--g2:#6A1A2C"><div class="ds-card__img"><span class="ds-badge ds-badge--dark">Limited</span><i class="ds-b" style="--l1:#FFD0D0;--l2:#A03048"><i class="ds-b__cap"></i><i class="ds-b__neck"></i><i class="ds-b__glass"><i class="ds-b__liq"></i><i class="ds-b__lab">3</i><i class="ds-b__shine"></i></i></i></div><div class="ds-card__meta"><b>Nº 3 Rose Noire</b><em>$165</em><span>Rose · Saffron · Leather</span><span class="ds-dots"><i></i><i></i></span></div></article>
+                        <article class="ds-card" data-ds-card style="--x4:843;--x2:562;--y2:1;--g1:#5A68C0;--g2:#12163A"><div class="ds-card__img"><i class="ds-b" style="--l1:#D0D6FF;--l2:#323C8A"><i class="ds-b__cap"></i><i class="ds-b__neck"></i><i class="ds-b__glass"><i class="ds-b__liq"></i><i class="ds-b__lab">9</i><i class="ds-b__shine"></i></i></i></div><div class="ds-card__meta"><b>Nº 9 Velours</b><em>$175</em><span>Iris · Tonka · Musk</span><span class="ds-dots"><i></i><i></i></span></div></article>
+                      </div>
+                    </section>
+                    <section class="ds-feat" data-ds-sec="6">
+                      <div class="ds-feat__img"><i class="ds-leaf ds-leaf--1"></i><i class="ds-plinth"></i><i class="ds-b ds-b--a" style="--l1:#FFD58A;--l2:#B0551E"><i class="ds-b__cap"></i><i class="ds-b__neck"></i><i class="ds-b__glass"><i class="ds-b__liq"></i><i class="ds-b__lab">7</i><i class="ds-b__shine"></i></i></i><i class="ds-leaf ds-leaf--2"></i><i class="ds-leaf ds-leaf--3"></i></div>
+                      <div class="ds-feat__copy">
+                        <p class="ds-kick">The atelier</p>
+                        <h2>Composed slowly, <i>in small batches.</i></h2>
+                        <p>Every fragrance rests for six weeks before it is filtered, poured and sealed by hand in Grasse.</p>
+                        <dl class="ds-stats"><div><dt>38</dt><dd>Natural notes</dd></div><div><dt>6 wk</dt><dd>Maceration</dd></div><div><dt>Nº 1–9</dt><dd>Compositions</dd></div></dl>
+                      </div>
+                    </section>
+                    <section class="ds-news" data-ds-sec="7">
+                      <div><h2>Letters from <i>the atelier</i></h2><p>New compositions and private previews, once a month.</p></div>
+                      <div class="ds-news__form"><span class="ds-news__in">Email address</span><span class="ds-btn" data-ds-subscribe>Subscribe</span></div>
+                    </section>
+                    <footer class="ds-ft" data-ds-sec="8">
+                      <div><b class="ds-logo">AURELUNE</b><p class="ds-ft__tag">Maison de parfum · Grasse</p></div>
+                      <dl><dt>Shop</dt><dd>Fragrances</dd><dd>Candles</dd><dd>Discovery set</dd></dl>
+                      <dl><dt>Maison</dt><dd>The atelier</dd><dd>Journal</dd><dd>Stockists</dd></dl>
+                      <dl><dt>Help</dt><dd>Shipping</dd><dd>Returns</dd><dd>Contact</dd></dl>
+                      <div class="ds-ft__base"><span data-ds-legal>© 2026 Aurelune Parfums · Demo store</span><span class="ds-soc"><i></i><i></i><i></i></span></div>
+                    </footer>
+                    <div class="ds-missing">No footer yet</div>
                   </div>
                 </div>
                 <span class="sx-frame__tag sx-frame__tag--l mono">Original</span><span class="sx-frame__tag sx-frame__tag--r mono">Draft</span>
                 <span class="sx-slider" data-slider><i></i></span>
-                <span class="sx-mark" data-mark="1" style="--l:1.5;--t:93.4;--w:97;--h:6.4"></span>
-                <span class="sx-mark" data-mark="2" style="--l:26;--t:22.8;--w:48;--h:5.8"></span>
-                <span class="sx-mark" data-mark="3" style="--l:44.6;--t:82.4;--w:10.8;--h:5.8"></span>
+                <span class="sx-mark" data-mark="1" style="--l:1;--t:90.9;--w:98;--h:8.8"></span>
+                <span class="sx-mark" data-mark="2" style="--l:3;--t:25.8;--w:37.4;--h:4.4"></span>
+                <span class="sx-mark" data-mark="3" style="--l:85;--t:85;--w:11.8;--h:4.2"></span>
               </div>
               <p class="sx-cmp__score"><span class="sx-cmp__pill mono"><b><span data-score>94</span>%</b>match<i aria-hidden="true">·</i>target 92%</span><span class="ex mono">Example</span></p>
             </div>
@@ -287,7 +375,7 @@
                 <h3>Measure</h3>
                 <p>We open your site and capture every page, at desktop and phone size.</p>
               </div>
-              <img class="story__still" src="img/next/story-1.webp" width="1200" height="900" loading="lazy" decoding="async" alt="The demo bakery site as a site map: Home linked to About, Shop and Contact, each page captured at desktop and phone size.">
+              <img class="story__still" src="img/next/story-1.webp" width="1200" height="900" loading="lazy" decoding="async" alt="The demo fragrance store as a site map: Home linked to Shop, Atelier and Contact, each page captured at desktop and phone size.">
             </li>
             <li class="story__step" data-step="1">
               <div class="story__text">
@@ -295,7 +383,7 @@
                 <h3>Section</h3>
                 <p>Not a picture in one block: each part becomes a real Shopify section, with blocks and settings.</p>
               </div>
-              <img class="story__still" src="img/next/story-2.webp" width="1200" height="900" loading="lazy" decoding="async" alt="The product cards section taken apart: the section with its 3 card blocks lifted off, next to its settings: heading, colour scheme, 3 columns and padding.">
+              <img class="story__still" src="img/next/story-2.webp" width="1200" height="900" loading="lazy" decoding="async" alt="The product grid section taken apart: the section with its 4 product blocks lifted off, next to its settings: heading, colour scheme, 4 columns and padding.">
             </li>
             <li class="story__step" data-step="2">
               <div class="story__text">
@@ -303,7 +391,7 @@
                 <h3>Rebuild</h3>
                 <p>Change text, images and layout in the Shopify theme editor. No code.</p>
               </div>
-              <img class="story__still" src="img/next/story-3.webp" width="1200" height="900" loading="lazy" decoding="async" alt="The Shopify theme editor: the hero heading changed in the settings and in the preview, the product cards set to 2 columns, and the saved theme files.">
+              <img class="story__still" src="img/next/story-3.webp" width="1200" height="900" loading="lazy" decoding="async" alt="The Shopify theme editor: the hero heading changed in the settings and in the preview, the product grid set to 2 columns, and the saved theme files.">
             </li>
             <li class="story__step" data-step="3">
               <div class="story__text">
@@ -354,20 +442,21 @@
               <figure class="pane pane--orig">
                 <figcaption class="pane__label mono">Original</figcaption>
                 <div class="pane__shot">
-                  <img src="img/site-golden-crumb-1200.webp" width="1200" height="1180" loading="lazy" decoding="async" alt="The original Golden Crumb website.">
+                  <img src="img/showcase/home-1200.webp" width="1200" height="1630" loading="lazy" decoding="async" alt="The original Aurelune demo store.">
                 </div>
               </figure>
               <figure class="pane pane--draft" data-draft>
                 <figcaption class="pane__label mono">Shopify draft</figcaption>
                 <div class="pane__shot">
-                  <img src="img/site-golden-crumb-1200.webp" width="1200" height="1180" loading="lazy" decoding="async" alt="The rebuilt Shopify draft of the Golden Crumb website.">
+                  <img src="img/showcase/home-1200.webp" width="1200" height="1630" loading="lazy" decoding="async" alt="The rebuilt Shopify draft of the Aurelune demo store.">
                   <!-- What the draft still got wrong in each round (example): patches hide what was missing -->
-                  <i class="patch" data-fixed-in="2" style="--x:43.9;--y:25.9;--w:12.2;--h:2.5;--c:#efd5b0"></i>
-                  <i class="patch" data-fixed-in="9" style="--x:49.8;--y:95.7;--w:11.2;--h:2;--c:#faf6f1"></i>
+                  <i class="patch" data-fixed-in="2" style="--x:3.8;--y:11.6;--w:26;--h:1.5;--c:#11070c"></i>
+                  <i class="patch" data-fixed-in="3" style="--x:85.5;--y:85.3;--w:10.8;--h:3.6;--c:#5b1428"></i>
+                  <i class="patch" data-fixed-in="9" style="--x:3.8;--y:98.3;--w:17.6;--h:1.6;--c:#11070c"></i>
                   <span class="veil" aria-hidden="true"></span>
-                  <span class="dbox" data-issue="1" data-fixed-in="2" style="--x:26.5;--y:23;--w:47;--h:5.6" aria-hidden="true"><b class="mono">1</b></span>
-                  <span class="dbox" data-issue="2" data-fixed-in="3" style="--x:45;--y:82.6;--w:10;--h:5.4" aria-hidden="true"><b class="mono">2</b></span>
-                  <span class="dbox" data-issue="3" data-fixed-in="9" style="--x:38.6;--y:95.2;--w:22.8;--h:3" aria-hidden="true"><b class="mono">3</b></span>
+                  <span class="dbox" data-issue="1" data-fixed-in="2" style="--x:3.2;--y:10.9;--w:27.4;--h:2.9" aria-hidden="true"><b class="mono">1</b></span>
+                  <span class="dbox" data-issue="2" data-fixed-in="3" style="--x:84.8;--y:84.7;--w:12.2;--h:4.6" aria-hidden="true"><b class="mono">2</b></span>
+                  <span class="dbox" data-issue="3" data-fixed-in="9" style="--x:3.2;--y:97.8;--w:18.8;--h:2.2" aria-hidden="true"><b class="mono">3</b></span>
                 </div>
               </figure>
               <div class="slider" data-slider aria-hidden="true">
@@ -399,9 +488,9 @@
               </dl>
               <h3 class="diffs__title">Differences <span class="mono" data-open-count>(1 open)</span></h3>
               <ol class="diffs" data-diffs>
-                <li data-issue="1" data-fixed-in="2"><b class="mono">1</b><span><strong>Text drift</strong> · 02 Hero</span><em data-status>Fixed</em></li>
-                <li data-issue="2" data-fixed-in="3"><b class="mono">2</b><span><strong>Missing interaction</strong> · 04 Call to action</span><em data-status>Fixed</em></li>
-                <li data-issue="3" data-fixed-in="9"><b class="mono">3</b><span><strong>Text drift</strong> · 05 Footer</span><em data-status>Open</em></li>
+                <li data-issue="1" data-fixed-in="2"><b class="mono">1</b><span><strong>Text drift</strong> · 03 Hero</span><em data-status>Fixed</em></li>
+                <li data-issue="2" data-fixed-in="3"><b class="mono">2</b><span><strong>Missing interaction</strong> · 07 Newsletter</span><em data-status>Fixed</em></li>
+                <li data-issue="3" data-fixed-in="9"><b class="mono">3</b><span><strong>Text drift</strong> · 08 Footer</span><em data-status>Open</em></li>
               </ol>
             </aside>
           </div>
@@ -425,19 +514,19 @@
         </header>
         <figure class="kit rv" aria-hidden="true">
           <div class="kit__ed">
-            <div class="kit__bar"><b>Golden Crumb</b><span class="kit__chip mono">Draft theme</span></div>
+            <div class="kit__bar"><b>Aurelune</b><span class="kit__chip mono">Draft theme</span></div>
             <div class="kit__body">
-              <ol class="kit__list"><li>Header</li><li class="is-on">Hero</li><li>Product cards</li><li>Call to action</li><li>Footer</li></ol>
-              <img src="img/site-golden-crumb-1200.webp" width="1200" height="1180" loading="lazy" decoding="async" alt="">
+              <ol class="kit__list"><li style="--i:0">Announcement bar</li><li style="--i:1">Header</li><li class="is-on" style="--i:2">Hero</li><li style="--i:3">Marquee</li><li style="--i:4">Product grid</li><li style="--i:5">Image with text</li><li style="--i:6">Newsletter</li><li style="--i:7">Footer</li></ol>
+              <div class="kit__page"><i style="--t:0;--h:2.086;--i:0"></i><i style="--t:2.086;--h:4.663;--i:1"></i><i style="--t:6.748;--h:28.221;--i:2"></i><i style="--t:34.969;--h:3.681;--i:3"></i><i style="--t:38.65;--h:26.38;--i:4"></i><i style="--t:65.031;--h:18.405;--i:5"></i><i style="--t:83.436;--h:7.362;--i:6"></i><i style="--t:90.798;--h:9.202;--i:7"></i></div>
             </div>
           </div>
           <div class="kit__files mono">
             <p>Theme files</p>
-            <span>layout/theme.liquid</span><span>templates/index.json</span><span>sections/hero.liquid</span><span>sections/product-cards.liquid</span>
+            <span style="--i:0">layout/theme.liquid</span><span style="--i:1">templates/index.json</span><span style="--i:2">sections/hero.liquid</span><span style="--i:3">sections/product-grid.liquid</span><span style="--i:4">sections/image-with-text.liquid</span>
           </div>
           <div class="kit__report">
             <p class="mono">Match report <i>Example</i></p>
-            <span style="--v:94">Home<b class="mono">94%</b></span><span style="--v:96">About<b class="mono">96%</b></span><span style="--v:93">Order<b class="mono">93%</b></span>
+            <span style="--v:94;--i:0">Home<b class="mono">94%</b></span><span style="--v:96;--i:1">Shop<b class="mono">96%</b></span><span style="--v:93;--i:2">Atelier<b class="mono">93%</b></span>
           </div>
         </figure>
       </div>
@@ -453,7 +542,7 @@
         </header>
         <figure class="lib rv" data-publish>
           <div class="lib__card">
-            <p class="lib__title mono">Themes · golden-crumb.myshopify.com</p>
+            <p class="lib__title mono">Themes · aurelune-demo.myshopify.com</p>
             <ul class="lib__rows" data-lib-rows>
               <li class="lib__row" data-lib-row="current">
                 <span class="lib__thumb lib__thumb--plain" aria-hidden="true"></span>
@@ -461,8 +550,8 @@
                 <span class="tag tag--live" data-lib-tag>Live</span>
               </li>
               <li class="lib__row lib__row--draft" data-lib-row="draft">
-                <img class="lib__thumb" src="img/site-golden-crumb-1200.webp" width="1200" height="1180" loading="lazy" alt="">
-                <span class="lib__name">Golden Crumb<small data-lib-sub>Draft from Manasites</small></span>
+                <img class="lib__thumb" src="img/showcase/home-1200.webp" width="1200" height="1630" loading="lazy" alt="">
+                <span class="lib__name">Aurelune<small data-lib-sub>Draft from Manasites</small></span>
                 <span class="tag tag--draft" data-lib-tag>Draft</span>
               </li>
             </ul>
@@ -487,7 +576,8 @@
         <!--
           ===== PRICING CONFIG: PENDING CLIENT APPROVAL =====
           Every price and every line of plan text on this page comes from this block. Edit it here only.
-          - web.plans: per-site cards (link to the web app; no per-site checkout exists yet).
+          - web.plans: per-site cards (link to the web app; no per-site checkout exists yet). web.button opens the
+            app's sign-up view; web.buttonNote is the line above it. web.soon: true = a dead "Coming soon" button.
           - desktop.plans: "checkout" / "yearly.checkout" are Stripe catalog keys. A key becomes a buy link only
             when GET /v1/billing/catalog lists it; otherwise the card says "Coming soon". null = no key yet.
             Never use the key "agency" here: in the catalog it is the $899 web credit pack, not this plan.
@@ -502,8 +592,9 @@
           "web": {
             "title": "Web app",
             "meta": "Per site · AI engine included",
-            "button": "Start a build",
-            "soon": true,
+            "button": "Start free",
+            "buttonNote": "Create a free account and look around. Prices coming soon.",
+            "soon": false,
             "plans": [
               { "name": "Small", "size": "Up to 5 kinds of page" },
               { "name": "Medium", "size": "6 to 12 kinds of page" },
@@ -513,7 +604,7 @@
           },
           "desktop": {
             "title": "Desktop app",
-            "meta": "For agencies · monthly · Windows now, Mac later",
+            "meta": "For agencies · monthly · Windows and Mac (beta)",
             "plans": [
               { "name": "Solo", "price": "$79", "per": "a month", "seats": 1, "seatsLabel": "1 user",
                 "checkout": "solo-monthly", "buyLabel": "Subscribe for $79 a month", "yearly": { "label": "Or pay $756 for a year", "checkout": "solo-yearly" } },
@@ -577,7 +668,7 @@
         <div class="fin__copy rv">
           <h2 id="final-title">Your design is ready. Let’s make it a Shopify theme.</h2>
           <p>Turn your website into an editable Shopify theme, checked against your original.</p>
-          <a class="btn btn--primary btn--lg" href="#pricing" data-app data-cta>Start a build</a>
+          <a class="btn btn--primary btn--lg" href="#pricing" data-app="signup" data-cta>Start a build</a>
         </div>
         <div class="fin__mark" aria-hidden="true">
           <svg viewBox="-14 -14 106 76" focusable="false">
@@ -616,7 +707,9 @@
         <a href="#verify">The check</a>
         <a href="#pricing">Pricing</a>
         <a href="#faq">FAQ</a>
+        <a href="download.html">Download</a>
         <a href="#pricing" data-app>Sign in</a>
+        <a href="#pricing" data-app="signup">Sign up</a>
       </nav>
       <p class="ft__legal">© <span data-year>2026</span> Manasites. Shopify is a trademark of Shopify Inc. Manasites is an independent product, not affiliated with or endorsed by Shopify.</p>
     </div>

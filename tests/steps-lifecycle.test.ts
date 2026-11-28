@@ -1,4 +1,4 @@
-// Lifecycle edges of a ThemeBot Cloud build, with the FAKE Claude CLI (tests/fixtures/fake-claude.mjs
+// Lifecycle edges of a Manasites Cloud build, with the FAKE Claude CLI (tests/fixtures/fake-claude.mjs
 // — no AI, no Shopify) and a real step Cloud behind a small pass-through proxy, so a test can act
 // while a Cloud answer is on its way:
 //   - a Pause that lands while the Cloud is handing out a step: the step never starts, the paused
@@ -147,7 +147,7 @@ afterAll(async () => {
   if (tmp) await rm(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 });
 
-describe('stopping a ThemeBot Cloud build at awkward moments', () => {
+describe('stopping a Manasites Cloud build at awkward moments', () => {
   it('Pause while the Cloud hands out a step: the step never starts, the job stays paused, Resume carries on', async () => {
     freshFakeState('pause');
     const job = await newJob('Pause Mid Answer Shop');
@@ -175,6 +175,13 @@ describe('stopping a ThemeBot Cloud build at awkward moments', () => {
     const history = (await t.builds(account.pass, 'GET', `/${buildId}`)).body.history as Array<{ step: string; status: string; attempt: number }>;
     expect(history.filter((entry) => entry.step === 'preflight').map((entry) => [entry.status, entry.attempt])).toEqual([['killed', 1], ['done', 2]]);
     await waitFor(() => !queue.isRunning(job.id));
+    // Each step result carried the AI tokens of its session (the owner's Builds & usage page): the
+    // fake CLI's replies are 10 in / 5 out (+1 / 1), counted once per session.
+    const detail = await t.admin('GET', `/insights/accounts/${account.accountId}`);
+    const build = (detail.body.desktop.builds as Array<Record<string, any>>).find((entry) => entry.id === buildId)!;
+    const ran = steps.length;
+    expect(build.tokensIn).toBe(11 * ran);
+    expect(build.tokensOut).toBeGreaterThanOrEqual(6 * ran);
   }, 120_000);
 
   it('a kill that lands before the session has started means it never starts', async () => {

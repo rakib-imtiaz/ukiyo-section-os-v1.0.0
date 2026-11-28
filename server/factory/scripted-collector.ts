@@ -191,7 +191,7 @@ export function runScriptedCollector(input: ScriptedInput): ScriptedHandle {
           args: [`--profile-directory=${real.profile}`, '--no-first-run', '--no-default-browser-check', '--hide-crash-restore-bubble', ...centeredWindowArgs()],
         });
       } else {
-        if (input.useRealProfile && !real) log('Could not locate your Chrome profile — falling back to the ThemeBot profile (a one-time login may be needed).');
+        if (input.useRealProfile && !real) log('Could not locate your Chrome profile — falling back to the Manasites profile (a one-time login may be needed).');
         await mkdir(input.profileDir, { recursive: true });
         // Dedicated fallback profile: a one-time manual Shopify login persists here across runs.
         // A window that is still closing holds the profile for a moment — retry a few times.
@@ -207,7 +207,7 @@ export function runScriptedCollector(input: ScriptedInput): ScriptedHandle {
             break;
           } catch (error) {
             if (attempt >= 3 || !isProfileInUse(error)) throw error;
-            log('The ThemeBot Chrome window is still open — waiting for it to close…');
+            log('The Manasites Chrome window is still open — waiting for it to close…');
             await new Promise((resolve) => setTimeout(resolve, 5000));
             throwIfAborted();
           }
@@ -236,7 +236,7 @@ export function runScriptedCollector(input: ScriptedInput): ScriptedHandle {
         if (access === 'no') {
           input.onShopUnreachable?.(shop);
           if (!input.createIfUnreachable || !input.storeName) {
-            await input.onDone({ clientId: null, clientSecret: null, status: 'failed', note: `The Shopify account signed in to the ThemeBot window can't open ${shop} — it belongs to a different login. Sign in with that account, or start over to create a new store.` });
+            await input.onDone({ clientId: null, clientSecret: null, status: 'failed', note: `The Shopify account signed in to the Manasites window can't open ${shop} — it belongs to a different login. Sign in with that account, or start over to create a new store.` });
             return;
           }
           log(`${shop} belongs to a different Shopify login than the one signed in now — forgetting it and creating a new store for this account.`);
@@ -257,7 +257,7 @@ export function runScriptedCollector(input: ScriptedInput): ScriptedHandle {
       }
 
       // 0b. The build's page checks need the storefront password to get past "Private mode".
-      //     Stores ThemeBot creates get the standard password. In the customer edition a store the
+      //     Stores Manasites creates get the standard password. In the customer edition a store the
       //     agency already had keeps its own password — we only read it, never change a client's
       //     store behind their back. (Our internal edition sets the standard one everywhere.)
       const keepExisting = config.edition === 'customer' && !createNow;
@@ -276,7 +276,7 @@ export function runScriptedCollector(input: ScriptedInput): ScriptedHandle {
       //     Find the org that actually owns this store; never create anything anywhere else.
       const orgId = await findOrgForShop(page, shop, createNow, log, abort.signal);
       throwIfAborted();
-      if (!orgId) { await input.onDone({ clientId: null, clientSecret: null, status: 'failed', note: `Stopped for safety: none of your Shopify organizations lists ${shop}, so no app was created. Open the ThemeBot window, check the store is in your account, then press Continue.` }); return; }
+      if (!orgId) { await input.onDone({ clientId: null, clientSecret: null, status: 'failed', note: `Stopped for safety: none of your Shopify organizations lists ${shop}, so no app was created. Open the Manasites window, check the store is in your account, then press Continue.` }); return; }
       log(`In organization ${orgId} (it owns ${shop}). Preparing the app…`);
 
       // 2–3. Create (or reuse) the app in this org, capture its id.
@@ -299,7 +299,7 @@ export function runScriptedCollector(input: ScriptedInput): ScriptedHandle {
       const installed = await installOnStore(page, orgId, creds.clientId, shop, log, abort.signal);
       throwIfAborted();
       if (installed === 'cross-org') {
-        await input.onDone({ clientId: creds.clientId, clientSecret: creds.clientSecret, status: 'partial', note: `Got the keys, but ${shop} is in a DIFFERENT organization than this app — install it manually, or re-run after switching to that store's org in the ThemeBot window.` });
+        await input.onDone({ clientId: creds.clientId, clientSecret: creds.clientSecret, status: 'partial', note: `Got the keys, but ${shop} is in a DIFFERENT organization than this app — install it manually, or re-run after switching to that store's org in the Manasites window.` });
         return;
       }
       if (installed === 'no-plan') {
@@ -319,12 +319,12 @@ export function runScriptedCollector(input: ScriptedInput): ScriptedHandle {
     } catch (error) {
       if (error instanceof Error && error.message === '__aborted__') return; // stopped by user
       if (error instanceof Error && error.message === '__needs_login__') {
-        log('Not signed in to Shopify in the ThemeBot profile yet — sign in once in the ThemeBot sign-in window.');
-        await input.onDone({ clientId: null, clientSecret: null, status: 'failed', note: 'not logged in — sign in once in the ThemeBot sign-in window, then press Continue' });
+        log('Not signed in to Shopify in the Manasites profile yet — sign in once in the Manasites sign-in window.');
+        await input.onDone({ clientId: null, clientSecret: null, status: 'failed', note: 'not logged in — sign in once in the Manasites sign-in window, then press Continue' });
         return;
       }
       if (isProfileInUse(error)) {
-        await input.onDone({ clientId: null, clientSecret: null, status: 'failed', note: 'The ThemeBot sign-in window is still open — close it, then press Continue.' });
+        await input.onDone({ clientId: null, clientSecret: null, status: 'failed', note: 'The Manasites sign-in window is still open — close it, then press Continue.' });
         return;
       }
       // Playwright errors carry the whole Chrome command line and call log — show only the first line.
@@ -371,7 +371,7 @@ async function createRealStore(page: Page, storeName: string, log: (t: string) =
   // Wait until we are signed in and inside some store's admin (the switcher lives there).
   // Signing in inside a script-driven window fails for Google accounts ("This browser or app may
   // not be secure"), so the script never waits on a login page: it stops and the app offers a
-  // plain, script-free ThemeBot window for the one-time sign-in (see /easy/signin-window).
+  // plain, script-free Manasites window for the one-time sign-in (see /easy/signin-window).
   const signedInBy = Date.now() + 60_000;
   let loginSince = 0;
   while (Date.now() < signedInBy) {
@@ -425,7 +425,7 @@ async function createRealStore(page: Page, storeName: string, log: (t: string) =
     }
     const body = (await page.textContent('body').catch(() => '')) ?? '';
     if (SELECTORS.loginHost.test(url) || STORE.captcha.test(body)) {
-      if (!waitingNoted) { log('WAITING FOR LOGIN — Shopify wants a check in the ThemeBot window; finish it there and the bot continues.'); waitingNoted = true; }
+      if (!waitingNoted) { log('WAITING FOR LOGIN — Shopify wants a check in the Manasites window; finish it there and the bot continues.'); waitingNoted = true; }
     } else if (STORE.signup.test(url) && await clickFirstVisible(page, [page.getByRole('button', { name: STORE.skip }), page.getByRole('link', { name: STORE.skip })])) {
       // Skip is pressed ONLY on /signup/ pages (card form, survey) — never inside a store admin.
       log(/checkout|subscribe/i.test(url) ? 'Skipped the plan / payment screen (no card entered).' : 'Skipped a setup question.');
@@ -463,7 +463,7 @@ async function nameStore(page: Page, shop: string, storeName: string, log: (t: s
 }
 
 /** Best-effort: read the storefront password new stores are protected with. */
-/** ThemeBot's standard storefront password for stores it builds. New stores are password-protected
+/** Manasites' standard storefront password for stores it builds. New stores are password-protected
  *  (Private mode) until a plan is chosen; the build's checks need to get past that gate. */
 export const DEFAULT_STOREFRONT_PASSWORD = '12345';
 
@@ -741,7 +741,7 @@ async function installOnStore(page: Page, orgId: string, clientId: string, shop:
   return 'ok';
 }
 
-/** One-off: rename a store using ThemeBot's own Chrome profile (already signed in to Shopify).
+/** One-off: rename a store using Manasites' own Chrome profile (already signed in to Shopify).
  *  Used after a build finishes when the in-flow rename was skipped. The profile must be free
  *  (no sign-in window / setup script using it at the same time). */
 export async function renameStoreInProfile(profileDir: string, shop: string, storeName: string, log: (t: string) => void = () => {}): Promise<boolean> {
@@ -762,7 +762,7 @@ export async function renameStoreInProfile(profileDir: string, shop: string, sto
 export interface StoreAccess {
   shop: string;
   /** yes = listed for the signed-in account; no = not listed; signed-out = no Shopify login in the
-   *  ThemeBot window; unknown = could not tell (window open, page never loaded…). */
+   *  Manasites window; unknown = could not tell (window open, page never loaded…). */
   access: 'yes' | 'no' | 'signed-out' | 'unknown';
   account: string | null;
   storeName: string | null;
@@ -770,8 +770,8 @@ export interface StoreAccess {
   checkedAt: number;
 }
 
-/** Read-only: which Shopify login the ThemeBot window uses, and does that login list this store?
- *  Opens the admin store picker in a hidden window with the ThemeBot profile — no clicks. */
+/** Read-only: which Shopify login the Manasites window uses, and does that login list this store?
+ *  Opens the admin store picker in a hidden window with the Manasites profile — no clicks. */
 export async function checkStoreAccess(profileDir: string, shop: string): Promise<StoreAccess> {
   const sub = shop.replace(/^https?:\/\//, '').replace(/\.myshopify\.com.*$/i, '').trim().toLowerCase();
   const base = { shop, account: null, storeName: null, checkedAt: Date.now() };
@@ -804,8 +804,8 @@ export async function checkStoreAccess(profileDir: string, shop: string): Promis
   }
 }
 
-/** One-off: give an existing store the standard storefront password using ThemeBot's own Chrome
- *  profile (must be free — no ThemeBot window open). Returns the password now in place. */
+/** One-off: give an existing store the standard storefront password using Manasites' own Chrome
+ *  profile (must be free — no Manasites window open). Returns the password now in place. */
 export async function setStorefrontPasswordInProfile(profileDir: string, shop: string, password = DEFAULT_STOREFRONT_PASSWORD, log: (t: string) => void = () => {}): Promise<string | null> {
   const chrome = detectEngines().find((e) => e.id === 'chrome' && e.available);
   prepareFreshWindow(profileDir);

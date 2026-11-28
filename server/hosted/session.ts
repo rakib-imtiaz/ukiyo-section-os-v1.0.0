@@ -1,5 +1,5 @@
 // Browser sessions in hosted mode. The cookie (tb_session: httpOnly, SameSite=Lax, Secure in
-// production) holds only the opaque ThemeBot Cloud web-session token; the Cloud says whose it is.
+// production) holds only the opaque Manasites Cloud web-session token; the Cloud says whose it is.
 // Answers are cached for 15 seconds, so a sign-out or a revoked account takes effect within that.
 import type { NextFunction, Request, Response } from 'express';
 import { config } from '../config';
@@ -7,7 +7,8 @@ import { parseCookies } from '../security';
 import { hostedConfig } from './config';
 import { HostedCloudError, hostedCloud, type CloudCredits } from './cloud';
 
-export interface HostedAccount { id: string; email: string }
+/** plan: the Cloud's plan ('web' = the free web plan); left out by older cached entries. */
+export interface HostedAccount { id: string; email: string; plan?: string }
 interface CachedSession { account: HostedAccount; credits: CloudCredits; at: number }
 
 const CACHE_MS = 15_000;
@@ -59,7 +60,7 @@ export async function resolveSession(request: Request, fresh = false): Promise<C
   if (!fresh && cached && Date.now() - cached.at < CACHE_MS) return cached;
   try {
     const answer = await hostedCloud.session(token, clientIp(request));
-    const entry = { account: { id: answer.account.id, email: answer.account.email }, credits: answer.credits, at: Date.now() };
+    const entry = { account: { id: answer.account.id, email: answer.account.email, plan: answer.account.plan }, credits: answer.credits, at: Date.now() };
     rememberSession(token, entry.account, entry.credits);
     return entry;
   } catch (error) {
@@ -78,7 +79,7 @@ export async function requireHostedAccount(request: Request, response: Response,
   let session: CachedSession | null;
   try { session = await resolveSession(request); }
   catch (error) {
-    response.status(503).json({ error: error instanceof Error ? error.message : 'Vibeport can’t reach its account service right now.', code: 'CLOUD_UNAVAILABLE' });
+    response.status(503).json({ error: error instanceof Error ? error.message : 'Manasites can’t reach its account service right now.', code: 'CLOUD_UNAVAILABLE' });
     return;
   }
   if (!session) { response.status(401).json({ error: 'Sign in to continue.', code: 'SIGNIN_REQUIRED' }); return; }

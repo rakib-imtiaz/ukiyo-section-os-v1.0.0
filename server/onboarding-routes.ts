@@ -64,7 +64,7 @@ export function createOnboardingRouter() {
     response.json({ ...(await getWorkspaceState()), recents: await recentWorkspaces() });
   }));
   // ---- Homepage pictures (taken by the server in the background; pages only read them) ----
-  // Every project in the workspace plus every ThemeBot build folder, with the URL to picture:
+  // Every project in the workspace plus every Manasites build folder, with the URL to picture:
   // the website first, else the store. Bare domains get https://; notes like "(stale domain)" are skipped.
   const asUrl = (value: string) => { const text = (value ?? '').trim(); if (!text || /\s/.test(text)) return ''; const withScheme = /^https?:\/\//i.test(text) ? text : `https://${text}`; try { return new URL(withScheme).href; } catch { return ''; } };
   const thumbSources = async (): Promise<{ workspace: string | null; sources: ThumbSource[] }> => {
@@ -107,7 +107,7 @@ export function createOnboardingRouter() {
     const state = await getWorkspaceState();
     const wanted = String(request.body?.path ?? '');
     const same = (a: string) => path.resolve(a).toLowerCase() === path.resolve(wanted).toLowerCase();
-    // A workspace project, or the folder of one of ThemeBot's own builds (those can sit outside the list).
+    // A workspace project, or the folder of one of Manasites' own builds (those can sit outside the list).
     const project = state.projects.find((entry) => same(entry.path))
       ?? (wanted ? (await db.listFactoryJobs()).map((job) => ({ path: job.workspace_path })).find((entry) => same(entry.path)) : undefined);
     if (!project) { response.status(404).json({ error: 'Project not found.' }); return; }

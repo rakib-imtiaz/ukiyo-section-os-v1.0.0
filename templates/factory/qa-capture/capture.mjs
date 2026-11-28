@@ -1,4 +1,4 @@
-// QA capture (ThemeBot Cloud scoring). Opens the React site (truth) and the Shopify clone, and
+// QA capture (Manasites Cloud scoring). Opens the React site (truth) and the Shopify clone, and
 // writes RAW evidence for the Cloud to score — no thresholds, matching or scores in here.
 //
 //   node capture.mjs sections <iter>   -> qa/capture/factory/<iter>/sections.json (+ screenshots in

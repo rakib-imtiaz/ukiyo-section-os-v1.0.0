@@ -10,6 +10,7 @@ import { PLANS, adminApi, downloadsOf, field, planLabel, type CustomerDetail, ty
 import { Callout, CopyButton, Empty, Facts, LoadError, Modal, PageHeader, Panel, RowsSkeleton, Spin, TableScroll, agoText, centsText, dateText, dateTimeText, plural, useConfirm, useRun, usdText } from './parts';
 import { CUSTOMER_TABS, adminHash, type CustomerTab } from './route';
 import { CustomerState, KIND_WORD, METHOD_WORD, PurchaseStatus, SOURCE_WORD, actionWord, customerHref, tagsOf } from './words';
+import { AccountBuilds } from './AccountBuilds';
 
 /** "2026-11-28" in the owner's own time zone (what a date field shows and means). */
 const localDay = (value: string | Date) => {
@@ -359,6 +360,7 @@ function BuildsTab({ detail }: { detail: CustomerDetail }) {
   const builds = detail.builds ?? [];
   return (
     <div className="flex flex-col gap-4">
+      <AccountBuilds accountId={detail.account.id} />
       <Panel title="Web builds" sub="Their last 20 web build runs: credits held while it ran, and what it charged.">
         {runs.length === 0 ? <Empty title="No web builds yet" /> : (
           <TableScroll>

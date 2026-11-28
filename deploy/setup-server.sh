@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ThemeBot Cloud — first-time server setup for Ubuntu 24.04 LTS (a Hostinger KVM VPS or any other).
+# Manasites Cloud — first-time server setup for Ubuntu 24.04 LTS (a Hostinger KVM VPS or any other).
 #
 # Run it ON THE SERVER, as root, from the copied deploy/ folder (deploy/README.md, part 3):
 #
@@ -94,13 +94,13 @@ timedatectl set-ntp true 2>/dev/null || true   # passes expire after 15 minutes:
 
 step "Turning on automatic security updates"
 cat > /etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
-// Written by ThemeBot setup-server.sh: refresh package lists and install security updates daily.
+// Written by Manasites setup-server.sh: refresh package lists and install security updates daily.
 APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
 APT::Periodic::AutocleanInterval "7";
 EOF
 cat > /etc/apt/apt.conf.d/52themebot-unattended-upgrades <<'EOF'
-// Written by ThemeBot setup-server.sh.
+// Written by Manasites setup-server.sh.
 Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
 Unattended-Upgrade::Remove-Unused-Dependencies "true";
 // Kernel updates only take effect after a reboot. To let the server reboot itself when one is

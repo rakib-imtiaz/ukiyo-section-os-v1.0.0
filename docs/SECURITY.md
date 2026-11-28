@@ -1,6 +1,6 @@
-# ThemeBot desktop — how the product is protected
+# Manasites desktop — how the product is protected
 
-ThemeBot's value is the build recipe (the step-by-step know-how) and the QA scoring. Anything that
+Manasites' value is the build recipe (the step-by-step know-how) and the QA scoring. Anything that
 sits on a customer's computer can be copied, patched or decompiled, so the protection rests on one
 idea: **the hands are on the PC, the brain is on our server.** The app only does the work it is told
 to do, one step at a time, for a signed-in account with a free seat.
@@ -37,7 +37,7 @@ cracked copy useless and a leak small, stale and traceable.
   database, so a restart doesn't reset them), on top of the per-code and per-IP limits. Rate limits
   key IPv6 clients by their /64, so one connection can't rotate addresses to dodge them.
 - **Refunds.** A fully refunded one-time order makes its account inactive (`order_refunded`).
-- **Purchases.** Only ThemeBot products (variant/product allowlist; none configured in production = nothing granted) and, in production, only live-mode events grant access; another purchase under an existing email never cuts that account's seats or end date (held for the admin as a `billing.conflict`). Chargebacks arrive as full refunds (Lemon Squeezy has no dispute webhook).
+- **Purchases.** Only Manasites products (variant/product allowlist; none configured in production = nothing granted) and, in production, only live-mode events grant access; another purchase under an existing email never cuts that account's seats or end date (held for the admin as a `billing.conflict`). Chargebacks arrive as full refunds (Lemon Squeezy has no dispute webhook).
 - **Version lock.** The Cloud refuses app versions older than the minimum it sets.
 - **Stops:** passing the installer around, sharing one login across a team larger than the plan,
   using the app after a subscription ends, a refund or an account is revoked (the Cloud refuses
@@ -127,8 +127,8 @@ captured copy goes stale.
 The packaged app has these fuses flipped (`scripts/desktop/pack.mjs` reads them back and fails the
 build otherwise):
 
-- `RunAsNode` off — `ThemeBot.exe` can't be used as a plain Node.js through `ELECTRON_RUN_AS_NODE`.
-  (The ThemeBot server runs on its own bundled Node runtime, not on the Electron binary.)
+- `RunAsNode` off — `Manasites.exe` can't be used as a plain Node.js through `ELECTRON_RUN_AS_NODE`.
+  (The Manasites server runs on its own bundled Node runtime, not on the Electron binary.)
 - `NODE_OPTIONS` and `--inspect` off — no code injection or debugger in the main process.
 - `OnlyLoadAppFromAsar` + embedded ASAR integrity on — the app's code loads only from `app.asar`,
   whose hash is built into the executable; an edited `app.asar` makes the app refuse to start.

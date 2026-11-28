@@ -1,4 +1,4 @@
-// ThemeBot Cloud step engine (Phase 2): the build recipe lives here, in cloud/recipe, and leaves the
+// Manasites Cloud step engine (Phase 2): the build recipe lives here, in cloud/recipe, and leaves the
 // Cloud one rendered step prompt at a time. Wire it in cloud/src/app.ts after the JSON body parser
 // and before notFound:
 //

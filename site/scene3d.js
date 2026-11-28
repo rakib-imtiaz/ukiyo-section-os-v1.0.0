@@ -2,35 +2,42 @@
 //
 // One progress value p (0..1) decides where everything is. Nothing here depends on time, so the hero
 // can play p on a clock and the scroll story can drive the same p from the scroll position.
-//   0.00-0.25  Measure  a scan line passes over the demo page; yellow cut lines mark its 5 parts.
-//   0.25-0.50  Section  the page splits into 5 slabs, an exploded view with depth, labelled 01-05.
+//   0.00-0.25  Measure  a scan line passes over the demo page; yellow cut lines mark its 8 parts.
+//   0.25-0.50  Section  the page splits into 8 slabs, an exploded view with depth, labelled 01-08.
 //   0.50-0.75  Rebuild  the slabs fly and dock into a Shopify theme editor that holds a draft theme.
-//   0.75-1.00  Match    the original outline registers on the draft. The score (94%, Example) is a flat HTML
+//   0.75-1.00  Match    the original outline registers on the draft. Hero only: the original site stays live in
+//                       its own browser window behind the editor, and a phone shows the draft at phone size.
+//                       The score (94%, Example) is a flat HTML
 //                       card in index.html (.hxs); next.js counts it up. This file only reports where the editor's
 //                       lower-right corner is on screen (onCorner), so the card can sit there.
 //
-// The demo page is the Golden Crumb bakery site (1200 x 1180 px). Its part sizes come from
-// img/site-golden-crumb.json.
+// The demo page is the Aurelune demo store, a made-up fragrance house (1200 x 1630 px). Its part sizes come
+// from img/showcase/showcase.json (written by _qa/showcase/render.mjs).
 import * as THREE from 'three';
 
 // ---------- Fixed facts ----------
 const PARTS = [
-  { name: 'Header', top: 0, h: 5.85, px: 69 },
-  { name: 'Hero', top: 5.85, h: 38.44, px: 454 },
-  { name: 'Product cards', top: 44.29, h: 26.3, px: 310, note: '3 blocks' },
-  { name: 'Call to action', top: 70.59, h: 22.86, px: 270 },
-  { name: 'Footer', top: 93.45, h: 6.55, px: 77 },
+  { name: 'Announcement bar', top: 0, h: 2.086, px: 34 },
+  { name: 'Header', top: 2.086, h: 4.663, px: 76 },
+  { name: 'Hero', top: 6.748, h: 28.221, px: 460 },
+  { name: 'Marquee', top: 34.969, h: 3.681, px: 60 },
+  { name: 'Product grid', top: 38.65, h: 26.38, px: 430, note: '4 blocks' },
+  { name: 'Image with text', top: 65.031, h: 18.405, px: 300 },
+  { name: 'Newsletter', top: 83.436, h: 7.362, px: 120 },
+  { name: 'Footer', top: 90.798, h: 9.202, px: 150 },
 ];
+const MID = (PARTS.length - 1) / 2; // the exploded view fans out around the middle slab
+const PAGE_PX = 1630; // demo page height in px (width 1200)
 
 // World sizes (1 unit = 400 px of the demo page).
-const PW = 3.0, PH = 2.95, PT = 0.045; // page width, height, slab thickness
-const EW = 4.3, EH = 2.95, ED = 0.07; // editor panel width, height, depth
+const PW = 3.0, PH = (3.0 * PAGE_PX) / 1200, PT = 0.045; // page width, height, slab thickness
+const EW = 4.1, EH = 3.45, ED = 0.07; // editor panel width, height, depth
 const BAR = 0.24, SIDE = 1.25; // editor top bar height, sidebar width
-const DOCK_S = 0.8; // page scale inside the editor preview
+const DOCK_S = 0.753; // page scale inside the editor preview
 const DOCK = new THREE.Vector3(SIDE / 2, -BAR / 2, 0); // docked page centre, editor space
 const EDITOR_POS = new THREE.Vector3(1.7, -0.1, -1.7);
 const FLOOR_Y = -2.95;
-const GAP = 0.2, DEPTH = 0.3; // exploded view: vertical gap and depth step between slabs
+const GAP = 0.2, DEPTH = 0.2; // exploded view: vertical gap and depth step between slabs
 const ROW_H = 0.24, ROW_TOP = BAR + 0.2; // editor section rows
 
 export const COL = {
@@ -52,19 +59,19 @@ const slabY = (i) => PH / 2 - (PH * (PARTS[i].top + PARTS[i].h / 2)) / 100;
 const slabH = (i) => (PH * PARTS[i].h) / 100;
 
 // Timing of each slab: explode window and flight window.
-const explodeWin = (i) => [0.27 + i * 0.014, 0.42 + i * 0.014];
-const flightWin = (i) => [0.545 + i * 0.03, 0.63 + i * 0.03];
+const explodeWin = (i) => [0.27 + i * 0.01, 0.42 + i * 0.01];
+const flightWin = (i) => [0.545 + i * 0.019, 0.615 + i * 0.019];
 
 // ---------- Camera keys: target, direction from target, subject radius ----------
 const KEYS = {
   hero: [
-    { p: 0.0, t: [0, 0, 0], d: [0.18, 0.05, 1], r: 2.0 },
-    { p: 0.22, t: [0, -0.02, 0], d: [0.5, 0.16, 1], r: 2.0 },
-    { p: 0.44, t: [0, -0.28, 0], d: [0.82, 0.36, 1], r: 2.4 },
-    { p: 0.6, t: [1.0, -0.32, -1.0], d: [0.48, 0.2, 1], r: 2.7 },
-    // (no ruler under the editor any more: the frame centres a little higher, room for the score card)
-    { p: 0.8, t: [1.7, -0.46, -1.7], d: [0.2, 0.08, 1], r: 2.42 },
-    { p: 1.0, t: [1.7, -0.46, -1.7], d: [0.13, 0.07, 1], r: 2.42 },
+    { p: 0.0, t: [0, 0, 0], d: [0.18, 0.05, 1], r: 2.45 },
+    { p: 0.22, t: [0, -0.02, 0], d: [0.5, 0.16, 1], r: 2.45 },
+    { p: 0.44, t: [0.4, -0.42, 0], d: [0.82, 0.36, 1], r: 3.25 },
+    { p: 0.6, t: [1.0, -0.32, -1.0], d: [0.48, 0.2, 1], r: 3.1 },
+    // the match: the editor fills the right half; the original window behind and the phone in front frame it
+    { p: 0.8, t: [2.0, -0.2, -1.75], d: [0.2, 0.08, 1], r: 2.5 },
+    { p: 1.0, t: [2.0, -0.2, -1.75], d: [0.13, 0.07, 1], r: 2.5 },
   ],
   story: [
     { p: 0.0, t: [0, 0.1, 0], d: [-0.36, 0.06, 1], r: 1.95 },
@@ -99,6 +106,7 @@ export const FONT = {
   head: '"Sora", "Sora Fallback", system-ui, sans-serif',
   body: '"Inter", "Inter Fallback", system-ui, sans-serif',
   mono: '"IBM Plex Mono", "Plex Fallback", ui-monospace, monospace',
+  serif: '"Oranienbaum", Georgia, serif',
 };
 
 // A dark studio painted on a canvas, used for soft reflections (PMREM, no image files).
@@ -141,10 +149,10 @@ function drawEditor(renderer) {
   g.fillRect(SIDE * k - 3, BAR * k, 3, H - BAR * k);
   g.textBaseline = 'middle';
   const midBar = (BAR * k) / 2;
-  roundRect(g, 40, midBar - 26, 52, 52, 12); g.fillStyle = COL.ink; g.fill();
-  g.fillStyle = '#FFFFFF'; g.font = `600 24px ${FONT.head}`; g.textAlign = 'center'; g.fillText('GC', 66, midBar + 1);
-  g.textAlign = 'left'; g.fillStyle = COL.ink; g.font = `600 42px ${FONT.body}`; g.fillText('Golden Crumb', 112, midBar);
-  const nameW = g.measureText('Golden Crumb').width;
+  roundRect(g, 40, midBar - 26, 52, 52, 12); g.fillStyle = '#2A0B16'; g.fill();
+  g.fillStyle = '#E8B866'; g.font = `400 26px ${FONT.serif}`; g.textAlign = 'center'; g.fillText('AU', 66, midBar + 2);
+  g.textAlign = 'left'; g.fillStyle = COL.ink; g.font = `600 42px ${FONT.body}`; g.fillText('Aurelune', 112, midBar);
+  const nameW = g.measureText('Aurelune').width;
   g.fillStyle = '#C9CDD6'; g.fillRect(112 + nameW + 30, midBar - 22, 3, 44);
   g.fillStyle = '#5C6270'; g.font = `500 38px ${FONT.body}`; g.fillText('Home page', 112 + nameW + 62, midBar);
   const hpW = g.measureText('Home page').width;
@@ -153,7 +161,7 @@ function drawEditor(renderer) {
 
   // Sidebar heading, add-section link and a status note
   g.fillStyle = COL.slate; g.font = `500 30px ${FONT.mono}`; g.fillText('SECTIONS', 44, BAR * k + 0.11 * k);
-  g.fillStyle = '#B4B9C4'; g.fillText('5', SIDE * k - 70, BAR * k + 0.11 * k);
+  g.fillStyle = '#B4B9C4'; g.fillText(String(PARTS.length), SIDE * k - 70, BAR * k + 0.11 * k);
   const addY = (ROW_TOP + PARTS.length * ROW_H + 0.12) * k;
   g.fillStyle = COL.blue; g.font = `600 36px ${FONT.body}`; g.fillText('+  Add section', 44, addY);
   const noteY = (EH - 0.62) * k;
@@ -291,10 +299,14 @@ export class MechanismScene {
     this.scene.environmentIntensity = 0.55;
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.5, 80);
 
-    const [tex] = await Promise.all([
-      new THREE.TextureLoader().loadAsync(this.image),
+    const loader = new THREE.TextureLoader();
+    const [tex, phoneTex] = await Promise.all([
+      loader.loadAsync(this.image),
+      this.mode === 'hero' ? loader.loadAsync('img/showcase/home-phone.webp') : null,
       fontsReady(),
     ]);
+    if (phoneTex) { phoneTex.colorSpace = THREE.SRGBColorSpace; phoneTex.anisotropy = r.capabilities.getMaxAnisotropy(); }
+    this.phoneTex = phoneTex;
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = r.capabilities.getMaxAnisotropy();
     this.pageTex = tex;
@@ -304,6 +316,7 @@ export class MechanismScene {
     this.buildPage();
     this.buildInstruments();
     this.buildEditor();
+    if (this.phoneTex) this.buildDepth();
     this.buildLabels();
 
     this.resize();
@@ -376,7 +389,7 @@ export class MechanismScene {
       mesh.castShadow = true; mesh.receiveShadow = false;
       mesh.name = `slab-${i}`;
       this.page.add(mesh);
-      return { mesh, rest: V(0, slabY(i), 0), exploded: V(0, slabY(i) + (2 - i) * GAP, (i - 2) * DEPTH) };
+      return { mesh, rest: V(0, slabY(i), 0), exploded: V(0, slabY(i) + (MID - i) * GAP, (i - MID) * DEPTH) };
     });
   }
 
@@ -478,6 +491,51 @@ export class MechanismScene {
 
   }
 
+  // ----- hero depth: the original site in its own browser window (behind) and the draft on a phone (front) -----
+  buildDepth() {
+    const r = this.renderer;
+    // Original: a browser window that shows the top of the demo store (it stays live while the draft is built)
+    const ww = 3.3, crop = 980 / PAGE_PX, ph = (ww * 980) / 1200, cb = 0.22, wh = ph + cb;
+    const win = new THREE.Group();
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x1b1e29, roughness: 0.45, metalness: 0.2, transparent: true });
+    const body = new THREE.Mesh(new THREE.ExtrudeGeometry(roundedShape(ww + 0.06, wh + 0.06, 0.08), { depth: 0.05, bevelEnabled: false, curveSegments: 6 }), frameMat);
+    body.position.z = -0.05; body.castShadow = true;
+    const { c, g } = canvas(1024, Math.round((1024 * cb) / ww));
+    const H = c.height;
+    g.fillStyle = '#1F2230'; g.fillRect(0, 0, 1024, H);
+    ['#FF6159', '#FFBD2E', '#28C941'].forEach((col, i) => { g.fillStyle = col; g.beginPath(); g.arc(30 + i * 22, H / 2, 7, 0, Math.PI * 2); g.fill(); });
+    roundRect(g, 300, H * 0.2, 424, H * 0.6, H * 0.3); g.fillStyle = '#2C3042'; g.fill();
+    g.fillStyle = '#C9CFEA'; g.font = `500 ${Math.round(H * 0.34)}px ${FONT.body}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('aurelune.com', 512, H / 2 + 1);
+    roundRect(g, 1024 - 176, H * 0.2, 156, H * 0.6, 6); g.fillStyle = 'rgba(141,155,255,0.18)'; g.fill();
+    g.fillStyle = '#D3D9FF'; g.font = `500 ${Math.round(H * 0.28)}px ${FONT.mono}`; g.fillText('ORIGINAL', 1024 - 98, H / 2 + 1);
+    const chrome = new THREE.Mesh(new THREE.PlaneGeometry(ww, cb), new THREE.MeshBasicMaterial({ map: texFrom(c, r), transparent: true, toneMapped: false }));
+    chrome.position.set(0, wh / 2 - cb / 2, 0.002);
+    const pageGeo = new THREE.PlaneGeometry(ww, ph);
+    const uv = pageGeo.attributes.uv;
+    for (let k = 0; k < uv.count; k++) uv.setY(k, uv.getY(k) > 0.5 ? 1 : 1 - crop);
+    const page = new THREE.Mesh(pageGeo, new THREE.MeshBasicMaterial({ map: this.pageTex, transparent: true, toneMapped: false }));
+    page.position.set(0, -cb / 2, 0.002);
+    win.add(body, chrome, page);
+    win.rotation.y = -0.12;
+    this.scene.add(win);
+    this.orig = { g: win, mats: [frameMat, chrome.material, page.material], rest: V(EDITOR_POS.x + 1.3, EDITOR_POS.y + 1.0, EDITOR_POS.z - 1.55) };
+
+    // Phone: the draft theme at phone size, standing in front of the editor's right edge
+    const pw = 0.86, sw = pw * 0.9, sh = (sw * 812) / 375, phh = sh + pw * 0.12;
+    const phone = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x15171e, roughness: 0.34, metalness: 0.4, transparent: true });
+    const pb = new THREE.Mesh(new THREE.ExtrudeGeometry(roundedShape(pw, phh, pw * 0.15), { depth: 0.045, bevelEnabled: false, curveSegments: 8 }), bodyMat);
+    pb.position.z = -0.045; pb.castShadow = true;
+    const screen = new THREE.Mesh(unitUV(new THREE.ShapeGeometry(roundedShape(sw, sh, sw * 0.11), 8), sw, sh), new THREE.MeshBasicMaterial({ map: this.phoneTex, transparent: true, toneMapped: false }));
+    screen.position.z = 0.002;
+    const notch = new THREE.Mesh(unitUV(new THREE.ShapeGeometry(roundedShape(sw * 0.3, sw * 0.075, sw * 0.037), 6), 1, 1), new THREE.MeshBasicMaterial({ color: 0x0a0b10, transparent: true, toneMapped: false }));
+    notch.position.set(0, sh / 2 - sw * 0.07, 0.004);
+    phone.add(pb, screen, notch);
+    phone.rotation.y = -0.2;
+    this.scene.add(phone);
+    this.phone = { g: phone, mats: [bodyMat, screen.material, notch.material], rest: V(EDITOR_POS.x + EW / 2 + 0.3, EDITOR_POS.y + 0.1, EDITOR_POS.z + 0.55) };
+  }
+
   // ----- DOM labels: crisp text that follows 3D anchor points -----
   buildLabels() {
     const mk = (cls, html) => { const el = document.createElement('div'); el.className = `lbl ${cls}`; el.innerHTML = html; this.overlay.append(el); return { el, at: new THREE.Vector3(), o: 0, s: '' }; };
@@ -548,6 +606,19 @@ export class MechanismScene {
     this.ghost.children.forEach((c) => { c.material.opacity = gO; }); this.ghost.visible = gO > 0.002;
     const bc = snap(win(p, 0.84, 0.9));
     this.dockBrackets.userData.set(PW * DOCK_S, PH * DOCK_S, 0.07 + 0.22 * (1 - bc), bc);
+    // Hero depth: the original window settles in behind as the slabs land; the phone rises in at the match.
+    if (this.orig) {
+      const oa = snap(win(p, 0.6, 0.74));
+      const o = this.orig;
+      o.g.position.set(o.rest.x + 0.5 * (1 - oa), o.rest.y - 0.2 * (1 - oa), o.rest.z - 0.8 * (1 - oa));
+      o.g.visible = oa > 0.002;
+      o.mats.forEach((m) => { m.opacity = oa * (m === o.mats[0] ? 1 : 0.92); m.depthWrite = oa > 0.5; });
+      const pa = snap(win(p, 0.82, 0.93));
+      const ph = this.phone;
+      ph.g.position.set(ph.rest.x + 0.15 * (1 - pa), ph.rest.y - 0.55 * (1 - pa), ph.rest.z + 0.2 * (1 - pa));
+      ph.g.visible = pa > 0.002;
+      ph.mats.forEach((m) => { m.opacity = pa; m.depthWrite = pa > 0.5; });
+    }
     // The docked editor's floor shadow read as a dark blob under the window: lighten it once the slabs land.
     this.floorShade.opacity = 0.34 * (1 - 0.7 * smooth(win(p, 0.62, 0.85)));
 
@@ -556,7 +627,7 @@ export class MechanismScene {
     const L = this.lbl;
     L.dim.at.set(0, PH / 2 + 0.2, 0); L.dim.o = dimO;
     L.scan.at.set(PW / 2 + 0.24, this.scan.position.y, PT / 2); L.scan.o = scanO;
-    const px = String(Math.round(s * 1180)).padStart(4, '0');
+    const px = String(Math.round(s * PAGE_PX)).padStart(4, '0');
     if (L.scan.s !== px) { L.scanNum.textContent = px; L.scan.s = px; }
     PARTS.forEach((part, i) => {
       const lab = L.parts[i];
@@ -592,7 +663,8 @@ export class MechanismScene {
     const yaw = this.pointer.sx * 0.07, pitch = -this.pointer.sy * 0.045;
     dir.applyAxisAngle(V(0, 1, 0), yaw);
     dir.y += pitch; dir.normalize();
-    const radius = lerp(a.r, b.r, t);
+    // phones: a little more room, so the original window and the phone stay inside the small stage
+    const radius = lerp(a.r, b.r, t) * (this.mode === 'hero' && this.size.w < 768 ? 1.08 : 1);
     const cam = this.camera;
     const vFov = (cam.fov * Math.PI) / 180;
     const aspect = (this.layout.aw * this.size.w) / this.size.h;
@@ -712,7 +784,7 @@ export class MechanismScene {
 // Canvas text needs the web fonts first. Give up waiting after 1.5 s (fallback fonts still read well).
 export function fontsReady() {
   if (!document.fonts) return Promise.resolve();
-  const loads = ['600 40px "Sora"', '500 30px "IBM Plex Mono"', '600 30px "Inter"', '500 30px "Inter"'].map((f) => document.fonts.load(f).catch(() => null));
+  const loads = ['600 40px "Sora"', '500 30px "IBM Plex Mono"', '600 30px "Inter"', '500 30px "Inter"', '400 26px "Oranienbaum"'].map((f) => document.fonts.load(f).catch(() => null));
   return Promise.race([Promise.all(loads), new Promise((r) => setTimeout(r, 1500))]);
 }
 

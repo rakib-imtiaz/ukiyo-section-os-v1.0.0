@@ -1,4 +1,4 @@
-// Account rules every module agrees on: when an account may use ThemeBot, and what a client sees.
+// Account rules every module agrees on: when an account may use Manasites, and what a client sees.
 import { CloudError, iso } from './context';
 import type { AccountRow } from './db';
 

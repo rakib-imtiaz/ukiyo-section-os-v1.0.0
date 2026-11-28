@@ -2,7 +2,7 @@
 // #admin/customers/<id>/<tab>, #admin/purchases, #admin/invites, #admin/activity, #admin/security,
 // #admin/settings.
 // Every page and every customer tab is its own browser-history entry.
-export const ADMIN_PAGES = ['home', 'customers', 'purchases', 'invites', 'activity', 'security', 'settings'] as const;
+export const ADMIN_PAGES = ['home', 'customers', 'builds', 'purchases', 'invites', 'activity', 'security', 'settings'] as const; // builds = Builds & usage
 export type AdminPage = typeof ADMIN_PAGES[number];
 
 export const CUSTOMER_TABS = [

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// npm run hosted:qa — clicks through ThemeBot hosted mode in a real (headless) browser, locally:
+// npm run hosted:qa — clicks through Manasites hosted mode in a real (headless) browser, locally:
 // sign in → connect a store → set the budget → start a build from a website link → watch progress
 // and cost → done → sign out → a second account sees nothing of the first.
 //
@@ -49,7 +49,7 @@ async function until(check, label, ms = 90_000) {
 }
 const codeFor = (email, after) => until(() => {
   for (let index = log.length - 1; index >= after; index -= 1) {
-    const match = new RegExp(`to ${email.replace(/[.+]/g, '\\$&')}: (\\d{6}) is your ThemeBot sign-in code`).exec(log[index]);
+    const match = new RegExp(`to ${email.replace(/[.+]/g, '\\$&')}: (\\d{6}) is your Manasites sign-in code`).exec(log[index]);
     if (match) return match[1];
   }
   return null;
@@ -70,7 +70,7 @@ try {
 
   const signIn = async (email) => {
     await page.goto(ui);
-    await page.getByRole('heading', { name: 'Sign in to ThemeBot' }).waitFor();
+    await page.getByRole('heading', { name: 'Sign in to Manasites' }).waitFor();
     await page.locator('input[type=email]').fill(email);
     const before = log.length;
     await page.getByRole('button', { name: 'Email me a code' }).click();
@@ -82,7 +82,7 @@ try {
 
   // 1. Sign in as A (a new email creates the account, with $15 of demo credits).
   await page.goto(ui);
-  await page.getByRole('heading', { name: 'Sign in to ThemeBot' }).waitFor();
+  await page.getByRole('heading', { name: 'Sign in to Manasites' }).waitFor();
   await page.locator('input[type=email]').fill(A);
   await shot('01-sign-in');
   await signIn(A);
@@ -115,7 +115,7 @@ try {
   await page.getByRole('button', { name: 'Connect store' }).click();
   await page.locator('[data-store="golden-crumb-demo.myshopify.com"]').waitFor();
   await page.getByRole('button', { name: 'Test' }).click();
-  await page.getByText(/Local demo: ThemeBot does not contact Shopify/).waitFor();
+  await page.getByText(/Local demo: Manasites does not contact Shopify/).waitFor();
   await shot('04-store-connected');
   const stores = await api('/api/factory/stores');
   results.checks.storeAsSeenByBrowser = stores.body?.stores?.[0];
@@ -182,7 +182,7 @@ try {
 
   // 8. Sign out.
   await page.getByRole('button', { name: 'Sign out' }).click();
-  await page.getByRole('heading', { name: 'Sign in to ThemeBot' }).waitFor();
+  await page.getByRole('heading', { name: 'Sign in to Manasites' }).waitFor();
   await shot('13-signed-out');
   results.checks.afterSignOut = { jobs: (await api('/api/factory/jobs')).status, me: (await api('/api/hosted/me')).body };
 

@@ -1,4 +1,4 @@
-# ThemeBot Cloud — systemd unit. Installed by setup-server.sh as
+# Manasites Cloud — systemd unit. Installed by setup-server.sh as
 # /etc/systemd/system/themebot-cloud.service. After editing it there:
 #   sudo systemctl daemon-reload && sudo systemctl restart themebot-cloud
 #

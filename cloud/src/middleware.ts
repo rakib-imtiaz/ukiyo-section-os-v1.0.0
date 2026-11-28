@@ -31,7 +31,7 @@ export function securityHeaders(production: boolean) {
 /** What requireDevice puts on response.locals. `found.status` is 'current' or 'superseded' (tokens.ts). */
 export interface DeviceLocals { account: AccountRow; device: DeviceRow; tokenId: string; found: FoundToken }
 
-const SIGNED_OUT = () => new CloudError(401, 'SIGNED_OUT', 'This computer is signed out of ThemeBot. Sign in again.');
+const SIGNED_OUT = () => new CloudError(401, 'SIGNED_OUT', 'This computer is signed out of Manasites. Sign in again.');
 
 /** Same rule as devices.ts deviceActive (kept here to avoid an import cycle: devices imports this file). */
 const SEAT_HOLD_MS = 15 * 60_000;
@@ -75,20 +75,20 @@ export function requirePass(ctx: CloudContext) {
   return (request: Request, response: Response, next: NextFunction) => {
     const header = request.header('authorization') ?? '';
     const token = header.startsWith('Pass ') ? header.slice(5).trim() : (request.header('x-themebot-pass') ?? '').trim();
-    if (!token) { next(new CloudError(401, 'PASS_REQUIRED', 'Sign in to ThemeBot to do this.')); return; }
+    if (!token) { next(new CloudError(401, 'PASS_REQUIRED', 'Sign in to Manasites to do this.')); return; }
     const now = ctx.now();
     const check = verifyPass(token, publicKey, now);
-    if (!check.ok) { next(new CloudError(401, check.code, check.code === 'PASS_EXPIRED' ? 'Your ThemeBot session needs refreshing. Check your internet connection.' : 'Invalid pass.')); return; }
+    if (!check.ok) { next(new CloudError(401, check.code, check.code === 'PASS_EXPIRED' ? 'Your Manasites session needs refreshing. Check your internet connection.' : 'Invalid pass.')); return; }
     const account = ctx.db.accountById(check.payload.acc);
     const device = ctx.db.deviceById(check.payload.dev);
     if (!account || !device || device.account_id !== account.id || device.signed_out_at != null) { next(SIGNED_OUT()); return; }
-    if (!accountUsable(account, now)) { next(new CloudError(403, 'ACCOUNT_INACTIVE', 'Your ThemeBot plan is not active.')); return; }
+    if (!accountUsable(account, now)) { next(new CloudError(403, 'ACCOUNT_INACTIVE', 'Your Manasites plan is not active.')); return; }
     // Passes are for the desktop app only (hosted web builds never use them): a web-only plan is refused at once.
     if (!desktopIncluded(account)) { next(desktopNotIncluded()); return; }
     // The seat was handed back (or went quiet) after this pass was issued: the next heartbeat must
     // claim a seat again before this computer can use the Cloud. Same code as an expired pass, so
     // the app simply heartbeats and retries.
-    if (!holdsSeat(device, now)) { next(new CloudError(401, 'PASS_EXPIRED', 'Your ThemeBot session needs refreshing. Check your internet connection.')); return; }
+    if (!holdsSeat(device, now)) { next(new CloudError(401, 'PASS_EXPIRED', 'Your Manasites session needs refreshing. Check your internet connection.')); return; }
     Object.assign(response.locals, { pass: check.payload, account, device } satisfies PassLocals);
     next();
   };

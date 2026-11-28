@@ -5,11 +5,11 @@ import { api } from './api';
 import { engineHasBrowser, type FactorySettings, type QaEngine } from './types';
 import { brand, isHosted } from '../hosted/mode';
 
-/** "How should ThemeBot check its work?" — two branches the user picks between:
+/** "How should Manasites check its work?" — two branches the user picks between:
  *   • Quiet automatic check (Playwright, headless): nothing to set up.
  *   • Check in my Chrome with Claude: Claude verifies in the user's own Chrome through the
  *     Claude for Chrome extension. Needs a ONE-TIME setup (Chrome, the extension, signed in to
- *     Claude and Shopify). Chrome keeps those sign-ins itself; ThemeBot only remembers that the
+ *     Claude and Shopify). Chrome keeps those sign-ins itself; Manasites only remembers that the
  *     setup was completed (Settings → browserQaSetup) so it is never asked for again. */
 
 const CLAUDE_EXTENSION_URL = 'https://chromewebstore.google.com/search/Claude%20for%20Chrome';
@@ -21,7 +21,7 @@ export function QaChoice({ value, onChange, settings, onSettingsChange, hideSetu
   hideSetup?: boolean;
 }) {
   const chrome = value === 'chrome';
-  // ThemeBot Engine (always online) checks in its own headless browser: nothing to install or sign in to.
+  // Manasites Engine (always online) checks in its own headless browser: nothing to install or sign in to.
   const ownBrowser = engineHasBrowser(settings);
   return (
     <div className="flex flex-col gap-3">

@@ -13,7 +13,7 @@ Verify the project's folder structure has what the build expects:
 | Path | Purpose | If missing |
 |---|---|---|
 | `TARGET_SITE_INFO.txt` | React URL + Shopify URL | **STOP** — BLOCKED.md: create it with both URLs |
-| `API.txt` | The custom app's Client ID (32-char hex). The Client Secret is intentionally NOT on disk — `mint()` gets tokens from the ThemeBot app | **STOP** — BLOCKED.md: reconnect the store in ThemeBot |
+| `API.txt` | The custom app's Client ID (32-char hex). The Client Secret is intentionally NOT on disk — `mint()` gets tokens from the Manasites app | **STOP** — BLOCKED.md: reconnect the store in Manasites |
 | `job.json` | Factory job: name, prefix, dev theme name, token-mint wiring | **STOP** — BLOCKED.md |
 | `react_files/src/` (or any folder containing React `pages/*.tsx`) | Source of truth | **STOP** — BLOCKED.md: say where the React source is expected |
 | `sections/`, `templates/`, `snippets/`, `assets/`, `layout/`, `config/` | Standard Shopify dirs | Auto-create empty if missing |
@@ -58,7 +58,7 @@ Add a per-page reachability table to `qa/reports/preflight.md`. **STOP** (BLOCKE
 ### 0.4 Auth token mint + scope check
 
 1. Read `API.txt`. Confirm the Client ID looks well-formed (32-char hex).
-2. Run `node preflight.mjs` — it mints a token through `mint()` (the ThemeBot app performs the OAuth `client_credentials` exchange), checks the scopes, verifies the shop identity (0.5), lists the themes and does the canary write (0.6). Read its whole output.
+2. Run `node preflight.mjs` — it mints a token through `mint()` (the Manasites app performs the OAuth `client_credentials` exchange), checks the scopes, verifies the shop identity (0.5), lists the themes and does the canary write (0.6). Read its whole output.
 3. Failure modes to catch explicitly:
    - **HTTP 401 `Invalid API key or access token`** (or a mint failure) → the credentials are revoked or belong to a different store. **STOP**: BLOCKED.md asking the user to verify the custom app is still installed and that the credentials match `Settings → Apps → Develop apps → <App> → API credentials`.
    - **HTTP 403 / scope error** → the app exists but lacks `write_themes` + `write_theme_code`. **STOP**: BLOCKED.md asking the user to add the scopes in the Dev Dashboard, `Release` a new version, re-install, and resume.

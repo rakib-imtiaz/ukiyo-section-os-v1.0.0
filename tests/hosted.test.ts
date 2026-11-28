@@ -1,4 +1,4 @@
-// Hosted mode (THEMEBOT_HOSTED=1) end to end on one machine: a real ThemeBot Cloud (test harness),
+// Hosted mode (THEMEBOT_HOSTED=1) end to end on one machine: a real Manasites Cloud (test harness),
 // the hosted API mounted on its own Express app, two customers. Proves that every build, store,
 // preview and setting belongs to one account (another account gets 404 and sees nothing), that the
 // operator surfaces don't exist, and that credits are held before a build and charged after it
@@ -242,14 +242,11 @@ describe('account separation', () => {
 });
 
 describe('credits around a build', () => {
-  it('a build needs enough free credits for its budget, holds it while it runs and is charged engine cost × markup', async () => {
+  it('a build holds its budget while it runs and is charged engine cost × markup', async () => {
     const c = await signIn('builder-c@example.com'); // $20 welcome credits, markup 2
-    // Budget above the balance: refused before anything is created.
+    // A budget above the free credits is limited to them (tests/hosted-signup.test.ts).
     await call(c.cookie, 'PUT', '/api/hosted/settings', { budgetUsd: 50 });
-    const refused = await call(c.cookie, 'POST', '/api/factory/jobs', jobBody('Too Big', { storeUrl: 'demo-c.myshopify.com' }));
-    expect(refused).toMatchObject({ status: 402, body: { code: 'INSUFFICIENT_CREDITS', neededUsd: 50, availableUsd: 20 } });
-    expect(refused.body.error).toContain('Lower "Budget per build" in Settings, or ask Vibeport support to add credits.');
-    expect((await call(c.cookie, 'GET', '/api/factory/jobs')).body.jobs).toEqual([]);
+    expect((await call(c.cookie, 'GET', '/api/hosted/settings')).body).toMatchObject({ budgetUsd: 50, availableUsd: 20, buildBudgetUsd: 20, budgetLimitedByCredits: true });
 
     // One Opus turn of 100k in / 10k out = $0.40 + $0.20 = $0.60 of engine → $1.20 of credits.
     const script = path.join(tmp, 'build-script.json');

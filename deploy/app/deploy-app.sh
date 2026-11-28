@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Vibeport web app + landing page: deploy from your PC (Git Bash / macOS / Linux).
+# Manasites web app + landing page: deploy from your PC (Git Bash / macOS / Linux).
 #
 #   HOST=<server ip> SSH_KEY=~/.ssh/<key> ./deploy/app/deploy-app.sh [what]
 #
@@ -69,9 +69,14 @@ do_app() {
   say "web app: packing"
   # What the server needs at runtime: its code, the engine, the Cloud bits it imports, the built UI,
   # database migrations and the build templates. No node_modules (installed on the server).
+  # The setup video (Stores page, /api/setup-video) is a rendered file, not in git: it goes up when it
+  # is on this PC. Without it the Stores page hides the video card.
+  local video=video/setup-guide/out/setup-guide.mp4
+  local extra=()
+  if [[ -f "$ROOT/$video" ]]; then extra+=("$video"); else echo "  ! no $video on this PC: the web app goes up without the setup video"; fi
   tar -C "$ROOT" -czf "$TMP/app.tgz" \
     --exclude='node_modules' --exclude='*.test.ts' --exclude='cloud/tests' --exclude='engine/tests' \
-    package.json package-lock.json tsconfig.json server engine cloud src dist migrations templates
+    package.json package-lock.json tsconfig.json server engine cloud src dist migrations templates ${extra[@]+"${extra[@]}"}
   echo "  $(du -h "$TMP/app.tgz" | cut -f1) package"
   upload "$TMP/app.tgz" "/tmp/vibeport-app-$STAMP.tgz"
   remote bash -s -- "$STAMP" <<'REMOTE'

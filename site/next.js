@@ -34,12 +34,71 @@ if (nav && lastDark) {
 }
 
 // ---------- Lower page: reveals once on screen; the final mark's loop runs only while it is on screen ----------
+// Block reveal: inside each .rv box, the blocks below reveal one by one when each comes on screen (its own
+// IntersectionObserver entry), in page order, about 65 ms apart: eyebrow, headline (its words rise line by line),
+// text, then every card, row and item. A box without such blocks still reveals as one piece.
+// Hidden states exist only under html.rv-on (next.css), so without JavaScript or with reduced motion all shows.
+const BLOCKS = [
+  '.lx__kicker', '.lx__head h2', '.lx__line', '.lx__points li', '.fin__copy h2', '.fin__copy > p', '.fin__copy > .btn',
+  '.compare__bar', '.compare__stage', '.score', '.ruler--main', '.subs .sub', '.diffs__title', '.diffs li',
+  '.kit__ed', '.kit__list li', '.kit__page i', '.kit__files', '.kit__files p', '.kit__files span', '.kit__report', '.kit__report p', '.kit__report span',
+  '.lib__card', '.lib__title', '.lib__row', '.lib__foot', '.lib figcaption',
+  '.pz__card', '.pz__head', '.pz__meta', '.pz__row', '.pz__foot', '.qa details',
+].join(', ');
+const STEP_MS = 65, MAX_DELAY_MS = 1900;
+
+// Wrap a headline's words (text only; inner elements stay whole) and number its lines (--l) for the stagger.
+function splitWords(el) {
+  for (const node of [...el.childNodes]) {
+    if (node.nodeType === 3) {
+      const frag = document.createDocumentFragment();
+      node.textContent.split(/(\s+)/).forEach((part) => {
+        if (!part) return;
+        if (/^\s+$/.test(part)) { frag.append(part); return; }
+        const w = document.createElement('span'); w.className = 'rvw'; w.textContent = part; frag.append(w);
+      });
+      node.replaceWith(frag);
+    } else if (node.nodeType === 1 && node.tagName !== 'BR') node.classList.add('rvw');
+  }
+  const number = () => {
+    let line = -1, top = null;
+    for (const w of el.querySelectorAll('.rvw')) {
+      const t = w.offsetTop;
+      if (top === null || t > top + 4) { line++; top = t; }
+      w.style.setProperty('--l', String(line));
+    }
+  };
+  number();
+  document.fonts?.ready.then(number);
+}
+
 if (root.classList.contains('motion') && 'IntersectionObserver' in window) {
   root.classList.add('rv-on');
   const rvIo = new IntersectionObserver((entries) => {
     for (const e of entries) if (e.isIntersecting) { e.target.classList.add('is-in'); rvIo.unobserve(e.target); }
   }, { rootMargin: '0px 0px -8% 0px', threshold: 0.06 });
-  $$('.rv').forEach((el) => rvIo.observe(el));
+  const blockIo = new IntersectionObserver((entries) => {
+    const shown = entries.filter((e) => e.isIntersecting).map((e) => e.target)
+      .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+    shown.forEach((el, i) => {
+      const delay = Math.min(i * STEP_MS, MAX_DELAY_MS);
+      el.style.setProperty('--rvd', `${delay}ms`);
+      el.classList.add('is-in');
+      blockIo.unobserve(el);
+      // once shown, hand the element back to its own transitions (hover, publish demo, FAQ)
+      setTimeout(() => { el.classList.remove('rvb', 'rvb--words'); el.style.removeProperty('--rvd'); }, delay + 1200);
+    });
+  }, { rootMargin: '0px 0px -6% 0px', threshold: 0 });
+  $$('.rv').forEach((box) => {
+    const blocks = $$(BLOCKS, box);
+    if (!blocks.length) { rvIo.observe(box); return; }
+    box.classList.add('is-in'); // the box stays put; its blocks reveal one by one
+    for (const el of blocks) {
+      el.classList.add('rvb');
+      if (el.tagName === 'H2') { el.classList.add('rvb--words'); splitWords(el); }
+      blockIo.observe(el);
+    }
+  });
 }
 const fin = $('[data-fin]');
 if (fin && 'IntersectionObserver' in window) {
@@ -171,7 +230,7 @@ async function boot() {
   await afterFirstPaint();
   if (!webglWorks()) { fallback('no WebGL context'); return; }
   const timer = setTimeout(() => fallback('the scene took too long to start'), 9000);
-  const image = small.matches ? 'img/site-golden-crumb-1200.webp' : 'img/site-golden-crumb.webp';
+  const image = small.matches ? 'img/showcase/home-1200.webp' : 'img/showcase/home.webp';
   const quality = small.matches ? 'low' : 'high';
   let mod;
   try {

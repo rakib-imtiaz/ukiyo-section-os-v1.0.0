@@ -8,8 +8,10 @@ const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const snap = (t) => 1 - (1 - t) ** 4;
 const lerp = (a, b, t) => a + (b - a) * t;
 
-const OLD_HEADING = 'Bread worth getting up for';
-const NEW_HEADING = 'Fresh bread, every morning';
+// The hero heading of the demo store is "Bottled after dark."; the editor retypes its second line.
+const HEAD_PREFIX = 'Bottled ';
+const OLD_HEADING = 'after dark.';
+const NEW_HEADING = 'by moonlight.';
 const ROUND_AT = [0.8, 0.85, 0.915]; // where rounds 1, 2 and 3 start
 const SCORES = [85, 91, 94];
 
@@ -25,16 +27,16 @@ export function createLayers(stage) {
   const rows = $$('[data-row]', L.set);
   // step 03
   const headInput = $('[data-heading-input]', L.ed);
-  const headPreview = $('[data-gc-heading]', L.ed);
+  const headPreview = $('[data-ds-heading]', L.ed);
   const headField = headInput.closest('.sx-field');
-  const gcEd = $('[data-gc="ed"]', L.ed);
+  const gcEd = $('[data-ds="ed"]', L.ed);
   const page = $('[data-page]', L.ed);
   const cols = $('[data-cols]', L.ed);
   const save = $('[data-save]', L.ed);
   const files = $('[data-files]', L.ed);
   // step 04
   const draft = $('[data-draft]', L.cmp);
-  const gcDraft = $('[data-gc="draft"]', L.cmp);
+  const gcDraft = $('[data-ds="draft"]', L.cmp);
   const slider = $('[data-slider]', L.cmp);
   const marks = $$('[data-mark]', L.cmp);
   const scoreOut = $('[data-score]', L.cmp);
@@ -88,15 +90,15 @@ export function createLayers(stage) {
     let h;
     if (p < 0.575) h = OLD_HEADING.slice(0, Math.round(OLD_HEADING.length * (1 - win(p, 0.548, 0.572))));
     else h = NEW_HEADING.slice(0, Math.round(NEW_HEADING.length * win(p, 0.578, 0.606)));
-    text(headInput, h);
+    text(headInput, HEAD_PREFIX + h);
     text(headPreview, h || ' ');
     flag(headField, 'is-typing', p > 0.54 && p < 0.612);
-    // columns 3 -> 2: the control switches, then the cards move into 2 columns
+    // columns 4 -> 2: the control switches, then the product cards move into 2 columns
     flag(cols, 'is-two', p >= 0.646);
     css(gcEd, '--c', ease(win(p, 0.648, 0.684)).toFixed(4));
-    // the preview scrolls down to the product cards while they are selected
+    // the preview scrolls down to the product grid while it is selected
     const down = ease(win(p, 0.627, 0.65));
-    css(page, 'transform', `translateY(${(-down * pageW * 0.375).toFixed(1)}px)`);
+    css(page, 'transform', `translateY(${(-down * pageW * 0.515).toFixed(1)}px)`);
     flag(save, 'is-saved', p >= 0.7);
     css(files, 'opacity', win(p, 0.695, 0.72).toFixed(3));
     flag(files, 'is-on', p >= 0.7);

@@ -1,4 +1,4 @@
-// Passes: short-lived proof that a signed-in device may use ThemeBot right now.
+// Passes: short-lived proof that a signed-in device may use Manasites right now.
 //
 // Format: base64url(JSON payload) + "." + base64url(Ed25519 signature over the first segment's
 // ASCII bytes). The Cloud signs with its private key; the desktop's local server (and later Cloud

@@ -969,7 +969,7 @@ body {
   .hjourney__flow { animation: none; }
 }
 
-/* ———————————————— Home illustration v2: website → ThemeBot → store ———————————————— */
+/* ———————————————— Home illustration v2: website → Manasites → store ———————————————— */
 .hj { margin-top: 12px; padding: 28px 24px 22px; border: 1px solid var(--g-glass-edge); border-radius: 24px; background: linear-gradient(180deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, .28)); box-shadow: var(--g-shadow); }
 :root[data-app-theme='dark'] .hj { background: linear-gradient(180deg, #1d1f23, #18191c); }
 .hj__row { display: grid; grid-template-columns: 170px minmax(0, 1fr) 132px minmax(0, 1fr) 170px; align-items: center; }
@@ -1166,7 +1166,7 @@ body {
 .settings-tabs [role='tab'] svg { width: 16px; height: 16px; flex-shrink: 0; }
 @media (max-width: 560px) { .settings-tabs { overflow-x: auto; } .settings-tabs [role='tab'] { padding: 0 10px; } }
 
-/* Connections: one card per thing ThemeBot is signed in to */
+/* Connections: one card per thing Manasites is signed in to */
 .conn-grid { grid-template-columns: 1fr 1fr; align-items: stretch; }
 .conn-card { display: flex; flex-direction: column; gap: 14px; }
 .conn-card--wide { grid-column: 1 / -1; }
@@ -1357,7 +1357,7 @@ body {
 .proj-thumb.is-ready:has(.proj-thumb__busy) img { filter: saturate(.6) brightness(.95); transition: filter .3s; }
 :root[data-app-theme='dark'] .proj-thumb__busy { background: rgba(30, 32, 36, .9); }
 
-/* ThemeBot orb: alive even when idle — orbiting sparks, a scanning arc, ripples, a gentle float */
+/* Manasites orb: alive even when idle — orbiting sparks, a scanning arc, ripples, a gentle float */
 .hx__ring--outer { animation-duration: 14s; }
 .hx__ring--inner { animation-duration: 9s; }
 .hx__ring b { position: absolute; top: -4px; left: 50%; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: #4f86ff; box-shadow: 0 0 10px 2px rgba(79, 134, 255, .7); }
@@ -1385,7 +1385,7 @@ body {
   .hx__ripple { display: none; }
 }
 
-/* ThemeBot centre v2: a spinning 3D glass cube — React → Liquid → Shopify → ThemeBot */
+/* Manasites centre v2: a spinning 3D glass cube — React → Liquid → Shopify → Manasites */
 .hx__stage { perspective: 700px; }
 .hx__stage .hx__ring, .hx__stage .hx__ripple, .hx__stage .hx__mark { display: none; }
 .hx__halo { position: absolute; inset: 14px; border-radius: 50%; background: radial-gradient(circle, rgba(79, 134, 255, .35), rgba(79, 134, 255, 0) 65%); animation: hxHalo 3.2s ease-in-out infinite; }
@@ -1535,7 +1535,7 @@ body {
 @media (prefers-reduced-motion: reduce) { .hx__stage .hx__cube { animation: none; transform: rotateX(-18deg) rotateY(-25deg); } }
 
 /* Cube v4: goes round all six sides and stops on each one upright and facing you
-   (ThemeBot → React → Liquid → Shopify → Checked → Live → back to ThemeBot). A slight fixed tilt
+   (Manasites → React → Liquid → Shopify → Checked → Live → back to Manasites). A slight fixed tilt
    keeps it looking 3D. Each step turns a quarter, so every face arrives the right way up. */
 .hx__stage .hx__cube { animation: bcubeFaces 15s cubic-bezier(.65, 0, .35, 1) infinite, hxBob 4.5s ease-in-out infinite; }
 @keyframes bcubeFaces {

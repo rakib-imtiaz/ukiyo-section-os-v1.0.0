@@ -113,7 +113,7 @@ try {
     const created = server.state.apps.slice(before);
     assert(created.length === 1, `expected 1 new app, got ${created.length}`);
     const [appRow] = created;
-    assert(appRow.org === '4242' && appRow.name === 'Vibeport', `wrong app ${JSON.stringify({ org: appRow.org, name: appRow.name })}`);
+    assert(appRow.org === '4242' && appRow.name === 'Manasites', `wrong app ${JSON.stringify({ org: appRow.org, name: appRow.name })}`);
     assert(appRow.released.at(-1) === REQUIRED_SCOPES, 'scopes not released into the first textarea');
     assert(answer.keys.clientId === appRow.clientId && answer.keys.clientSecret === appRow.secret, 'keys differ from the app');
     assert(server.state.installs.some((i) => i.handle === 'acme-dev' && i.appId === appRow.id && i.scopes === REQUIRED_SCOPES), 'not installed on acme-dev');
@@ -196,7 +196,7 @@ try {
   });
 
   await test('no request ever left the fixtures for a real Shopify host', async () => {
-    const leaked = server.state.blocked.filter((u) => /shopify|getvibeport/i.test(u));
+    const leaked = server.state.blocked.filter((u) => /shopify|getvibeport|manasites/i.test(u));
     assert(leaked.length === 0, `unexpected: ${leaked.join(', ')}`);
   });
 } catch (error) {

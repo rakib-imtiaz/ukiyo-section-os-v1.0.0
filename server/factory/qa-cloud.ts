@@ -1,4 +1,4 @@
-// QA scored by ThemeBot Cloud. The PC only CAPTURES evidence (templates/factory/qa-capture/
+// QA scored by Manasites Cloud. The PC only CAPTURES evidence (templates/factory/qa-capture/
 // capture.mjs: layout dumps, click inventories, click effects, page health, screenshots); the
 // rubric — segmentation, alignment, click planning, verdicts, weights, the summary — runs in the
 // Cloud (cloud/src/qa). Nothing from cloud/src/qa is imported here at runtime (types only), so no
@@ -167,7 +167,7 @@ async function callCloud<T>(options: QaCloudOptions, route: string, body: unknow
     try { return await post<T>(route, body); } catch (error) {
       if (!transient(error) || attempt >= delays.length) {
         const message = error instanceof Error ? error.message : String(error);
-        throw new Error(`ThemeBot Cloud could not score this check (${route}): ${message}`);
+        throw new Error(`Manasites Cloud could not score this check (${route}): ${message}`);
       }
       await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
     }
@@ -257,7 +257,7 @@ export async function runQaCloudPipeline(options: QaCloudOptions): Promise<QaClo
   const summaryRelative = path.join('qa', 'reports', 'factory', summary.captureFailed ? failedName : `qa-summary-${iteration}.md`);
   await writeFile(path.join(workspace, summaryRelative), summary.summaryMarkdown);
   if (!summary.captureFailed) await rm(path.join(reportsDir, failedName), { force: true }).catch(() => {});
-  await appendFile(logPath, `[qa-cloud] scored by ThemeBot Cloud: ${(summary.score * 100).toFixed(1)}% (${summary.issueCount} issue(s)); payload ${Object.entries(sizes).map(([route, bytes]) => `${route}=${(bytes / 1024).toFixed(1)}kB`).join(' ')}\n`).catch(() => {});
+  await appendFile(logPath, `[qa-cloud] scored by Manasites Cloud: ${(summary.score * 100).toFixed(1)}% (${summary.issueCount} issue(s)); payload ${Object.entries(sizes).map(([route, bytes]) => `${route}=${(bytes / 1024).toFixed(1)}kB`).join(' ')}\n`).catch(() => {});
   await pruneOldCaptures(workspace, iteration);
 
   if (summary.captureFailed) {
@@ -315,7 +315,7 @@ export async function qaCloudOptions(job: FactoryJobRecord, iteration: number, s
   };
 }
 
-/** Drop-in for runQa (server/factory/qa.ts) when ThemeBot Cloud scores the QA. */
+/** Drop-in for runQa (server/factory/qa.ts) when Manasites Cloud scores the QA. */
 export async function runQaViaCloud(job: FactoryJobRecord, iteration: number, settings: FactorySettings, signal?: AbortSignal): Promise<QaResult> {
   const options = await qaCloudOptions(job, iteration, settings, signal);
   await acquireQaSlot();
@@ -372,11 +372,11 @@ export async function runSelftestViaCloud(options: { post?: CloudPost; captureDi
     }
     let result: CalibrateResponse;
     try { result = await (options.post ?? cloudFetch)<CalibrateResponse>('/v1/qa/calibrate', captured); }
-    catch (error) { return finish({ ok: false, score: null, subscores: null, error: `ThemeBot Cloud could not score the self-test: ${error instanceof Error ? error.message : String(error)}` }); }
+    catch (error) { return finish({ ok: false, score: null, subscores: null, error: `Manasites Cloud could not score the self-test: ${error instanceof Error ? error.message : String(error)}` }); }
     const pct = (value: number | null | undefined) => (value == null ? 'n/a' : `${(value * 100).toFixed(1)}%`);
     output += [
       '',
-      `sections: reference=${result.sections?.reference ?? 0} candidate=${result.sections?.candidate ?? 0} matched=${result.sections?.matched ?? 0} (scored by ThemeBot Cloud)`,
+      `sections: reference=${result.sections?.reference ?? 0} candidate=${result.sections?.candidate ?? 0} matched=${result.sections?.matched ?? 0} (scored by Manasites Cloud)`,
       `subscore presence:    ${pct(result.subscores?.presence)}`,
       `subscore text:        ${pct(result.subscores?.text)}`,
       'subscore interaction: n/a (not exercised by calibration)',

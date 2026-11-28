@@ -398,7 +398,7 @@ export function startPreview(source: { path?: string; url?: string }, keepAlive 
         run.projectRoot = info.root;
         event(run, 'ok', `Found package.json${info.name ? ` for "${info.name}"` : ''} — ${info.framework === 'unknown' ? 'framework not recognised' : `${info.framework} project`}${info.devScript ? `, start command "npm run ${info.devScript}"` : ''}`);
         if (info.pages.length) event(run, 'info', `${info.pages.length} page${info.pages.length === 1 ? '' : 's'} found: ${info.pages.slice(0, 6).join(', ')}${info.pages.length > 6 ? '…' : ''}`);
-        if (!info.devScript) throw new Error('This project has no "dev" or "start" script, so ThemeBot cannot run it.');
+        if (!info.devScript) throw new Error('This project has no "dev" or "start" script, so Manasites cannot run it.');
         if (!info.hasNodeModules) {
           run.phase = 'installing';
           enterStage(run, 'install', 'Installing the project\'s packages (first time only)');

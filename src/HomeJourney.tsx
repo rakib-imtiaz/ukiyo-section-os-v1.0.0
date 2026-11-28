@@ -1,4 +1,4 @@
-// Home illustration: website card -> a twisting DNA helix threaded with section chips -> the ThemeBot
+// Home illustration: website card -> a twisting DNA helix threaded with section chips -> the Manasites
 // cube -> a second helix threaded with theme-file chips -> storefront card. Each connector is its own
 // fixed-viewBox SVG that scales uniformly and meets the cards at their centre height (y=100).
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';

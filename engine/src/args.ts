@@ -1,4 +1,4 @@
-// Command line. ThemeBot Engine accepts the flags the factory runner passes to `claude -p` (so the
+// Command line. Manasites Engine accepts the flags the factory runner passes to `claude -p` (so the
 // runner builds one argument list for either engine), plus its own budget flags.
 //
 //   -p, --print [prompt]          the task; without a value it is read from stdin

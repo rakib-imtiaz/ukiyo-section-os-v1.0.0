@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ThemeBot Cloud — database backups. setup-server.sh installs this as /usr/local/sbin/themebot-cloud-backup
+# Manasites Cloud — database backups. setup-server.sh installs this as /usr/local/sbin/themebot-cloud-backup
 # and runs it nightly through themebot-cloud-backup.timer (as the themebot user).
 #
 #   themebot-cloud-backup [backup [label]]   online backup of cloud.sqlite into $BACKUP_DIR (default)

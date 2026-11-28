@@ -1,4 +1,4 @@
-// Connections: everything ThemeBot is signed in to, what each one is used for, and the one
+// Connections: everything Manasites is signed in to, what each one is used for, and the one
 // action you'd want on each. Plain language — no API versions or database internals.
 import { useEffect, useState, type ReactNode } from 'react';
 import { Cpu, SlidersHorizontal, Chrome, ExternalLink, Trash2, Factory, FolderOpen, KeyRound, LogOut, Sparkles, Store, TerminalSquare, UserRound } from 'lucide-react';
@@ -11,7 +11,7 @@ interface Props {
   developerMode: boolean;
   /** False in the customer edition: the terminal and browser tools aren't shipped there. */
   showDeveloperTools?: boolean;
-  /** The ThemeBot account this computer is signed in with (desktop builds that require one), else null. */
+  /** The Manasites account this computer is signed in with (desktop builds that require one), else null. */
   account?: { email: string | null; signedIn: boolean } | null;
   onDeveloperMode: (on: boolean) => void;
   onSwitchWorkspace: () => void;

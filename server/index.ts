@@ -59,7 +59,7 @@ app.get('/auth/shopify',beginShopifyAuth);
 app.get('/auth/shopify/callback',completeShopifyAuth);
 app.post('/auth/logout',(request,response)=>{response.clearCookie('vso_session',{path:'/'});response.status(204).end();});
 
-app.get('/api/health',(_request,response)=>{const cloud=cloudStatus();response.json({ok:true,name:'ThemeBot',version:'1.0.0',database:db.persistent?'postgres':'memory',uptimeSec:Math.round(process.uptime()),cloud:{required:cloud.required,signedIn:cloud.signedIn,offline:cloud.offline}});});
+app.get('/api/health',(_request,response)=>{const cloud=cloudStatus();response.json({ok:true,name:'Manasites',version:'1.0.0',database:db.persistent?'postgres':'memory',uptimeSec:Math.round(process.uptime()),cloud:{required:cloud.required,signedIn:cloud.signedIn,offline:cloud.offline}});});
 // Setup tutorial video (rendered by Remotion into video/setup-guide/out — gitignored, may be
 // absent on fresh clones). sendFile handles Range requests, so seeking works in <video>.
 const setupVideoPath=resourcePath('video','setup-guide','out','setup-guide.mp4');
@@ -101,7 +101,7 @@ app.use((error:unknown,_request:express.Request,response:express.Response,_next:
 if(config.factory.enabled){await ensureWorkspaceRoot();await factoryScheduler.boot();if(config.hosted)startBilling();}
 
 const server=app.listen(config.port,config.host,()=>{
-  console.log(`ThemeBot listening on ${config.appUrl} (bound to ${config.host}:${config.port})`);
+  console.log(`Manasites listening on ${config.appUrl} (bound to ${config.host}:${config.port})`);
   process.send?.({type:'ready',port:config.port}); // tells the desktop host the window can open
 });
 // A busy port must fail loudly with a known exit code: the desktop host retries on another port.
@@ -122,7 +122,7 @@ const shutdown=async()=>{
 };
 process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
 // Windows has no SIGTERM for child processes, so the desktop host asks over the IPC channel.
-// The same channel carries ThemeBot Cloud passes from the desktop app's sign-in (cloud-client.ts).
+// The same channel carries Manasites Cloud passes from the desktop app's sign-in (cloud-client.ts).
 process.on('message',(message)=>{if((message as {type?:string})?.type==='shutdown'){void shutdown();return;}handleHostMessage(message);});
 // A fresh pass (back online / signed in) lets builds that waited in the queue start.
 onCloudChange(()=>{if(config.factory.enabled&&!buildsBlockedReason())void factoryScheduler.tick();});

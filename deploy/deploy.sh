@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ThemeBot Cloud — ship a new version from your PC to the server (Git Bash on Windows, or a macOS /
+# Manasites Cloud — ship a new version from your PC to the server (Git Bash on Windows, or a macOS /
 # Linux terminal), from the repository folder:
 #
 #   HOST=203.0.113.10 ./deploy/deploy.sh                build, test, upload, switch, restart, check

@@ -1,4 +1,4 @@
-// ThemeBot Cloud — configuration, read once from the environment.
+// Manasites Cloud — configuration, read once from the environment.
 //
 // Dev needs nothing set: the signing key, the hashing pepper and the admin token are generated on
 // first start and kept in the data folder (cloud/.data, gitignored), and login codes are printed to
@@ -23,7 +23,7 @@ export interface CloudConfig {
   pepper: string;
   mail: { resendApiKey: string; from: string };
   /**
-   * variantSeats + productIds (+ the admin variantSeats setting) are the ThemeBot product allowlist:
+   * variantSeats + productIds (+ the admin variantSeats setting) are the Manasites product allowlist:
    * only those purchases grant access. Empty in production = purchases grant nothing (a startup
    * warning, not a refusal: the admin setting can fill it at runtime). allowTestMode: production
    * applies test-mode events only when LEMONSQUEEZY_ALLOW_TEST_MODE=1 (dev always does).
@@ -40,7 +40,7 @@ export interface CloudConfig {
    */
   stripe: { secretKey: string; webhookSecrets: string[]; catalog: Catalog; catalogErrors: string[]; allowTestMode: boolean; successUrl: string; cancelUrl: string; siteOrigins: string[] };
   /**
-   * Hosted mode (the ThemeBot web app run as a service, src/web.ts). serviceToken: the secret the
+   * Hosted mode (the Manasites web app run as a service, src/web.ts). serviceToken: the secret the
    * hosted app server presents on /v1/web/* (empty = those routes answer 503). signup: 'open' lets
    * any email create an account at its first web sign-in; 'invite' (env `invite`, or `closed` as it
    * always was) only with a valid invite code. The admin webSignup setting wins (src/signup.ts) and
@@ -128,11 +128,12 @@ function httpUrl(raw: string): string | null {
 }
 
 /**
- * Stripe settings. Production sends buyers back to getvibeport.com; dev to the local landing page
+ * Stripe settings. Production sends buyers back to manasites.com (renamed from getvibeport.com on
+ * 2026-11-26; getvibeport.com redirects there); dev to the local landing page
  * (npm run site:dev), so a local test purchase returns to the page that knows the local Cloud.
  */
 function loadStripe(env: NodeJS.ProcessEnv, production: boolean): CloudConfig['stripe'] {
-  const site = production ? 'https://getvibeport.com' : 'http://127.0.0.1:5199';
+  const site = production ? 'https://manasites.com' : 'http://127.0.0.1:5199';
   const parsed = parseCatalog(value(env, 'STRIPE_CATALOG'));
   const catalogErrors = parsed.errors.map((error) => `STRIPE_CATALOG ${error}`);
   const url = (name: string, fallback: string) => {
@@ -145,6 +146,8 @@ function loadStripe(env: NodeJS.ProcessEnv, production: boolean): CloudConfig['s
   let siteOrigins = parseIdList(value(env, 'STRIPE_SITE_ORIGINS')).filter((origin) => httpUrl(origin)).map((origin) => new URL(origin).origin);
   if (!siteOrigins.length) {
     siteOrigins = [new URL(successUrl).origin, new URL(cancelUrl).origin];
+    // The landing page also answers on www. (same site).
+    if (siteOrigins.includes('https://manasites.com')) siteOrigins.push('https://www.manasites.com');
     // Local preview: the same page opened as localhost or 127.0.0.1.
     if (!production) siteOrigins.push(...siteOrigins.map((origin) => origin.replace('//127.0.0.1', '//localhost')), ...siteOrigins.map((origin) => origin.replace('//localhost', '//127.0.0.1')));
   }
@@ -166,7 +169,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): CloudConfig {
   mkdirSync(dataDir, { recursive: true, mode: 0o700 });
 
   const resendApiKey = value(env, 'RESEND_API_KEY');
-  const from = value(env, 'MAIL_FROM', 'ThemeBot <login@themebot.local>');
+  const from = value(env, 'MAIL_FROM', 'Manasites <login@themebot.local>');
   if (production && (!resendApiKey || !value(env, 'MAIL_FROM'))) throw new Error('RESEND_API_KEY and MAIL_FROM are required in production (login codes are emailed).');
 
   let adminToken = value(env, 'ADMIN_TOKEN');

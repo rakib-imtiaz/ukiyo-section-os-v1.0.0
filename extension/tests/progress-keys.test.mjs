@@ -66,8 +66,8 @@ describe('key parsing', () => {
   });
 
   it('classifies input values regardless of order', () => {
-    expect(pickKeys(['', 'Vibeport', SECRET, ` ${ID} `, '••••'])).toEqual({ clientId: ID, clientSecret: SECRET });
-    expect(pickKeys(['Vibeport', '••••••'])).toEqual({ clientId: null, clientSecret: null });
+    expect(pickKeys(['', 'Manasites', SECRET, ` ${ID} `, '••••'])).toEqual({ clientId: ID, clientSecret: SECRET });
+    expect(pickKeys(['Manasites', '••••••'])).toEqual({ clientId: null, clientSecret: null });
     expect(pickKeys(null)).toEqual({ clientId: null, clientSecret: null });
   });
 

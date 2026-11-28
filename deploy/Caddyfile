@@ -1,4 +1,4 @@
-# ThemeBot Cloud — Caddy front door. Installed by setup-server.sh as /etc/caddy/Caddyfile.
+# Manasites Cloud — Caddy front door. Installed by setup-server.sh as /etc/caddy/Caddyfile.
 #
 # {$CLOUD_DOMAIN} and {$ACME_EMAIL} come from /etc/caddy/themebot.env, which a systemd drop-in
 # (/etc/systemd/system/caddy.service.d/themebot.conf) hands to the caddy service.
@@ -72,7 +72,7 @@
 	}
 
 	# --- Access log (JSON, rotated; request headers are left out so no token is ever written) ------
-	# (Other sites on this server — the Vibeport landing page and web app — live in
+	# (Other sites on this server — the Manasites landing page and web app — live in
 	# /etc/caddy/sites/*.caddy, imported at the end of this file.)
 	log {
 		output file /var/log/caddy/themebot-cloud-access.log {
@@ -90,5 +90,5 @@
 	}
 }
 
-# Other sites on this server (Vibeport landing page + web app), written by deploy/app/setup-app.sh.
+# Other sites on this server (Manasites landing page + web app), written by deploy/app/setup-app.sh.
 import /etc/caddy/sites/*.caddy

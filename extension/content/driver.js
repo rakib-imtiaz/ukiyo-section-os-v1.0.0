@@ -1,4 +1,4 @@
-// Vibeport Connect — page driver. Injected by the service worker into dev.shopify.com and
+// Manasites Connect — page driver. Injected by the service worker into dev.shopify.com and
 // admin.shopify.com tabs it opened itself (chrome.scripting, isolated world; the page's own scripts
 // can't see it). It finds, fills, clicks and reads; it never navigates by itself and never sends
 // anything anywhere: results go back to the service worker only.

@@ -1,10 +1,10 @@
-# Vibeport (ThemeBot) — TODO
+# Manasites (code name ThemeBot) — TODO
 
 The one shared checklist. Tick a box when a task is done and add the date: `- [x] … (2026-10-20)`.
 Claude keeps it up to date, adding new tasks and ticking finished ones (see CLAUDE.md). New tasks go
 in the right section, with who does them: **You** (owner) or **Claude** (developer).
 
-**Last updated:** 2026-11-26
+**Last updated:** 2026-11-28
 
 ---
 
@@ -72,6 +72,27 @@ in the right section, with who does them: **You** (owner) or **Claude** (develop
 
 ---
 
+### New users can sign up (owner 2026-11-28: "add sign in as google… a random user could signup… 5 dollar test credit")
+- [x] **Claude:** "Create account" on the sign-in page: tabs Sign in / Create account, copy per sign-up mode from the server (open: "Get $X free credit"; invite: invite-code field; closed: "ask for an invite"). Direct link `https://app.manasites.com/?signup=1` (also `#signup`). Local only, tests + screenshots `_qa/signup/` (2026-11-28)
+- [x] **Claude:** welcome credits once per person (email key: case, "+tag", Gmail dots, googlemail), also after an account is deleted; Cloud migration 8 `signup_grants`. Tests: `cloud/tests/signup-once.test.ts` (2026-11-28)
+- [x] **Claude:** welcome card on Builds for new free accounts: free credit, 3 steps, "Buying more credit: payments are coming soon" (2026-11-28)
+- [x] **Claude:** a build never holds more than the free credit ($5 free + $10 budget → the build gets $5; the review step says so); under $1 free → 402. Tests: `tests/hosted-signup.test.ts` (2026-11-28)
+- [x] **Claude:** "Continue with Google" (server-side code flow, state + PKCE + nonce, ID-token checks, sign-up mode followed), off until the keys are set. Tests with a fake Google (2026-11-28)
+- [x] **Claude:** checked that the owner's Admin → customer → Credits add/remove works for web accounts (test) (2026-11-28)
+- [x] **Claude:** deployed the Cloud part with migration 8 and the web app part (owner: "deploy the cloud with migrations"); checked live: Create account tab (2026-11-28)
+- [ ] **You:** set the starting credit to $5 in Admin → Settings → "Free credits, new web accounts" (today's live value stays until you change it)
+- [ ] **You:** for Google sign-in: create an OAuth client (Web application) in Google Cloud with redirect URI `https://app.manasites.com/api/hosted/auth/google/callback`, then put `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `/etc/vibeport-app/app.env` (steps: docs/HOSTED.md "Google sign-in")
+- [ ] **You:** a support mailbox for "more credit" (manasites.com has no MX record yet); then Claude sets `THEMEBOT_SUPPORT_EMAIL`
+- [x] **Claude:** landing nav has **Download** and **Sign up** (`?signup=1`); pricing buttons "Download the app" / "Start free"; live (2026-11-28)
+
+### Open after the night of 2026-11-28 (report: `_deliverables/2026-11-28_overnight/`)
+- [ ] **You:** commit, push and tag `desktop-all-3` (builds the new desktop installer: new sign-in look, Manasites names, token reporting)
+- [ ] **You:** give the 10+ early users desktop-plan accounts or invite codes (web sign-ups can't use the desktop app)
+- [ ] **Claude:** Builds & usage on phones: no column sorting in the stacked cards
+- [ ] **Claude:** the admin More menu doesn't show the owner's email
+- [ ] **Claude:** retake the `docs/ui-context` screenshots (rename + new pages)
+- [ ] **Claude:** delete the unused `site/img/site-golden-crumb*` files
+
 ## Before strangers can use it (public launch)
 - [ ] **Claude:** build sandboxes, so each customer's build runs sealed off in its own Docker box on the server. Needs your OK to install Docker on the server
 - [ ] **Claude:** rename ThemeBot → Vibeport everywhere (web app, sign-in email, desktop app, installers). Sign-in emails and all web app text done (2026-10-22); desktop app and installers still say ThemeBot
@@ -101,6 +122,9 @@ in the right section, with who does them: **You** (owner) or **Claude** (develop
 - [ ] **You:** apply for code signing in the US company's name: Microsoft Artifact Signing (about $9.99/month, approval 1–30 business days) and Apple Developer as an organization (needs a free D-U-N-S number). These are the longest waits, so start now
 - [ ] **You:** a company website and support e-mail on the same domain (both signing reviews ask for it)
 - [ ] **Claude:** account page on app.getvibeport.com: plan, billing, downloads per OS, the device list with "sign out this computer"
+- [x] **Claude:** a way to download the desktop (agency) app from the landing page (owner 2026-11-28: "in the landing page there is no way to install the agency version"). Cloud `GET /v1/downloads` (public, CORS for the site, no admin note; 7 tests); new page `site/download.html` (Windows / Mac Apple Silicon / Mac Intel with version from the Cloud, marks the visitor's computer, "Not available yet" per platform, "loading slowly, try again" when the Cloud is down, SmartScreen and Gatekeeper notes, 3 steps, account box); landing: "Download" in nav, phone menu and footer, desktop price card button "Download the app", hero line "Agency? Get the desktop app"; "Sign up" next to "Sign in" (`?signup=1`), "Start a build" buttons and the web card's "Start free" open sign-up. Checked headless at 1440/1280/1024/390, nav on one row, no sideways scroll; screenshots in `_qa/download-page/` (2026-11-28). Landing page not deployed yet
+- [ ] **You:** a public contact address for the site (none on the page yet). The download page's "You'll need an account" box and its "loading slowly" message should name it (2026-11-28)
+- [ ] **You:** pricing card text still says "Windows now, Mac later" while the download page offers a Mac beta; change `desktop.meta` in `pricing-config` if Mac is now offered (2026-11-28)
 - [ ] **Claude:** rebrand and sign the installers in CI; hosted update feed with staged rollout; Electron 37.3.1 or newer (CVE-2025-55305)
 - [ ] **Claude:** after launch: pass key rotation (`kid`), device hash and future-time check in passes; trial-abuse limits; account-sharing warnings; admin console with two-step login
 
@@ -144,6 +168,7 @@ in the right section, with who does them: **You** (owner) or **Claude** (develop
 - [ ] **Claude:** the leak finder's test "finds nothing in unrelated text or in the unmarked original" fails at random (2 of 30 runs here, once on the Mac): on unmarked text an innocent account sometimes gets ≥1% confidence. Not Mac-specific. Review the scoring in `cloud/src/watermark.ts` (minimum number of wording spots; the uniform-family rule) before relying on the admin "find leak" tool
 
 - [x] **Claude:** LIVE 2026-11-28 (Cloud `20261127-192824`, web app `20261127-192906`): admin console for customers, purchases (what/when/how/how much), invite codes, onboarding and installer links, in the Manahouse console format: spec `docs/ADMIN-CONSOLE.md`. Cloud half (new tables + /v1/admin routes + invite redemption) and web half (owner-only /api/hosted/admin proxy + #admin screens + invite code at sign-in) built in parallel, locally. Going live needs a **Cloud deploy with a database migration** (owner OK) and the admin token copied into the web app settings on the server
+- [x] **Claude:** Admin → **Builds & usage** (owner 2026-11-28: "how many stores are created by which account … build queue, token used … to give away free gifts"): one row per account, web and desktop (stores, builds finished/failed/running/queued, last build, AI tokens, AI cost, credits spent, paid, best match), totals row, search, filter chips, sort, "Top users" (most builds / most spent / most active 30 days), "Give credit" (opens the customer's Credits tab), CSV; build queue now (web + desktop, every 15 s); stores + all builds on the customer's Builds tab. The desktop app now sends each step's AI tokens (their own AI account) with the step result. Spec in `docs/ADMIN-CONSOLE.md` "Builds & usage"; tests pass; screenshots `_qa/admin-insights/` (2026-11-28). **Not live:** needs a **web app deploy**, a **Cloud deploy** (new table `build_step_usage`, created at start; owner OK) and a **new desktop installer** for the desktop token numbers
 - [ ] **You:** Stripe test key in `%USERPROFILE%.vibeportsecrets.env` as `STRIPE_SECRET_KEY=sk_test_…` (Claude never sees it); then Claude sets up the Manasites test products, runs a local test purchase, and adds the webhook
 
 ## Rename to Manasites (decided 2026-11-25; steps: `docs/launch-setup/09-manasites-domain.md`)

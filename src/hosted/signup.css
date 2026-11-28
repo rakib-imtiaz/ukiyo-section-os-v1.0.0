@@ -1,0 +1,45 @@
+/* The new-user path: "Sign in / Create account" on the sign-in page (SignIn.tsx) and the welcome card
+   on Builds (WelcomeCard.tsx). Built from the --mm-* tokens (matchmark.css), so dark mode follows them. */
+
+/* Two paths, one page: a segmented switch above the form. */
+.su-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border: 1px solid var(--mm-line); border-radius: var(--mm-r-l); background: var(--mm-bg); }
+.su-tab { min-height: 40px; padding: 0 12px; border: 0; border-radius: var(--mm-r); background: none; color: var(--mm-muted); font: 600 14px/1.2 var(--mm-body); cursor: pointer; transition: background-color var(--t-hover) ease, color var(--t-hover) ease; }
+.su-tab:hover { color: var(--mm-text); }
+.su-tab[aria-selected='true'] { background: var(--mm-surface); color: var(--mm-text); box-shadow: 0 1px 2px rgba(25, 27, 36, .08), 0 0 0 1px var(--mm-line); }
+.su-tab:focus-visible { outline: 2px solid var(--mm-blue); outline-offset: 2px; }
+
+.su-google { width: 100%; text-decoration: none; color: var(--mm-text); background: var(--mm-surface); }
+.su-google[aria-disabled='true'] { opacity: .6; }
+.su-google .su-google__mark { color: inherit; }
+.su-or { display: flex; align-items: center; gap: 10px; color: var(--mm-muted); font-size: 12px; font-weight: 600; }
+.su-or::before, .su-or::after { content: ''; flex: 1; height: 1px; background: var(--mm-line); }
+
+.ob-panel .su-switch { font-size: 13.5px; }
+.su-switch__btn { display: inline; padding: 0; }
+.ob-panel .su-ask a { color: var(--mm-blue-text); font-weight: 600; }
+.su-code-row { flex-wrap: wrap; }
+
+/* The welcome card on Builds. */
+.wc { position: relative; display: grid; gap: 16px; padding: 20px 22px; border: 1px solid var(--mm-line); border-radius: var(--mm-r-l); background: var(--mm-surface); color: var(--mm-text); }
+.wc__close { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: var(--mm-r-s); background: none; color: var(--mm-muted); cursor: pointer; }
+.wc__close:hover { background: var(--mm-bg); color: var(--mm-text); }
+.wc__close:focus-visible { outline: 2px solid var(--mm-blue); outline-offset: 1px; }
+.wc__head { display: grid; gap: 4px; padding-right: 36px; }
+.wc__head h3 { margin: 0; font: 600 18px/1.3 var(--mm-head); letter-spacing: -.01em; }
+.wc__head p { margin: 0; color: var(--mm-muted); font-size: 14px; line-height: 1.5; }
+.wc__head b { color: var(--mm-text); font-variant-numeric: tabular-nums; }
+.wc__steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; counter-reset: wc; }
+.wc__step { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-content: start; padding: 12px 14px; border: 1px solid var(--mm-line); border-radius: var(--mm-r); background: var(--mm-bg); counter-increment: wc; }
+.wc__step::before { content: counter(wc); grid-row: span 2; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--mm-selected); color: var(--mm-blue-text); font: 600 12px/1 var(--mm-mono); }
+.wc__step b { font-size: 14px; }
+.wc__step span { color: var(--mm-muted); font-size: 13px; line-height: 1.45; }
+.wc__step a { color: var(--mm-blue-text); font-weight: 600; }
+.wc__buy { display: grid; gap: 4px; padding-top: 14px; border-top: 1px solid var(--mm-line); }
+.wc__buy h4 { margin: 0; font-size: 14px; font-weight: 700; }
+.wc__buy p { margin: 0; color: var(--mm-muted); font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.wc__buy a { color: var(--mm-blue-text); font-weight: 600; }
+
+@media (max-width: 760px) {
+  .wc { padding: 16px; }
+  .wc__steps { grid-template-columns: 1fr; }
+}

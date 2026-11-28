@@ -1,7 +1,7 @@
 {
   "recipe_version": "2026.11.24-steps.4",
   "_doc": [
-    "The ThemeBot clone recipe, split into steps. It lives ONLY in ThemeBot Cloud: cloud/src/steps serves one step prompt at a time to a signed-in desktop app, which pipes it into `claude -p` on stdin. Nothing here is ever shipped in the desktop app or written into a job workspace.",
+    "The Manasites clone recipe, split into steps. It lives ONLY in Manasites Cloud: cloud/src/steps serves one step prompt at a time to a signed-in desktop app, which pipes it into `claude -p` on stdin. Nothing here is ever shipped in the desktop app or written into a job workspace.",
     "Source: templates/factory/commands/clone-theme.md (the single-session /clone-theme command the internal edition still uses), templates/factory/workspace/seed/CONVENTIONS.md and templates/factory/prompts/fix-session.md. Keep both in step when the know-how changes, and bump recipe_version.",
     "A step prompt = header + the step's body + its `include` fragments (in order) + finish. Fragments live in knowledge/*.md, each starting with a `<!-- @fragment <id> -->` line. `@name` in an include list expands a group. A body may hold one `<!-- @include-here -->` marker to place the fragments; otherwise they follow the body.",
     "Placeholders ({{NAME}}, {{PREFIX}}, {{PAGE_ROUTE}}, ...) are rendered by the Cloud in one pass; values are never re-expanded. Each file carries a `tbr-canary-*` comment so a leaked prompt can be traced and the tests can prove no recipe text reaches the customer's disk."

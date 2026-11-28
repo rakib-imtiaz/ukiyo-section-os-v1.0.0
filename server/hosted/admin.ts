@@ -10,13 +10,14 @@
 //   GET  /customers/:id  PATCH /customers/:id
 //   POST /customers/:id/extend  { days }    POST /customers/:id/notes { body }   DELETE /notes/:id
 //   POST /accounts/:id/revoke | /restore   GET|POST /accounts/:id/credits     POST /devices/:id/release
-//   GET  /purchases  POST /purchases       GET /invites  POST /invites  POST /invites/:id/revoke
+//   GET  /purchases  POST /purchases       GET /invites  POST /invites  POST /invites/:id/revoke  PATCH|DELETE /invites/:id
 //   GET  /downloads  PUT /downloads        GET /activity   GET /settings  POST /settings
 //   GET  /security/flags                   sharing flags (the Security page; ?hours=, ?account=)
 //
 // The existing /admin/usage, /admin/usage.csv and /admin/limits (routes.ts) are not proxied: a path
 // that isn't listed here falls through to them.
 import { Router, type NextFunction, type Request, type Response } from 'express';
+import { forgetSignupInfo } from './cloud';
 import { hostedConfig } from './config';
 import { requireOwner } from './routes';
 import { currentAccount, requireHostedAccount, requireSameOrigin } from './session';
@@ -39,6 +40,7 @@ const ROUTES: Array<[Method, RegExp]> = ([
   ['POST', `/devices/${ID}/release`],
   ['GET', '/purchases'], ['POST', '/purchases'],
   ['GET', '/invites'], ['POST', '/invites'], ['POST', `/invites/${ID}/revoke`],
+  ['PATCH', `/invites/${ID}`], ['DELETE', `/invites/${ID}`],
   ['GET', '/downloads'], ['PUT', '/downloads'],
   ['GET', '/activity'],
   ['GET', '/settings'], ['POST', '/settings'],
@@ -119,6 +121,8 @@ export function createAdminRouter() {
       response.status(timedOut ? 504 : 503).json({ error: timedOut ? 'The account service took too long to answer. Try again.' : "Manasites can't reach its account service right now. Try again in a moment.", code: timedOut ? 'TIMEOUT' : 'OFFLINE' });
       return;
     }
+    // A saved sign-up mode or welcome amount shows on the sign-in page at once.
+    if (path === '/settings' && request.method === 'POST' && upstream.ok) forgetSignupInfo();
     await relay(upstream, response, path);
   };
   // Order matters: signed in → owner → same origin (writes) → proxy. Unlisted paths fall through.

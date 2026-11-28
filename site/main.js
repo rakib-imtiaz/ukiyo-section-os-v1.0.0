@@ -13,7 +13,9 @@
   const local = ['127.0.0.1', 'localhost'].includes(location.hostname);
   const appUrl = local ? 'http://127.0.0.1:5187/' : root.dataset.appUrl;
   const apiUrl = (local ? 'http://127.0.0.1:8800' : root.dataset.apiUrl || '').replace(/\/+$/, '');
-  const linkApp = (scope = document) => { if (appUrl) for (const link of $$('[data-app]', scope)) link.href = appUrl; };
+  // data-app = sign in (the app's address as is); data-app="signup" = the app's "Create an account" view.
+  const signupUrl = (() => { try { const url = new URL(appUrl); url.searchParams.set('signup', '1'); return url.href; } catch { return appUrl; } })();
+  const linkApp = (scope = document) => { if (appUrl) for (const link of $$('[data-app]', scope)) link.href = link.dataset.app === 'signup' ? signupUrl : appUrl; };
   for (const node of $$('[data-year]')) node.textContent = String(new Date().getFullYear());
 
   // Small DOM builder: h('p', { class: 'x' }, 'text', child)
@@ -78,16 +80,17 @@
     // Two equal cards: the desktop app (priced per month, by users) and the web app (priced per site, not
     // set yet). Each plan is one row: name, who/size, price. One "Coming soon" tag and one button per card.
     // Checkout: every row keeps its hidden buy links (data-checkout); enableCheckout() shows them and hides
-    // the card's [data-soon-desktop] tag and button once the Cloud sells that plan.
+    // the card's [data-soon-desktop] tag once the Cloud sells that plan. The card's own button always links
+    // to the download page (download.html); once checkout is on it turns into a secondary button.
     const webSoon = Boolean(cfg.web?.soon);
     const card = (kind, title, meta, soonAttr, rows, notes, foot) => h('article', { class: `pz__card pz__card--${kind}` },
-      h('header', { class: 'pz__head' }, h('h3', { text: title }), soonAttr ? h('span', { class: 'ex mono', ...soonAttr, text: 'Coming soon' }) : null),
+      h('header', { class: 'pz__head' }, h('h3', { text: title }), soonAttr ? h('span', { class: 'ex mono', text: 'Coming soon', ...soonAttr }) : null),
       h('p', { class: 'pz__meta mono', text: meta || '' }),
       h('ul', { class: 'pz__rows' }, rows),
       ...notes.filter(Boolean).map((text) => h('p', { class: 'pz__note', text })),
       h('div', { class: 'pz__foot' }, foot));
 
-    const desk = cfg.desktop && card('desk', cfg.desktop.title, cfg.desktop.meta, { 'data-soon-desktop': true },
+    const desk = cfg.desktop && card('desk', cfg.desktop.title, cfg.desktop.meta, { 'data-soon-desktop': true, text: 'Card checkout soon' },
       (cfg.desktop.plans || []).map((plan) => h('li', { class: 'pz__row' },
         h('span', { class: 'pz__name', text: plan.name }),
         h('span', { class: 'pz__who', text: plan.seatsLabel || '' }),
@@ -96,7 +99,7 @@
           plan.checkout ? h('a', { class: 'btn btn--primary', href: '#pricing', hidden: true, 'data-checkout': plan.checkout, 'data-buy-label': plan.buyLabel || null, text: plan.buyLabel || 'Subscribe' }) : null,
           plan.yearly?.checkout ? h('a', { class: 'pcard__alt', href: '#pricing', hidden: true, 'data-checkout': plan.yearly.checkout, text: plan.yearly.label || 'Pay yearly' }) : null))),
       [cfg.desktop.note],
-      h('span', { class: 'btn btn--soon pz__btn', 'aria-disabled': 'true', 'data-soon-desktop': true, text: 'Coming soon' }));
+      h('a', { class: 'btn btn--primary pz__btn', href: 'download.html', 'data-download-desk': true, text: 'Download the app' }));
 
     const web = cfg.web && card('web', cfg.web.title, cfg.web.meta, webSoon ? {} : null,
       (cfg.web.plans || []).map((plan) => h('li', { class: 'pz__row' },
@@ -108,7 +111,8 @@
       [guarantee ? cfg.guarantee.text : null, cfg.web.note],
       webSoon
         ? h('span', { class: 'btn btn--soon pz__btn', 'aria-disabled': 'true', text: 'Coming soon' })
-        : h('a', { class: 'btn btn--primary pz__btn', href: '#pricing', 'data-app': true, 'data-cta': true, text: cfg.web.button || 'Start a build' }));
+        : [cfg.web.buttonNote ? h('p', { class: 'pz__cta-note', text: cfg.web.buttonNote }) : null,
+          h('a', { class: 'btn btn--primary pz__btn', href: '#pricing', 'data-app': 'signup', 'data-cta': true, text: cfg.web.button || 'Start a build' })]);
 
     box.classList.add('pz');
     box.replaceChildren(...[desk, web].filter(Boolean));
@@ -163,7 +167,10 @@
       link.hidden = false;
       link.closest('[data-buy]')?.querySelector('[data-soon]')?.setAttribute('hidden', '');
     }
-    if (desktop) for (const tag of $$('[data-soon-desktop]')) tag.hidden = true;
+    if (desktop) {
+      for (const tag of $$('[data-soon-desktop]')) tag.hidden = true;
+      for (const link of $$('[data-download-desk]')) link.className = 'btn btn--line pz__btn'; // buying comes first now
+    }
     if (any) {
       for (const node of $$('[data-soon-checkout]')) node.hidden = true;
       for (const node of $$('[data-checkout-note]')) node.hidden = false;
@@ -388,7 +395,7 @@
       setSub(draft, published ? 'What customers see now' : 'Draft from Manasites');
       setSub(current, published ? 'Kept in your theme library' : 'What customers see now');
       draft.classList.toggle('is-live', published);
-      sees.textContent = published ? 'Golden Crumb' : 'Current theme';
+      sees.textContent = published ? 'Aurelune' : 'Current theme';
       button.textContent = published ? 'Show the draft again' : 'Publish (example)';
       live.textContent = published ? 'Example: the draft is now the live theme.' : 'Example: the current theme is live again, and the draft waits in the library.';
       if (!motionOn()) return;

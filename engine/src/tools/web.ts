@@ -50,7 +50,7 @@ export const webFetchTool: ToolDef<typeof webSchema> = {
         return fail(`${url.hostname} is not an allowed host for WebFetch in this project (allowed: ${hosts}).`);
       }
       try {
-        response = await fetcher(url, { redirect: 'manual', signal: AbortSignal.any([context.signal, AbortSignal.timeout(30_000)]), headers: { 'user-agent': 'ThemeBot-Engine/1.0', accept: 'text/html,application/json,text/plain,image/*;q=0.8,*/*;q=0.5' } });
+        response = await fetcher(url, { redirect: 'manual', signal: AbortSignal.any([context.signal, AbortSignal.timeout(30_000)]), headers: { 'user-agent': 'Manasites-Engine/1.0', accept: 'text/html,application/json,text/plain,image/*;q=0.8,*/*;q=0.5' } });
       } catch (error) { return fail(`Fetch failed: ${error instanceof Error ? error.message : String(error)}`); }
       const location = response.status >= 300 && response.status < 400 ? response.headers.get('location') : null;
       if (!location) break;

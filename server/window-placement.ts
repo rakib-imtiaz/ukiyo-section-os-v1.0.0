@@ -1,4 +1,4 @@
-// Where ThemeBot's own Chrome windows open: centred on the main screen instead of wherever Chrome
+// Where Manasites' own Chrome windows open: centred on the main screen instead of wherever Chrome
 // last left them. Read once per server run (the screen rarely changes mid-session).
 import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
@@ -58,7 +58,7 @@ export function chromeProfileInUse(userDataDir: string): boolean {
   }
 }
 
-/** Make ThemeBot's own Chrome profile open a clean window: no tabs brought back from last time
+/** Make Manasites' own Chrome profile open a clean window: no tabs brought back from last time
  *  (a force-closed or crashed window otherwise restores them). Skipped while that Chrome is
  *  running — it holds its lockfile, and a new window then joins the running instance anyway. */
 export function prepareFreshWindow(userDataDir: string): void {

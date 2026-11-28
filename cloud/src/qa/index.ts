@@ -1,4 +1,4 @@
-// ThemeBot Cloud QA scoring (phase 3). The desktop captures evidence; this module scores it.
+// Manasites Cloud QA scoring (phase 3). The desktop captures evidence; this module scores it.
 // Wiring (cloud/src/app.ts, before the 16 kB JSON parser):  registerQaRoutes(app, ctx);
 export { registerQaRoutes, qaRouter, signPlan, QA_BODY_LIMIT } from './routes';
 export { ensureQaSchema, pruneQaRounds, previousRoundKeys } from './store';

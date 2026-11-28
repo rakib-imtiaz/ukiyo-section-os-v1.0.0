@@ -1,11 +1,24 @@
-import { createHash } from 'node:crypto';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createHash, randomInt } from 'node:crypto';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CloudDb } from '../src/db';
 import type { PromptDecorator } from '../src/steps';
 import {
   analyzeLeak, applyWatermark, canonicalWords, createPromptDecorator, decodeZeroWidth, decoratePrompt,
   identifyLeak, stripZeroWidth, watermarkPrompt, watermarkPromptDetailed,
 } from '../src/watermark';
+
+// Account ids (and so every mark) come from a seeded generator: each test sees the same ids on every
+// run. The randomized property test below picks a fresh seed and prints it when it fails.
+const ids = vi.hoisted(() => ({ seed: 0, counter: 0 }));
+vi.mock('../src/crypto', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/crypto')>();
+  const { createHash: hash } = await import('node:crypto');
+  return {
+    ...actual,
+    newId: (prefix: string) => `${prefix}_${hash('sha256').update(`${ids.seed}:${ids.counter++}`).digest('base64url').slice(0, 16)}`,
+  };
+});
+const seedIds = (seed: number) => { ids.seed = seed; ids.counter = 0; };
 
 // A step prompt shaped like the real recipe. "fixed" segments are not prose (code, tables,
 // headings, HTML, JSON, indented code, blank lines) and must come out byte-identical; "prose"
@@ -98,6 +111,7 @@ let accounts: string[];
 const SECRET = 'test-pepper';
 
 beforeEach(() => {
+  seedIds(1);
   db = new CloudDb(':memory:');
   accounts = Array.from({ length: ACCOUNT_COUNT }, (_, index) => db.createAccount(`owner${index}@example.com`, {}, 1_000).id);
 });
@@ -310,6 +324,38 @@ describe('identifyLeak', () => {
     const report = analyzeLeak(STEP, db);
     expect(report.contentsMatched).toBe(1);
     expect(report.candidates.every((candidate) => candidate.confidence < 0.01)).toBe(true);
+    // The original wording is evidence for "none of them": no account is even listed.
+    expect(report.candidates).toEqual([]);
+  });
+
+  it('property: the unmarked original (or an excerpt of it) never points at any of 200 random accounts', () => {
+    const seed = randomInt(2 ** 31);
+    seedIds(seed);
+    const many = Array.from({ length: 200 }, (_, index) => db.createAccount(`random${index}@example.com`, {}, 1_000).id);
+    const sent = new Map(many.map((accountId) => [accountId, mark(accountId).text]));
+    const falsePositives: string[] = [];
+    for (const text of [STEP, ...[0, 0.25, 0.5, 0.75, 1].map((at) => excerpt(STEP, at, 0.4))]) {
+      for (const candidate of identifyLeak(text, db, { limit: 1000 })) {
+        if (candidate.confidence >= 0.01) falsePositives.push(`${candidate.accountId} ${candidate.confidence}`);
+      }
+    }
+    expect(falsePositives, `id seed ${seed}`).toEqual([]);
+    // The same database still names a real leaker among the 200.
+    const leaker = many[seed % many.length];
+    const [top] = identifyLeak(stripZeroWidth(sent.get(leaker) as string), db);
+    expect(top?.accountId, `id seed ${seed}`).toBe(leaker);
+    expect(top.confidence).toBeGreaterThan(0.99);
+  });
+
+  it('fills in the original wording for a prompt logged before it was recorded', () => {
+    sendAll();
+    db.sql.exec('UPDATE watermark_contents SET original_bits = NULL');
+    mark(accounts[0]);
+    const rows = db.sql.prepare('SELECT slot_keys, original_bits FROM watermark_contents').all() as Array<{ slot_keys: string; original_bits: string | null }>;
+    const about = rows.find((row) => row.original_bits != null);
+    expect(about).toBeTruthy();
+    expect(JSON.parse(about!.original_bits as string)).toHaveLength(JSON.parse(about!.slot_keys).length);
+    expect(analyzeLeak(STEP, db).candidates).toEqual([]);
   });
 
   it('keeps steps apart: an excerpt of one step is matched to that step', () => {

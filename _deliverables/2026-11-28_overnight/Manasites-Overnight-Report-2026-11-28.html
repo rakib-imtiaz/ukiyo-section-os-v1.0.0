@@ -1,0 +1,98 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Manasites Overnight Report</title>
+<style>
+@page{size:A4;margin:14mm}
+*{box-sizing:border-box}
+body{font-family:"Segoe UI",Arial,sans-serif;color:#1d2330;font-size:10pt;line-height:1.3;margin:0}
+h1{font-size:22pt;margin:0 0 2px}h2{font-size:15pt;margin:10px 0 6px;color:#2a3a6b}
+.sub{color:#5b6475;margin-bottom:14px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{padding:6px 8px!important;background:#eef4ff;border-left:4px solid #3b6cf6;border-radius:6px;padding:8px 10px;font-size:10pt;break-inside:avoid}
+.tile b{display:block;font-size:11pt;margin-bottom:2px}
+.cards{display:grid;gap:7px}
+.card{padding:6px 9px!important;display:flex;gap:10px;border:1px solid #e0c9a0;background:#fff8ea;border-radius:8px;padding:8px 10px;break-inside:avoid;font-size:10pt}
+.n{flex:0 0 26px;height:26px;border-radius:50%;background:#d98a1b;color:#fff;font-weight:700;text-align:center;line-height:26px}
+.def{color:#6b5320;font-size:9.5pt;margin-top:2px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+figure{margin:0;break-inside:avoid}
+figure img{width:100%;border:1px solid #d5d9e2;border-radius:6px;display:block}
+figcaption{font-size:9.5pt;color:#454d5e;margin-top:3px}
+.crop img{height:430px;object-fit:cover;object-position:top}
+.pb{break-before:page}
+ul{margin:4px 0 4px 18px;padding:0}li{margin:2px 0}
+pre{background:#1d2330;color:#e8ecf5;padding:10px;border-radius:6px;font-size:9pt;white-space:pre-wrap;word-break:break-all}
+.ok{background:#eaf7ee;border-left:4px solid #2e9d57}
+.note{font-size:9.5pt;color:#5b6475}
+</style></head><body>
+<h1>Manasites overnight report</h1>
+<div class="sub">Saturday, 28 November 2026 &middot; Everything below was checked tonight.</div>
+
+<h2>Live now</h2>
+<div class="tiles">
+<div class="tile"><b>Landing page</b>New demo store "Aurelune". Scroll reveal on every section. New Download page (Windows, Mac Apple Silicon, Mac Intel, 1.0.7).</div>
+<div class="tile"><b>Sign-up</b>Create account tab and welcome card. A build never spends more than the free credit.</div>
+<div class="tile"><b>Stores page</b>Now 3 steps plus the setup video (re-made as Manasites, 1:44).</div>
+<div class="tile"><b>Admin</b>Invite codes: edit, delete, turn off. New "Builds &amp; usage" page. Fully responsive (0 sideways scroll, 360-1440 px, tested with 1,002 customers).</div>
+<div class="tile"><b>Cloud</b>Deployed with your OK, including database changes. Backup first. Healthy. Manahouse not affected.</div>
+<div class="tile"><b>Safety</b>Leak-finder fixed (0 false matches in 16,000 tries). Free credit once per person (Gmail dot and +tag tricks blocked).</div>
+<div class="tile"><b>Installers</b>Every tag build uploads Windows and both Mac installers and fills Admin &rarr; Downloads. Windows apps update themselves. First run worked (1.0.7).</div>
+<div class="tile"><b>Names</b>615 lines in 152 files renamed to Manasites. 803 internal names kept on purpose, because changing them would break servers and data.</div>
+<div class="tile"><b>Links</b>Old address getvibeport.com now points to manasites.com. Stripe return links fixed too.</div>
+</div>
+
+<h2>Needs you</h2>
+<div class="cards">
+<div class="card"><div class="n">1</div><div><b>Commit, push and tag (one command, last page).</b> This builds the new desktop installer: new sign-in look, Manasites names, desktop token reporting.<div class="def">If you do nothing: the installer stays old. The web and cloud stay as they are.</div></div></div>
+<div class="card"><div class="n">2</div><div><b>Turn on the $5 starting credit.</b> It is $0 now. The safety pieces are live, so it is safe to switch on in Admin &rarr; Settings &rarr; Sign-up credit. Or tell Claude.<div class="def">If you do nothing: new sign-ups start with $0.</div></div></div>
+<div class="card"><div class="n">3</div><div><b>Create a support mailbox.</b> manasites.com has no inbox. For example, hello@manasites.com. We need it for the "contact us" texts.<div class="def">If you do nothing: "contact us" texts stay without an address.</div></div></div>
+<div class="card"><div class="n">4</div><div><b>Google sign-in.</b> Create a Google OAuth "Web application" client. Redirect URI: https://app.manasites.com/api/hosted/auth/google/callback. Give Claude the two keys. Claude adds them to the server.<div class="def">If you do nothing: sign-in stays email-code only.</div></div></div>
+<div class="card"><div class="n">5</div><div><b>Stripe test key.</b> Give it to Claude to turn on card checkout.<div class="def">If you do nothing: no card payments.</div></div></div>
+<div class="card"><div class="n">6</div><div><b>Early users (10 or more).</b> Each user needs an account with a desktop plan. Use Admin &rarr; Customers, or an invite code. The download alone does nothing.<div class="def">If you do nothing: early users can install, but cannot sign in on desktop.</div></div></div>
+</div>
+<p class="note">Known: 13 browser tests fail on this PC only, because the test browser is not installed (unrelated). The Mac app is not code-signed yet (beta).</p>
+
+<div class="pb"></div>
+<h2>The landing page</h2>
+<div class="grid">
+<figure><img src="img/hero.png"><figcaption>Hero: original site, editor and phone, with the Aurelune demo.</figcaption></figure>
+<figure><img src="img/receive.png"><figcaption>"What you get" section with block-by-block reveal.</figcaption></figure>
+<figure><img src="img/download.png"><figcaption>New Download page: Windows and two Mac builds.</figcaption></figure>
+<figure><img src="img/pricing.png"><figcaption>Pricing: "Download the app" and "Start free".</figcaption></figure>
+</div>
+
+<div class="pb"></div>
+<h2>The web app</h2>
+<div class="grid">
+<figure><img src="img/signup.png"><figcaption>New Create account tab.</figcaption></figure>
+<figure><img src="img/welcome.png"><figcaption>Welcome card for new users.</figcaption></figure>
+<figure><img src="img/stores.png"><figcaption>Stores page, now 3 simple steps.</figcaption></figure>
+<figure><img src="img/video.png"><figcaption>Setup video, re-made as Manasites (1:44).</figcaption></figure>
+</div>
+
+<div class="pb"></div>
+<h2>Admin and desktop</h2>
+<div class="grid crop" style="grid-template-columns:2fr 1fr">
+<figure><img src="img/builds.png"><figcaption>New "Builds &amp; usage" page: stores, builds, AI cost, credits, best score. Top users, CSV, Give credit.</figcaption></figure>
+<figure><img src="img/admin390.png"><figcaption>Admin at phone width (390 px). No sideways scroll.</figcaption></figure>
+</div>
+<div class="grid" style="margin-top:12px;grid-template-columns:1fr 1fr">
+<figure><img src="img/signin.png"><figcaption>New desktop sign-in look (ships with the next installer).</figcaption></figure><div></div>
+</div>
+
+<div class="pb"></div>
+<h2>Can someone pirate the app? Not from the installer alone.</h2>
+<div class="tile ok"><b>Why the installer alone is useless</b>
+<ul>
+<li>Sign-in needs an email code.</li>
+<li>The desktop needs a desktop plan. Free web sign-ups are refused on desktop.</li>
+<li>Seats are per computer.</li>
+<li>The app checks in every 5 minutes and holds a 15-minute permission.</li>
+<li>Our server sends the recipe step by step.</li>
+<li>Hidden marks per account make leaks traceable.</li>
+<li>Forced updates close old versions.</li>
+</ul></div>
+<p><b>Honest limits.</b> A paying user can record the steps they run. We can trace this to the account. The installer is not code-signed yet, so Windows and Mac show an install warning.</p>
+
+<h2>The command for item 1</h2>
+<p>Run this in the project folder. It commits, pushes, tags and starts the installer build.</p>
+<pre>git add -A &amp;&amp; git commit -m "Sign-up, Builds &amp; usage, invite edit, responsive admin, Aurelune landing, rename to Manasites" &amp;&amp; git push origin desktop-electron &amp;&amp; git tag desktop-all-3 &amp;&amp; git push origin desktop-all-3</pre>
+</body></html>

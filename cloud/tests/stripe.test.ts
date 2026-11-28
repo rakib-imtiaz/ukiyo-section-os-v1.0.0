@@ -10,7 +10,7 @@ const PRODUCTION = {
   NODE_ENV: 'production',
   CLOUD_SIGNING_KEY: generateKeyPairSync('ed25519').privateKey.export({ format: 'pem', type: 'pkcs8' }).toString(),
   RESEND_API_KEY: 're_test_only',
-  MAIL_FROM: 'Vibeport <login@example.com>',
+  MAIL_FROM: 'Manasites <login@example.com>',
 };
 
 let t: TestCloud;
@@ -192,7 +192,7 @@ describe('paid checkouts', () => {
   });
 });
 
-describe('only Vibeport objects count (shared Stripe account)', () => {
+describe('only Manasites objects count (shared Stripe account)', () => {
   it('a foreign subscription.deleted, invoice.paid, charge.refunded and dispute change nothing and read nothing from Stripe', async () => {
     const session = stripe.checkout('solo-monthly');
     await send(t, completed(session));
@@ -204,20 +204,20 @@ describe('only Vibeport objects count (shared Stripe account)', () => {
       event('charge.refunded', { id: 'ch_manahouse1', object: 'charge', amount: 250000, amount_refunded: 250000, refunded: true, customer: 'cus_manahouse', payment_intent: 'pi_manahouse' }),
       event('checkout.session.completed', { id: 'cs_test_manahouse', object: 'checkout.session', metadata: {}, payment_status: 'paid' }),
     ];
-    for (const payload of foreign) expect(await send(t, payload)).toMatchObject({ status: 200, body: { ok: true, action: 'ignored', reason: 'not a Vibeport object' } });
+    for (const payload of foreign) expect(await send(t, payload)).toMatchObject({ status: 200, body: { ok: true, action: 'ignored', reason: 'not a Manasites object' } });
     expect(stripe.calls.length).toBe(reads);
     // A dispute carries no customer, so its charge is read once and found to be someone else's.
     stripe.charges.set('ch_manahouse2', { id: 'ch_manahouse2', object: 'charge', amount: 5000, customer: 'cus_manahouse', payment_intent: 'pi_manahouse2', invoice: null });
-    expect((await send(t, disputeEvent(stripe.charges.get('ch_manahouse2')!))).body).toMatchObject({ action: 'ignored', reason: 'not a Vibeport object' });
+    expect((await send(t, disputeEvent(stripe.charges.get('ch_manahouse2')!))).body).toMatchObject({ action: 'ignored', reason: 'not a Manasites object' });
     expect(await account()).toEqual(before);
-    expect((await auditOf('billing.stripe.customer.subscription.deleted'))[0].detail).toMatchObject({ action: 'ignored', reason: 'not a Vibeport object', object: 'sub_manahouse1' });
+    expect((await auditOf('billing.stripe.customer.subscription.deleted'))[0].detail).toMatchObject({ action: 'ignored', reason: 'not a Manasites object', object: 'sub_manahouse1' });
   });
 
   it('a price not in the catalog is acknowledged and ignored; after the admin adds it, a resend applies it', async () => {
     const session = stripe.checkout('starter', { price: 'price_Unlisted' });
     const payload = completed(session);
     const first = await send(t, payload);
-    expect(first).toMatchObject({ status: 200, body: { action: 'ignored', reason: 'price price_Unlisted is not in the Vibeport catalog' } });
+    expect(first).toMatchObject({ status: 200, body: { action: 'ignored', reason: 'price price_Unlisted is not in the Manasites catalog' } });
     expect(await account()).toBeUndefined();
     expect((await t.admin('POST', '/settings', { stripeCatalog: { promo: { price: 'price_Unlisted', credits: 5 } } })).status).toBe(200);
     expect((await send(t, payload)).body).toMatchObject({ action: 'created', reason: 'credit pack +$5.00' });

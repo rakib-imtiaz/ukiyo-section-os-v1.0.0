@@ -75,7 +75,8 @@ describe('migration 7', () => {
       old.close();
 
       const db = new CloudDb(file);
-      expect(Number((db.sql.prepare('PRAGMA user_version').get() as { user_version: number }).user_version)).toBe(7);
+      // 7, then 8 (welcome credits once per person, src/signup.ts) on top.
+      expect(Number((db.sql.prepare('PRAGMA user_version').get() as { user_version: number }).user_version)).toBe(8);
       const columns = (db.sql.prepare('PRAGMA table_info(accounts)').all() as Array<{ name: string }>).map((column) => column.name);
       expect(columns).toEqual(expect.arrayContaining(['name', 'company', 'tags']));
       const rows = db.sql.prepare('SELECT * FROM purchases ORDER BY at').all() as Obj[];
@@ -107,7 +108,7 @@ describe('admin console routes', () => {
     const routes: Array<[string, string]> = [
       ['GET', '/overview'], ['GET', '/customers'], ['GET', '/customers/acc_x'], ['POST', '/customers'], ['PATCH', '/customers/acc_x'], ['POST', '/customers/acc_x/extend'],
       ['POST', '/customers/acc_x/notes'], ['DELETE', '/notes/note_x'], ['GET', '/purchases'], ['GET', '/purchases?format=csv'], ['POST', '/purchases'],
-      ['GET', '/invites'], ['POST', '/invites'], ['POST', '/invites/inv_x/revoke'], ['GET', '/downloads'], ['PUT', '/downloads'], ['GET', '/activity'],
+      ['GET', '/invites'], ['POST', '/invites'], ['POST', '/invites/inv_x/revoke'], ['PATCH', '/invites/inv_x'], ['DELETE', '/invites/inv_x'], ['GET', '/downloads'], ['PUT', '/downloads'], ['GET', '/activity'],
     ];
     for (const [method, route] of routes) {
       const response = await t.call(method, `/v1/admin${route}`, method === 'GET' || method === 'DELETE' ? undefined : {}, { 'X-Admin-Email': OWNER });
@@ -628,5 +629,59 @@ describe('settings for the admin console (web sign-up mode, welcome credits, wha
     await admin('POST', '/settings', { webSignup: 'closed' });
     expect((await verifyWithCode('late@example.com', invite.code)).body).toMatchObject({ code: 'INVITE_INVALID', reason: 'signup_closed' });
     expect((await admin('GET', '/invites')).body.items[0]).toMatchObject({ uses: 0 });
+  });
+});
+
+describe('invite codes: edit and delete', () => {
+  it('edits the fields, keeps the code, validates, and writes an activity entry with the actor', async () => {
+    const invite = await newInvite({ maxUses: 3 });
+    const until = new Date(t.now() + 60 * DAY).toISOString();
+    const edited = await admin('PATCH', `/invites/${invite.id}`, { label: 'Dana, Acme Inc', note: '', plan: 'web', seats: 2, days: 21, creditsUsd: 5, maxUses: 4, expiresAt: until });
+    expect(edited.status, JSON.stringify(edited.body)).toBe(200);
+    expect(edited.body.invite).toMatchObject({ code: invite.code, label: 'Dana, Acme Inc', note: null, plan: 'web', seats: 2, days: 21, creditsUsd: 5, maxUses: 4, expiresAt: until, state: 'open' });
+    const entry = (await auditAll()).find((row) => row.action === 'invite.updated');
+    expect(entry).toBeTruthy();
+    expect(JSON.stringify(entry)).toContain(OWNER);
+    expect(JSON.stringify(entry)).not.toContain(invite.code);
+    for (const bad of [{ label: '' }, { plan: 'gold' }, { seats: 0 }, { days: 400 }, { creditsUsd: 501 }, { maxUses: 51 }, { expiresAt: 'soon' }, { active: 'yes' }]) {
+      expect((await admin('PATCH', `/invites/${invite.id}`, bad)).status, JSON.stringify(bad)).toBe(400);
+    }
+    expect((await admin('PATCH', '/invites/inv_nope', { label: 'x' })).status).toBe(404);
+  });
+
+  it('max uses cannot go below the uses already made', async () => {
+    const invite = await newInvite({ maxUses: 3 });
+    for (const email of ['a@example.com', 'b@example.com']) {
+      await startWithCode(email, invite.code);
+      expect((await verifyWithCode(email, invite.code)).status).toBe(200);
+    }
+    const low = await admin('PATCH', `/invites/${invite.id}`, { maxUses: 1 });
+    expect(low.status).toBe(400);
+    expect((await admin('PATCH', `/invites/${invite.id}`, { maxUses: 2 })).body.invite).toMatchObject({ maxUses: 2, uses: 2, state: 'used' });
+  });
+
+  it('deletes an unused code; refuses (409) a used one; turn off and on again with active', async () => {
+    const unused = await newInvite({ label: 'Nobody' });
+    expect((await admin('DELETE', `/invites/${unused.id}`)).body).toEqual({ ok: true });
+    expect((await admin('GET', '/invites?status=all')).body.items.find((row: Obj) => row.id === unused.id)).toBeUndefined();
+    expect((await admin('DELETE', `/invites/${unused.id}`)).status).toBe(404);
+    expect((await auditAll()).some((row) => row.action === 'invite.deleted')).toBe(true);
+
+    const used = await newInvite({ maxUses: 2 });
+    await startWithCode('used@example.com', used.code);
+    expect((await verifyWithCode('used@example.com', used.code)).status).toBe(200);
+    expect((await admin('DELETE', `/invites/${used.id}`)).status).toBe(409);
+    const off = await admin('PATCH', `/invites/${used.id}`, { active: false });
+    expect(off.body.invite).toMatchObject({ state: 'revoked', revokedBy: OWNER });
+    expect(off.body.invite.redemptions).toHaveLength(1);
+    const on = await admin('PATCH', `/invites/${used.id}`, { active: true });
+    expect(on.body.invite).toMatchObject({ state: 'open', revokedAt: null, revokedBy: null });
+  });
+
+  it('a turned-off code cannot be redeemed', async () => {
+    const invite = await newInvite({ maxUses: 2 });
+    await admin('PATCH', `/invites/${invite.id}`, { active: false });
+    const started = await web('/auth/start', { email: 'late@example.com', inviteCode: invite.code });
+    expect(started).toMatchObject({ status: 400, body: { code: 'INVITE_INVALID', reason: 'revoked' } });
   });
 });

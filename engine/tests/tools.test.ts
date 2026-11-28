@@ -89,15 +89,15 @@ describe('file tools', () => {
     expect(await run('Edit', { file_path: 'dup.txt', old_string: 'a', new_string: 'b', replace_all: true }, ctx)).toMatchObject({ content: 'Edited dup.txt (2 replacements).' });
     expect(text(await run('Edit', { file_path: 'dup.txt', old_string: 'zzz', new_string: 'y' }, ctx))).toMatch(/was not found/);
     await run('Read', { file_path: 'sections/footer.liquid' }, ctx);
-    expect((await run('Edit', { file_path: 'sections/footer.liquid', old_string: '<footer>\n  <p>© shop</p>', new_string: '<footer>\n  <p>© ThemeBot</p>' }, ctx)).isError).toBeFalsy();
-    expect(await readFile(path.join(workspace, 'sections', 'footer.liquid'), 'utf8')).toBe('<footer>\r\n  <p>© ThemeBot</p>\r\n</footer>\r\n');
+    expect((await run('Edit', { file_path: 'sections/footer.liquid', old_string: '<footer>\n  <p>© shop</p>', new_string: '<footer>\n  <p>© Manasites</p>' }, ctx)).isError).toBeFalsy();
+    expect(await readFile(path.join(workspace, 'sections', 'footer.liquid'), 'utf8')).toBe('<footer>\r\n  <p>© Manasites</p>\r\n</footer>\r\n');
   });
 
   it('finds files by pattern and contents, skipping node_modules', async () => {
     const found = text(await run('Glob', { pattern: '**/*.liquid' }));
     expect(found).toContain('sections/hero.liquid');
     expect(found).not.toContain('node_modules');
-    const matches = text(await run('Grep', { pattern: 'banner|ThemeBot', output_mode: 'content', glob: '*.liquid' }));
+    const matches = text(await run('Grep', { pattern: 'banner|Manasites', output_mode: 'content', glob: '*.liquid' }));
     expect(matches).toMatch(/sections\/hero\.liquid:1:<section class="banner">/);
     expect(matches).toMatch(/sections\/footer\.liquid:2:/);
     expect(text(await run('Grep', { pattern: 'banner', output_mode: 'count' }))).toContain('sections/hero.liquid:1');

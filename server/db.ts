@@ -32,7 +32,7 @@ export interface FactoryJobRecord {
   last_score: number | null; score_history: Array<{ iter: number; score: number; at: string }>; error: string | null;
   // Best QA iteration so far (005): written by the convergence loop; null until the first scored iteration.
   best_iteration: number | null; best_score: number | null;
-  // Hosted mode (007): the ThemeBot Cloud account that owns the build; null on desktop/internal installs.
+  // Hosted mode (007): the Manasites Cloud account that owns the build; null on desktop/internal installs.
   account_id: string | null;
   created_at: string; updated_at: string; started_at: string | null; finished_at: string | null;
 }

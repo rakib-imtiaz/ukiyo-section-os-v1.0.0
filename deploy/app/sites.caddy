@@ -1,4 +1,4 @@
-# Vibeport landing page + web app. setup-app.sh writes this to /etc/caddy/sites/vibeport.caddy with
+# Manasites landing page + web app. setup-app.sh writes this to /etc/caddy/sites/vibeport.caddy with
 # @DOMAIN@ replaced (e.g. getvibeport.com); the main Caddyfile imports /etc/caddy/sites/*.caddy.
 # The Cloud (api.@DOMAIN@) is the {$CLOUD_DOMAIN} block in the main Caddyfile.
 

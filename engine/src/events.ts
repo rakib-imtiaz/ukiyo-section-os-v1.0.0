@@ -1,5 +1,5 @@
 // Output: the stream-json lines `claude -p --output-format stream-json` prints, so the factory runner
-// (server/factory/runner.ts) reads ThemeBot Engine sessions exactly as it reads Claude Code ones —
+// (server/factory/runner.ts) reads Manasites Engine sessions exactly as it reads Claude Code ones —
 // live activity, per-reply token counts, the final result with per-model usage and cost.
 //
 // Engine-only additions are marked `themebot_*` and are ignored by anything that does not know them:

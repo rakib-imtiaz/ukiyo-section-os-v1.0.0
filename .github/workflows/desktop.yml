@@ -1,7 +1,7 @@
-# Builds the ThemeBot desktop installers on each OS (an installer can only be built on its own OS).
+# Builds the Manasites desktop installers on each OS (an installer can only be built on its own OS).
 # Produces downloadable workflow artifacts only — nothing is published or released from here.
 #
-# ThemeBot Cloud: set the repository VARIABLES (Settings → Secrets and variables → Actions →
+# Manasites Cloud: set the repository VARIABLES (Settings → Secrets and variables → Actions →
 # Variables; not secrets, both values are public) THEMEBOT_CLOUD_URL (https://<your cloud domain>)
 # and THEMEBOT_CLOUD_PUBKEY (from https://<your cloud domain>/v1/public-key) to build installers that
 # sign in to that Cloud. Unset = installers that need no account (as before). See deploy/README.md.

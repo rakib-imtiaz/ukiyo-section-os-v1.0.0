@@ -7,7 +7,7 @@ import {
   useVideoConfig,
 } from 'remotion';
 import {C, FONT} from '../theme';
-import {SBadge} from '../ui';
+import {BrandMark, Wordmark} from '../brand';
 
 export const Title: React.FC<{duration: number}> = ({duration}) => {
   const frame = useCurrentFrame();
@@ -43,7 +43,7 @@ export const Title: React.FC<{duration: number}> = ({duration}) => {
       }}
     >
       <div style={{transform: `scale(${logo})`}}>
-        <SBadge size={96} />
+        <BrandMark size={156} />
       </div>
       <div
         style={{
@@ -84,11 +84,15 @@ export const Title: React.FC<{duration: number}> = ({duration}) => {
           opacity: t2,
           border: `1px solid ${C.border}`,
           borderRadius: 999,
-          padding: '8px 22px',
+          padding: '10px 24px',
           background: C.panel,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 12,
         }}
       >
-        ThemeBot — manual setup guide
+        <Wordmark size={22} />
+        <span>store setup guide</span>
       </div>
     </AbsoluteFill>
   );

@@ -2,30 +2,45 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <title>Manasites</title>
 <style>
-  :root { --bg: #f4f6fb; --ink: #0f1b3d; --muted: #6b7690; --accent: #2f6bff; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #0d1220; --ink: #e8ecf6; --muted: #8b95ad; } }
+  :root { --bg: #F5F4EF; --ink: #191B24; --muted: #5E6573; --accent: #4055E8; --pt: #191B24; --bad: #B54708; --head: "Sora", "Sora Fallback", "Segoe UI", system-ui, sans-serif; --body: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif; --snap: cubic-bezier(.2, .8, .2, 1); }
+  @media (prefers-color-scheme: dark) { :root { --bg: #111319; --ink: #F1F0EA; --muted: #A3A9B6; --accent: #5B6EFF; --pt: #D9F05B; --bad: #FDB022; } }
+  @font-face { font-family: "Sora Fallback"; font-weight: 400 700; src: local("Arial"); ascent-override: 84%; descent-override: 25.1%; line-gap-override: 0%; size-adjust: 115.5%; }
+  * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
-  body { background: var(--bg); color: var(--ink); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; display: grid; place-items: center; -webkit-user-select: none; user-select: none; }
-  .box { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; padding: 24px; }
-  .logo { width: 56px; height: 56px; display: grid; place-items: center; }
-  .logo .mark { width: 100%; height: 100%; }
-  h1 { margin: 0; font-size: 20px; }
+  body { background: var(--bg); color: var(--ink); font: 14px/1.5 var(--body); display: grid; place-items: center; -webkit-user-select: none; user-select: none; -webkit-font-smoothing: antialiased; }
+  .box { display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; padding: 24px; }
+  .mark { width: 76px; height: auto; display: block; overflow: visible; }
+  .mark .m { fill: #5B6EFF; }
+  .mark .dot { fill: #D9F05B; }
+  .mark .o { fill: none; stroke: #8D9BFF; stroke-width: .5; stroke-dasharray: 1; opacity: 0; }
+  .lockup { position: relative; display: inline-flex; align-items: center; padding-bottom: 2px; font: 600 24px/1 var(--head); letter-spacing: -.035em; }
+  .lockup i { display: inline-block; width: .27em; height: .27em; margin-left: .12em; border-radius: 50%; background: var(--pt); }
   p { margin: 0; color: var(--muted); max-width: 420px; }
-  .bar { width: 160px; height: 4px; border-radius: 2px; background: rgba(127,127,127,.2); overflow: hidden; }
+  .bar { width: 160px; height: 3px; border-radius: 2px; background: rgba(127,127,127,.2); overflow: hidden; }
   .bar i { display: block; width: 40%; height: 100%; background: var(--accent); border-radius: 2px; animation: slide 1.1s ease-in-out infinite; }
-  @keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
   .error .bar { display: none; }
-  .error p { color: #c2410c; white-space: pre-wrap; }
+  .error p { color: var(--bad); white-space: pre-wrap; }
+  @keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+  @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  @keyframes trace { 0% { stroke-dashoffset: 1; opacity: .9; } 60% { stroke-dashoffset: 0; opacity: .9; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+  @keyframes pt { 0% { opacity: 0; transform: scale(.4); box-shadow: 0 0 0 0 transparent; } 30% { opacity: 1; transform: none; box-shadow: 0 0 0 0 color-mix(in srgb, var(--pt) 55%, transparent); } 100% { box-shadow: 0 0 0 .45em transparent; } }
+  @media (prefers-reduced-motion: no-preference) {
+    .box > * { animation: rise .32s var(--snap) both; }
+    .box > :nth-child(2) { animation-delay: 70ms; } .box > :nth-child(3) { animation-delay: 130ms; } .box > :nth-child(4) { animation-delay: 190ms; }
+    .mark .o { animation: trace 1.6s cubic-bezier(.65, 0, .35, 1) .1s both; }
+    .lockup i { animation: pt .9s var(--snap) .5s backwards; }
+  }
   @media (prefers-reduced-motion: reduce) { .bar i { animation: none; width: 100%; } }
 </style>
 </head>
 <body>
   <div class="box" id="box">
-    <div class="logo"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14.4" fill="#111319"/><g transform="translate(8.811 17.730) scale(0.59459)"><path d="M2 46V2H19A17 17 0 0 1 30 6.04A17 17 0 0 1 58 19V46H46V19A5 5 0 0 0 36 19V46H24V19A5 5 0 0 0 14 19V46Z" fill="#5B6EFF"/><circle cx="70" cy="40" r="6" fill="#D9F05B"/></g></svg></div>
-    <h1>Manasites</h1>
+    <svg class="mark" viewBox="-14 -14 106 76" aria-hidden="true" focusable="false"><path class="m" d="M2 46V2H19A17 17 0 0 1 30 6.04A17 17 0 0 1 58 19V46H46V19A5 5 0 0 0 36 19V46H24V19A5 5 0 0 0 14 19V46Z"/><circle class="dot" cx="70" cy="40" r="6"/><path class="o" pathLength="1" d="M2 46V2H19A17 17 0 0 1 30 6.04A17 17 0 0 1 58 19V46H46V19A5 5 0 0 0 36 19V46H24V19A5 5 0 0 0 14 19V46Z"/></svg>
+    <div class="lockup" role="img" aria-label="Manasites">manasites<i></i></div>
     <p id="msg">Starting…</p>
     <div class="bar"><i></i></div>
   </div>

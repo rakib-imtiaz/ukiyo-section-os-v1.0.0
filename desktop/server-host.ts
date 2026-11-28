@@ -1,4 +1,4 @@
-// Starts and supervises the ThemeBot server as a child process on the bundled Node runtime.
+// Starts and supervises the Manasites server as a child process on the bundled Node runtime.
 // The server is the same code that runs in dev; the host only decides where things live
 // (resources, data, builds), which port it listens on, and restarts it if it crashes.
 import { spawn, type ChildProcess } from 'node:child_process';

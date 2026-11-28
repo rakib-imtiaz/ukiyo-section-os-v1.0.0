@@ -1,6 +1,6 @@
 // Build progress — how much of the theme exists vs the plan, which step the build is on, how long
 // it has run and roughly how long is left. Reads GET /jobs/:id/progress; page-by-page detail is
-// tucked behind a toggle so the card stays small. ThemeBot Cloud builds also report their real step
+// tucked behind a toggle so the card stays small. Manasites Cloud builds also report their real step
 // list (`steps` / `stepTotals`), shown behind its own toggle; other builds show what they always did.
 // While it builds, `live` says what it is doing or waiting on right now (helpers, background jobs,
 // Shopify slowing it down, the AI plan's limit), and when nothing has happened for a while the card

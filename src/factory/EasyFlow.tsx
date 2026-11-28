@@ -16,7 +16,7 @@ import { brand, isHosted } from '../hosted/mode';
  *   1. About your website — name, optional website link, project .zip (or folder). The only
  *      thing everyone must fill in, whichever way the store gets set up.
  *   2. Is this your website? — we run the project (or open the link) and show a picture.
- *   3. Set up the store — the user picks: ThemeBot's script creates + connects the store, or
+ *   3. Set up the store — the user picks: Manasites' script creates + connects the store, or
  *      they do it manually (existing store + keys).
  *   4. Script: Ready to go + Start (then a live progress list). Manual: the store/keys/review
  *      steps, rendered by the caller via renderManual with the website details carried over. */
@@ -431,9 +431,9 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
   const canRunProject = !hosted && Boolean(reactFilesPath && info?.devScript);
   const canPreview = canRunProject || Boolean(siteUrl.trim());
   // Both the store creation and the optional Chrome QA ride on the same one-time Chrome setup.
-  // The setup itself runs in ThemeBot's own browser window — the Chrome + Claude setup is only
+  // The setup itself runs in Manasites' own browser window — the Chrome + Claude setup is only
   // needed when the user picks "Check in my Chrome with Claude" for the build checks, and only on
-  // Claude Code: ThemeBot Engine checks in its own browser.
+  // Claude Code: Manasites Engine checks in its own browser.
   const chromeSetupMissing = qaEngine === 'chrome' && chromeSetupNeeded(settings);
 
   const goNext = () => {

@@ -1,4 +1,4 @@
-// The ThemeBot account on this computer, signed in to ThemeBot Cloud (cloud/ in this repo).
+// The Manasites account on this computer, signed in to Manasites Cloud (cloud/ in this repo).
 //
 // - Sign-in: email → a 6-digit code the Cloud emails → a refresh token for this install, kept
 //   encrypted with the OS keychain (Electron safeStorage) in userData/account.json.
@@ -44,7 +44,7 @@ export function friendlyMessage(failure: Pick<CloudFailure, 'code' | 'message' |
     case 'INVALID_CODE': return failure.expired ? 'That code has expired or was tried too many times. Send yourself a new one.' : "That code isn't right. Check the email and try again.";
     case 'SEATS_FULL': return 'Manasites is already open on every computer your plan covers. Close Manasites or sign out there (Help → Sign out of this PC), or wait 15 minutes, then try again.';
     case 'ACCOUNT_INACTIVE': return "Your Manasites plan isn't active. Renew it to keep using Manasites, or contact whoever sold you Manasites.";
-    case 'DESKTOP_NOT_INCLUDED': return 'Your plan covers the web version only. The desktop app needs a Desktop plan or the free trial: see getvibeport.com/#pricing. You can keep building on the web at app.getvibeport.com.';
+    case 'DESKTOP_NOT_INCLUDED': return 'Your plan covers the web version only. The desktop app needs a Desktop plan or the free trial: see manasites.com/#pricing. You can keep building on the web at app.manasites.com.';
     case 'UPDATE_REQUIRED': return 'This version of Manasites is too old to use. Update Manasites to carry on.';
     case 'SIGNED_OUT': return failure.reason === 'token_reuse'
       ? "This computer's sign-in was used somewhere else, so it was signed out. Sign in again."

@@ -200,6 +200,46 @@ The owner said **"deploy"** on 2026-10-16. What went live and how it was done:
 | Web app | DB backup `vibeport-20261127-204451-pre-app-deploy.sql.gz`; release `20261127-204450-af34328`: admin Settings (desktop, web, plans & payments, downloads, email) + Security page; sidebar without the duplicate New build. Cloud parts of Settings wait for a Cloud deploy |
 | Installer uploads | Server: `/usr/local/sbin/manasites-dl-receive` (repo `deploy/app/manasites-dl-receive.sh`), config `/etc/manasites-dl.conf` (secret folder name), files in `/opt/manasites-downloads/<folder>/{win,mac}` served at `https://manasites.com/dl/<folder>/…`; one upload key in root's authorized_keys locked with `restrict,command=…`. GitHub: repo variables `DL_BASE_URL`, `DL_KNOWN_HOSTS`; secret `DL_SSH_KEY` added by the owner; workflow job `upload` after tag builds; versions are `1.0.<run number>`; Windows builds carry the update feed `<DL_BASE_URL>win/` |
 
+## Update 2026-11-28 (6): Cloud for the admin Settings (owner said "deploy the cloud")
+
+| Step | Result |
+|---|---|
+| Cloud | Release `20261127-205041-245f9d1c96db`; pre-deploy backup written; smoke test passed; healthy; 245 Cloud tests passed before. Adds runtime sign-up mode (open / invite / closed) and starting credit, Stripe status, catalog and mail sender for Admin → Settings |
+| Checks | api.manasites.com + api.getvibeport.com health 200, app.manasites.com 200, Manahouse 200 |
+
+## Update 2026-11-28 (7): public installer links + landing origin fix (owner: "deploy the cloud do it fast")
+
+| Step | Result |
+|---|---|
+| How | Deployed from a clean worktree at 245f9d1 + only the finished files, because other Cloud work was half done in the main folder |
+| 20261127-210108 | New public `GET /v1/downloads` (installer links, no admin note; CORS for the landing page only). 251/252 tests (the known random watermark test) |
+| 20261127-210303 | Cloud default landing origin was still getvibeport.com: now manasites.com + www (fixes the download page CORS and the Stripe return links). 252/252 tests. Checked: manasites.com + www allowed, other origins refused, Manahouse 200 |
+| Installer upload | First automatic upload worked: 1.0.7 Windows + Mac arm64 + Mac x64 in /dl, admin links filled |
+
+## Update 2026-11-28 (8): landing page download page + sign-up links
+
+| Step | Result |
+|---|---|
+| Landing | Release `20261127-210711-245f9d1`: new download.html (live links 1.0.7 from /v1/downloads), Download + Sign up in the nav, pricing buttons Download the app / Start free, desktop card says Windows and Mac (beta). Checked live in Chrome |
+| Not yet | Sign-up credit is $0 on the Cloud (owner asked for $5; waits for OK because it is real AI spend with open sign-up) |
+
+## Update 2026-11-28 (9): Cloud with migrations + web app (owner: "deploy the cloud with migrations", standing OK for the web app)
+
+| Step | Result |
+|---|---|
+| Rename | `_qa/rename-audit/apply.mjs`: 615 lines in 152 files (visible ThemeBot/Vibeport → Manasites, old domain links, comments, matching tests). 803 internal names kept on purpose (list in `_qa/rename-audit/AUDIT.md`) |
+| Tests | tsc clean; vitest 680 passed, 3 skipped, 13 failed — all in engine/tests/browser.test.ts (Playwright Chromium not installed on this PC; same before the rename) |
+| Cloud | Backup `cloud-20261127T214451Z-…`; release `20261127-214444-245f9d1c96db`; smoke test passed; healthy ("Manasites Cloud"). Adds: invite edit/delete, leak-finder fix (column `watermark_contents.original_bits`), once-per-person starting credit (migration 8), sign-up info + Google sign-in routes, Builds & usage routes + table `build_step_usage`. No errors in the log; admin routes 200 |
+| Web app | DB backup `vibeport-20261127-214515-pre-app-deploy.sql.gz`; release `20261127-214515-245f9d1`: sign-up tab + welcome card + budget cap, Google sign-in (hidden: no keys), simpler Stores page + Manasites setup video, invite edit/delete, Builds & usage page, responsive admin, rename. Checked live: Create account tab, video 200 (12.4 MB) |
+| Not changed | Starting credit stays $0 (owner has not said "turn on $5") |
+
+## Update 2026-11-28 (10): landing page showcase
+
+| Step | Result |
+|---|---|
+| Landing | Release `20261127-215706-245f9d1`: the demo store is now "Aurelune" (fictional fragrance brand, 8 sections) in the hero (original + editor + phone), story, The check, What you get; block-by-block scroll reveal on every section. Checked live: no Golden Crumb, no sideways scroll |
+| Landing (again) | Release `20261127-220155-245f9d1`: final showcase pictures (`site/img/showcase/*.webp`, 412 KB) re-rendered after the first deploy. Checked live: `home.webp` 200 |
+
 ## How to update later
 
 - **Landing page only:** `HOST=… SSH_KEY=… ./deploy/app/deploy-app.sh --site`

@@ -58,7 +58,7 @@
 .adm-empty__why { font-size: 14px; line-height: 1.5; color: var(--mm-muted); max-width: 60ch; }
 
 /* Facts strip and KPI tiles: field above answer, hairline-divided. */
-.adm-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin: 0; background: var(--mm-surface); border: 1px solid var(--mm-line); border-radius: var(--mm-r-l); overflow: hidden; }
+.adm-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); margin: 0; background: var(--mm-surface); border: 1px solid var(--mm-line); border-radius: var(--mm-r-l); overflow: hidden; }
 .adm-facts__cell { padding: 14px 16px; border-right: 1px solid var(--mm-line); border-bottom: 1px solid var(--mm-line); margin: 0 -1px -1px 0; }
 .adm-facts__value { margin: 6px 0 0; font: 600 20px/1.2 var(--mm-head); letter-spacing: -.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .adm-facts__sub { margin: 4px 0 0; font-size: 12.5px; color: var(--mm-muted); }
@@ -94,9 +94,9 @@
 .adm-table td:first-child, .adm-table th:first-child { padding-left: 8px; }
 .adm-table td:last-child, .adm-table th:last-child { padding-right: 8px; }
 .adm-table .is-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.adm-table .is-name { min-width: 13rem; overflow-wrap: anywhere; }
+.adm-table .is-name { min-width: 13rem; overflow-wrap: break-word; }
 .adm-table .is-nowrap { white-space: nowrap; }
-.adm-table .is-sub { display: block; font-size: 12.5px; color: var(--mm-muted); overflow-wrap: anywhere; }
+.adm-table .is-sub { display: block; font-size: 12.5px; color: var(--mm-muted); overflow-wrap: break-word; }
 .adm-table .adm-menu-col { position: sticky; right: 0; z-index: 1; width: 52px; text-align: right; }
 .adm-table thead .adm-menu-col { background: var(--mm-surface-2); }
 .adm-scroll[data-more-end] .adm-menu-col { box-shadow: inset 1px 0 0 var(--mm-line); }
@@ -153,10 +153,87 @@
   .adm-search { max-width: none; }
   .adm-facts--kpi .adm-facts__value { font-size: 22px; }
 }
-/* A wide actions column (two buttons) would cover the table on a phone: there it scrolls with the rows. */
-@media (max-width: 767px) {
+/* A wide actions column (two or more buttons) stays on one line, and would cover the table on a phone,
+   tablet or small laptop: there it scrolls with the rows (the key column stays put instead). */
+@media (min-width: 641px) { .adm-table .adm-menu-col--wide > div { flex-wrap: nowrap; } }
+@media (max-width: 1180px) {
   .adm-table .adm-menu-col--wide { position: static; box-shadow: none; }
   .adm-scroll[data-more-end] .adm-menu-col--wide { box-shadow: none; }
 }
 @media (pointer: coarse) { .adm-chip { height: 40px; } .adm-icon-btn { width: 44px; height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .adm-chip { transition: none; } }
+
+/* ————————————————————————————————————————————————————————————————
+   Responsive patterns (2026-11-28 sweep, _qa/admin-responsive/). Shared by every admin page.
+   ———————————————————————————————————————————————————————————————— */
+
+/* One line that ends in "…" (the full text is in the element's title). */
+.adm-trunc { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-table .is-name .adm-trunc { max-width: clamp(12rem, 24vw, 22rem); }
+
+/* Tables that scroll sideways: the first (key) column stays put; a hairline shows once it covers rows. */
+.adm-table tbody > tr:not(.adm-detail-row) > td:first-child, .adm-table thead th:first-child { position: sticky; left: 0; z-index: 1; }
+.adm-table thead th:first-child { z-index: 2; }
+.adm-scroll[data-scrolled] .adm-table tbody > tr:not(.adm-detail-row) > td:first-child,
+.adm-scroll[data-scrolled] .adm-table thead th:first-child { box-shadow: inset -1px 0 0 var(--mm-line); }
+
+/* Callouts with an action: the words keep a readable width; the action wraps under them. */
+.adm-callout > div:first-child { flex: 1 1 15rem; }
+
+/* Row lists (Home): when + words on the first line, the customer link wraps under them on a phone. */
+.adm-rows > * > .flex-1 { flex-basis: 9rem; }
+.adm-rows .adm-link { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Home numbers: 2 tiles a row, 4 on a wide screen (never 3 + 1). */
+.adm-facts--kpi .adm-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 1100px) { .adm-facts--kpi .adm-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 340px) { .adm-facts--kpi .adm-facts { grid-template-columns: minmax(0, 1fr); } }
+
+/* Small laptops and tablets in landscape (rail visible): a slimmer rail and gutters leave room for tables. */
+@media (min-width: 901px) and (max-width: 1180px) {
+  .glass-window:has(.adm-page) { grid-template-columns: 216px minmax(0, 1fr); }
+  .glass-main:has(.adm-page) > .glass-topbar { padding-inline: 24px; }
+  .factory-root > .glass-page:has(> .adm-page) { padding-inline: 24px; }
+}
+
+@media (max-width: 640px) {
+  /* Tap targets: at least 40 px tall without moving the text (padding grows the hit area, the
+     negative margin gives the space back). */
+  .adm-link, .adm-table a.adm-row-link, .adm-breadcrumb a { padding-block: 13px; margin-block: -13px; }
+  .adm-icon-btn { min-width: 40px; min-height: 40px; }
+  .adm-search input { min-height: 40px; }
+  .adm-date { min-height: 40px; }
+  /* Date filters (From / To): one full-width row each, the boxes lined up. */
+  .adm-toolbar__row > label:has(> .adm-date) { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr); flex: 1 1 100%; }
+  .adm-toolbar__row > label > .adm-date { width: 100%; }
+
+  /* Phone tables: each row is a stacked card. First cell on top (bold), then "LABEL  value" lines
+     (labels from the head, set by TableScroll), the row menu in the top-right corner. */
+  .adm-scroll[data-stack] { overflow: visible; -webkit-mask-image: none; mask-image: none; }
+  .adm-scroll[data-stack] .adm-table, .adm-scroll[data-stack] .adm-table tbody { display: block; width: 100%; min-width: 0; }
+  .adm-scroll[data-stack] .adm-table thead { display: none; }
+  .adm-scroll[data-stack] .adm-table tbody > tr { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 14px 0; border-top: 1px solid var(--mm-line); }
+  .adm-scroll[data-stack] .adm-table tbody > tr:first-child { border-top: 0; padding-top: 2px; }
+  .adm-scroll[data-stack] .adm-table tbody > tr > td {
+    position: relative; display: block; width: auto; min-width: 0; height: auto; padding: 0 0 0 7.75rem;
+    border: 0; background: none; box-shadow: none; text-align: left; white-space: normal; overflow-wrap: break-word; line-height: 20px;
+  }
+  .adm-scroll[data-stack] .adm-table tbody > tr > td::before {
+    content: attr(data-label); position: absolute; left: 0; top: 0; width: 7.25rem;
+    font: 500 11px/20px var(--mm-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mm-muted); overflow-wrap: break-word;
+  }
+  .adm-scroll[data-stack] .adm-table tbody > tr > td:first-child { position: static; padding: 0 0 2px; font-weight: 600; }
+  .adm-scroll[data-stack] .adm-table tbody > tr:has(> td.adm-menu-col:not(.adm-menu-col--wide)) > td:first-child { padding-right: 48px; }
+  .adm-scroll[data-stack] .adm-table tbody > tr > td:first-child::before,
+  .adm-scroll[data-stack] .adm-table tbody > tr > td[data-label='']::before,
+  .adm-scroll[data-stack] .adm-table tbody > tr > td.adm-menu-col::before { content: none; }
+  .adm-scroll[data-stack] .adm-table tbody > tr > td[data-label=''] { padding-left: 0; }
+  .adm-scroll[data-stack] .adm-table tbody > tr > td.adm-menu-col { position: absolute; top: 6px; right: -6px; width: auto; padding: 0; }
+  .adm-scroll[data-stack] .adm-table tbody > tr:first-child > td.adm-menu-col { top: -6px; }
+  .adm-scroll[data-stack] .adm-table tbody > tr > td.adm-menu-col--wide { position: static; padding: 4px 0 0; }
+  .adm-scroll[data-stack] .adm-table td.adm-menu-col--wide > div { justify-content: flex-start; white-space: normal; }
+  .adm-scroll[data-stack] .adm-table .is-name { min-width: 0; }
+  .adm-scroll[data-stack] .adm-table .is-name .adm-trunc { max-width: 100%; }
+  .adm-scroll[data-stack] .adm-table tbody > tr.adm-detail-row { padding-top: 0; border-top: 0; }
+  .adm-scroll[data-stack] .adm-table tbody > tr.adm-detail-row > td { padding: 0; }
+}

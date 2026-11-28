@@ -70,6 +70,9 @@ counts: { <chip>: n } }`, limit max 200.
 - `POST /v1/admin/invites/:id/revoke`.
 - `GET  /v1/admin/downloads` / `PUT /v1/admin/downloads` — setting `downloads` = `{ windows: {url, version},
   macArm: {url, version}, macIntel: {url, version}, note }` (URLs the owner pastes; hosting comes later).
+  The public copy is `GET /v1/downloads` (no sign-in; CORS for STRIPE_SITE_ORIGINS; cached 5 min): the
+  three `{url, version}` and `updatedAt`, never the `note`. The landing page's `download.html` reads it.
+  A public link is safe: the app does nothing until someone signs in on an account with a seat.
 - `GET  /v1/admin/activity` (paged audit; filters `account`, `action` prefix, `from`, `to`).
 
 ## Cloud: redeeming a code
@@ -160,7 +163,7 @@ Details the sections above leave open. The UI should follow these.
   `requireOwner` + `requireSameOrigin` on writes; 15 s timeout; passes JSON and CSV through.
 - Sign-in page: "Have an invite code?" link → a code field (prefilled from `#signin?code=` in the URL),
   checked live via the public check route, sent with start/verify.
-- Admin UI (`src/hosted/admin/*`), hash routes `#admin`, `#admin/customers`, `#admin/customers/<id>`,
+- Admin UI (`src/hosted/admin/*`), hash routes `#admin`, `#admin/customers`, `#admin/customers/<id>`, `#admin/builds`,
   `#admin/purchases`, `#admin/invites`, `#admin/activity`, `#admin/security`, `#admin/settings`;
   owner-only nav item "Admin".
   - **Home**: "Needs you" rows, KPI tiles (customers, active, revenue last 30 days, open invites), latest
@@ -228,6 +231,72 @@ Web app server (owner only): `GET /api/hosted/admin/app-settings` → `{ limits:
 source, env }, defaultBudgetUsd, defaultBudgetSource, envDefaultBudgetUsd, maxBudgetUsd, concurrency,
 concurrencyFromEnv }`; `PUT /api/hosted/admin/app-settings { defaultBudgetUsd }` (1–500, null = env);
 the caps save through the existing `PUT /api/hosted/admin/limits`.
+
+## Builds & usage — as built (2026-11-28)
+
+Owner's ask: "how many stores are created by which account and also what are in build queue, token
+used, basically all the higher level build info so that we can give away some free gifts to those
+users". Then: "this should be applicable for agencies and cloud, all versions, for all".
+
+**Page** `#admin/builds` (`src/hosted/admin/BuildsPage.tsx`, menu item "Builds & usage"):
+- Totals strip: accounts, stores (web · desktop), builds (finished · failed · now), AI tokens (in · out),
+  AI cost (web, ours; desktop on their own AI), credits spent (+ paid).
+- **Build queue now**: web builds running and waiting (queue position) and desktop builds running, with
+  account, build, store, stage, started, elapsed, AI cost so far. Refreshes every 15 s.
+- **Accounts** table, one row per account: account + version pill (Web / Desktop / Both), stores (web
+  connected · desktop built for), builds (finished · failed under it), now (running · queued), last build
+  (+ builds in 30 days), AI tokens in / out, AI cost (web: ours; desktop: "their AI", estimated), credits
+  spent, paid, best match score, "Give credit". A totals row on top. Search (email, name, company), chips
+  (All, Web, Desktop, Both, Active 30 days, Building now, No builds) with counts, sortable headers, 50 a
+  page, **Top users** menu (most builds, most spent = paid total, most active in 30 days), **Export CSV**
+  (every matching row; cells starting with = + - @ get a leading `'`).
+- **Give credit** opens the customer's Credits tab (the existing add/remove credits form; no new money path).
+- Customer page → Builds tab: **Stores** (web connected + desktop built for) and **All builds** (date,
+  build, version, store, status, match, tokens in / out, AI cost, credits charged) above the existing lists.
+- Numbers that aren't known show "—": desktop tokens from an app older than this change, desktop numbers
+  while the Cloud is older than this change (a callout says so; web numbers stay complete).
+
+**Web app server** `server/hosted/admin-insights.ts`, mounted at `/api/hosted/admin/insights` (owner only,
+like every admin route: signed out 401, anyone else 404; `Cache-Control: no-store`):
+- `GET /accounts?q=&filter=&sort=&limit=&offset=&format=csv&fresh=1` → `{ items, total, offset, limit, sort,
+  filter, counts, totals, generatedAt, desktopKnown, cloudNote }`. Sorts: builds, finished, failed, running,
+  queued, last, stores, tokens, cost, owncost, credits, paid, score, active30, email, created (`-` = high first).
+- `GET /queue` → `{ items: [{ kind web|desktop, id, accountId, email, build, store, state running|queued,
+  stage, detail, position, startedAt, elapsedSec, lastSeenAt, aiCostUsd, tokensIn, tokensOut, ownAccount }],
+  generatedAt, cloudNote }`.
+- `GET /accounts/:id` → `{ web: { stores, builds }, desktop: { total, stores, builds } | null, cloudNote }`.
+- Sources: web builds and stores from this server's database (`account_id`); web AI tokens and cost from
+  `ai-usage.jsonl`, read **incrementally** (only bytes added since the last read; a shorter or new file
+  starts over; checked at most every 10 s); accounts, credits, paid and desktop numbers from the Cloud.
+  Rows are cached 15 s. With an older Cloud (no insights route) it falls back to `/v1/admin/customers` +
+  the credits report, desktop unknown. No client ids, secrets, folders, prompts or website links in answers.
+
+**Cloud** `cloud/src/admin-insights.ts`, `ADMIN_TOKEN`, mounted before `/v1/admin`:
+- `GET /v1/admin/insights/accounts` → every account with `desktop` (builds, done, failed, running, stopped,
+  last30, lastBuildAt, stores, tokensIn/Out, cacheRead/Write, aiCostUsd, buildsWithUsage, bestScore) and
+  `web` (runs, last30, chargedUsd, aiCostUsd, heldUsd, lastRunAt), plus devices and paidCents. Grouped
+  queries, no per-account loop (1,000 accounts tested).
+- `GET /v1/admin/insights/accounts/:id` → desktop stores and the newest 100 desktop builds (name, store,
+  app version, state, steps done, open steps, QA rounds, best score, tokens, AI cost), web runs per web build.
+- `GET /v1/admin/insights/queue` → desktop builds in progress (status running, news within 2 hours).
+- A desktop build "running" with no news for 2 hours counts as **stopped** (the app closed mid-build).
+- Desktop store = the build's `storeHost` (the app has always sent it); match score = best `qa_rounds`
+  score of the build (rounds are kept 90 days).
+- New table **`build_step_usage`** (`build_id, account_id, step_id, session_key, model, input_tokens,
+  output_tokens, cache_read_tokens, cache_write_tokens, cost_micros, cost_estimated, at`; key `(build_id,
+  session_key)`), created at start with `CREATE TABLE IF NOT EXISTS` (like `qa_rounds`), so a result sent
+  twice counts once.
+- `POST /v1/builds/:id/result` and `/next` `finished[]` take an optional `usage: { session, model, input,
+  output, cacheRead, cacheWrite, costUsd, estimated }`. Old apps send none: nothing changes for them.
+
+**Desktop app**: the runner keeps each AI session's tokens (`server/factory/session-usage.ts`: the final
+result's per-model totals and its own cost, else the running totals priced at list prices = estimated) as
+`RunResult.usage`; `convergence.ts` sends it with every step and fix result (and keeps it with results
+delivered late). On the desktop the AI runs on the customer's own account: these numbers are their
+spend, labelled "their AI", never our cost.
+
+**Going live:** web app deploy (page + server); Cloud deploy (routes + the new table; owner OK); a new
+desktop installer for desktop token numbers (counts, stores, scores and the queue work without it).
 
 ## Not in this round
 

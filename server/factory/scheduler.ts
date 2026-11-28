@@ -66,9 +66,9 @@ export class FactoryScheduler {
         const recent = [...(history[job.id] ?? []).filter((at) => Date.now() - at < 30 * 60_000), Date.now()];
         history[job.id] = recent;
         if (recent.length > 3) {
-          await db.updateFactoryJob(job.id, { status: 'blocked', status_detail: 'Interrupted by several server restarts — press Resume when ThemeBot is stable' });
+          await db.updateFactoryJob(job.id, { status: 'blocked', status_detail: 'Interrupted by several server restarts — press Resume when Manasites is stable' });
         } else {
-          await db.updateFactoryJob(job.id, { status: 'queued', status_detail: 'Carrying on after ThemeBot restarted' });
+          await db.updateFactoryJob(job.id, { status: 'queued', status_detail: 'Carrying on after Manasites restarted' });
         }
         await this.syncMirror(job.id);
       }
@@ -82,7 +82,7 @@ export class FactoryScheduler {
     this.ticking = true;
     try {
       if (this.queuePaused) return;
-      // Desktop builds need a valid ThemeBot pass to start; queued builds wait for the next one
+      // Desktop builds need a valid Manasites pass to start; queued builds wait for the next one
       // (server/index.ts ticks again when a pass arrives).
       if (buildsBlockedReason()) return;
       const settings = await getFactorySettings();
@@ -263,8 +263,8 @@ export class FactoryScheduler {
     if (timer) clearTimeout(timer);
     for (const [jobId] of slots) {
       // A clean quit isn't a failure: back in the queue, so the build carries on by itself the
-      // next time ThemeBot starts (crash loops are still caught by boot()'s restart counter).
-      await db.updateFactoryJob(jobId, { status: 'queued', status_detail: 'Paused when ThemeBot closed — carries on when it opens again' });
+      // next time Manasites starts (crash loops are still caught by boot()'s restart counter).
+      await db.updateFactoryJob(jobId, { status: 'queued', status_detail: 'Paused when Manasites closed — carries on when it opens again' });
       await this.syncMirror(jobId);
     }
     this.running.clear();

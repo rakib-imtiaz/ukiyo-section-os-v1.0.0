@@ -125,6 +125,10 @@ html.gl .hxs.is-on .hxs__fill { transition: transform 1200ms cubic-bezier(.16, 1
 .hx__assure { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 14px; color: var(--on-dark-2); }
 @media (min-width: 768px) { .hx__lede { font-size: 18px; } .hx__assure { font-size: 15px; } .hx__inner { padding-top: 40px; } }
 .hx__assure svg { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--blue-line); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.hx__agency { margin-top: 10px; font-size: 14px; }
+.hx__agency a { color: var(--blue-line); text-decoration: none; border-bottom: 1px solid rgba(141, 155, 255, .4); padding-bottom: 1px; }
+.hx__agency a:hover { color: #fff; border-bottom-color: currentColor; }
+@media (min-width: 768px) { .hx__agency { font-size: 15px; } }
 .hx__cap { font-size: 13px; line-height: 1.5; color: var(--on-dark-3); }
 .hx__replay { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 34px; padding: 0 12px; border: 1px solid rgba(245, 244, 239, .2); border-radius: 6px; background: transparent; color: var(--on-dark); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
 .hx__replay svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -134,7 +138,7 @@ html:not(.gl) .hx__replay { display: none; }
 
 @media (min-width: 1024px) {
   .hx { display: block; min-height: max(660px, calc(100svh - var(--nav-h))); }
-  .hx__stage { position: absolute; inset: 0; height: auto; margin: 0; --cx: .69; --cy: .5; --aw: .55; }
+  .hx__stage { position: absolute; inset: 0; height: auto; margin: 0; --cx: .71; --cy: .5; --aw: .6; }
   .hx__inner { display: flex; align-items: center; min-height: inherit; padding-block: 40px 104px; pointer-events: none; }
   .hx__copy { max-width: min(46%, 640px); pointer-events: auto; }
   .hx h1 { font-size: clamp(76px, 7vw, 116px); }
@@ -265,7 +269,7 @@ html:not(.gl) .sx { display: none; }
 /* 03 The theme editor at work (light, like Shopify's editor) */
 .sx-ed { width: 880px; height: 540px; overflow: hidden; border-radius: 14px; background: #fff; color: var(--ink); box-shadow: 0 50px 100px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .06); }
 .sx-ed__bar { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px; border-bottom: 1px solid #E3E5EA; font-size: 14px; }
-.sx-ed__gc { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; background: var(--ink); color: #fff; font: 600 10px var(--font-head); }
+.sx-ed__gc { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; background: linear-gradient(135deg, #3A0E1C, #12070D); color: #E8B866; font: 400 12px "Oranienbaum", Georgia, serif; letter-spacing: .06em; }
 .sx-ed__sep { width: 1px; height: 20px; background: #D5D8E0; }
 .sx-ed__pg { color: #5C6270; font-size: 13.5px; }
 .sx-ed__pg::after { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 0 3px 7px; border: solid #5C6270; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
@@ -291,7 +295,7 @@ html:not(.gl) .sx { display: none; }
 @keyframes sx-blink { 50% { opacity: 0; } }
 .sx-seg { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); height: 38px; border: 1px solid #C9CDD6; border-radius: 8px; }
 .sx-seg i { position: relative; z-index: 1; display: grid; place-items: center; font: 500 13.5px var(--font-mono); font-style: normal; color: #5C6270; }
-.sx-seg__thumb { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 3); border-radius: 6px; background: var(--soft); box-shadow: inset 0 0 0 1.5px var(--blue); transform: translateX(100%); transition: transform 380ms var(--ease-snap); }
+.sx-seg__thumb { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 3); border-radius: 6px; background: var(--soft); box-shadow: inset 0 0 0 1.5px var(--blue); transform: translateX(200%); transition: transform 380ms var(--ease-snap); }
 .sx-seg.is-two .sx-seg__thumb { transform: translateX(0); }
 .sx-mini { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .sx-mini li { padding: 8px 10px; border: 1px solid #E3E5EA; border-radius: 7px; font-size: 12.5px; color: #3A3E4B; }
@@ -304,32 +308,18 @@ html:not(.gl) .sx { display: none; }
 .sx-ed__win { height: 100%; overflow: hidden; border-radius: 6px; background: #fff; box-shadow: 0 6px 22px rgba(25, 27, 36, .14); }
 .sx-ed__page { will-change: transform; }
 
-/* The Golden Crumb page as live HTML (the editor preview and the draft in step 04). Sizes in cqw follow
-   the demo picture (1200 x 1180 px), so it lines up with the original picture. Demo content only. */
-.gc { position: relative; container-type: inline-size; width: 100%; background: #FCF6EF; color: #3B2A1A; font-family: Georgia, "Times New Roman", serif; --c: 0; }
-.gc__hd { display: flex; align-items: center; gap: 1.85cqw; height: 5.75cqw; padding: 0 3.33cqw; background: #fff; border-bottom: 1px solid rgba(60, 42, 25, .08); font-size: 1.42cqw; }
-.gc__hd b { margin-right: auto; font-size: 1.85cqw; font-weight: 700; }
-.gc__hero { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 37.83cqw; padding-bottom: 1cqw; text-align: center; background: linear-gradient(135deg, #F4E3C6, #E8C797); }
-.gc__h { min-height: 1.1em; margin: 0; font-size: 4.35cqw; font-weight: 700; line-height: 1.1; letter-spacing: -.01em; }
-.gc__sub { max-width: 46cqw; margin: 2.1cqw 0 2.6cqw; font-size: 1.55cqw; line-height: 1.7; }
-.gc__btn { display: inline-flex; align-items: center; height: 4.33cqw; padding: 0 2.3cqw; border-radius: 99px; background: #3C2A19; color: #FFF8EE; font: 600 1.35cqw/1 system-ui, -apple-system, "Segoe UI", sans-serif; }
-.gc__btn--tan { background: #E9C99A; color: #3B2A1A; }
-.gc__cards { position: relative; height: calc((25.86 + 16.2 * var(--c)) * 1cqw); }
-.gc__card { position: absolute; top: calc((5.95 + var(--y2) * var(--c)) * 1cqw); left: calc((var(--x3) + (var(--x2) - var(--x3)) * var(--c)) * 1cqw); width: calc((26.9 + 14.5 * var(--c)) * 1cqw); height: 14cqw; display: flex; flex-direction: column; gap: 1.2cqw; padding: 2.2cqw; border-radius: 1.17cqw; background: #fff; box-shadow: 0 .7cqw 2.2cqw rgba(60, 42, 25, .12); }
-.gc__card b { font-size: 1.75cqw; font-weight: 700; }
-.gc__card span { font-size: 1.3cqw; line-height: 1.5; }
-.gc__cta { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.2cqw; height: 22.5cqw; background: #3C2A19; color: #FFF8EE; }
-.gc__cta b { font-size: 2.17cqw; font-weight: 700; }
-.gc__ft { display: flex; align-items: center; justify-content: center; height: 6.4cqw; font-size: 1.12cqw; color: #8A7A68; }
-.gc__sel { position: absolute; left: .4cqw; right: .4cqw; top: 5.75cqw; height: 37.83cqw; border: 2px solid var(--blue); border-radius: 4px; pointer-events: none; transition: top 420ms var(--ease-snap), height 420ms var(--ease-snap); }
-.gc__sel::before { position: absolute; left: -2px; top: -2px; padding: 3px 7px; border-radius: 3px 0 4px 0; background: var(--blue); color: #fff; font: 600 11px/1.2 var(--font-body); content: "Hero"; }
-.sx-ed[data-phase="cards"] .gc__sel { top: 43.58cqw; height: calc((25.86 + 16.2 * var(--c)) * 1cqw); }
-.sx-ed[data-phase="cards"] .gc__sel::before { content: "Product cards"; }
-.gc__sub-b, .gc__missing { display: none; }
-.gc--draft:is([data-round="1"], [data-round="2"]) .gc__sub-a { display: none; }
-.gc--draft:is([data-round="1"], [data-round="2"]) .gc__sub-b { display: inline; }
-.gc--draft[data-round="1"] .gc__ft { visibility: hidden; }
-.gc--draft[data-round="1"] .gc__missing { position: absolute; left: 1.5cqw; right: 1.5cqw; bottom: .6cqw; display: flex; align-items: center; justify-content: center; height: 5.2cqw; border: .25cqw dashed #C9A97A; border-radius: .8cqw; font-size: 1.2cqw; color: #A8875A; text-transform: uppercase; letter-spacing: .06em; }
+/* The Aurelune demo store as live HTML (showcase.css; the editor preview and the draft in step 04). The page is
+   1200 px wide by design; zoom scales it to its window (crisp text), so it lines up with the original picture.
+   Demo content only. */
+.sx-ed .ds { zoom: .47; }
+.sx-frame .ds { zoom: .46667; }
+.sx-ed .ds-hero, .sx-ed .ds-grid { outline: 4px solid transparent; outline-offset: -4px; transition: outline-color 260ms ease; }
+.sx-ed .ds-hero::before, .sx-ed .ds-grid::before { position: absolute; left: 0; top: 0; z-index: 5; padding: 6px 14px; border-radius: 0 0 8px 0; background: var(--blue); color: #fff; font: 600 22px/1.2 var(--font-body); opacity: 0; transition: opacity 260ms ease; }
+.sx-ed .ds-hero::before { content: "Hero"; }
+.sx-ed .ds-grid::before { content: "Product grid"; }
+.sx-ed[data-phase="hero"] .ds-hero, .sx-ed[data-phase="cards"] .ds-grid { outline-color: var(--blue); }
+.sx-ed[data-phase="hero"] .ds-hero::before, .sx-ed[data-phase="cards"] .ds-grid::before { opacity: 1; }
+.sx-ed .ds-grid { position: relative; }
 
 /* 04 Match: original vs draft over rounds. One idea: the rounds improve the match. The score is one quiet pill. */
 .sx-cmp { width: 560px; color: var(--on-dark); }
@@ -338,7 +328,7 @@ html:not(.gl) .sx { display: none; }
 .sx-rounds b { font-size: 12px; font-weight: 500; }
 .sx-rounds li.is-done { color: var(--on-dark-2); }
 .sx-rounds li.is-on { border-color: var(--blue-line); background: rgba(141, 155, 255, .14); color: #fff; }
-.sx-frame { position: relative; aspect-ratio: 1200 / 1180; overflow: hidden; border-radius: 10px; background: #fff; box-shadow: 0 40px 80px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .06); }
+.sx-frame { position: relative; aspect-ratio: 1200 / 1630; overflow: hidden; border-radius: 10px; background: #fff; box-shadow: 0 40px 80px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .06); }
 .sx-frame__orig { position: absolute; inset: 0; width: 100%; height: 100%; }
 .sx-frame__draft { position: absolute; inset: 0; clip-path: inset(0 0 0 50%); }
 .sx-frame__tag { position: absolute; top: 10px; z-index: 3; padding: 4px 7px 3px; border-radius: 4px; background: rgba(25, 27, 36, .8); color: #fff; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; }
@@ -362,7 +352,8 @@ html:not(.gl) .sx { display: none; }
   .sx-set { width: 358px; padding: 14px 14px 12px; }
   .sx-set .sx-row:not([data-row="2"]), .sx-set__add { display: none; }
   .sx-set__title { margin-bottom: 4px; font-size: 17px; }
-  .sx-blocks { grid-template-columns: repeat(3, 1fr); gap: 5px; }
+  .sx-blocks { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+  .sx-blocks li span { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .sx-blocks li { flex-direction: column; align-items: flex-start; gap: 3px; padding: 6px 7px; font-size: 11.5px; }
   .sx-blocks li span { margin-left: 0; font-size: 10.5px; }
   .sx-ed { width: 358px; height: 470px; }
@@ -379,6 +370,10 @@ html:not(.gl) .sx { display: none; }
   .sx-ed__files ul { grid-template-columns: 1fr; gap: 3px; font-size: 10.5px; }
   .sx-ed__files li:not(.is-hot) { display: none; }
   .sx-cmp { width: 358px; }
+  .sx-ed .ds { zoom: .28167; }
+  .sx-frame .ds { zoom: .29833; }
+  .sx-ed .ds-hero, .sx-ed .ds-grid { outline-width: 7px; outline-offset: -7px; }
+  .sx-ed .ds-hero::before, .sx-ed .ds-grid::before { font-size: 34px; }
   .sx-rounds { gap: 5px; margin-bottom: 12px; }
   .sx-rounds li { height: 28px; padding: 0 9px; font-size: 11.5px; gap: 5px; }
   .sx-rounds b { font-size: 10.5px; }
@@ -498,7 +493,7 @@ html.motion .nv--open .nv__list li, html.motion .nv--open .nv__menu-end { animat
   .nv__cta { min-height: 44px; padding: 0 18px; font-size: 15px; }
   .nv.is-slim .nv__cta { min-height: 38px; }
 }
-@media (min-width: 1024px) and (max-width: 1199px) { .nv__wide { display: none; } }
+@media (min-width: 1024px) and (max-width: 1199px) { .nv__wide { display: none; } .nv__links { gap: 22px; } .nv__end { gap: 16px; padding-left: 18px; } }
 
 /* Reduced motion (or ?motion=off): the same states, changed at once */
 html:not(.motion) .nv, html:not(.motion) .nv *, html:not(.motion) .vf i { transition: none !important; animation: none !important; }
@@ -606,9 +601,11 @@ html.rv-on .rv:not(.is-in) { opacity: 0; transform: translateY(24px); }
 .kit__chip { padding: 4px 8px 3px; border-radius: 4px; background: var(--yellow); font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase; }
 .kit__body { display: grid; grid-template-columns: 38% 1fr; }
 .kit__list { list-style: none; margin: 0; padding: 12px; display: grid; gap: 6px; align-content: start; border-right: 1px solid #E3E5EA; font-size: 13px; }
-.kit__list li { padding: 8px 10px; border: 1px solid #E3E5EA; border-radius: 7px; }
+.kit__list li { padding: 7px 10px; border: 1px solid #E3E5EA; border-radius: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kit__list li.is-on { border-color: var(--blue); background: var(--soft); color: #2B3AB0; font-weight: 600; }
-.kit__body img { width: calc(100% - 24px); margin: 12px; border-radius: 6px; box-shadow: 0 6px 22px rgba(25, 27, 36, .14); }
+/* The demo store as 8 section strips cut from one picture, so each section can reveal on its own. */
+.kit__page { display: grid; align-self: start; margin: 12px; overflow: hidden; border-radius: 6px; background: #12070D; box-shadow: 0 6px 22px rgba(25, 27, 36, .14); }
+.kit__page i { display: block; aspect-ratio: 1200 / calc(16.3 * var(--h)); background: url("img/showcase/home-1200.webp") 0 calc(var(--t) / (100 - var(--h)) * 100%) / 100% calc(10000% / var(--h)) no-repeat; }
 .kit__files, .kit__report { position: absolute; padding: 14px 16px; border: 1px solid #2C3145; border-radius: 12px; background: #161925; box-shadow: 0 24px 50px rgba(0, 0, 0, .55); }
 .kit__files { left: -8%; bottom: 0; display: grid; gap: 5px; font-size: 12px; color: #C9CDD8; }
 .kit__files p, .kit__report p { margin-bottom: 4px; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--blue-line); }
@@ -617,11 +614,7 @@ html.rv-on .rv:not(.is-in) { opacity: 0; transform: translateY(24px); }
 .kit__report span { position: relative; display: flex; justify-content: space-between; padding-bottom: 6px; }
 .kit__report span::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border-radius: 2px; background: linear-gradient(#6E80FF, #6E80FF) left / calc(var(--v) * 1%) 100% no-repeat, rgba(245, 244, 239, .1); }
 .kit__report b { font-weight: 500; color: var(--on-dark-2); }
-html.rv-on .kit .kit__files, html.rv-on .kit .kit__report { transition: opacity 600ms ease 300ms, transform 800ms var(--ease-snap) 300ms; }
-html.rv-on .kit:not(.is-in) .kit__files { opacity: 0; transform: translate(-24px, 16px); }
-html.rv-on .kit:not(.is-in) .kit__report { opacity: 0; transform: translate(24px, 16px); }
-html.rv-on .kit .kit__report span::after { transition: background-size 900ms var(--ease-snap) 600ms; }
-html.rv-on .kit:not(.is-in) .kit__report span::after { background-size: 0 100%, auto; }
+/* (the kit reveals block by block: see "Block reveal" at the end of this file) */
 @media (max-width: 767px) {
   .kit { padding-bottom: 164px; }
   .kit__files { left: 0; bottom: 0; }
@@ -807,5 +800,27 @@ html.motion details[open]::details-content { block-size: auto; }
 .pz__note { margin: 14px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--on-dark-3); }
 .pz__foot { margin-top: auto; padding-top: 20px; }
 .pz__btn { width: 100%; justify-content: center; }
+.pz__cta-note { margin: 0 0 10px; font-size: 13.5px; line-height: 1.5; color: var(--on-dark-2); }
 .pz .btn--soon { background: transparent; color: var(--on-dark-3); border-color: #2C3145; }
 @media (max-width: 560px) { .pz__card { padding: 20px 18px 18px; } .pz__price strong { font-size: 22px; } }
+
+/* ---------- Block reveal (next.js, 2026-11-28): the lower sections build up block by block as they scroll in,
+   once: eyebrow, headline (line by line), text, then each card, row and item, about 65 ms apart. Hidden states
+   exist only under html.rv-on (JavaScript running and motion allowed); without it everything shows at once.
+   Only opacity, transform and clip-path move, so nothing shifts the layout. ---------- */
+html.rv-on .rvb { transition: opacity 520ms cubic-bezier(.22, 1, .36, 1) var(--rvd, 0ms), transform 600ms cubic-bezier(.22, 1, .36, 1) var(--rvd, 0ms); }
+html.rv-on .rvb:not(.is-in) { opacity: 0; transform: translateY(14px); }
+/* headlines: the block stays put, its words rise line by line (--l = line number) */
+html.rv-on .rvb--words:not(.is-in) { opacity: 1; transform: none; }
+.rvw { display: inline-block; }
+html.rv-on .rvb--words .rvw { transition: opacity 480ms ease calc(var(--rvd, 0ms) + var(--l, 0) * 90ms), transform 600ms cubic-bezier(.22, 1, .36, 1) calc(var(--rvd, 0ms) + var(--l, 0) * 90ms); }
+html.rv-on .rvb--words:not(.is-in) .rvw { opacity: 0; transform: translateY(.45em); }
+/* What you get: the window's section strips wipe down, the file names type in, the report bars fill */
+html.rv-on .kit__page i.rvb { clip-path: inset(0 0 0 0); transition: clip-path 460ms cubic-bezier(.22, 1, .36, 1) var(--rvd, 0ms), opacity 300ms ease var(--rvd, 0ms); }
+html.rv-on .kit__page i.rvb:not(.is-in) { opacity: 1; transform: none; clip-path: inset(0 0 100% 0); }
+html.rv-on .kit__files span.rvb { clip-path: inset(0 0 0 0); transition: clip-path 420ms steps(16, end) var(--rvd, 0ms), opacity 1ms linear var(--rvd, 0ms); }
+html.rv-on .kit__files span.rvb:not(.is-in) { opacity: 0; transform: none; clip-path: inset(0 100% 0 0); }
+html.rv-on .kit__report span.rvb::after { transition: background-size 900ms cubic-bezier(.22, 1, .36, 1) calc(var(--rvd, 0ms) + 200ms); }
+html.rv-on .kit__report span.rvb:not(.is-in)::after { background-size: 0 100%, auto; }
+@media print { html.rv-on .rvb, html.rv-on .rvw { opacity: 1 !important; transform: none !important; clip-path: none !important; } }
+

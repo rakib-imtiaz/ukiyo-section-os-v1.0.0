@@ -19,6 +19,7 @@ import { HostedSignIn } from './SignIn';
 import { StorePage } from './StorePage';
 import { HostedSettingsPage } from './SettingsPage';
 import { UsagePage } from './UsagePage';
+import { WelcomeCard } from './WelcomeCard';
 
 // The owner's Admin console: its own chunk, so customers never download it.
 const AdminApp = lazy(() => import('./admin/AdminApp'));
@@ -43,13 +44,14 @@ function HostedNav({ view, hash, isOwner, dark, onToggleTheme, onSignOut }: { vi
     const invites = adminLink('a-invites', 'Invite codes', Ticket, '#admin/invites', view === 'admin' && page === 'invites');
     const activity = adminLink('a-activity', 'Activity', History, '#admin/activity', view === 'admin' && page === 'activity');
     const security = adminLink('a-security', 'Security', ShieldAlert, '#admin/security', view === 'admin' && page === 'security');
+    const buildsUsage = adminLink('a-builds', 'Builds & usage', Layers, '#admin/builds', view === 'admin' && page === 'builds');
     const aiUsage = adminLink('a-usage', 'AI usage', BarChart3, '#usage', view === 'usage');
     const adminSettings = adminLink('a-settings', 'Settings', Settings, '#admin/settings', view === 'admin' && page === 'settings');
     return (
       <>
         <Sidebar
           groups={[
-            { label: 'Admin', entries: [home, customers, purchases, invites, activity, security, aiUsage] },
+            { label: 'Admin', entries: [home, customers, buildsUsage, purchases, invites, activity, security, aiUsage] },
             { label: 'Settings', entries: [adminSettings] },
           ]}
           dark={dark}
@@ -57,7 +59,7 @@ function HostedNav({ view, hash, isOwner, dark, onToggleTheme, onSignOut }: { vi
         />
         <MobileTabBar
           tabs={[home, customers, purchases]}
-          more={[activity, security, aiUsage, adminSettings]}
+          more={[buildsUsage, activity, security, aiUsage, adminSettings]}
           moreExtra={<button type="button" className="mm-nav__item" onClick={onSignOut}><LogOut size={18} strokeWidth={1.7} aria-hidden /><span>Sign out</span></button>}
           dark={dark}
           onToggleTheme={onToggleTheme}
@@ -210,7 +212,7 @@ export default function HostedApp({ demo, cloudError }: { demo: boolean; cloudEr
             <button type="button" className="gbtn gbtn--outline hosted-signout" onClick={() => void signOut()} aria-label="Sign out" title="Sign out"><LogOut size={14} /> <span>Sign out</span></button>
           </header>
 
-          {view === 'builds' && <FactoryApp tab="dashboard" focusJobId={focusJobId} onTabChange={tabChange} />}
+          {view === 'builds' && <FactoryApp tab="dashboard" focusJobId={focusJobId} onTabChange={tabChange} banner={me.account && !me.isOwner ? <WelcomeCard accountId={me.account.id} /> : null} />}
           {view === 'new' && <FactoryApp tab="new" onTabChange={(tab) => { tabChange(tab); void load(); }} />}
           {view === 'store' && <PageFrame title="Stores" description="The Shopify stores Manasites builds your themes in."><StorePage onBuild={() => go('new')} /></PageFrame>}
           {view === 'settings' && <PageFrame title="Settings" description="How builds run and what they may cost."><HostedSettingsPage onChanged={() => void load()} /></PageFrame>}

@@ -95,7 +95,7 @@ describe('the engine process', () => {
   it('fails clearly without an API key (and never with a fake one)', async () => {
     const { code, lines } = await runEngine(['-p', 'Go.'], { script: null });
     expect(code).toBe(1);
-    expect(lines.at(-1)).toMatchObject({ type: 'result', is_error: true, result: expect.stringMatching(/^authentication_error: ThemeBot Engine has no Anthropic API key/) });
+    expect(lines.at(-1)).toMatchObject({ type: 'result', is_error: true, result: expect.stringMatching(/^authentication_error: Manasites Engine has no Anthropic API key/) });
   }, 60_000);
 
   it('expands /clone-theme from the workspace and names it in the init line', async () => {

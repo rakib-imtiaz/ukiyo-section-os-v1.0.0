@@ -3,7 +3,7 @@ import { CheckCircle2, ExternalLink, Loader2, LogIn, RefreshCw, XCircle } from '
 import { api } from './api';
 import type { LoginStatus } from './types';
 
-/** Shopify sign-in gate for easy mode. The whole "do it for me" pipeline runs inside ThemeBot's
+/** Shopify sign-in gate for easy mode. The whole "do it for me" pipeline runs inside Manasites'
  *  built-in browser, so that browser must be signed in to the user's Shopify account first.
  *  Checks on mount, lets the user open the sign-in page (in the Browser tab) and re-check. */
 export function SignInGate({ onOpenBrowser, onStatus, autoCheck = true }: {

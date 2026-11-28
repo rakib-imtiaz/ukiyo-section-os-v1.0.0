@@ -151,7 +151,7 @@ export async function ingestReactSource(source: string, target: string) {
 }
 
 /**
- * Where the build recipe comes from. 'cloud' (a ThemeBot Cloud is configured): the recipe is served
+ * Where the build recipe comes from. 'cloud' (a Manasites Cloud is configured): the recipe is served
  * one step at a time and piped into `claude -p`, so NOTHING of it is placed in the workspace — no
  * /clone-theme command, no seed/CONVENTIONS.md, no QA scoring scripts. 'local' (internal edition,
  * dev, no Cloud): the bundled templates, exactly as before.
@@ -174,7 +174,7 @@ export interface ScaffoldInput { job: FactoryJobRecord; clientId: string; client
 let trustChain: Promise<void> = Promise.resolve();
 export function trustWorkspace(workspacePath: string) {
   if (process.env.VITEST) return Promise.resolve(); // tests must never edit the real user config
-  // Hosted builds run on ThemeBot Engine only, which reads .claude/settings.json itself and never
+  // Hosted builds run on Manasites Engine only, which reads .claude/settings.json itself and never
   // looks at Claude Code's trust list — so the server's own ~/.claude.json is left alone.
   if (config.hosted) return Promise.resolve();
   const run = async () => {

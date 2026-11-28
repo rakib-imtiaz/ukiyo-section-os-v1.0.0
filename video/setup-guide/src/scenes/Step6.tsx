@@ -18,6 +18,10 @@ import {
   SideItem,
   StepHeader,
 } from '../ui';
+import {MM, SORA, Wordmark} from '../brand';
+
+// Centre of the "Test & connect" button (measured from a rendered still).
+const BTN = {x: 961, y: 726};
 
 // ---------------------------------------------------------------------------
 // Phase A — Dev Dashboard Settings tab (dark)
@@ -110,11 +114,11 @@ const CredRow: React.FC<{
 
 const SettingsPhase: React.FC = () => (
   <>
-    <Browser url="dev.shopify.com/dashboard/apps/wild-sacred_bot/settings">
+    <Browser url="dev.shopify.com/dashboard/apps/manasites/settings">
       <DashShell
         sidebar={
           <>
-            <SideItem label="wild-sacred_bot" boxed icon="grid" />
+            <SideItem label="Manasites" boxed icon="grid" />
             <SideItem label="Monitoring" />
             <SideItem label="Logs" />
             <SideItem label="Versions" />
@@ -137,7 +141,7 @@ const SettingsPhase: React.FC = () => (
               Client credentials
             </div>
             <div style={{marginTop: 6, fontSize: 14, color: C.faint}}>
-              Use these to authenticate API requests from ThemeBot.
+              Use these to connect your app to this store.
             </div>
             <CredRow label="Client ID" value={FAKE_CLIENT_ID} copiedAt={165} />
             <CredRow
@@ -165,31 +169,18 @@ const SettingsPhase: React.FC = () => (
 );
 
 // ---------------------------------------------------------------------------
-// Phase B — the real ThemeBot wizard (light UI)
+// Phase B — paste the keys into Manasites. One neutral card that fits both versions (web app and
+// desktop app): styled like the web app's Stores page, step 2 "Paste the two keys" and step 3 "Connect".
+// Colours and the wordmark come from ../brand (same as src/matchmark.css).
 // ---------------------------------------------------------------------------
-const LB = {
-  bg: '#f5f6f8',
-  side: '#fbfbfc',
-  card: '#ffffff',
-  border: '#e4e6e9',
-  inputBorder: '#cdd1d6',
-  text: '#17191c',
-  dim: '#6b7077',
-  faint: '#9aa0a8',
-  blue: '#2563eb',
-  green: '#1e8e3e',
-  greenBg: '#e7f5eb',
-  greenBorder: '#7fce97',
-};
+const WIN = {left: 540, top: 120, width: 1310, height: 800, bar: 66};
+const CARD = {width: 780, pad: 34};
+const CARD_LEFT = WIN.left + (WIN.width - CARD.width) / 2; // 805
 
-const LightPaste: React.FC<{value: string; at: number}> = ({value, at}) => {
+const Paste: React.FC<{value: string; at: number; secret?: boolean}> = ({value, at, secret}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
-  const s = spring({
-    frame: frame - at,
-    fps,
-    config: {damping: 16, stiffness: 220, mass: 0.6},
-  });
+  const s = spring({frame: frame - at, fps, config: {damping: 16, stiffness: 220, mass: 0.6}});
   const flash = interpolate(frame, [at, at + 20], [1, 0], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
@@ -200,85 +191,94 @@ const LightPaste: React.FC<{value: string; at: number}> = ({value, at}) => {
       style={{
         display: 'inline-block',
         fontFamily: MONO,
-        fontSize: 14.5,
-        color: LB.text,
+        fontSize: 16,
+        color: MM.ink,
+        letterSpacing: secret ? 2 : 0.3,
         transform: `scale(${0.96 + 0.04 * Math.min(s, 1)})`,
         transformOrigin: 'left center',
-        background: `rgba(52,168,83,${0.22 * flash})`,
+        background: `rgba(64,85,232,${0.16 * flash})`,
         borderRadius: 4,
         padding: '1px 4px',
       }}
     >
-      {value}
+      {secret ? '•'.repeat(value.length) : value}
     </span>
   );
 };
 
-const MenuIcon: React.FC<{kind: string; color: string}> = ({kind, color}) => (
-  <svg width="15" height="15" viewBox="0 0 24 24">
-    {kind === 'home' ? (
-      <path d="M4 11l8-7 8 7v9h-6v-6h-4v6H4z" fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" />
-    ) : kind === 'projects' ? (
-      <path d="M3 7h7l2 2h9v11H3z" fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" />
-    ) : kind === 'connections' ? (
-      <path d="M8 12h8M6 8a4 4 0 1 0 0 8M18 8a4 4 0 1 1 0 8" fill="none" stroke={color} strokeWidth="2" />
-    ) : kind === 'factory' ? (
-      <path d="M4 20V9l5 3V9l5 3V6h6v14z" fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" />
-    ) : kind === 'terminal' ? (
-      <path d="M4 5h16v14H4zM7 9l3 3-3 3M12 15h5" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-    ) : (
-      <>
-        <circle cx="12" cy="12" r="8" fill="none" stroke={color} strokeWidth="2" />
-        <path d="M4 12h16M12 4c3 3 3 13 0 16-3-3-3-13 0-16" fill="none" stroke={color} strokeWidth="2" />
-      </>
-    )}
+const KeyIcon: React.FC = () => (
+  <svg width="17" height="17" viewBox="0 0 24 24">
+    <circle cx="8" cy="15" r="4.5" fill="none" stroke={MM.slate} strokeWidth="2" />
+    <path d="M11.2 11.8L20 3M16.5 6.5l2.5 2.5M14.5 8.5l2 2" fill="none" stroke={MM.slate} strokeWidth="2" strokeLinecap="round" />
+  </svg>
+);
+const ShieldIcon: React.FC = () => (
+  <svg width="17" height="17" viewBox="0 0 24 24">
+    <path d="M12 3l8 3v6c0 4.6-3.4 8.2-8 9-4.6-.8-8-4.4-8-9V6z" fill="none" stroke={MM.slate} strokeWidth="2" strokeLinejoin="round" />
+    <path d="M8.5 12l2.5 2.5 4.5-5" fill="none" stroke={MM.slate} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
 
-const SIDE_ITEMS: {label: string; kind: string}[] = [
-  {label: 'Home', kind: 'home'},
-  {label: 'Projects', kind: 'projects'},
-  {label: 'Connections', kind: 'connections'},
-  {label: 'Factory', kind: 'factory'},
-  {label: 'Terminal', kind: 'terminal'},
-  {label: 'Browser', kind: 'browser'},
-];
-
-const StepDot: React.FC<{n: number; label: string; state: 'done' | 'active' | 'todo'}> = ({
-  n,
-  label,
-  state,
-}) => (
-  <div style={{display: 'flex', alignItems: 'center', gap: 10}}>
-    <div
-      style={{
-        width: 30,
-        height: 30,
-        borderRadius: 15,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        fontSize: 14,
-        fontWeight: 750,
-        background: state === 'todo' ? '#eceef1' : '#17191c',
-        color: state === 'todo' ? LB.faint : '#fff',
-      }}
-    >
-      {state === 'done' ? '✓' : n}
-    </div>
-    <span
-      style={{
-        fontSize: 15,
-        fontWeight: state === 'active' ? 750 : 600,
-        color: state === 'todo' ? LB.faint : LB.text,
-      }}
-    >
-      {label}
-    </span>
+const Num: React.FC<{n: number}> = ({n}) => (
+  <div
+    style={{
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      flex: 'none',
+      background: MM.blue,
+      color: MM.white,
+      fontSize: 15,
+      fontWeight: 700,
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+    }}
+  >
+    {n}
   </div>
 );
 
-const ThemeBotPhase: React.FC = () => {
+const KeyField: React.FC<{
+  label: string;
+  icon: React.ReactNode;
+  value: string;
+  at: number;
+  secret?: boolean;
+  placeholder: string;
+}> = ({label, icon, value, at, secret, placeholder}) => {
+  const frame = useCurrentFrame();
+  const filled = frame >= at;
+  return (
+    <div style={{marginTop: 16}}>
+      <div style={{display: 'flex', alignItems: 'center', gap: 8, fontSize: 14.5, fontWeight: 650, color: MM.ink}}>
+        {icon}
+        {label}
+      </div>
+      <div
+        style={{
+          marginTop: 8,
+          height: 46,
+          borderRadius: 10,
+          border: `1.5px solid ${filled ? MM.blue : MM.lineStrong}`,
+          boxShadow: filled ? '0 0 0 4px rgba(64,85,232,0.12)' : 'none',
+          background: MM.white,
+          display: 'flex',
+          alignItems: 'center',
+          padding: '0 12px',
+        }}
+      >
+        {filled ? (
+          <Paste value={value} at={at} secret={secret} />
+        ) : (
+          <span style={{fontFamily: MONO, fontSize: 15, color: '#A3A9B6'}}>{placeholder}</span>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const ManasitesPhase: React.FC = () => {
   const frame = useCurrentFrame();
   const o = interpolate(frame, [0, 14], [0, 1], {
     extrapolateLeft: 'clamp',
@@ -287,246 +287,111 @@ const ThemeBotPhase: React.FC = () => {
   const testing = frame >= 100 && frame < 135;
   const connected = frame >= 135;
   const spinner = ((frame * 18) % 360).toFixed(0);
+  const press =
+    frame >= 95 && frame <= 103 ? 1 - 0.06 * Math.sin(((frame - 95) / 8) * Math.PI) : 1;
   return (
     <div style={{opacity: o, fontFamily: FONT}}>
-      {/* ThemeBot app window (light) */}
+      {/* App window (light, Manasites colours) */}
       <div
         style={{
           position: 'absolute',
-          left: 540,
-          top: 120,
-          width: 1310,
-          height: 800,
+          left: WIN.left,
+          top: WIN.top,
+          width: WIN.width,
+          height: WIN.height,
           borderRadius: 16,
-          background: LB.bg,
-          border: '1px solid #d8dbdf',
+          background: MM.porcelain,
+          border: `1px solid ${MM.grey}`,
           boxShadow: '0 34px 90px rgba(0,0,0,0.55)',
           overflow: 'hidden',
-          display: 'flex',
         }}
       >
-        {/* Sidebar */}
         <div
           style={{
-            width: 230,
-            flex: 'none',
-            background: LB.side,
-            borderRight: `1px solid ${LB.border}`,
-            padding: '18px 14px',
+            height: WIN.bar,
+            borderBottom: `1px solid ${MM.grey}`,
+            background: MM.white,
             display: 'flex',
-            flexDirection: 'column',
+            alignItems: 'center',
+            padding: '0 30px',
           }}
         >
-          <div style={{display: 'flex', alignItems: 'center', gap: 10, padding: '0 6px'}}>
-            <div
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: 9,
-                background: LB.blue,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24">
-                <path
-                  d="M12 3l7 4v10l-7 4-7-4V7z"
-                  fill="none"
-                  stroke="#fff"
-                  strokeWidth="2"
-                  strokeLinejoin="round"
-                />
-                <circle cx="12" cy="12" r="2.4" fill="#fff" />
-              </svg>
-            </div>
-            <div>
-              <div style={{fontSize: 12.5, fontWeight: 800, letterSpacing: 2, color: LB.text}}>
-                THEMEBOT
-              </div>
-              <div style={{fontSize: 8, letterSpacing: 1.4, color: LB.faint, marginTop: 2}}>
-                AUTONOMOUS BUILDER
-              </div>
-            </div>
-          </div>
-          <div style={{marginTop: 22, fontSize: 9.5, letterSpacing: 2, color: LB.faint, padding: '0 6px'}}>
-            MENU
-          </div>
-          <div style={{marginTop: 8}}>
-            {SIDE_ITEMS.map((it) => {
-              const active = it.label === 'Factory';
-              return (
-                <div
-                  key={it.label}
-                  style={{
-                    height: 38,
-                    borderRadius: 9,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 11,
-                    padding: '0 12px',
-                    marginBottom: 2,
-                    background: active ? LB.blue : 'transparent',
-                    color: active ? '#fff' : LB.dim,
-                    fontSize: 14,
-                    fontWeight: active ? 700 : 550,
-                  }}
-                >
-                  <MenuIcon kind={it.kind} color={active ? '#fff' : LB.dim} />
-                  {it.label}
-                </div>
-              );
-            })}
-          </div>
-          <div style={{flex: 1}} />
-          <div
-            style={{
-              borderRadius: 10,
-              border: `1px solid ${LB.border}`,
-              background: '#f4f7f5',
-              padding: '10px 12px',
-            }}
-          >
-            <div style={{fontSize: 8.5, letterSpacing: 1.6, color: LB.faint}}>
-              SYSTEM STATUS
-            </div>
-            <div
-              style={{
-                marginTop: 6,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 7,
-                fontSize: 12.5,
-                fontWeight: 700,
-                color: LB.text,
-              }}
-            >
-              <div style={{width: 8, height: 8, borderRadius: 4, background: '#34a853'}} />
-              Production ready
-            </div>
-          </div>
+          <Wordmark size={26} color={MM.ink} point={MM.ink} />
+          <span style={{marginLeft: 'auto', fontSize: 15, fontWeight: 600, color: MM.muted}}>
+            Stores
+          </span>
         </div>
-        {/* Main */}
-        <div style={{flex: 1, position: 'relative'}}>
-          <div style={{padding: '16px 28px', borderBottom: `1px solid ${LB.border}`}}>
-            <div style={{fontSize: 10, letterSpacing: 1.6, color: LB.faint}}>
-              THEMEBOT / PRODUCTION
-            </div>
-            <div style={{marginTop: 4, fontSize: 19, fontWeight: 750, color: LB.text}}>
-              Factory
+        {/* Card */}
+        <div
+          style={{
+            position: 'absolute',
+            left: CARD_LEFT - WIN.left,
+            top: WIN.bar + 30,
+            width: CARD.width,
+            borderRadius: 14,
+            background: MM.white,
+            border: `1px solid ${MM.grey}`,
+            boxShadow: '0 10px 30px -16px rgba(25,27,36,.35), 0 1px 2px rgba(25,27,36,.06)',
+            padding: `28px ${CARD.pad}px 30px`,
+          }}
+        >
+          <div style={{fontFamily: SORA, fontSize: 25, fontWeight: 600, color: MM.ink, letterSpacing: -0.4}}>
+            Connect your store
+          </div>
+          <div style={{marginTop: 8, fontSize: 15, fontWeight: 500, color: MM.muted, lineHeight: 1.5}}>
+            Manasites builds your new theme in your store as a draft. Your current theme
+            stays live until you publish the new one.
+          </div>
+          {/* Step 2 */}
+          <div style={{marginTop: 26, display: 'flex', gap: 16}}>
+            <Num n={2} />
+            <div style={{flex: 1}}>
+              <div style={{fontSize: 18, fontWeight: 700, color: MM.ink, lineHeight: '32px'}}>
+                Paste the two keys
+              </div>
+              <div style={{fontSize: 14.5, fontWeight: 500, color: MM.muted}}>
+                In Shopify, open the app&apos;s Settings page. Copy the Client ID and the Client secret.
+              </div>
+              <KeyField label="Client ID" icon={<KeyIcon />} value={FAKE_CLIENT_ID} at={35} placeholder="186c0a1b…" />
+              <KeyField label="Client Secret" icon={<ShieldIcon />} value={FAKE_SECRET} at={58} secret placeholder="shpss_…" />
+              <div style={{marginTop: 8, fontSize: 13, fontWeight: 500, color: MM.muted}}>
+                Stored encrypted. Manasites never shows it again — not even to you.
+              </div>
             </div>
           </div>
-          <div style={{width: 640, margin: '22px auto 0'}}>
-            <div style={{fontSize: 25, fontWeight: 800, color: LB.text}}>
-              Create a clone job
-            </div>
-            <div style={{marginTop: 6, fontSize: 13.5, color: LB.dim}}>
-              Point the factory at a React site and a Shopify store — it clones,
-              QAs, and fixes until they match.
-            </div>
-            {/* Stepper */}
-            <div style={{marginTop: 18, display: 'flex', alignItems: 'center', gap: 14}}>
-              <StepDot n={1} label="Sources" state="done" />
-              <div style={{width: 54, height: 2, background: '#17191c'}} />
-              <StepDot n={2} label="Credentials" state="active" />
-              <div style={{width: 54, height: 2, background: '#dfe2e6'}} />
-              <StepDot n={3} label="Options & launch" state="todo" />
-              <span style={{marginLeft: 'auto', fontSize: 13, color: LB.dim}}>
-                Step 2 of 3
-              </span>
-            </div>
-            {/* Credentials card */}
-            <div
-              style={{
-                marginTop: 20,
-                borderRadius: 12,
-                background: LB.card,
-                border: `1px solid ${LB.border}`,
-                padding: '24px 28px',
-                boxShadow: '0 1px 3px rgba(20,24,28,0.05)',
-              }}
-            >
-              <div style={{fontSize: 17, fontWeight: 750, color: LB.text}}>
-                Shopify custom-app credentials
+          {/* Step 3 */}
+          <div style={{marginTop: 26, display: 'flex', gap: 16}}>
+            <Num n={3} />
+            <div style={{flex: 1}}>
+              <div style={{fontSize: 18, fontWeight: 700, color: MM.ink, lineHeight: '32px'}}>
+                Connect
               </div>
-              <div style={{marginTop: 8, fontSize: 13, color: LB.dim, lineHeight: 1.55}}>
-                From the Dev Dashboard (dev.shopify.com): your app → Settings tab
-                → Client ID &amp; Client Secret. The factory mints short-lived
-                tokens from these; they are stored encrypted and never leave this
-                machine.
+              <div style={{fontSize: 14.5, fontWeight: 500, color: MM.muted}}>
+                Manasites tests the keys with Shopify, then saves them.
               </div>
-              <div style={{marginTop: 18, fontSize: 13, fontWeight: 700, color: LB.text}}>
-                Client ID
-              </div>
-              <div
-                style={{
-                  marginTop: 7,
-                  height: 44,
-                  borderRadius: 9,
-                  border: `1.5px solid ${frame >= 35 ? '#17191c' : LB.inputBorder}`,
-                  display: 'flex',
-                  alignItems: 'center',
-                  padding: '0 12px',
-                  background: '#fff',
-                }}
-              >
-                <LightPaste value={FAKE_CLIENT_ID} at={35} />
-              </div>
-              <div style={{marginTop: 14, fontSize: 13, fontWeight: 700, color: LB.text}}>
-                Client Secret
-              </div>
-              <div
-                style={{
-                  marginTop: 7,
-                  height: 44,
-                  borderRadius: 9,
-                  border: `1.5px solid ${frame >= 58 ? '#17191c' : LB.inputBorder}`,
-                  display: 'flex',
-                  alignItems: 'center',
-                  padding: '0 12px',
-                  background: '#fff',
-                }}
-              >
-                <LightPaste value={FAKE_SECRET} at={58} />
-              </div>
-              {/* Test connection + success */}
-              <div style={{marginTop: 20, display: 'flex', alignItems: 'center', gap: 16}}>
+              <div style={{marginTop: 14, display: 'flex', alignItems: 'center', gap: 14}}>
                 <div
                   style={{
+                    flex: 'none',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: 9,
-                    height: 40,
+                    height: 42,
                     padding: '0 20px',
                     borderRadius: 9,
-                    background: '#fff',
-                    border: `1.5px solid ${LB.inputBorder}`,
-                    color: LB.text,
-                    fontSize: 14,
-                    fontWeight: 700,
-                    transform:
-                      frame >= 95 && frame <= 103
-                        ? `scale(${1 - 0.06 * Math.sin(((frame - 95) / 8) * Math.PI)})`
-                        : 'scale(1)',
+                    background: MM.blue,
+                    color: MM.white,
+                    fontSize: 15,
+                    fontWeight: 650,
+                    transform: `scale(${press})`,
                   }}
                 >
                   {testing ? (
-                    <svg
-                      width="15"
-                      height="15"
-                      viewBox="0 0 24 24"
-                      style={{transform: `rotate(${spinner}deg)`}}
-                    >
-                      <path
-                        d="M12 3a9 9 0 1 1-9 9"
-                        fill="none"
-                        stroke={LB.text}
-                        strokeWidth="3"
-                        strokeLinecap="round"
-                      />
+                    <svg width="15" height="15" viewBox="0 0 24 24" style={{transform: `rotate(${spinner}deg)`}}>
+                      <path d="M12 3a9 9 0 1 1-9 9" fill="none" stroke={MM.white} strokeWidth="3" strokeLinecap="round" />
                     </svg>
                   ) : null}
-                  {testing ? 'Testing…' : 'Test connection'}
+                  {testing ? 'Testing with Shopify…' : 'Test & connect'}
                 </div>
                 {connected ? (
                   <FadeIn
@@ -534,67 +399,35 @@ const ThemeBotPhase: React.FC = () => {
                     style={{
                       flex: 1,
                       borderRadius: 10,
-                      background: LB.greenBg,
-                      border: `1.5px solid ${LB.greenBorder}`,
-                      padding: '9px 14px',
+                      background: MM.greenBg,
+                      border: '1.5px solid rgba(30,122,79,0.35)',
+                      padding: '10px 14px',
                       display: 'flex',
                       alignItems: 'center',
                       gap: 9,
-                      fontSize: 12.5,
+                      fontSize: 13.5,
                       fontWeight: 650,
-                      color: LB.green,
+                      color: MM.green,
                     }}
                   >
-                    <Check size={16} color={LB.green} />
-                    Connected to wild-sacred.myshopify.com — required scopes
-                    granted
+                    <Check size={16} color={MM.green} />
+                    Connected — Manasites can build themes in this store.
                   </FadeIn>
                 ) : null}
-              </div>
-            </div>
-            {/* Bottom nav */}
-            <div style={{marginTop: 18, display: 'flex', alignItems: 'center'}}>
-              <span style={{fontSize: 14, fontWeight: 650, color: LB.text}}>Cancel</span>
-              <span style={{marginLeft: 26, fontSize: 14, color: LB.dim}}>← Back</span>
-              <div
-                style={{
-                  marginLeft: 'auto',
-                  height: 42,
-                  padding: '0 24px',
-                  borderRadius: 10,
-                  background: '#17191c',
-                  color: '#fff',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  fontSize: 14.5,
-                  fontWeight: 700,
-                  opacity: connected ? 1 : 0.45,
-                }}
-              >
-                Next →
               </div>
             </div>
           </div>
         </div>
       </div>
-      {/* Test connection btn abs: main col left = 540+230+((1080-640)/2)=990; card pad 28 → btn
-          left 1018, w ~175 → center ≈ (1105, ?). Vertical: window 120 + header 62 + 22 + title 30
-          + 6+20 + stepper 30+20 + card top ≈ 120+62+22+31+27+48 ≈ 310; card pad 24 →
-          title 340, desc ~365..420, CID label 438, input 445..489, label 503, input 510..554,
-          row 574..614 center ≈ 594. Target (1105, 594) */}
       <Cursor
         path={[
           {f: 20, x: 1550, y: 950},
-          {f: 80, x: 1105, y: 659},
-          {f: 92, x: 1107, y: 657},
+          {f: 80, x: BTN.x, y: BTN.y},
+          {f: 92, x: BTN.x + 2, y: BTN.y - 2},
         ]}
         clicks={[95]}
       />
-      <Caption
-        text="Paste both keys into ThemeBot → Credentials, then Test connection"
-        from={12}
-      />
+      <Caption text="Paste the Client ID and Client secret into Manasites" from={12} />
     </div>
   );
 };
@@ -605,13 +438,13 @@ export const Step6: React.FC<{duration: number}> = ({duration}) => {
       <StepHeader
         n={9}
         title="Copy the credentials"
-        sub="Client ID + Client secret → ThemeBot wizard, Credentials step."
+        sub="Copy the Client ID and Client secret, then paste them into Manasites."
       />
       <Sequence durationInFrames={195}>
         <SettingsPhase />
       </Sequence>
       <Sequence from={195}>
-        <ThemeBotPhase />
+        <ManasitesPhase />
       </Sequence>
     </Panel>
   );

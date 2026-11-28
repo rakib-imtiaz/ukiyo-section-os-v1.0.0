@@ -8,7 +8,7 @@ import { createFakeShopify } from './helpers/fake-shopify.mjs';
 
 const SHOP = 'acme-dev.myshopify.com';
 
-async function run(fake, { shop = SHOP, appName = 'Vibeport', signal, timing, onEvent } = {}) {
+async function run(fake, { shop = SHOP, appName = 'Manasites', signal, timing, onEvent } = {}) {
   const events = [];
   const progress = createProgress((event) => { events.push(event); onEvent?.(event); });
   let error = null;
@@ -46,7 +46,7 @@ describe('connect flow — happy paths', () => {
   });
 
   it('reuses an existing app with the same name instead of creating a duplicate', async () => {
-    const fake = createFakeShopify({ apps: [{ id: '555', org: '4242', name: 'Vibeport', clientId: 'b'.repeat(32), secret: 'shpss_existing' }] });
+    const fake = createFakeShopify({ apps: [{ id: '555', org: '4242', name: 'Manasites', clientId: 'b'.repeat(32), secret: 'shpss_existing' }] });
     const { result, error, events } = await run(fake);
     expect(error).toBeNull();
     expect(fake.state.createCalls).toBe(0);
@@ -56,7 +56,7 @@ describe('connect flow — happy paths', () => {
   });
 
   it('does not reuse an app from another organization', async () => {
-    const fake = createFakeShopify({ apps: [{ id: '555', org: '1111', name: 'Vibeport', clientId: 'b'.repeat(32), secret: 'shpss_other' }] });
+    const fake = createFakeShopify({ apps: [{ id: '555', org: '1111', name: 'Manasites', clientId: 'b'.repeat(32), secret: 'shpss_other' }] });
     const { result } = await run(fake);
     expect(fake.state.createCalls).toBe(1);
     expect(result.clientSecret).not.toBe('shpss_other');
@@ -164,7 +164,7 @@ describe('connect flow — Shopify UI changed', () => {
   });
 
   it('a disabled Release on a reused app means nothing new to release', async () => {
-    const fake = createFakeShopify({ apps: [{ id: '555', org: '4242', name: 'Vibeport', clientId: 'c'.repeat(32), secret: 'shpss_x' }], quirks: { releaseDisabled: true } });
+    const fake = createFakeShopify({ apps: [{ id: '555', org: '4242', name: 'Manasites', clientId: 'c'.repeat(32), secret: 'shpss_x' }], quirks: { releaseDisabled: true } });
     const { error, result } = await run(fake);
     expect(error).toBeNull();
     expect(result.clientSecret).toBe('shpss_x');

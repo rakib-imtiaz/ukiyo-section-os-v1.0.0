@@ -1,4 +1,4 @@
-// ThemeBot Engine inside the factory: the runner starts it in place of the Claude Code CLI only when a
+// Manasites Engine inside the factory: the runner starts it in place of the Claude Code CLI only when a
 // build opted in (setting or THEMEBOT_BUILD_ENGINE), tracks it like a Claude session (activity,
 // usage), enforces the per-build budget, and the build loop turns a budget stop into a blocked job.
 // The engine plays back a scripted model (THEMEBOT_ENGINE_FAKE_SCRIPT) — no API call, no Shopify.
@@ -55,7 +55,7 @@ async function waitFor(check: () => Promise<boolean> | boolean, ms = 10_000) {
 beforeAll(async () => {
   for (const key of ENV) savedEnv[key] = process.env[key];
   tmp = await mkdtemp(path.join(tmpdir(), 'tb-engine-runner-'));
-  delete process.env.THEMEBOT_CLOUD_URL; // the local recipe (no ThemeBot Cloud)
+  delete process.env.THEMEBOT_CLOUD_URL; // the local recipe (no Manasites Cloud)
   delete process.env.THEMEBOT_CLOUD_PUBKEY;
   process.env.THEMEBOT_FAKE_CLAUDE = '1';
   process.env.FACTORY_CLAUDE_PATH = path.resolve('tests/fixtures/fake-claude.mjs');
@@ -86,7 +86,7 @@ describe('choosing the engine', () => {
     expect(result.outcome).toBe('sentinel');
     const log = await readFile(path.join(job.workspace_path, 'factory', 'logs', 'clone-0.log'), 'utf8');
     expect(log).toContain(`spawn ${process.env.FACTORY_CLAUDE_PATH}`);
-    expect(log).not.toContain('ThemeBot Engine');
+    expect(log).not.toContain('Manasites Engine');
     expect(existsSync(runner.engineLedgerPath(job.id))).toBe(false);
   }, 60_000);
 
@@ -125,7 +125,7 @@ describe('choosing the engine', () => {
   });
 });
 
-describe('a session on ThemeBot Engine', () => {
+describe('a session on Manasites Engine', () => {
   it('runs a Cloud step to its signal file, with readable activity, exact usage and the build ledger', async () => {
     process.env.THEMEBOT_BUILD_ENGINE = 'themebot';
     await script([
@@ -135,13 +135,16 @@ describe('a session on ThemeBot Engine', () => {
     const job = await newJob('Engine Step Shop');
     const result = await runner.spawnStep(job, preflight, 'sonnet').result;
     expect(result.outcome).toBe('sentinel');
+    // What goes to the Cloud with the step result (the owner's Builds & usage page).
+    expect(result.usage).toMatchObject({ input: 1580, output: 230, cacheRead: 5500, cacheWrite: 4000 });
+    expect(result.usage!.costUsd).toBeCloseTo(0.01656, 6);
     const logs = path.join(job.workspace_path, 'factory', 'logs');
     const events = await readFile(path.join(logs, 'clone-0.events.jsonl'), 'utf8');
-    expect(events).toContain('Session started (ThemeBot Engine · claude-sonnet-5-5)');
+    expect(events).toContain('Session started (Manasites Engine · claude-sonnet-5-5)');
     expect(events).toContain('Writing factory/steps/preflight.done');
     expect(events).toContain('Preflight done.');
     const log = await readFile(path.join(logs, 'clone-0.log'), 'utf8');
-    expect(log).toMatch(/spawn ThemeBot Engine -p --model sonnet --no-session-persistence --output-format stream-json --verbose \(prompt on stdin\)/);
+    expect(log).toMatch(/spawn Manasites Engine -p --model sonnet --no-session-persistence --output-format stream-json --verbose \(prompt on stdin\)/);
     expect(log).not.toContain('Check things'); // a Cloud step's prompt never reaches the log
 
     // Exact cost: (1500+80)×2 + (200+30)×10 + 5500×0.2 + 4000×2.5 = 16,560 → $0.01656
@@ -189,6 +192,6 @@ describe('a session on ThemeBot Engine', () => {
     expect(after.status_detail).toMatch(/Raise "Budget per build" in Settings, then press Resume\.$/);
     expect(existsSync(path.join(job.workspace_path, 'qa', 'state', 'inventory.json'))).toBe(true);
     const events = await readFile(path.join(job.workspace_path, 'factory', 'logs', 'clone-0.events.jsonl'), 'utf8');
-    expect(events).toContain('Session started (ThemeBot Engine · claude-opus-5-5)');
+    expect(events).toContain('Session started (Manasites Engine · claude-opus-5-5)');
   }, 60_000);
 });

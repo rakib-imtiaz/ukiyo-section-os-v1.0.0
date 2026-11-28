@@ -1,5 +1,5 @@
 // "What's happening" — a live, timestamped feed of the real work behind a step: stages, the
-// commands ThemeBot runs, every network call, and raw program output (hidden unless asked for).
+// commands Manasites runs, every network call, and raw program output (hidden unless asked for).
 // Online (hosted mode) the feed is the plain "Steps" list only — no developer filters, no call counter.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy } from 'lucide-react';

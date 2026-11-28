@@ -16,7 +16,7 @@ export function createFakeShopifyServer({ fixturesDir, connectJs }) {
       { handle: 'noplan-dev', org: '4242', name: 'No Plan Store', plan: false },
       { handle: 'theirs-dev', org: '9999', name: 'Someone else', plan: true, forbidden: true },
     ],
-    apps: [{ id: '700', org: '4242', name: 'Vibeport (old)', clientId: hex32(700 * 104729), secret: 'shpss_decoy700', released: [] }],
+    apps: [{ id: '700', org: '4242', name: 'Manasites (old)', clientId: hex32(700 * 104729), secret: 'shpss_decoy700', released: [] }],
     installs: [],
     quirks: { noReveal: false },
     seen: [],     // every request answered
@@ -44,7 +44,7 @@ export function createFakeShopifyServer({ fixturesDir, connectJs }) {
     if (p === '/favicon.ico') return notFound();
     if (p === '/__fixture/style.css') return route.fulfill({ status: 200, contentType: 'text/css', body: template('style.css') });
 
-    // --- the Vibeport web app (allowed) and pages that are NOT allowed ---------------------------
+    // --- the Manasites web app (allowed) and pages that are NOT allowed ---------------------------
     if (url.host === '127.0.0.1:5187' || url.host === '127.0.0.1:5999' || url.host === 'evil.example') {
       state.seen.push(`${method} ${url.origin}${p}`);
       if (p === '/') return html('test-app.html');

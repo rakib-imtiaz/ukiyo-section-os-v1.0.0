@@ -68,14 +68,21 @@ export function WatchVideoButton({ label = 'Watch how it works', variant = 'outl
   );
 }
 
-/** Preview card: a still frame of the video (seeked to ~9s), a glass play button, title + length. */
-export function WatchVideoCard() {
+/** Preview card: a still frame of the video (seeked to ~9s), a glass play button, title + length.
+ *  The web app's Stores page passes its own words and a `className` for its wide layout. */
+export function WatchVideoCard({
+  eyebrow = 'Video guide',
+  title = 'See how Manasites works',
+  text = 'From signing in to your first build, step by step. No technical knowledge needed.',
+  label = 'Watch how Manasites works',
+  className = '',
+}: { eyebrow?: string; title?: string; text?: string; label?: string; className?: string } = {}) {
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
   if (useVideoAvailable() === false) return null;
   return (
     <>
-      <button type="button" className="glass-card gvcard" onClick={() => setOpen(true)} aria-label={`Watch how Manasites works, ${DURATION}`}>
+      <button type="button" className={`glass-card gvcard ${className}`.trim()} onClick={() => setOpen(true)} aria-label={`${label}, ${DURATION}`}>
         <span className={`gvcard__frame${ready ? ' is-ready' : ''}`}>
           {/* eslint-disable-next-line jsx-a11y/media-has-caption -- decorative still frame */}
           <video src={`${VIDEO_SRC}#t=9`} preload="metadata" muted playsInline tabIndex={-1} aria-hidden onLoadedData={() => setReady(true)} />
@@ -84,9 +91,9 @@ export function WatchVideoCard() {
           <span className="gvcard__time">{DURATION}</span>
         </span>
         <span className="gvcard__text">
-          <span className="gvcard__eyebrow">Video guide</span>
-          <b>See how Manasites works</b>
-          <span>From signing in to your first build, step by step. No technical knowledge needed.</span>
+          <span className="gvcard__eyebrow">{eyebrow}</span>
+          <b>{title}</b>
+          <span>{text}</span>
         </span>
       </button>
       {open && <VideoModal onClose={() => setOpen(false)} />}

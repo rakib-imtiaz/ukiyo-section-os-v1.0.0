@@ -55,8 +55,8 @@ const ACTION_WORD: Record<string, string> = {
 export const actionWord = (action: string) => ACTION_WORD[action] ?? action.replace(/[._]/g, ' ');
 
 export const customerHref = (id: string, tab?: CustomerTab) => adminHash({ page: 'customers', customerId: id, tab });
-export const CustomerLink = ({ id, children, tab }: { id: string; children: ReactNode; tab?: CustomerTab }) => (
-  <a className="adm-row-link" href={customerHref(id, tab)}>{children}</a>
+export const CustomerLink = ({ id, children, tab, title, className }: { id: string; children: ReactNode; tab?: CustomerTab; title?: string; className?: string }) => (
+  <a className={className ? `adm-row-link ${className}` : 'adm-row-link'} href={customerHref(id, tab)} title={title}>{children}</a>
 );
 
 export const tagsOf = (tags: string | string[] | null | undefined) => (Array.isArray(tags) ? tags : String(tags ?? '').split(',')).map((tag) => tag.trim()).filter(Boolean);

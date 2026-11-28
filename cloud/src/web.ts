@@ -1,4 +1,4 @@
-// Hosted mode: the routes the hosted ThemeBot web app server calls on behalf of its browsers.
+// Hosted mode: the routes the hosted Manasites web app server calls on behalf of its browsers.
 // Accounts stay here (one source of truth); the web app keeps only an opaque session token in an
 // httpOnly cookie and asks this API who it belongs to.
 //
@@ -12,6 +12,10 @@
 //        Sign-up mode (src/signup.ts): open = any new email; invite = a new account needs a valid
 //        inviteCode (src/invites.ts); closed = no new accounts, and invite codes are refused at start
 //        (400 INVITE_INVALID { reason: 'signup_closed' }). A bad code → 400 INVITE_INVALID { reason }
+//   POST /v1/web/auth/verified-email { email, provider: 'google', userAgent?, inviteCode? } → same as verify
+//        (the app server has verified the address with Google; same sign-up rules; 403 INVITE_REQUIRED /
+//        SIGNUP_CLOSED for a new address the mode doesn't let in)
+//   GET  /v1/web/signup                                  → { mode, creditsUsd }   (the sign-in page's copy)
 //   GET  /v1/web/session                                 → { account, credits, expiresAt }
 //   POST /v1/web/signout                                 → { ok }
 //   GET  /v1/web/accounts/:id/credits                    → { credits, ledger }
@@ -104,6 +108,65 @@ function refOf(value: unknown): string {
   return value;
 }
 
+interface SignInInvite { invite: InviteRow | null; ignored: boolean }
+
+/** An invite code sent with a sign-in (optional). One this account already redeemed is ignored (a
+ *  second sign-in from the same invite link just signs in); a bad one throws INVITE_INVALID. */
+function inviteForSignIn(ctx: CloudContext, email: string, raw: unknown): SignInInvite {
+  if (!hasInviteCode(raw)) return { invite: null, ignored: false };
+  const known = ctx.db.accountByEmail(email);
+  const normalized = normalizeCode(raw);
+  const found = normalized ? inviteByCode(ctx, normalized) : null;
+  if (found && known && alreadyRedeemed(ctx, found.id, known.id)) return { invite: null, ignored: true };
+  return { invite: openInvite(ctx, raw), ignored: false };
+}
+
+/**
+ * The second half of every web sign-in, once the address is proven (email code or Google): applies
+ * the sign-up mode, creates the account (welcome credits, once per person) or redeems the invite,
+ * and starts the web session.
+ */
+function completeSignIn(ctx: CloudContext, request: Request, email: string, { invite, ignored }: SignInInvite, rawUserAgent: unknown, proof: { method: 'email' | 'google'; loginCodeId: number | null }) {
+  const existing = ctx.db.accountByEmail(email);
+  // Checked after the proof (so only the address's owner learns it): a code never switches back on
+  // an account an admin revoked on purpose.
+  if (invite && existing?.revoked_at != null) throw invalidInvite('account_revoked');
+  const mode = webSignup(ctx).mode;
+  // Closed since start: the invite can't create an account now.
+  if (invite && mode === 'closed') throw invalidInvite('signup_closed');
+  if (!existing && !invite && mode !== 'open') {
+    if (proof.method === 'email') throw new CloudError(400, 'INVALID_CODE', 'That code has expired. Ask for a new one.', { expired: true });
+    throw new CloudError(403, mode === 'invite' ? 'INVITE_REQUIRED' : 'SIGNUP_CLOSED', mode === 'invite' ? 'New accounts need an invite code right now.' : 'Sign-ups are closed right now. Ask for an invite.', { mode });
+  }
+  const now = ctx.now();
+  if (existing && !invite && !accountUsable(existing, now)) throw new CloudError(403, 'ACCOUNT_INACTIVE', 'This Manasites account is not active.');
+  const userAgent = typeof rawUserAgent === 'string' ? rawUserAgent.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 200) : null;
+  const token = newSessionToken();
+  const expiresAt = now + ctx.config.hosted.sessionDays * 24 * 60 * 60_000;
+  let created = false;
+  const account = ctx.db.transaction(() => {
+    let target = existing;
+    if (invite) {
+      const redeemed = redeemInvite(ctx, invite, email, existing, now);
+      target = redeemed.account;
+      created = redeemed.created;
+    } else if (!target) {
+      target = ctx.db.createAccount(email, { plan: 'web', seats: 1, status: 'active', source: 'web' }, now);
+      created = true;
+      ctx.db.audit(now, 'user', 'account.created', target.id, { source: 'web', method: proof.method });
+      const welcome = signupCredits(ctx).usd;
+      if (welcome > 0) addCredits(ctx, target.id, welcome, { kind: 'signup', ref: `signup:${target.id}`, note: 'Welcome credits' });
+    }
+    ctx.db.sql.prepare('INSERT INTO web_sessions (id, token_hash, account_id, created_at, expires_at, last_seen_at, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(newId('ws'), sessionHash(ctx, token), target.id, now, expiresAt, now, userAgent);
+    if (proof.loginCodeId != null) ctx.db.sql.prepare('UPDATE login_codes SET used_at = ? WHERE id = ?').run(now, proof.loginCodeId);
+    ctx.db.audit(now, 'user', 'auth.web_signed_in', target.id, { ip: clientIp(request), method: proof.method });
+    return target;
+  });
+  const inviteResult = invite ? { applied: true, plan: account.plan, days: invite.days, accessUntil: iso(account.expires_at) } : ignored ? { applied: false, reason: 'already_redeemed' } : undefined;
+  return { sessionToken: token, expiresAt: iso(expiresAt), account: webAccount(account, now), credits: creditSummary(ctx, account.id), created, ...(inviteResult ? { invite: inviteResult } : {}) };
+}
+
 export function registerWebRoutes(app: Express, ctx: CloudContext) {
   const router = Router();
   // The transport itself (all web traffic comes from a handful of app servers): a generous cap.
@@ -131,49 +194,28 @@ export function registerWebRoutes(app: Express, ctx: CloudContext) {
     if (!email) throw new CloudError(400, 'BAD_REQUEST', 'Enter a valid email address.');
     const code = parseCode(body.code);
     ctx.limiter.enforce(`email:auth-verify:${email}`, 20, WINDOW_MS);
-    // An invite code (optional): checked before the sign-in code is spent. One this account already
-    // redeemed is ignored (a second sign-in from the same invite link just signs in).
-    let invite: InviteRow | null = null;
-    let inviteIgnored = false;
-    if (hasInviteCode(body.inviteCode)) {
-      const known = ctx.db.accountByEmail(email);
-      const normalized = normalizeCode(body.inviteCode);
-      const found = normalized ? inviteByCode(ctx, normalized) : null;
-      if (found && known && alreadyRedeemed(ctx, found.id, known.id)) inviteIgnored = true;
-      else invite = openInvite(ctx, body.inviteCode);
-    }
+    // The invite code is checked before the sign-in code is spent.
+    const invite = inviteForSignIn(ctx, email, body.inviteCode);
     const row = checkSignInCode(ctx, email, code);
-    const existing = ctx.db.accountByEmail(email);
-    // Checked after the email code (so only the address's owner learns it): a code never switches
-    // back on an account an admin revoked on purpose.
-    if (invite && existing?.revoked_at != null) throw invalidInvite('account_revoked');
-    const mode = webSignup(ctx).mode;
-    // Closed since start: the invite can't create an account now (checked after the email code).
-    if (invite && mode === 'closed') throw invalidInvite('signup_closed');
-    if (!existing && !invite && mode !== 'open') throw new CloudError(400, 'INVALID_CODE', 'That code has expired. Ask for a new one.', { expired: true });
-    const now = ctx.now();
-    if (existing && !invite && !accountUsable(existing, now)) throw new CloudError(403, 'ACCOUNT_INACTIVE', 'This Manasites account is not active.');
-    const userAgent = typeof body.userAgent === 'string' ? body.userAgent.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 200) : null;
-    const token = newSessionToken();
-    const expiresAt = now + ctx.config.hosted.sessionDays * 24 * 60 * 60_000;
-    const account = ctx.db.transaction(() => {
-      let target = existing;
-      if (invite) {
-        target = redeemInvite(ctx, invite, email, existing, now).account;
-      } else if (!target) {
-        target = ctx.db.createAccount(email, { plan: 'web', seats: 1, status: 'active', source: 'web' }, now);
-        ctx.db.audit(now, 'user', 'account.created', target.id, { source: 'web' });
-        const welcome = signupCredits(ctx).usd;
-        if (welcome > 0) addCredits(ctx, target.id, welcome, { kind: 'signup', ref: `signup:${target.id}`, note: 'Welcome credits' });
-      }
-      ctx.db.sql.prepare('INSERT INTO web_sessions (id, token_hash, account_id, created_at, expires_at, last_seen_at, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?)')
-        .run(newId('ws'), sessionHash(ctx, token), target.id, now, expiresAt, now, userAgent);
-      ctx.db.sql.prepare('UPDATE login_codes SET used_at = ? WHERE id = ?').run(now, row.id);
-      ctx.db.audit(now, 'user', 'auth.web_signed_in', target.id, { ip: clientIp(request) });
-      return target;
-    });
-    const inviteResult = invite ? { applied: true, plan: account.plan, days: invite.days, accessUntil: iso(account.expires_at) } : inviteIgnored ? { applied: false, reason: 'already_redeemed' } : undefined;
-    response.json({ sessionToken: token, expiresAt: iso(expiresAt), account: webAccount(account, now), credits: creditSummary(ctx, account.id), ...(inviteResult ? { invite: inviteResult } : {}) });
+    response.json(completeSignIn(ctx, request, email, invite, body.userAgent, { method: 'email', loginCodeId: row.id }));
+  }));
+
+  // Sign-in with an address another provider has verified (Google, on the web app server: it checks
+  // the ID token's aud/iss/exp/email_verified/nonce before calling). The same sign-up rules as the
+  // email code: an existing account signs in; a new one follows the sign-up mode (open, invite with
+  // a valid code, closed). Only our app server can call it (service token).
+  router.post('/auth/verified-email', limitByClient(ctx, 'web-auth-verified', 30, WINDOW_MS), handle((request, response) => {
+    const body = bodyOf(request);
+    const email = normalizeEmail(body.email);
+    if (!email) throw new CloudError(400, 'BAD_REQUEST', 'Enter a valid email address.');
+    if (body.provider !== 'google') throw new CloudError(400, 'BAD_REQUEST', 'provider must be google.');
+    const invite = inviteForSignIn(ctx, email, body.inviteCode);
+    response.json(completeSignIn(ctx, request, email, invite, body.userAgent, { method: 'google', loginCodeId: null }));
+  }));
+
+  // What the sign-in page needs to show the right sign-up path: the mode and the welcome credits.
+  router.get('/signup', handle((_request, response) => {
+    response.json({ mode: webSignup(ctx).mode, creditsUsd: signupCredits(ctx).usd });
   }));
 
   router.get('/session', handle((request, response) => {

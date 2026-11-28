@@ -32,7 +32,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('ThemeBot Cloud pass on the local server', () => {
+describe('Manasites Cloud pass on the local server', () => {
   it('changes nothing when the build has no Cloud configured', async () => {
     const client = await freshClient(false);
     expect(client.buildsBlockedReason()).toBeNull();
@@ -44,7 +44,7 @@ describe('ThemeBot Cloud pass on the local server', () => {
     const start = Date.parse('2026-10-01T12:00:00Z');
     vi.setSystemTime(start);
     const client = await freshClient(true);
-    expect(client.buildsBlockedReason()).toMatch(/Sign in to ThemeBot/);
+    expect(client.buildsBlockedReason()).toMatch(/Sign in to Manasites/);
 
     expect(client.handleHostMessage({ type: 'pass', token: passAt(start), account })).toBe(true);
     expect(client.buildsBlockedReason()).toBeNull();
@@ -63,7 +63,7 @@ describe('ThemeBot Cloud pass on the local server', () => {
     expect((() => { try { client.requireValidPass(); } catch (error) { return (error as InstanceType<typeof client.CloudPassError>).code; } })()).toBe('OFFLINE');
 
     client.handleHostMessage({ type: 'signed-out' });
-    expect(client.buildsBlockedReason()).toMatch(/Sign in to ThemeBot/);
+    expect(client.buildsBlockedReason()).toMatch(/Sign in to Manasites/);
     expect((() => { try { client.requireValidPass(); } catch (error) { return (error as InstanceType<typeof client.CloudPassError>).code; } })()).toBe('SIGNED_OUT');
     expect(client.cloudStatus().email).toBeNull();
   });
@@ -107,7 +107,7 @@ describe('ThemeBot Cloud pass on the local server', () => {
       for (const route of ['/jobs', '/easy/start', '/easy/resume', '/jobs/nope/check', '/jobs/nope/fix', '/jobs/nope/rebuild', '/jobs/nope/retry', '/jobs/nope/start']) {
         const response = await post(route);
         expect(response.status, route).toBe(403);
-        expect((await response.json() as { error: string }).error).toMatch(/Sign in to ThemeBot/);
+        expect((await response.json() as { error: string }).error).toMatch(/Sign in to Manasites/);
       }
       client.acceptPass(passAt(Date.now()), account);
       const allowed = await post('/jobs/nope/start');

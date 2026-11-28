@@ -65,3 +65,16 @@ export async function saveHostedSettings(accountId: string, patch: Partial<Hoste
   await db.setSetting(settingKey(accountId), next);
   return next;
 }
+
+/** The least budget (credits) a build run may start with: a few cents can't pay for one AI step. */
+export const MIN_RUN_USD = 1;
+
+/**
+ * What one build may really use: the "Budget per build", but never more than the free credits
+ * (rounded down to the cent). With $5 free and a $10 budget, a build gets $5 instead of failing.
+ */
+export function effectiveBudget(budgetUsd: number, availableUsd: number | null | undefined): { usd: number; clamped: boolean } {
+  if (availableUsd == null || !Number.isFinite(availableUsd)) return { usd: budgetUsd, clamped: false };
+  const free = Math.max(0, Math.floor(availableUsd * 100 + 1e-6) / 100);
+  return free < budgetUsd ? { usd: free, clamped: true } : { usd: budgetUsd, clamped: false };
+}

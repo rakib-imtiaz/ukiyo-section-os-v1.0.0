@@ -209,7 +209,7 @@ try {
     await sleep(300);
     await js(`__tb.click('Next')`);
     await until(`__tb.has('Client Secret already saved')`, 'store keys step');
-    await shot(`app-wizard-store${suffix}.webp`, crop ? 'Connect ThemeBot to your store' : null);
+    await shot(`app-wizard-store${suffix}.webp`, crop ? 'Connect Manasites to your store' : null);
     await js(`__tb.click('Next')`);
     await until(`__tb.has('WHAT WILL HAPPEN') || __tb.has('What will happen')`, 'review step');
     await shot(`app-wizard-review${suffix}.webp`, crop ? 'Review & start' : null);

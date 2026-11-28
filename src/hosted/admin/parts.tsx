@@ -134,13 +134,33 @@ export const Facts = ({ cells }: { cells: Array<{ label: string; value: ReactNod
   </dl>
 );
 
-/** The box a staff table scrolls in: sideways inside itself, never the page. */
-export function TableScroll({ children, stickyMenu }: { children: ReactNode; stickyMenu?: boolean }) {
+/** The box a staff table scrolls in: sideways inside itself, never the page. The first (key) column
+ *  stays put while the rest scrolls. On a phone (admin.css, ≤ 640 px) each row becomes a stacked card:
+ *  the first cell on top, then "LABEL value" lines, with labels copied from the table head here.
+ *  `phone="scroll"` keeps the sideways-scrolling table on a phone instead. */
+export function TableScroll({ children, stickyMenu, phone = 'stack' }: { children: ReactNode; stickyMenu?: boolean; phone?: 'stack' | 'scroll' }) {
   const ref = useRef<HTMLDivElement>(null);
+  // Every render (new rows come with new children): label each cell with its column's heading.
+  useLayoutEffect(() => {
+    const table = ref.current?.querySelector('table');
+    if (!table) return;
+    const heads = [...table.querySelectorAll<HTMLTableCellElement>('thead tr:first-child > th')].map((th) => (th.classList.contains('adm-menu-col') ? '' : (th.textContent ?? '').replace(/\s+/g, ' ').trim()));
+    for (const row of table.querySelectorAll<HTMLTableRowElement>('tbody > tr')) {
+      let column = 0;
+      for (const cell of row.cells) {
+        const label = cell.colSpan === 1 ? heads[column] ?? '' : '';
+        if (cell.getAttribute('data-label') !== label) cell.setAttribute('data-label', label);
+        column += cell.colSpan;
+      }
+    }
+  });
   useEffect(() => {
     const element = ref.current;
     if (!element) return undefined;
-    const update = () => { if (element.scrollLeft + element.clientWidth < element.scrollWidth - 1) element.setAttribute('data-more-end', ''); else element.removeAttribute('data-more-end'); };
+    const update = () => {
+      if (element.scrollLeft + element.clientWidth < element.scrollWidth - 1) element.setAttribute('data-more-end', ''); else element.removeAttribute('data-more-end');
+      if (element.scrollLeft > 0) element.setAttribute('data-scrolled', ''); else element.removeAttribute('data-scrolled');
+    };
     update();
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null;
     observer?.observe(element);
@@ -148,7 +168,7 @@ export function TableScroll({ children, stickyMenu }: { children: ReactNode; sti
     element.addEventListener('scroll', update, { passive: true });
     return () => { observer?.disconnect(); element.removeEventListener('scroll', update); };
   }, []);
-  return <div ref={ref} className="adm-scroll" data-sticky-menu={stickyMenu || undefined}>{children}</div>;
+  return <div ref={ref} className="adm-scroll" data-sticky-menu={stickyMenu || undefined} data-stack={phone === 'stack' || undefined}>{children}</div>;
 }
 
 /** Loading rows for a table or a list, in the table's own rhythm. */

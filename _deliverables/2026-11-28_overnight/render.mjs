@@ -1,0 +1,10 @@
+import {chromium} from '../../node_modules/playwright-core/index.mjs';
+import path from 'path';import {pathToFileURL,fileURLToPath} from 'url';
+const d=path.dirname(fileURLToPath(import.meta.url));
+const b=await chromium.launch({channel:'chrome'});const p=await b.newPage();
+await p.goto(pathToFileURL(path.join(d,'Manasites-Overnight-Report-2026-11-28.html')).href);
+await p.waitForLoadState('load');
+const bad=await p.evaluate(()=>[...document.images].filter(i=>!i.naturalWidth).map(i=>i.src));
+console.log('broken',bad);
+await p.pdf({path:path.join(d,'Manasites-Overnight-Report-2026-11-28.pdf'),format:'A4',printBackground:true,preferCSSPageSize:true});
+await b.close();

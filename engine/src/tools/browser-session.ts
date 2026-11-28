@@ -108,7 +108,7 @@ export class BrowserHub {
   }
 
   private async launch(): Promise<Browser> {
-    if (!this.playwrightPath) throw new Error('Playwright is not installed next to ThemeBot Engine, so there is no browser on this computer');
+    if (!this.playwrightPath) throw new Error('Playwright is not installed next to Manasites Engine, so there is no browser on this computer');
     const playwright = (await import(pathToFileURL(this.playwrightPath).href)) as PlaywrightModule;
     // Signals stay with the engine: it stops its agents, then closes the browser itself (Playwright's
     // own SIGINT handler would exit the process before the engine reports how the session ended).

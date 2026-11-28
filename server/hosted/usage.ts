@@ -1,7 +1,7 @@
 // The owner's view of AI spending in hosted mode, and the server-wide spend limits.
 //
 // Source of truth for what the AI cost: the usage log (runner.ts aiUsageLogPath), one JSON line per
-// priced AI response of every ThemeBot Engine session, written by the engine's cost meter and tagged
+// priced AI response of every Manasites Engine session, written by the engine's cost meter and tagged
 // with the build it belonged to (job, jobName, purpose = build / fix / store setup / …). A session
 // that belongs to no build is tagged purpose "internal". What customers were charged comes from the
 // Cloud (one row per build run, with its AI cost, charge and margin).
