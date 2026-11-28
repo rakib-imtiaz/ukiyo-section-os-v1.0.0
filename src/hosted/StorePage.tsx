@@ -303,8 +303,8 @@ export function StorePage({ onBuild }: { onBuild: () => void }) {
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 pb-16">
       <Card className="rise-in">
         <CardHeader>
-          <CardTitle>Connect your store</CardTitle>
-          <CardDescription>Manasites builds your new theme in your store as a draft. Your current theme stays live until you publish the new one. Setup takes about 3 minutes, once per store.</CardDescription>
+          <CardTitle>Connect your store (optional)</CardTitle>
+          <CardDescription>With a connected store, Manasites builds your new theme right in your store as a draft, and sets up the pages, menus and products for you. Without one, you download the theme zip. Your current theme stays live until you publish. Setup takes about 3 minutes, once per store.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-7">
           <WatchVideoCard

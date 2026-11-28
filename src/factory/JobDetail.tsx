@@ -10,7 +10,7 @@ import { CompareView } from './CompareView';
 import { MatchRuler } from './MatchRuler';
 import {
   STATUS_META, issueKindMeta,
-  type InteractionsReport, type Iteration, type Job, type ThemeExportState, type QaIssue, type QaSubscores, type SectionsReport, blockedHint, buildActions, isBuilding, plainDetail, plainRoundStatus, rebuildText, isDeveloperMode } from './types';
+  type InteractionsReport, type Iteration, type Job, type ThemeExportState, type QaIssue, type QaSubscores, type SectionsReport, blockedHint, buildActions, isBuilding, isDownloadJob, plainDetail, plainRoundStatus, rebuildText, isDeveloperMode } from './types';
 import { openTerminalSession } from '../TerminalPane';
 import { openBrowserCompare } from '../BrowserPane';
 import { brand, isHosted, money } from '../hosted/mode';
@@ -55,8 +55,25 @@ function BuildSummary({ job }: { job: Job }) {
   );
 }
 
-/** Finished builds: how to look at the draft theme, and that publishing happens in Shopify. */
+/** Finished builds: how to look at the draft theme, and that publishing happens in Shopify. A download
+ *  build has no store of the customer's: the theme zip leads, then how to import it. Its store_url is a
+ *  Manasites build store, so nothing here links to it. */
 function NextSteps({ job, themeId, onThemes }: { job: Job; themeId: number | null; onThemes: () => void }) {
+  if (isDownloadJob(job)) {
+    return (
+      <div className="rounded-xl border border-success/30 bg-success/5 p-4 text-[13.5px] font-medium leading-6">
+        <p className="font-bold">{job.status === 'exhausted' ? 'The match stopped short of its goal. Differences shows what is still off. You can download the theme as it is.' : 'Your theme is ready to download.'}</p>
+        <ThemeDownload job={job} lead />
+        <p className="mt-3 border-t border-success/20 pt-3 font-bold">Then, in Shopify</p>
+        <ol className="mt-1 list-decimal pl-5 text-muted-foreground">
+          <li>Go to Online Store → Themes → Import → Upload zip file, and pick the theme zip. It arrives as a draft theme.</li>
+          <li>Open the setup pack and add the pages, menus and products it lists.</li>
+          <li>Preview the theme. When you’re happy, publish it. Your current theme stays live until you publish.</li>
+        </ol>
+        <p className="mt-2 text-[12.5px] text-muted-foreground">To see how each page turned out before you import it, open Compare. It shows each checked page next to your website.</p>
+      </div>
+    );
+  }
   return (
     <div className="rounded-xl border border-success/30 bg-success/5 p-4 text-[13.5px] font-medium leading-6">
       <p className="font-bold">{job.status === 'exhausted' ? 'The match stopped short of its goal — Differences shows what is still off. You can look at the draft theme as it is.' : 'Your draft theme is ready to look at.'}</p>
@@ -71,10 +88,18 @@ function NextSteps({ job, themeId, onThemes }: { job: Job; themeId: number | nul
   );
 }
 
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+/** "3 pages, 2 menus, 4 blog posts" — only the parts the build made. */
+function setupSummary(setup: { pages: number; menus: number; products: number; posts: number; images: number }) {
+  const parts = [setup.pages && plural(setup.pages, 'page'), setup.menus && plural(setup.menus, 'menu'), setup.products && plural(setup.products, 'product'), setup.posts && plural(setup.posts, 'blog post'), setup.images && plural(setup.images, 'image')].filter(Boolean);
+  return parts.length ? parts.join(', ') : 'import and publish steps';
+}
+
 const megabytes = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0)} MB`;
 
-/** The draft theme as a .zip, for Shopify's Online Store → Themes → Import → Upload zip file. */
-function ThemeDownload({ job }: { job: Job }) {
+/** The draft theme as a .zip, for Shopify's Online Store → Themes → Import → Upload zip file.
+ *  `lead`: the main finish step of a download build (no divider above, its own wording). */
+function ThemeDownload({ job, lead = false }: { job: Job; lead?: boolean }) {
   const toast = useToast();
   const [state, setState] = useState<ThemeExportState | null>(null);
   const running = state?.state === 'running';
@@ -87,9 +112,11 @@ function ThemeDownload({ job }: { job: Job }) {
   }, [job.id, running]);
   const prepare = () => api.exportTheme(job.id).then(() => setState({ state: 'running' })).catch((error: unknown) => toast.push({ title: 'Could not prepare the theme zip', detail: error instanceof Error ? error.message : undefined, variant: 'destructive' }));
   return (
-    <div className="mt-3 border-t border-success/20 pt-3">
-      <p className="font-bold">Download the theme</p>
-      <p className="text-muted-foreground">Upload it to any Shopify store: Online Store → Themes → Import → Upload zip file. It arrives as a draft theme, and your current theme stays live until you publish.</p>
+    <div className={lead ? 'mt-2' : 'mt-3 border-t border-success/20 pt-3'}>
+      {!lead && <p className="font-bold">Download the theme</p>}
+      <p className="text-muted-foreground">{lead
+        ? 'Download the theme zip, then the setup pack below it.'
+        : 'Upload it to any Shopify store: Online Store → Themes → Import → Upload zip file. It arrives as a draft theme, and your current theme stays live until you publish.'}</p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {state?.state === 'done' ? (
           <>
@@ -105,7 +132,16 @@ function ThemeDownload({ job }: { job: Job }) {
       </div>
       {state?.state === 'error' && <p className="mt-1 text-destructive">{state.error}</p>}
       {state?.state === 'done' && state.result.warnings.filter((warning) => warning.includes('MB')).map((warning) => <p key={warning} className="mt-1 text-warning">{warning}</p>)}
-      <p className="mt-1.5 text-[12.5px] text-muted-foreground">The zip holds the theme only. Pages, menus and products live in the store, so a different store needs them created there too.</p>
+      <p className="mt-1.5 text-[12.5px] text-muted-foreground">{lead
+        ? 'The zip holds the theme only. Pages, menus and products are not in the zip: the setup pack lists them, so you can add them in your store.'
+        : 'The zip holds the theme only. Pages, menus, products and images live in the store, so a different store needs them too.'}</p>
+      {state?.state === 'done' && state.result.setup && (
+        <p className="mt-1 text-[12.5px] text-muted-foreground">
+          <a className="font-semibold text-foreground underline underline-offset-2" href={api.setupZipUrl(job.id)} download>Download the setup pack</a>{' '}
+          — step-by-step list ({setupSummary(state.result.setup)}){state.result.setup.products ? ', products.csv for Shopify’s product import' : ''}{state.result.setup.images ? ' and the images' : ''}.
+        </p>
+      )}
+      {state?.state === 'done' && !state.result.setup && state.result.setupError && <p className="mt-1 text-[12.5px] text-warning">The setup pack could not be made: {state.result.setupError}</p>}
     </div>
   );
 }
@@ -283,7 +319,7 @@ function IssuesTab({ jobId, reports }: { jobId: string; reports: string[] }) {
       {!state.issues.length ? (
         <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-5">
           <CheckCircle2 className="size-5 shrink-0 text-success" />
-          <p className="text-[14px] font-semibold">No differences found in round {iteration} — the store matched everything that was checked.</p>
+          <p className="text-[14px] font-semibold">No differences found in round {iteration} — the draft theme matched everything that was checked.</p>
         </div>
       ) : (
         [...groups.entries()].map(([key, entries]) => (
@@ -412,6 +448,8 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
   const [themeId, setThemeId] = useState<number | null>(null);
   useEffect(() => { setTab('timeline'); setConfirmCancel(false); setConfirmFinish(false); setThemeId(null); }, [jobId]);
   const job: Job | undefined = data?.job;
+  // A theme-zip build (web): no store links, the download is the finish step.
+  const download = isDownloadJob(job);
   // Once per opened build: a build that has been checked opens on Compare (design 04's centre).
   const openedOn = useRef<string | null>(null);
   useEffect(() => {
@@ -445,7 +483,7 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
   // The store admin opens in Manasites' own window: it is signed in to the Shopify account that
   // owns the store (the user's everyday Chrome may be on another account).
   const openAdmin = async (adminPath: string) => {
-    if (!job) return;
+    if (!job || isDownloadJob(job)) return; // a Manasites build store: never opened for the customer
     // Online: the customer's own browser (it is signed in to their Shopify) — never a window on the server.
     if (isHosted()) { const handle = job.store_url.replace(/^https?:\/\//, '').replace(/\.myshopify\.com.*$/i, ''); window.open(`https://admin.shopify.com/store/${handle}${adminPath}`, '_blank', 'noopener'); return; }
     try { await api.easySigninWindow(undefined, job.store_url, adminPath); }
@@ -477,7 +515,7 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
       return (
         <div className={`rounded-xl border p-4 text-[13.5px] font-semibold leading-6 ${current.status === 'blocked' ? 'border-warning/40 bg-warning/10 text-warning' : 'border-destructive/40 bg-destructive/10 text-destructive'}`}>
           <p>{plainDetail(current.status_detail) || 'The build stopped.'}</p>
-          <p className="mt-1 font-medium text-muted-foreground">{raised ? `"Budget per build" is now ${money(current.cost!.budgetUsd)}, so ${money(left)} is left for this build. Press Resume to carry on. Everything built so far is kept.` : current.status === 'blocked' ? blockedHint(current.status_detail) : 'Press Retry to try again. Anything already built on the draft theme is kept.'}</p>
+          <p className="mt-1 font-medium text-muted-foreground">{raised ? `"Budget per build" is now ${money(current.cost!.budgetUsd)}, so ${money(left)} is left for this build. Press Resume to carry on. Everything built so far is kept.` : current.status === 'blocked' ? blockedHint(current.status_detail) : isDownloadJob(current) ? 'Press Retry to try again. Anything already built is kept.' : 'Press Retry to try again. Anything already built on the draft theme is kept.'}</p>
         </div>
       );
     }
@@ -498,13 +536,16 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
           {/* Header (design 04): website → store, status, draft badge, the match ruler, the actions. */}
           <header className="mm-jd-head">
             <div className="mm-jd-head__who">
-              <h2 className="mm-jd-route"><span>{host(job.react_url)}</span><span className="mm-jd-route__arrow" aria-label="to">→</span><span>{host(job.store_url)}</span></h2>
+              {/* A download build's store_url is a Manasites build store: never shown or linked. */}
+              <h2 className="mm-jd-route"><span>{host(job.react_url)}</span><span className="mm-jd-route__arrow" aria-label="to">→</span><span>{download ? 'theme zip' : host(job.store_url)}</span></h2>
               <div className="mm-jd-tags">
                 {meta && <span className={`jd-pill jd-pill--${meta.tone}`}>{job.status === 'paused' ? <Pause /> : job.running ? <CircleDashed className="animate-spin" /> : job.status === 'converged' ? <CheckCircle2 /> : null}{meta.label}{(job.status === 'qa_running' || job.status === 'fixing') && job.iteration > 0 ? ` · round ${job.iteration}` : ''}</span>}
-                <span className="mm-tag mm-tag--draft" title={`Builds go to the unpublished theme “${job.dev_theme_name}”. Your current theme stays live until you publish.`}>Draft theme</span>
+                {download
+                  ? <span className="mm-tag mm-tag--draft" title="When the build finishes, you download the theme as a zip and import it in Shopify. Your current theme stays live until you publish.">Theme zip</span>
+                  : <span className="mm-tag mm-tag--draft" title={`Builds go to the unpublished theme “${job.dev_theme_name}”. Your current theme stays live until you publish.`}>Draft theme</span>}
               </div>
               {/* Store / Shopify admin / Themes: small links under the route (design 04 keeps the header slim). */}
-              <div className="jd-links">
+              {!download && <div className="jd-links">
                 <button type="button" className="jd-link" title="The live store, as shoppers see it" onClick={() => window.open(job.store_url, '_blank', 'noopener')}>
                   <Store className="jd-link__icon" />
                   <span><small>Store</small><b>Storefront <ExternalLink className="size-3.5" /></b></span>
@@ -517,7 +558,7 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
                   <Palette className="jd-link__icon" />
                   <span><small>Theme</small><b>Themes</b></span>
                 </button>
-              </div>
+              </div>}
             </div>
             <MatchRuler className="mm-jd-head__match" value={job.last_score} target={job.score_threshold} history={job.score_history.map((entry) => entry.score)} />
           <div className="jd-actions">
@@ -529,7 +570,7 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
               </button>
             )}
             {can?.rebuild && (
-              <button type="button" disabled={acting} className="jd-btn jd-btn--primary" title="Start this build again from the first step, on the same store" onClick={() => setConfirmRebuild(true)}>
+              <button type="button" disabled={acting} className="jd-btn jd-btn--primary" title={download ? 'Start this build again from the first step' : 'Start this build again from the first step, on the same store'} onClick={() => setConfirmRebuild(true)}>
                 <Hammer /> Rebuild
               </button>
             )}
@@ -620,7 +661,7 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
       <ConfirmDialog
         open={confirmRebuild}
         title={`Rebuild “${job?.name ?? ''}”?`}
-        description={rebuildText()}
+        description={rebuildText(job)}
         confirmLabel="Rebuild"
         onCancel={() => setConfirmRebuild(false)}
         onConfirm={() => { setConfirmRebuild(false); if (job) { setTab('code'); void act('Rebuilding', 'Could not start the rebuild', () => api.rebuild(job.id)); } }}
@@ -628,7 +669,9 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
       <ConfirmDialog
         open={confirmFinish}
         title={`Finish “${job?.name ?? ''}” now?`}
-        description="The build stops where it is and counts as finished. Everything built so far stays on the draft theme, which is not published. The build’s remaining checks don’t run — press Run check (free) afterwards to see how well it matches."
+        description={isDownloadJob(job)
+          ? 'The build stops where it is and counts as finished. Everything built so far goes into the theme zip you download. The build’s remaining checks don’t run — press Run check (free) afterwards to see how well it matches.'
+          : 'The build stops where it is and counts as finished. Everything built so far stays on the draft theme, which is not published. The build’s remaining checks don’t run — press Run check (free) afterwards to see how well it matches.'}
         confirmLabel="Finish now"
         onCancel={() => setConfirmFinish(false)}
         onConfirm={() => { setConfirmFinish(false); if (job) void act('Build finished', 'Could not finish the build', () => api.finishNow(job.id)); }}
@@ -636,7 +679,9 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
       <ConfirmDialog
         open={confirmCancel}
         title={`Stop “${job?.name ?? ''}”?`}
-        description={`${brand()} stops working on this store. Anything already built on the draft theme is kept, and you can delete the build afterwards.`}
+        description={isDownloadJob(job)
+          ? `${brand()} stops working on this build. You can delete the build afterwards.`
+          : `${brand()} stops working on this store. Anything already built on the draft theme is kept, and you can delete the build afterwards.`}
         confirmLabel="Stop build" destructive
         onCancel={() => setConfirmCancel(false)}
         onConfirm={() => { setConfirmCancel(false); if (job) void act(null, 'Could not stop the build', () => api.cancel(job.id)); }}

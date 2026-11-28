@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, Circle, FileArchive, FolderOpen, Globe, ImageIcon, Loader2, LogIn, RefreshCw, Rocket, ShieldCheck, KeyRound, LayoutTemplate, Sparkles, Store, ThumbsDown, ThumbsUp, Upload, UserCog, XCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, Circle, Download, FileArchive, FolderOpen, Globe, ImageIcon, Loader2, LogIn, RefreshCw, Rocket, ShieldCheck, KeyRound, LayoutTemplate, Sparkles, Store, ThumbsDown, ThumbsUp, Upload, UserCog, XCircle } from 'lucide-react';
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, ConfirmDialog, Field, Input, Spinner, useToast } from './ui';
 import { api } from './api';
 import { ActivityFeed } from './ActivityFeed';
@@ -17,21 +17,28 @@ import { brand, isHosted } from '../hosted/mode';
  *      thing everyone must fill in, whichever way the store gets set up.
  *   2. Is this your website? — we run the project (or open the link) and show a picture.
  *   3. Set up the store — the user picks: Manasites' script creates + connects the store, or
- *      they do it manually (existing store + keys).
+ *      they do it manually (existing store + keys). Online (hosted) this screen asks instead how the
+ *      customer gets the theme: download a theme zip (default, no store needed) or send it to their
+ *      own Shopify store.
  *   4. Script: Ready to go + Start (then a live progress list). Manual: the store/keys/review
- *      steps, rendered by the caller via renderManual with the website details carried over. */
+ *      steps, rendered by the caller via renderManual with the website details carried over. A
+ *      download build skips the store and keys screens and goes straight to the review. */
 
 const DRAFT_KEY = 'factory-easy-draft';
 type SetupMode = 'script' | 'manual';
-interface EasyDraft { step: number; storeName: string; siteUrl: string; intakeId: string | null; reactFilesPath: string; info: ProjectInfo | null; sourceKind: 'zip' | 'folder'; confirmed: boolean; qaEngine: QaEngine; setupMode: SetupMode; shop?: string | null; previewId?: string | null }
+/** Online only: how the customer gets the theme. 'download' builds on a Manasites build store. */
+export type Delivery = 'download' | 'store';
+interface EasyDraft { step: number; storeName: string; siteUrl: string; intakeId: string | null; reactFilesPath: string; info: ProjectInfo | null; sourceKind: 'zip' | 'folder'; confirmed: boolean; qaEngine: QaEngine; setupMode: SetupMode; shop?: string | null; previewId?: string | null; delivery?: Delivery }
 const loadDraft = (): Partial<EasyDraft> | null => { try { const raw = localStorage.getItem(DRAFT_KEY); return raw ? JSON.parse(raw) as Partial<EasyDraft> : null; } catch { return null; } };
-/** The saved draft, raw: its screen (0–3) and whether the store is set up by hand. NewJobWizard turns
- *  that into the stepper's "step N of 3" (it knows the store screens' own step). */
-export function getEasyDraft(): { name: string; step: number; manual: boolean } | null {
+/** The saved draft, raw: its screen (0–3), whether the store is set up by hand, and (online) whether
+ *  it is a theme-zip build. NewJobWizard turns that into the stepper's "step N of M" (it knows the
+ *  store screens' own step). */
+export function getEasyDraft(): { name: string; step: number; manual: boolean; download: boolean } | null {
   const draft = loadDraft();
   if (!draft) return null;
   if (!(draft.storeName ?? '').trim() && !(draft.siteUrl ?? '').trim() && !draft.reactFilesPath) return null;
-  return { name: (draft.storeName ?? '').trim() || 'New store', step: draft.step ?? 0, manual: isHosted() || draft.setupMode === 'manual' };
+  const hosted = isHosted();
+  return { name: (draft.storeName ?? '').trim() || 'New store', step: draft.step ?? 0, manual: hosted || draft.setupMode === 'manual', download: hosted && (draft.delivery ?? 'download') === 'download' };
 }
 export function clearEasyDraft() { localStorage.removeItem(DRAFT_KEY); }
 
@@ -39,16 +46,20 @@ const STEPS = ['About your website', 'Is this your website?', 'Set up the store'
 
 /** The one stepper of the whole flow (Matchmark's four-part ruler): 01 Website (details + picture),
  *  02 Store (pick or set it up), 03 Permissions (the app keys and their check), 04 the final screen —
- *  "Review & start", or "Ready to go" when the desktop's setup script makes the store and its keys. */
-export function stepperLabels(hosted: boolean, manual: boolean): string[] {
+ *  "Review & start", or "Ready to go" when the desktop's setup script makes the store and its keys.
+ *  A theme-zip build (online) has no store or keys: Website, Delivery, Review & start. */
+export function stepperLabels(hosted: boolean, manual: boolean, download = false): string[] {
+  if (hosted && download) return ['Website', 'Delivery', 'Review & start'];
   return ['Website', 'Store', 'Permissions', hosted || manual ? 'Review & start' : 'Ready to go'];
 }
-/** Screen → phase (0–3). easyStep: 0 about, 1 picture, 2 store choice (desktop), 3 the rest; storeStep:
- *  NewJobWizard's own screen when the store is set up by hand (0 store, 1 keys, 2 review). The setup
- *  script goes from Store to the final screen: it grants the permissions itself, after Start. */
-export function wizardPhase(easyStep: number, manual: boolean, storeStep = 0): number {
+/** Screen → phase. easyStep: 0 about, 1 picture, 2 store choice (desktop) or delivery choice (online),
+ *  3 the rest; storeStep: NewJobWizard's own screen when the store is set up by hand (0 store, 1 keys,
+ *  2 review). The setup script goes from Store to the final screen: it grants the permissions itself,
+ *  after Start. A theme-zip build goes from the delivery choice straight to the review (phase 2 of 0–2). */
+export function wizardPhase(easyStep: number, manual: boolean, storeStep = 0, download = false): number {
   if (easyStep <= 1) return 0;
   if (easyStep === 2) return 1;
+  if (download) return 2;
   if (!manual) return 3;
   return storeStep <= 0 ? 1 : storeStep === 1 ? 2 : 3;
 }
@@ -364,7 +375,9 @@ function EasyProgress({ status, onDone, onCancel, onDismiss }: { status: EasySta
 /** `steps`: the flow's stepper labels — the manual store screens draw the same one stepper. */
 export interface ManualHandoff { name: string; reactUrl: string; reactFilesPath: string; steps: string[]; onBack: () => void;
   /** The confirmed picture of the website's home page, and the pages an uploaded project has (if known). */
-  previewId?: string | null; pages?: string[] }
+  previewId?: string | null; pages?: string[];
+  /** Online: 'download' skips the store and keys screens (the build runs on a Manasites build store). */
+  delivery?: Delivery }
 
 export function EasyFlow({ onCreated, onCancel, renderManual }: {
   onCreated: () => void; onCancel: () => void; onOpenBrowser?: () => void;
@@ -372,12 +385,14 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
   renderManual?: (handoff: ManualHandoff) => ReactNode;
 }) {
   const toast = useToast();
-  // Online (hosted mode) there is no store-creating bot: the store is always one the customer
-  // connects, so the "how should the store be set up?" choice is skipped.
+  // Online (hosted mode) there is no store-creating bot: the store, if any, is one the customer
+  // connects. So online the third screen asks how the customer gets the theme instead (theme zip or
+  // their own store), and the store screens are always the manual ones.
   const hosted = isHosted();
   const [stored] = useState(loadDraft);
-  const [step, setStepRaw] = useState(() => (hosted && stored?.step === 2 ? 3 : stored?.step ?? 0));
-  const setStep = (value: number | ((current: number) => number)) => setStepRaw((current) => { const next = typeof value === 'function' ? value(current) : value; return hosted && next === 2 ? 3 : next; });
+  const [step, setStep] = useState(() => stored?.step ?? 0);
+  const [delivery, setDelivery] = useState<Delivery>(stored?.delivery ?? 'download');
+  const download = hosted && delivery === 'download';
   const [storeName, setStoreName] = useState(stored?.storeName ?? '');
   const [siteUrl, setSiteUrl] = useState(stored?.siteUrl ?? '');
   const [intakeId, setIntakeId] = useState<string | null>(stored?.intakeId ?? null);
@@ -402,9 +417,9 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
   const [previewId, setPreviewId] = useState<string | null>(stored?.previewId ?? null);
 
   useEffect(() => {
-    const draft: EasyDraft = { step, storeName, siteUrl, intakeId, reactFilesPath, info, sourceKind, confirmed, qaEngine, setupMode, shop: knownShop, previewId };
+    const draft: EasyDraft = { step, storeName, siteUrl, intakeId, reactFilesPath, info, sourceKind, confirmed, qaEngine, setupMode, shop: knownShop, previewId, ...(hosted ? { delivery } : {}) };
     localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
-  }, [step, storeName, siteUrl, intakeId, reactFilesPath, info, sourceKind, confirmed, qaEngine, setupMode, knownShop, previewId]);
+  }, [step, storeName, siteUrl, intakeId, reactFilesPath, info, sourceKind, confirmed, qaEngine, setupMode, knownShop, previewId, hosted, delivery]);
   useEffect(() => { void api.settings().then((response) => setSettings(response.settings)).catch(() => {}); }, []);
   useEffect(() => {
     if (step !== 3 || knownShop || newStore || storeName.trim().length < 2) return;
@@ -440,7 +455,7 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
     if (step === 0) {
       if (!step1Ready) { setAttempted(true); return; }
       setAttempted(false);
-      // Nothing we can show a picture of → jump straight to the store-setup choice.
+      // Nothing we can show a picture of → jump straight to the store-setup (online: delivery) choice.
       setStep(canPreview ? 1 : 2);
       return;
     }
@@ -449,7 +464,7 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
 
   const reset = () => {
     localStorage.removeItem(DRAFT_KEY);
-    setStep(0); setStoreName(''); setSiteUrl(''); setIntakeId(null); setReactFilesPath(''); setInfo(null); setSourceKind('zip'); setConfirmed(false); setAttempted(false); setSetupMode(hosted ? 'manual' : 'script'); setKnownShop(null); setNewStore(false); setPreviewId(null);
+    setStep(0); setStoreName(''); setSiteUrl(''); setIntakeId(null); setReactFilesPath(''); setInfo(null); setSourceKind('zip'); setConfirmed(false); setAttempted(false); setSetupMode(hosted ? 'manual' : 'script'); setKnownShop(null); setNewStore(false); setPreviewId(null); setDelivery('download');
   };
   const dirty = Boolean(storeName || siteUrl || reactFilesPath || step > 0);
 
@@ -482,26 +497,26 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
     );
   }
 
-  const stepLabels = stepperLabels(hosted, setupMode === 'manual');
+  const stepLabels = stepperLabels(hosted, setupMode === 'manual', download);
   const manualScreens = step === 3 && setupMode === 'manual';
 
   return (
     <div className="relative mx-auto flex w-full max-w-2xl flex-col gap-6">
       <div className="rise-in">
         <h2 className="text-2xl font-bold tracking-tight">{hosted ? 'Build a Shopify theme from your website' : 'Build a Shopify store from your website'}</h2>
-        <p className="mt-1 text-[14.5px] font-medium leading-relaxed text-muted-foreground">{hosted ? 'Give your project a name and your website’s link, pick the store you connected, and Manasites builds the theme there as a draft.' : 'Give your project a name and your website. Then Manasites sets up the Shopify store for you — or you connect one yourself — and builds the theme.'}</p>
+        <p className="mt-1 text-[14.5px] font-medium leading-relaxed text-muted-foreground">{hosted ? 'Give your project a name and your website’s link. Then choose how you get the theme: download it as a zip, or send it to your Shopify store.' : 'Give your project a name and your website. Then Manasites sets up the Shopify store for you — or you connect one yourself — and builds the theme.'}</p>
         {/* The setup video shows the desktop's own flow, not the web's. */}
         {!hosted && <div className="mt-4"><WatchVideoButton label="Watch how it works" /></div>}
       </div>
 
       {/* The manual store screens draw this same stepper themselves (one stepper for the whole flow). */}
-      {!manualScreens && <WizardStepper step={wizardPhase(step, setupMode === 'manual')} labels={stepLabels} auto={setupMode === 'script' ? [2] : undefined} />}
+      {!manualScreens && <WizardStepper step={wizardPhase(step, setupMode === 'manual', 0, download)} labels={stepLabels} auto={setupMode === 'script' ? [2] : undefined} />}
 
       {step === 0 && (
         <Card key="easy-0" className="rise-in">
           <CardHeader>
             <CardTitle>About your website</CardTitle>
-            <CardDescription>{hosted ? 'Then you pick the store it goes into.' : 'The only thing you have to fill in. You choose how the Shopify store is set up in a moment.'}</CardDescription>
+            <CardDescription>{hosted ? 'Then you choose how you get the theme.' : 'The only thing you have to fill in. You choose how the Shopify store is set up in a moment.'}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-6">
             <Field label={hosted ? 'Name this project' : 'What should the store be called?'} icon={<Store />} error={attempted && storeName.trim().length < 2 ? (hosted ? 'Give the project a name.' : 'Give your store a name.') : null} help={hosted ? 'Any name you like — it names the build and its draft theme.' : 'This becomes the name of your Shopify store and of this project.'}>
@@ -563,7 +578,32 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
         </Card>
       )}
 
-      {manualScreens && renderManual?.({ name: storeName.trim(), reactUrl: siteUrl.trim(), reactFilesPath, steps: stepLabels, previewId: confirmed ? previewId : null, pages: info?.pages ?? [], onBack: () => setStepRaw(hosted ? (canPreview ? 1 : 0) : 2) })}
+      {step === 2 && hosted && (
+        <Card key="easy-delivery" className="rise-in">
+          <CardHeader>
+            <CardTitle>How do you want the theme?</CardTitle>
+            <CardDescription>Your website is ready. Now choose where the new theme goes. You do not need a Shopify store to start.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="setup-choice grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="How do you want the theme?">
+              <button type="button" role="radio" aria-checked={delivery === 'download'} onClick={() => setDelivery('download')} className={`setup-choice__card${delivery === 'download' ? ' is-on' : ''}`}>
+                <span className="setup-choice__top"><span className="setup-choice__icon"><Download className="size-5" /></span><em>No store needed</em></span>
+                <b>Download a theme zip</b>
+                <span>{brand()} builds and checks the theme. When it finishes, you download the theme zip and a setup pack. You import the zip in Shopify under Online Store → Themes → Import.</span>
+                <ul><li><Check className="size-3.5" /> No store connection, no app keys.</li><li><Check className="size-3.5" /> The setup pack lists the pages, menus and products to add.</li></ul>
+              </button>
+              <button type="button" role="radio" aria-checked={delivery === 'store'} onClick={() => setDelivery('store')} className={`setup-choice__card${delivery === 'store' ? ' is-on' : ''}`}>
+                <span className="setup-choice__top"><span className="setup-choice__icon"><Store className="size-5" /></span></span>
+                <b>Send it to my Shopify store</b>
+                <span>Connect your store with its app keys. {brand()} builds the theme in your store as a draft, and sets up the pages, menus and products for you.</span>
+                <ul><li><Check className="size-3.5" /> Preview it on your own store.</li><li><Check className="size-3.5" /> Your current theme stays live until you publish.</li></ul>
+              </button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {manualScreens && renderManual?.({ name: storeName.trim(), reactUrl: siteUrl.trim(), reactFilesPath, steps: stepLabels, previewId: confirmed ? previewId : null, pages: info?.pages ?? [], delivery: hosted ? delivery : undefined, onBack: () => setStep(2) })}
 
       {step === 3 && setupMode === 'script' && (
         <Card key="easy-2" className="rise-in">
@@ -615,7 +655,7 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
           {step > 0 && <Button variant="ghost" onClick={() => setStep((value) => (value === 2 && !canPreview ? 0 : Math.max(0, value - 1)))}><ArrowLeft /> Back</Button>}
         </div>
         {step < 3
-          ? <Button onClick={goNext}>{step === 2 ? (setupMode === 'script' ? 'Next' : 'Continue manually') : 'Next'} <ArrowRight /></Button>
+          ? <Button onClick={goNext}>{step === 2 && !hosted && setupMode === 'manual' ? 'Continue manually' : 'Next'} <ArrowRight /></Button>
           : <Button size="lg" onClick={() => void start()} disabled={starting || chromeSetupMissing || (Boolean(knownShop) && !shopConfirmed) || !rightsOk} title={chromeSetupMissing ? 'Finish the one-time Chrome setup first' : knownShop && !shopConfirmed ? 'Confirm the store above first' : !rightsOk ? 'Confirm you have the rights to this site first' : undefined}>{starting ? <Spinner className="text-primary-foreground" /> : <Rocket />} Start — do it for me</Button>}
       </div>}
 

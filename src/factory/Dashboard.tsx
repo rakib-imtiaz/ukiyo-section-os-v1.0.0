@@ -6,7 +6,7 @@ import { FlipNumber, SpotlightCard } from './fx';
 import { MiniRuler } from './MatchRuler';
 import { api } from './api';
 import { clearWizardDraft, getWizardDraft } from './NewJobWizard';
-import { STATUS_META, buildActions, buildIdFromHash, formatDuration, isBuilding, plainDetail, rebuildText, runDurationMs, statGroup, type Job, type SchedulerStatus, type StatGroup } from './types';
+import { STATUS_META, buildActions, buildIdFromHash, formatDuration, isBuilding, isDownloadJob, plainDetail, rebuildText, runDurationMs, statGroup, type Job, type SchedulerStatus, type StatGroup } from './types';
 import { ProjectThumb } from '../ProjectThumb';
 
 const LEAVE_MS = 420;
@@ -53,7 +53,7 @@ function JobCard({ job, onOpen, menuItems }: { job: Job; onOpen: () => void; men
   const running = isBuilding(job);
   const detail = job.status_detail
     ? plainDetail(job.status_detail)
-    : `${job.react_url.replace(/^https?:\/\//, '')} → ${job.store_url.replace('https://', '')}`;
+    : `${job.react_url.replace(/^https?:\/\//, '')} → ${isDownloadJob(job) ? 'theme zip' : job.store_url.replace('https://', '')}`;
   return (
     <SpotlightCard live={running} className="build-card flex flex-col" role="link" tabIndex={0} aria-label={`Open ${job.name}`}
       onClick={onOpen} onKeyDown={(event) => { if (event.key === 'Enter' && event.target === event.currentTarget) { event.preventDefault(); onOpen(); } }}>
@@ -227,8 +227,8 @@ export function Dashboard({ jobs, scheduler, loading, onOpen, onNew, refresh }: 
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-[14.5px] font-bold tracking-tight">Draft in progress — “{draft.name}”</p>
-            {/* The wizard's four phases (getWizardDraft); never "step 5 of 4", whatever an older draft says. */}
-            <p className="mt-0.5 text-[13px] font-medium text-muted-foreground">You left off on step {Math.min(Math.max(draft.step, 1), 4)} of 4. Everything you entered is saved in this browser.</p>
+            {/* The wizard's phases (getWizardDraft: four, or three for a theme-zip build); never "step 5 of 4", whatever an older draft says. */}
+            <p className="mt-0.5 text-[13px] font-medium text-muted-foreground">You left off on step {Math.min(Math.max(draft.step, 1), draft.total)} of {draft.total}. Everything you entered is saved in this browser.</p>
           </div>
           <Button onClick={onNew}>Resume where I left off <ArrowRight /></Button>
           <Button variant="ghost" onClick={() => { clearWizardDraft(); setDraft(null); }}>Discard draft</Button>
@@ -239,7 +239,7 @@ export function Dashboard({ jobs, scheduler, loading, onOpen, onNew, refresh }: 
         <EmptyState
           icon={<Factory />}
           title={draft ? 'No builds yet — but your draft is ready' : 'No builds yet'}
-          description={draft ? 'Resume the draft above to finish setting up your first build.' : hosted ? 'Connect your Shopify store, give Manasites your website, and it rebuilds the website as a Shopify theme.' : 'Give Manasites a website and a name. It creates the Shopify store, connects it, and rebuilds your website as a Shopify theme.'}
+          description={draft ? 'Resume the draft above to finish setting up your first build.' : hosted ? 'Give Manasites your website, and the AI engine rebuilds it as a Shopify theme. Download the theme as a zip, or connect your store and Manasites builds it there.' : 'Give Manasites a website and a name. It creates the Shopify store, connects it, and rebuilds your website as a Shopify theme.'}
           action={<Button size="lg" onClick={onNew}>{draft ? 'Resume draft' : hosted ? 'Start a build' : 'Build a new store'}</Button>}
         />
       ) : (
@@ -258,7 +258,7 @@ export function Dashboard({ jobs, scheduler, loading, onOpen, onNew, refresh }: 
               menuItems={[
                 { label: 'Open details', onSelect: () => onOpen(job.id) },
                 { label: retryLabel, onSelect: () => act(can.retry ? 'Retrying the build' : 'Build resumed', can.retry ? 'Could not retry the build' : 'Could not resume the build', () => api.retry(job.id)), disabled: !can.resume && !can.retry, title: 'Carry on from where it stopped' },
-                { label: 'Rebuild', onSelect: () => setConfirm({ kind: 'rebuild', job }), disabled: !can.rebuild, title: 'Start this build again from the first step, on the same store' },
+                { label: 'Rebuild', onSelect: () => setConfirm({ kind: 'rebuild', job }), disabled: !can.rebuild, title: isDownloadJob(job) ? 'Start this build again from the first step' : 'Start this build again from the first step, on the same store' },
                 { label: 'Pause', onSelect: () => act('Build paused', 'Could not pause the build', () => api.pause(job.id)), disabled: !can.pause, title: 'Pause the build — you can resume it later' },
                 { label: 'Stop', onSelect: () => setConfirm({ kind: 'cancel', job }), destructive: true, disabled: !can.stop, title: 'Stop this build' },
                 { label: 'Delete', onSelect: () => { setPurge(false); setConfirm({ kind: 'delete', job }); }, destructive: true, disabled: !can.remove, title: can.remove ? undefined : 'Stop the build first' },
@@ -273,7 +273,9 @@ export function Dashboard({ jobs, scheduler, loading, onOpen, onNew, refresh }: 
       <ConfirmDialog
         open={confirm?.kind === 'cancel'}
         title={`Stop “${confirm?.job.name}”?`}
-        description={`${brand()} stops working on this store. Anything already built on the draft theme is kept, and you can delete the build afterwards.`}
+        description={isDownloadJob(confirm?.job)
+          ? `${brand()} stops working on this build. You can delete the build afterwards.`
+          : `${brand()} stops working on this store. Anything already built on the draft theme is kept, and you can delete the build afterwards.`}
         confirmLabel="Stop build" destructive
         busy={confirm?.kind === 'cancel' ? busy : null}
         onCancel={() => setConfirm(null)}
@@ -282,7 +284,7 @@ export function Dashboard({ jobs, scheduler, loading, onOpen, onNew, refresh }: 
       <ConfirmDialog
         open={confirm?.kind === 'rebuild'}
         title={`Rebuild “${confirm?.job.name}”?`}
-        description={rebuildText()}
+        description={rebuildText(confirm?.job)}
         confirmLabel="Rebuild"
         onCancel={() => setConfirm(null)}
         onConfirm={() => { if (confirm) { const { job } = confirm; setConfirm(null); void act('Rebuilding', 'Could not start the rebuild', () => api.rebuild(job.id)); } }}
@@ -290,7 +292,9 @@ export function Dashboard({ jobs, scheduler, loading, onOpen, onNew, refresh }: 
       <ConfirmDialog
         open={confirm?.kind === 'delete'}
         title={`Delete “${confirm?.job.name}”?`}
-        description={`Removes this build and its history from ${brand()}. The draft theme, and the pages, menus and other content the build added, stay in your Shopify store; your current theme stays live until you publish.`}
+        description={isDownloadJob(confirm?.job)
+          ? `Removes this build and its history from ${brand()}, with its theme zip and setup pack. Download them first if you want to keep them. Anything you already imported into your store stays there.`
+          : `Removes this build and its history from ${brand()}. The draft theme, and the pages, menus and other content the build added, stay in your Shopify store; your current theme stays live until you publish.`}
         confirmLabel="Delete build" destructive
         busy={confirm?.kind === 'delete' ? busy : null}
         onCancel={() => setConfirm(null)}

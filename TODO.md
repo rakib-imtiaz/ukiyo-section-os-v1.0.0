@@ -12,12 +12,19 @@ in the right section, with who does them: **You** (owner) or **Claude** (develop
 
 ### Store connection optional: download the theme as a zip (plan: docs/STORE-OPTIONAL-PLAN.md)
 - [x] **Claude:** research + plan; decisions recorded: build stores for web only, setup pack + optional connect, default "Download zip" (2026-11-28)
-- [ ] **Claude:** Phase 1: theme zip export (server + Download button, both versions) — code written 2026-11-28, tests wait for `npm ci`
-- [ ] **Claude:** Phase 1 real check: import an exported zip into the test store chhgad-mu
-- [ ] **Claude:** Phase 2: setup pack (SETUP.html, products.csv, images/)
-- [ ] **You:** create 3 free dev stores "Manasites Build 1–3" in the Manasites Dev Dashboard org + install one builder app on each (or OK Claude to do it in Chrome)
-- [ ] **Claude:** Phase 3: web build-store pool, migration 008 (ask before deploy), store reset, re-lease for later fixes
-- [ ] **Claude:** Phase 4: UI + copy on web, desktop, landing, docs (~60 places)
+- [x] **Claude:** Phase 1: theme zip export (server + Download button, both versions), tests pass (2026-11-28, committed `f8e9fcd`)
+- [x] **Claude:** Phase 1 real check: Shopify accepted our zip on chhgad-mu (draft theme "manasites-zip-check-theme"), it renders in the theme editor, the default config/locales files work, menus fall back to built-in links, and a `shopify://shop_images/<missing file>` setting is kept (empty picker, URL fallback shows) (2026-11-28)
+- [ ] **You:** delete the test theme "manasites-zip-check-theme" on chhgad-mu, or say OK for Claude to delete it
+- [x] **Claude:** admin Build stores page + menu entry, checked at 1280 and 390 px in the local demo (2026-11-28)
+- [x] **Claude:** Phase 2: setup pack (SETUP.html, products.csv, images/) + saved setup data, tests pass (2026-11-28)
+- [ ] **You:** create 3 free dev stores "Manasites Build 1–3" in the Manasites Dev Dashboard org, install one builder app on each (permissions are listed on Admin → Build stores → Add a store), then add them there (or OK Claude to do it in Chrome)
+- [x] **Claude:** Phase 3 code: build-store pool (migration 008), atomic lease, lazy reset, move + rehydrate, per-account fairness, admin Build stores page, tests pass (2026-11-28)
+- [ ] **Claude:** test migration 008 + the lease SQL on a throwaway database on the server (needs the owner's OK: it is a DB migration)
+- [ ] **Claude:** Phase 3 live test: one download build on a real build store, end to end (needs the build stores)
+- [x] **Claude:** Phase 4: UI + copy on web ("How do you want the theme?" choice, theme-zip review, build page without store links, Stores optional, welcome card, sign-in, empty state, dialogs), landing FAQ, docs (HOSTED, README, FACTORY_STORE_SETUP, UI_CONTEXT, DNS). tsc + UI tests pass; checked in the local demo at 1280/390 px, screenshots in `_qa/store-optional/` (2026-11-28)
+- [ ] **Claude:** retake the UI_CONTEXT screenshots of the changed screens (sign-in caption, welcome card, Builds empty state, New build delivery choice + review, Stores intro, build panel of a theme-zip build, finished-download box) and add the new delivery screen to the screenshot index
+- [ ] **Claude:** check the finished theme-zip box on a real download build once the build stores run (the demo has no pool; it was checked with a mocked finished job)
+- [ ] **Claude:** Scale later: Shopify CLI script that makes and installs build stores; worker machines that take builds from the same queue
 - [ ] **Claude:** Phase 5 (later): one-click "Finish setup" — custom-app keys, or Pipedream Connect (pages, blog, products only)
 
 ### Prove the web version works end to end

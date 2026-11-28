@@ -79,6 +79,16 @@ describe('status lines in plain words', () => {
     expect(plainRoundStatus('interrupted')).toBe('stopped part-way (paused or Manasites restarted)');
     expect(rebuildText()).toMatch(/^Manasites starts this build again/);
     expect(rebuildText()).not.toMatch(/folder/);
+    // A theme-zip build runs on a Manasites build store: never "the same store".
+    expect(rebuildText({ delivery: 'download' })).not.toMatch(/store/);
+    expect(rebuildText({ delivery: 'download' })).toMatch(/theme zip/);
+  });
+  it('a theme-zip build waiting for a build store says so plainly', () => {
+    expect(plainDetail('Waiting for a free build slot. It starts by itself.')).toBe('All build slots are busy right now'); // server/factory/build-stores.ts WAITING_DETAIL
+    expect(plainDetail('Waiting for a free build slot…')).toBe('All build slots are busy right now');
+    expect(plainDetail('Waiting for a free build slot (2 builds ahead)')).toBe('All build slots are busy right now (2 builds ahead)');
+    expect(plainDetail('Waiting for a free build slot. 2 builds ahead.')).toBe('All build slots are busy right now (2 builds ahead)');
+    expect(plainDetail('Waiting for a free slot')).toBe('Waiting for its turn to start');
   });
 });
 

@@ -37,8 +37,8 @@ export function WelcomeCard({ accountId }: { accountId: string }) {
           : <>You have no free credit right now. Ask for more credit (below) to start a build.</>}</p>
       </div>
       <ol className="wc__steps">
-        <li className="wc__step"><b>Connect a store</b><span>Add your Shopify store on <a href="#store">Stores</a>.</span></li>
-        <li className="wc__step"><b>Start a build</b><span>Give Manasites your website link on <a href="#new">New build</a>. The AI engine rebuilds it as a theme.</span></li>
+        <li className="wc__step"><b>Start a build</b><span>Give Manasites your website link on <a href="#new">New build</a>. The AI engine rebuilds it as a Shopify theme.</span></li>
+        <li className="wc__step"><b>Choose how you get it</b><span>Download the theme as a zip (no store needed), or connect your store on <a href="#store">Stores</a> and Manasites builds it there.</span></li>
         <li className="wc__step"><b>Review the theme</b><span>Check each page against your website. Your current theme stays live until you publish the new one.</span></li>
       </ol>
       <div className="wc__buy">

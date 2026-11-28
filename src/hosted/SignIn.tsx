@@ -149,7 +149,7 @@ export function HostedSignIn({ demo, notice, onSignedIn }: { demo: boolean; noti
   return (
     <div className="ob-root factory-root" data-theme={theme} data-swapped={swapped ? '' : undefined}>
       <div className="ob-shell">
-        <BrandAside title="Your website, as a Shopify theme." line="Sign in, connect your store, and Manasites builds it." />
+        <BrandAside title="Your website, as a Shopify theme." line="Sign in, give Manasites your website, and download the theme. Or connect your store and Manasites builds it there." />
         <div className="ob-main">
           <FormBrand />
 
@@ -207,7 +207,7 @@ export function HostedSignIn({ demo, notice, onSignedIn }: { demo: boolean; noti
 
           {demo && <div className="ob-hint"><span><Info size={15} /> Local demo: no email is sent — the code is printed in the terminal running <code>npm run hosted:dev</code>.</span></div>}
           {error && <div className="ob-error" role="alert"><AlertCircle size={14} /> {error}</div>}
-          <div className="ob-foot"><Lock size={13} /> Your store keys are stored encrypted and never shown again.</div>
+          <div className="ob-foot"><Lock size={13} /> If you connect a store, its keys are stored encrypted and never shown again.</div>
         </div>
       </div>
     </div>

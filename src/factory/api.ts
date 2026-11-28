@@ -26,6 +26,7 @@ export const api = {
   exportStatus: (id: string) => request<ThemeExportState>(`/jobs/${id}/export`),
   exportTheme: (id: string) => request<{ state: string }>(`/jobs/${id}/export`, { method: 'POST' }),
   themeZipUrl: (id: string) => `/api/factory/jobs/${id}/theme.zip`,
+  setupZipUrl: (id: string) => `/api/factory/jobs/${id}/setup.zip`,
   rebuild: (id: string) => request<{ job: Job; alreadyBuilt?: { done: number; total: number } }>(`/jobs/${id}/rebuild`, { method: 'POST' }),
   pause: (id: string) => request<{ job: Job }>(`/jobs/${id}/pause`, { method: 'POST' }),
   cancel: (id: string) => request<{ job: Job }>(`/jobs/${id}/cancel`, { method: 'POST' }),

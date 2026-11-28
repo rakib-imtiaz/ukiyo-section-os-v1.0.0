@@ -337,3 +337,23 @@ describe('link guard', () => {
     process.env.THEMEBOT_HOSTED_ALLOW_PRIVATE_URLS = '1';
   });
 });
+
+describe('theme download builds (store connection optional)', () => {
+  it('starts a build without any store fields and hides the build store', async () => {
+    const c = await signIn('download-owner@example.com');
+    const created = await call(c.cookie, 'POST', '/api/factory/jobs', { name: 'Zip Only', reactUrl: 'http://127.0.0.1:9/site', rightsConfirmed: true, delivery: 'download' });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    expect(created.body.job).toMatchObject({ delivery: 'download', store_url: '', autoswap: false });
+    expect(JSON.stringify(created.body)).not.toContain('pending-build-store');
+    // No build store exists in this test, so it waits (and says so) instead of failing.
+    // It waits in the queue for a build store (the scheduler assigns one just before it starts).
+    const job = (await call(c.cookie, 'GET', `/api/factory/jobs/${created.body.job.id}`)).body.job;
+    expect(job.status).toBe('queued');
+    expect((await call(c.cookie, 'POST', `/api/factory/jobs/${job.id}/cancel`, {})).body.job.status).toBe('canceled');
+  });
+
+  it('keeps the build store page owner-only', async () => {
+    const c = await signIn('not-owner@example.com');
+    expect((await call(c.cookie, 'GET', '/api/hosted/admin/build-stores')).status).toBe(404);
+  });
+});

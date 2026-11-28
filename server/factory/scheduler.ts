@@ -5,6 +5,7 @@ import { buildsBlockedReason } from '../cloud-client';
 import { driveJob, finishBuildNow, type DriveControl, type RunMode } from './convergence';
 import { getFactorySettings } from './settings';
 import { ACTIVE_STATUSES } from './types';
+import { bindBuildStore, finishDownloadBuild, isDownloadJob } from './build-stores';
 
 type Driver = (jobId: string, control: DriveControl) => Promise<void>;
 
@@ -88,12 +89,26 @@ export class FactoryScheduler {
       const settings = await getFactorySettings();
       while (this.running.size < settings.concurrency) {
         // String()-wrap created_at: Postgres returns it as a Date, so .localeCompare would throw.
-        const queued = (await db.listFactoryJobs()).filter((job) => job.status === 'queued').sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
-        const next = queued.find((job) => !this.running.has(job.id));
-        if (!next) return;
+        const jobs = await db.listFactoryJobs();
+        const queued = jobs.filter((job) => job.status === 'queued' && !this.running.has(job.id)).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+        if (!queued.length) return;
         const wait = this.lastLaunchAt + settings.launchStaggerSec * 1000 - Date.now();
         if (wait > 0 && this.running.size > 0) { this.scheduleTick(wait); return; }
-        this.launch(next.id);
+        // First come, first served. A download build (web) also needs a free Manasites build store,
+        // and one account runs one download build at a time, so one customer cannot fill the pool.
+        let next: string | null = null;
+        let waiting = false;
+        for (const candidate of queued) {
+          if (isDownloadJob(candidate)) {
+            const accountBusy = Boolean(candidate.account_id) && jobs.some((job) => job.id !== candidate.id && job.account_id === candidate.account_id && isDownloadJob(job) && this.running.has(job.id));
+            if (accountBusy || !(await bindBuildStore(candidate))) { waiting = true; continue; }
+          }
+          next = candidate.id;
+          break;
+        }
+        // Builds waiting for a build store: look again in a minute (a freed store also ticks).
+        if (!next) { if (waiting) this.scheduleTick(60_000); return; }
+        this.launch(next);
       }
     } finally {
       this.ticking = false;
@@ -131,6 +146,8 @@ export class FactoryScheduler {
       .catch(() => {})
       // Only free OUR slot: a stopped run can finish after a resumed run of the same job took the
       // slot, and deleting that one would hide the new run and let a tick launch the job twice.
+      // A download build gives its build store back once its run ends (zip saved first when finished).
+      .then(async () => { const ended = await db.getFactoryJob(jobId); if (ended && isDownloadJob(ended) && this.running.get(jobId) === slot) void finishDownloadBuild(ended).then(() => this.tick()).catch(() => {}); })
       .finally(() => { if (this.running.get(jobId) === slot) this.running.delete(jobId); if (this.modes.get(jobId) === mode) { this.modes.delete(jobId); void this.saveModes(); } if (!this.closing) this.notifyIdle(jobId); void this.tick(); });
   }
 

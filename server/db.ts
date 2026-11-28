@@ -34,12 +34,16 @@ export interface FactoryJobRecord {
   best_iteration: number | null; best_score: number | null;
   // Hosted mode (007): the Manasites Cloud account that owns the build; null on desktop/internal installs.
   account_id: string | null;
+  // 008: 'store' (the user's own connected store) or 'download' (web: a Manasites build store; the user downloads the zip).
+  delivery: 'store' | 'download';
   created_at: string; updated_at: string; started_at: string | null; finished_at: string | null;
 }
 export interface FactoryIterationRecord { id: string; job_id: string; iteration: number; kind: string; status: string; score: number | null; breakdown: Record<string, unknown> | null; report_path: string | null; log_path: string | null; started_at: string; finished_at: string | null; }
 export interface AppSettingRecord { key: string; value: unknown; updated_at: string; }
 // Saved store credentials for the wizard (006): secrets are ciphers, client_id is public.
 // account_id (007): the hosted-mode account the store belongs to (null on desktop/internal installs).
+// Manasites build stores (008): the pool that 'download' builds run on. One build per store at a time.
+export interface BuildStoreRecord { id: string; label: string; shop_domain: string; client_id: string; client_secret_cipher: string; storefront_password_cipher: string | null; enabled: boolean; healthy: boolean; health_note: string | null; leased_job_id: string | null; leased_at: string | null; last_reset_at: string | null; last_job_id: string | null; dirty: boolean; builds_count: number; created_at: string; updated_at: string; }
 export interface FactoryStoreRecord { id: string; label: string; shop_domain: string; client_id: string; client_secret_cipher: string; storefront_password_cipher: string | null; account_id: string | null; created_at: string; updated_at: string; }
 
 const now = () => new Date().toISOString();
@@ -48,6 +52,7 @@ const memory = {
   versions: new Map<string, VersionRecord>(), deployments: new Map<string, DeploymentRecord>(), apiKeys: new Map<string, ApiKeyRecord>(),
   factoryJobs: new Map<string, FactoryJobRecord>(), factoryIterations: new Map<string, FactoryIterationRecord>(), settings: new Map<string, AppSettingRecord>(),
   factoryStores: new Map<string, FactoryStoreRecord>(),
+  buildStores: new Map<string, BuildStoreRecord>(),
 };
 
 const FACTORY_JOB_COLUMNS = new Set(['status','status_detail','iteration','max_iterations','score_threshold','last_score','score_history','error','started_at','finished_at','autoswap','auto_qa','qa_mode','qa_engine','dev_theme_name','prefix','workspace_path','best_iteration','best_score']);
@@ -65,12 +70,13 @@ const factoryStatePath = config.desktop
 function hydrateFactoryMemory() {
   if (!factoryStatePersistence) return;
   try {
-    const state = JSON.parse(readFileSync(factoryStatePath, 'utf8')) as { jobs?: FactoryJobRecord[]; iterations?: FactoryIterationRecord[]; settings?: AppSettingRecord[]; cloneProjects?: ProjectRecord[]; stores?: FactoryStoreRecord[] };
+    const state = JSON.parse(readFileSync(factoryStatePath, 'utf8')) as { jobs?: FactoryJobRecord[]; iterations?: FactoryIterationRecord[]; settings?: AppSettingRecord[]; cloneProjects?: ProjectRecord[]; stores?: FactoryStoreRecord[]; buildStores?: BuildStoreRecord[] };
     // Coalesce the 005 best-iteration fields so records persisted before 005 hydrate as null.
-    for (const job of state.jobs ?? []) memory.factoryJobs.set(job.id, { ...job, best_iteration: job.best_iteration ?? null, best_score: job.best_score ?? null, account_id: job.account_id ?? null });
+    for (const job of state.jobs ?? []) memory.factoryJobs.set(job.id, { ...job, best_iteration: job.best_iteration ?? null, best_score: job.best_score ?? null, account_id: job.account_id ?? null, delivery: job.delivery ?? 'store' });
     for (const iteration of state.iterations ?? []) memory.factoryIterations.set(iteration.id, iteration);
     for (const setting of state.settings ?? []) memory.settings.set(setting.key, setting);
     for (const store of state.stores ?? []) memory.factoryStores.set(store.id, { ...store, account_id: store.account_id ?? null });
+    for (const store of state.buildStores ?? []) memory.buildStores.set(store.id, store);
     // Clone-projects mirror factory jobs, so they ride the same persistence file (section
     // projects stay ephemeral in memory mode, matching pre-existing behavior).
     // Coalesce the 004 deploy-target fields so records persisted before 004 hydrate as null.
@@ -79,7 +85,7 @@ function hydrateFactoryMemory() {
 }
 
 function writeFactoryState() {
-  const state = JSON.stringify({ jobs: [...memory.factoryJobs.values()], iterations: [...memory.factoryIterations.values()], settings: [...memory.settings.values()], cloneProjects: [...memory.projects.values()].filter((project) => project.kind === 'clone'), stores: [...memory.factoryStores.values()] });
+  const state = JSON.stringify({ jobs: [...memory.factoryJobs.values()], iterations: [...memory.factoryIterations.values()], settings: [...memory.settings.values()], cloneProjects: [...memory.projects.values()].filter((project) => project.kind === 'clone'), stores: [...memory.factoryStores.values()], buildStores: [...memory.buildStores.values()] });
   mkdirSync(path.dirname(factoryStatePath), { recursive: true });
   // Atomic write: a crash mid-write must not corrupt the file and wipe all job history.
   const tmp = `${factoryStatePath}.${randomUUID().slice(0, 8)}.tmp`;
@@ -308,11 +314,11 @@ class Repository {
   async revokeApiKey(id:string,shopId:string){ if(this.pool)return Boolean((await this.pool.query('UPDATE api_keys SET revoked_at=NOW() WHERE id=$1 AND shop_id=$2',[id,shopId])).rowCount); const item=memory.apiKeys.get(id);if(item?.shop_id!==shopId)return false;memory.apiKeys.set(id,{...item,revoked_at:now()});return true; }
   async audit(shopId:string|null,eventType:string,actor:string,metadata:Record<string,unknown>={}){ if(this.pool)await this.pool.query('INSERT INTO audit_events (id,shop_id,event_type,actor,metadata) VALUES ($1,$2,$3,$4,$5)',[randomUUID(),shopId,eventType,actor,metadata]); }
 
-  async createFactoryJob(input: Omit<FactoryJobRecord,'id'|'status'|'status_detail'|'iteration'|'last_score'|'score_history'|'error'|'best_iteration'|'best_score'|'account_id'|'created_at'|'updated_at'|'started_at'|'finished_at'> & { account_id?: string | null }, initialStatus = 'queued') {
-    const record: FactoryJobRecord = { id: randomUUID(), ...input, account_id: input.account_id ?? null, status: initialStatus, status_detail: null, iteration: 0, last_score: null, score_history: [], error: null, best_iteration: null, best_score: null, created_at: now(), updated_at: now(), started_at: null, finished_at: null };
-    if (this.pool) return (await this.pool.query<FactoryJobRecord>(`INSERT INTO factory_jobs (id,name,slug,workspace_path,react_url,store_url,client_id_cipher,client_secret_cipher,storefront_password_cipher,prefix,dev_theme_name,autoswap,auto_qa,qa_mode,qa_engine,max_iterations,score_threshold,status,score_history,account_id)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,'[]',$19) RETURNING *`,
-      [record.id,input.name,input.slug,input.workspace_path,input.react_url,input.store_url,input.client_id_cipher,input.client_secret_cipher,input.storefront_password_cipher,input.prefix,input.dev_theme_name,input.autoswap,input.auto_qa,input.qa_mode,input.qa_engine,input.max_iterations,input.score_threshold,initialStatus,record.account_id])).rows[0];
+  async createFactoryJob(input: Omit<FactoryJobRecord,'id'|'status'|'status_detail'|'iteration'|'last_score'|'score_history'|'error'|'best_iteration'|'best_score'|'account_id'|'delivery'|'created_at'|'updated_at'|'started_at'|'finished_at'> & { account_id?: string | null; delivery?: 'store' | 'download' }, initialStatus = 'queued') {
+    const record: FactoryJobRecord = { id: randomUUID(), ...input, account_id: input.account_id ?? null, delivery: input.delivery ?? 'store', status: initialStatus, status_detail: null, iteration: 0, last_score: null, score_history: [], error: null, best_iteration: null, best_score: null, created_at: now(), updated_at: now(), started_at: null, finished_at: null };
+    if (this.pool) return (await this.pool.query<FactoryJobRecord>(`INSERT INTO factory_jobs (id,name,slug,workspace_path,react_url,store_url,client_id_cipher,client_secret_cipher,storefront_password_cipher,prefix,dev_theme_name,autoswap,auto_qa,qa_mode,qa_engine,max_iterations,score_threshold,status,score_history,account_id,delivery)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,'[]',$19,$20) RETURNING *`,
+      [record.id,input.name,input.slug,input.workspace_path,input.react_url,input.store_url,input.client_id_cipher,input.client_secret_cipher,input.storefront_password_cipher,input.prefix,input.dev_theme_name,input.autoswap,input.auto_qa,input.qa_mode,input.qa_engine,input.max_iterations,input.score_threshold,initialStatus,record.account_id,record.delivery])).rows[0];
     if ([...memory.factoryJobs.values()].some((job) => job.slug === input.slug)) throw new Error('A factory job with this slug already exists.');
     memory.factoryJobs.set(record.id, record); persistFactoryMemory(); return record;
   }
@@ -355,6 +361,16 @@ class Repository {
     }
     const current = memory.factoryJobs.get(id); if (!current) return null;
     const next = { ...current, ...Object.fromEntries(entries), updated_at: now() } as FactoryJobRecord; memory.factoryJobs.set(id, next); persistFactoryMemory(); return next;
+  }
+
+  /** A download build's store (008): the only way a job's store address and key ciphers change after
+   *  intake (the general update above refuses them on purpose). Used by build-stores.ts when it binds
+   *  the job to a Manasites build store. */
+  async bindFactoryJobStore(id: string, store: { store_url: string; client_id_cipher: string; client_secret_cipher: string; storefront_password_cipher: string | null }) {
+    if (this.pool) return (await this.pool.query<FactoryJobRecord>(`UPDATE factory_jobs SET store_url=$2, client_id_cipher=$3, client_secret_cipher=$4, storefront_password_cipher=$5, updated_at=NOW() WHERE id=$1 AND delivery='download' RETURNING *`,
+      [id, store.store_url, store.client_id_cipher, store.client_secret_cipher, store.storefront_password_cipher])).rows[0] ?? null;
+    const current = memory.factoryJobs.get(id); if (!current || current.delivery !== 'download') return null;
+    const next = { ...current, ...store, updated_at: now() }; memory.factoryJobs.set(id, next); persistFactoryMemory(); return next;
   }
 
   async deleteFactoryJob(id: string) {
@@ -428,6 +444,82 @@ class Repository {
     if (this.pool) return Boolean((await this.pool.query('DELETE FROM factory_stores WHERE id=$1', [id])).rowCount);
     if (!memory.factoryStores.delete(id)) return false;
     persistFactoryMemory(); return true;
+  }
+
+  // --- Manasites build stores (008): the pool 'download' builds run on ---
+  async listBuildStores() {
+    if (this.pool) return (await this.pool.query<BuildStoreRecord>('SELECT * FROM build_stores ORDER BY created_at ASC')).rows;
+    return [...memory.buildStores.values()].sort((a, b) => a.created_at.localeCompare(b.created_at));
+  }
+
+  async getBuildStore(id: string) {
+    if (this.pool) return (await this.pool.query<BuildStoreRecord>('SELECT * FROM build_stores WHERE id=$1', [id])).rows[0] ?? null;
+    return memory.buildStores.get(id) ?? null;
+  }
+
+  /** The build store a job holds right now, if any. */
+  async buildStoreForJob(jobId: string) {
+    if (this.pool) return (await this.pool.query<BuildStoreRecord>('SELECT * FROM build_stores WHERE leased_job_id=$1', [jobId])).rows[0] ?? null;
+    return [...memory.buildStores.values()].find((store) => store.leased_job_id === jobId) ?? null;
+  }
+
+  /** Add or refresh a build store (keyed on shop_domain). A null storefront password keeps the stored one. */
+  async upsertBuildStore(input: { label: string; shop_domain: string; client_id: string; client_secret_cipher: string; storefront_password_cipher: string | null }) {
+    if (this.pool) return (await this.pool.query<BuildStoreRecord>(`INSERT INTO build_stores (id,label,shop_domain,client_id,client_secret_cipher,storefront_password_cipher)
+      VALUES ($1,$2,$3,$4,$5,$6)
+      ON CONFLICT (shop_domain) DO UPDATE SET label=EXCLUDED.label, client_id=EXCLUDED.client_id, client_secret_cipher=EXCLUDED.client_secret_cipher,
+        storefront_password_cipher=COALESCE(EXCLUDED.storefront_password_cipher, build_stores.storefront_password_cipher), healthy=TRUE, health_note=NULL, updated_at=NOW() RETURNING *`,
+      [randomUUID(), input.label, input.shop_domain, input.client_id, input.client_secret_cipher, input.storefront_password_cipher])).rows[0];
+    const existing = [...memory.buildStores.values()].find((store) => store.shop_domain === input.shop_domain);
+    const record: BuildStoreRecord = existing
+      ? { ...existing, ...input, storefront_password_cipher: input.storefront_password_cipher ?? existing.storefront_password_cipher, healthy: true, health_note: null, updated_at: now() }
+      : { id: randomUUID(), ...input, enabled: true, healthy: true, health_note: null, leased_job_id: null, leased_at: null, last_reset_at: null, last_job_id: null, dirty: false, builds_count: 0, created_at: now(), updated_at: now() };
+    memory.buildStores.set(record.id, record); persistFactoryMemory(); return record;
+  }
+
+  async updateBuildStore(id: string, patch: Partial<Pick<BuildStoreRecord, 'label' | 'enabled' | 'healthy' | 'health_note' | 'last_reset_at' | 'dirty' | 'last_job_id'>>) {
+    const entries = Object.entries(patch).filter(([key]) => ['label', 'enabled', 'healthy', 'health_note', 'last_reset_at', 'dirty', 'last_job_id'].includes(key));
+    if (!entries.length) return this.getBuildStore(id);
+    if (this.pool) return (await this.pool.query<BuildStoreRecord>(`UPDATE build_stores SET ${entries.map(([key], index) => `${key}=$${index + 2}`).join(', ')}, updated_at=NOW() WHERE id=$1 RETURNING *`, [id, ...entries.map(([, value]) => value)])).rows[0] ?? null;
+    const current = memory.buildStores.get(id); if (!current) return null;
+    const next = { ...current, ...Object.fromEntries(entries), updated_at: now() } as BuildStoreRecord; memory.buildStores.set(id, next); persistFactoryMemory(); return next;
+  }
+
+  /** Remove a build store. Refused (false) while a build holds it. */
+  async deleteBuildStore(id: string) {
+    if (this.pool) return Boolean((await this.pool.query('DELETE FROM build_stores WHERE id=$1 AND leased_job_id IS NULL', [id])).rowCount);
+    const current = memory.buildStores.get(id);
+    if (!current || current.leased_job_id) return false;
+    memory.buildStores.delete(id); persistFactoryMemory(); return true;
+  }
+
+  /** Give a free, enabled, healthy build store to this job atomically (one UPDATE with a row lock and
+   *  SKIP LOCKED), so two builds or two servers never get the same store. Order: the store that still
+   *  holds this job's own data, then clean stores, then the store that rested longest (it needs a reset).
+   *  Returns the store the job already holds when it has one; null when none is free. */
+  async leaseBuildStore(jobId: string) {
+    const held = await this.buildStoreForJob(jobId);
+    if (held) return held;
+    if (this.pool) return (await this.pool.query<BuildStoreRecord>(`UPDATE build_stores SET leased_job_id=$1, leased_at=NOW(), builds_count=builds_count+1, updated_at=NOW()
+      WHERE id = (SELECT id FROM build_stores WHERE enabled AND healthy AND leased_job_id IS NULL ORDER BY (last_job_id IS NOT DISTINCT FROM $1) DESC, dirty ASC, last_reset_at ASC NULLS FIRST, created_at ASC LIMIT 1 FOR UPDATE SKIP LOCKED)
+      RETURNING *`, [jobId])).rows[0] ?? null;
+    const free = [...memory.buildStores.values()].filter((store) => store.enabled && store.healthy && !store.leased_job_id)
+      .sort((a, b) => Number(b.last_job_id === jobId) - Number(a.last_job_id === jobId) || Number(a.dirty) - Number(b.dirty) || String(a.last_reset_at ?? '').localeCompare(String(b.last_reset_at ?? '')) || a.created_at.localeCompare(b.created_at))[0];
+    if (!free) return null;
+    const next = { ...free, leased_job_id: jobId, leased_at: now(), builds_count: free.builds_count + 1, updated_at: now() };
+    memory.buildStores.set(free.id, next); persistFactoryMemory(); return next;
+  }
+
+  /** Free the store a job holds. Its data stays (dirty, last_job_id = this job) until another build
+   *  needs the store. `unhealthy` takes the store out of the pool with a note for the admin page. */
+  async releaseBuildStore(jobId: string, outcome: { unhealthy?: string | null } = {}) {
+    if (this.pool) return (await this.pool.query<BuildStoreRecord>(`UPDATE build_stores SET leased_job_id=NULL, leased_at=NULL, last_job_id=$1, dirty=TRUE,
+      healthy=CASE WHEN $2::text IS NULL THEN healthy ELSE FALSE END, health_note=COALESCE($2, health_note), updated_at=NOW()
+      WHERE leased_job_id=$1 RETURNING *`, [jobId, outcome.unhealthy ?? null])).rows[0] ?? null;
+    const held = [...memory.buildStores.values()].find((store) => store.leased_job_id === jobId);
+    if (!held) return null;
+    const next: BuildStoreRecord = { ...held, leased_job_id: null, leased_at: null, last_job_id: jobId, dirty: true, healthy: outcome.unhealthy ? false : held.healthy, health_note: outcome.unhealthy ?? held.health_note, updated_at: now() };
+    memory.buildStores.set(held.id, next); persistFactoryMemory(); return next;
   }
 
   async getSetting(key: string): Promise<unknown> {

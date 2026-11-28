@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, Eye, EyeOff, Globe, Rocket, ShieldCheck, Store, XCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, Download, Eye, EyeOff, Globe, Rocket, ShieldCheck, Store, XCircle } from 'lucide-react';
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, ConfirmDialog, Field, Input, Select, Separator, Slider, Spinner, Switch, useToast } from './ui';
 import { api } from './api';
 import { ChromeKeysCard, SetupChecklist } from './SetupChecklist';
-import { EasyFlow, WizardStepper, clearEasyDraft, getEasyDraft, wizardPhase, type ManualHandoff } from './EasyFlow';
+import { EasyFlow, WizardStepper, clearEasyDraft, getEasyDraft, wizardPhase, type Delivery, type ManualHandoff } from './EasyFlow';
 import { QaChoice } from './QaChoice';
 import { RightsCheck } from './RightsCheck';
 import { MatchRuler } from './MatchRuler';
@@ -28,6 +28,53 @@ const normalizeShopInput = (value: string) => {
   return host;
 };
 
+const isWebUrl = (value: string) => { try { return /^https?:$/.test(new URL(value).protocol); } catch { return false; } };
+const isShopDomain = (value: string) => /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i.test(value);
+const isClientId = (value: string) => /^[0-9a-f]{32}$/i.test(value.trim());
+const isClientSecret = (value: string) => /^shpss_/.test(value.trim());
+const isPrefix = (value: string) => /^[a-z][a-z0-9]{1,2}$/.test(value);
+
+/** What the build form has filled in (the store fields stay empty for a theme-zip build). */
+export interface JobForm {
+  name: string; reactUrl: string; reactFilesPath: string;
+  storeUrl: string; clientId: string; clientSecret: string; savedStoreId: string | null; storefrontPassword: string;
+  prefix: string; devThemeName: string; autoswap: boolean; autoQa: boolean; qaMode: string; qaEngine: QaEngine;
+  maxIterations: number; threshold: number; rightsConfirmed: boolean;
+}
+
+/** Which screens are complete. A theme-zip build (online, delivery 'download') needs no store and no
+ *  keys: the server runs it on a Manasites build store. `filesOk`: the local source folder check. */
+export function wizardReady(form: JobForm, opts: { delivery?: Delivery; hosted: boolean; filesOk: boolean }) {
+  const download = opts.hosted && opts.delivery === 'download';
+  const website = form.name.trim().length > 0 && isWebUrl(form.reactUrl) && (!form.reactFilesPath || opts.hosted || opts.filesOk);
+  return {
+    step1Ready: website && (download || isShopDomain(normalizeShopInput(form.storeUrl))),
+    // A picked saved store already holds a validated secret server-side — nothing more to type.
+    step2Ready: download || (form.savedStoreId ? true : isClientId(form.clientId) && isClientSecret(form.clientSecret)),
+    step3Ready: isPrefix(form.prefix) && form.devThemeName.trim().length > 0,
+  };
+}
+
+/** The POST /api/factory/jobs body. A theme-zip build sends `delivery: 'download'` and no store fields
+ *  at all (no store address, keys, saved store or storefront password), and never publishes by itself. A
+ *  store build sends exactly what it always did (no `delivery`: the server's default is 'store'). */
+export function jobRequest(form: JobForm, delivery: Delivery = 'store'): Record<string, unknown> {
+  const common = {
+    name: form.name.trim(), reactUrl: form.reactUrl.trim(), reactFilesPath: form.reactFilesPath || undefined,
+    prefix: form.prefix, devThemeName: form.devThemeName.trim(), autoQa: form.autoQa, qaMode: form.qaMode, qaEngine: form.qaEngine,
+    maxIterations: form.maxIterations, scoreThreshold: form.threshold, rightsConfirmed: form.rightsConfirmed,
+  };
+  if (delivery === 'download') return { ...common, delivery: 'download', autoswap: false };
+  return {
+    ...common,
+    storeUrl: normalizeShopInput(form.storeUrl),
+    clientId: form.clientId.trim(), clientSecret: form.savedStoreId ? '' : form.clientSecret.trim(),
+    savedStoreId: form.savedStoreId ?? undefined,
+    storefrontPassword: form.storefrontPassword || undefined,
+    autoswap: form.autoswap,
+  };
+}
+
 // ---------------------------------------------------------------------------------------------
 // One flow for everyone (EasyFlow): website first, then the user chooses how the store is set up.
 // Choosing "I'll do it manually" renders ExpertFlow below in embedded mode, with the website
@@ -50,15 +97,15 @@ const loadDraft = (): Partial<WizardDraft> | null => {
 };
 
 /** Dashboard resume-card support: summary of any meaningful in-progress draft (null when empty), with
- *  `step` as the stepper counts it (1–3). The easy draft is checked first; this file's own draft adds
- *  which store screen it reached. */
-export function getWizardDraft(): { name: string; step: number } | null {
+ *  `step` as the stepper counts it (1 to `total`: 4, or 3 for a theme-zip build). The easy draft is
+ *  checked first; this file's own draft adds which store screen it reached. */
+export function getWizardDraft(): { name: string; step: number; total: number } | null {
   const draft = loadDraft();
   const easy = getEasyDraft();
-  if (easy) return { name: easy.name, step: wizardPhase(easy.step, easy.manual, draft?.step ?? 0) + 1 };
+  if (easy) return { name: easy.name, step: wizardPhase(easy.step, easy.manual, draft?.step ?? 0, easy.download) + 1, total: easy.download ? 3 : 4 };
   if (draft) {
     const meaningful = [draft.name, draft.reactUrl, draft.storeUrl, draft.clientId].some((value) => (value ?? '').trim());
-    if (meaningful) return { name: (draft.name ?? '').trim() || 'Untitled clone', step: wizardPhase(3, true, draft.step ?? 0) + 1 };
+    if (meaningful) return { name: (draft.name ?? '').trim() || 'Untitled clone', step: wizardPhase(3, true, draft.step ?? 0) + 1, total: 4 };
   }
   return null;
 }
@@ -97,16 +144,20 @@ export function HostedBudgetLine({ settings }: { settings: HostedSettings | null
 
 /** The manual store + keys + review steps. `embedded` = shown as step 4 of the one flow: the
  *  website details come from step 1 (and are not asked again), Back on its first screen returns
- *  to the store-setup choice. */
+ *  to the store-setup choice. Online, a theme-zip build (embedded.delivery 'download') shows only
+ *  the review: no store, no keys, nothing published by itself. */
 function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: FactorySettings | null; onCreated: () => void; onCancel?: () => void; embedded?: ManualHandoff }) {
   const toast = useToast();
   // Online (hosted mode): stores come from "Your store", no Chrome helpers or bots, no local folders.
   // The local demo of it never contacts a store, so checking against the site is off there.
   const hosted = isHosted();
   const demo = isHostedDemo();
+  const download = hosted && embedded?.delivery === 'download';
   const [stored] = useState(loadDraft);
-  // (An older draft can sit on the keys screen with a saved store picked: online that screen is skipped.)
-  const [step, setStep] = useState(() => (hosted && stored?.savedStoreId && stored.step === 1 ? 0 : stored?.step ?? 0));
+  // (An older draft can sit on the keys screen with a saved store picked: online that screen is skipped.
+  // A theme-zip build has only the review screen.)
+  const [step, setStep] = useState(() => (download ? 2 : hosted && stored?.savedStoreId && stored.step === 1 ? 0 : stored?.step ?? 0));
+  useEffect(() => { if (download && step < 2) setStep(2); }, [download, step]);
   const [busy, setBusy] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
   useEffect(() => { setStartError(null); }, [step]);
@@ -154,7 +205,7 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
   // Auto-derived from the project name until the user edits it by hand (otherwise the first
   // keystroke of the name would lock in "E (Manasites draft)"). Customers see it in Shopify's themes.
   const [devThemeTouched, setDevThemeTouched] = useState(stored?.devThemeTouched ?? false);
-  const [autoswap, setAutoswap] = useState(demo ? false : stored?.autoswap ?? false);
+  const [autoswap, setAutoswap] = useState(demo || download ? false : stored?.autoswap ?? false);
   const [autoswapConfirm, setAutoswapConfirm] = useState(false);
   const [autoQa, setAutoQa] = useState(demo ? false : stored?.autoQa ?? true);
   const [qaMode, setQaMode] = useState(stored?.qaMode ?? 'both');
@@ -188,16 +239,15 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
 
   const normalizedShop = useMemo(() => normalizeShopInput(storeUrl), [storeUrl]);
   const savedStore = useMemo(() => (savedStoreId ? stores.find((store) => store.id === savedStoreId) ?? null : null), [savedStoreId, stores]);
-  const urlValid = useMemo(() => { try { const url = new URL(reactUrl); return /^https?:$/.test(url.protocol); } catch { return false; } }, [reactUrl]);
-  const shopValid = /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i.test(normalizedShop);
-  const idValid = /^[0-9a-f]{32}$/i.test(clientId.trim());
-  const secretValid = /^shpss_/.test(clientSecret.trim());
-  const prefixValid = /^[a-z][a-z0-9]{1,2}$/.test(prefix);
+  const urlValid = useMemo(() => isWebUrl(reactUrl), [reactUrl]);
+  const shopValid = isShopDomain(normalizedShop);
+  const idValid = isClientId(clientId);
+  const secretValid = isClientSecret(clientSecret);
+  const prefixValid = isPrefix(prefix);
 
-  const step1Ready = name.trim().length > 0 && urlValid && shopValid && (!reactFilesPath || hosted || reactFilesCheck?.ok === true);
-  // A picked saved store already holds a validated secret server-side — nothing more to type.
-  const step2Ready = savedStoreId ? true : idValid && secretValid;
-  const step3Ready = prefixValid && devThemeName.trim().length > 0;
+  const [rightsOk, setRightsOk] = useState(false);
+  const form: JobForm = { name, reactUrl, reactFilesPath, storeUrl, clientId, clientSecret, savedStoreId, storefrontPassword, prefix, devThemeName, autoswap, autoQa, qaMode, qaEngine, maxIterations, threshold, rightsConfirmed: rightsOk };
+  const { step1Ready, step2Ready, step3Ready } = wizardReady(form, { delivery: embedded?.delivery, hosted, filesOk: reactFilesCheck?.ok === true });
 
   const pickSavedStore = (id: string) => {
     setSavedStoreId(id || null);
@@ -236,7 +286,7 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
     setStep((value) => (value === 0 && skipKeys ? 2 : value + 1));
   };
   const goBack = () => {
-    if (step === 0 && embedded) embedded.onBack();
+    if (embedded && (step === 0 || download)) embedded.onBack();
     else setStep((value) => (value === 2 && skipKeys ? 0 : Math.max(0, value - 1)));
   };
   const trySubmit = () => {
@@ -256,25 +306,16 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
     setMaxIterations(defaults?.defaultMaxIterations ?? 5); setThreshold(defaults?.defaultScoreThreshold ?? 0.92);
   };
 
-  const [rightsOk, setRightsOk] = useState(false);
   const submit = async () => {
     setBusy(true); setStartError(null);
     try {
       // Lazy onboarding: stash the store's credentials (encrypted) so the next job is a
       // dropdown pick. Best-effort — a failed save must never block the clone itself.
-      if (rememberStore && !savedStoreId) {
+      if (!download && rememberStore && !savedStoreId) {
         try { await api.saveStore({ storeUrl: normalizedShop, clientId: clientId.trim(), clientSecret: clientSecret.trim(), storefrontPassword: storefrontPassword || undefined }); }
         catch { /* non-fatal by design */ }
       }
-      await api.createJob({
-        name: name.trim(), reactUrl: reactUrl.trim(), storeUrl: normalizedShop,
-        clientId: clientId.trim(), clientSecret: savedStoreId ? '' : clientSecret.trim(),
-        savedStoreId: savedStoreId ?? undefined,
-        storefrontPassword: storefrontPassword || undefined,
-        reactFilesPath: reactFilesPath || undefined,
-        prefix, devThemeName: devThemeName.trim(), autoswap, autoQa, qaMode, qaEngine,
-        maxIterations, scoreThreshold: threshold, rightsConfirmed: rightsOk,
-      });
+      await api.createJob(jobRequest(form, download ? 'download' : 'store'));
       localStorage.removeItem(DRAFT_KEY);
       setClientId(''); setClientSecret(''); setStorefrontPassword(''); // never keep secrets in form state
       toast.push({ title: 'Build started', detail: `"${name.trim()}" begins as soon as a slot is free.`, variant: 'success' });
@@ -328,7 +369,7 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
 
       {/* Embedded, this is the one flow's stepper: the store screens (pick, keys) are one phase, review the next. */}
       {embedded
-        ? <WizardStepper step={wizardPhase(3, true, step)} labels={embedded.steps} minJump={1} onJump={(index) => setStep(index >= 2 && !skipKeys ? 1 : 0)} />
+        ? <WizardStepper step={wizardPhase(3, true, step, download)} labels={embedded.steps} minJump={1} onJump={(index) => { if (download) embedded.onBack(); else setStep(index >= 2 && !skipKeys ? 1 : 0); }} />
         : <WizardStepper step={step} labels={STEPS} onJump={setStep} />}
 
       {step === 0 && (
@@ -509,6 +550,17 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
                 {hosted && <HostedBudgetLine settings={hostedBudget} />}
               </ul>
             </section>
+            {download ? (
+            <section className="mm-review__card" aria-label="What you get">
+              <h3>What you get</h3>
+              <p className="mm-review__store"><Download aria-hidden /><span>Delivery: theme zip download</span></p>
+              <ul className="mm-checks">
+                <li><Check aria-hidden /><span>A theme zip{devThemeName.trim() ? <>, “{devThemeName.trim()}”</> : ''}, to download when the build finishes.</span></li>
+                <li><Check aria-hidden /><span>A setup pack: the pages, menus and blog posts to add (and a products file, if your site shows products).</span></li>
+                <li><Check aria-hidden /><span>You import the zip in Shopify: Online Store → Themes → Import → Upload zip file. Your current theme stays live until you publish.</span></li>
+              </ul>
+            </section>
+            ) : (
             <section className="mm-review__card" aria-label="Where it goes">
               <h3>Where it goes</h3>
               <p className="mm-review__store"><Store aria-hidden /><span>{normalizedShop || '—'}</span></p>
@@ -519,6 +571,7 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
               </ul>
               <div className="mm-livedraft" aria-hidden><span><em className="mm-tag mm-tag--live">Live</em></span><ArrowRight /><span><em className="mm-tag mm-tag--draft">Draft</em></span></div>
             </section>
+            )}
           </div>
         <Card className="mm-review__options">
           <CardHeader>
@@ -549,7 +602,8 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
             {autoQa && browser?.ready && <p className="flex items-center gap-2 text-[13px] font-bold text-success"><CheckCircle2 className="size-4" /> Checking is ready to run</p>}
             {autoQa && <QaChoice value={qaEngine} onChange={setQaEngine} settings={settings} onSettingsChange={setSettings} />}
 
-            {!demo && <div className="flex items-center justify-between gap-4">
+            {/* A theme-zip build is never published by Manasites: the customer imports and publishes it. */}
+            {!demo && !download && <div className="flex items-center justify-between gap-4">
               <div>
                 <p className="text-[15px] font-bold">Publish live when it passes</p>
                 <p className="mt-0.5 text-[13px] font-medium leading-relaxed text-muted-foreground">Off means the result stays a draft theme for you to review first. Keep it off unless you are sure.</p>

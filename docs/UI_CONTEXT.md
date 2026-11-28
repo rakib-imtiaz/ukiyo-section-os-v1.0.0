@@ -1,6 +1,6 @@
 # Manasites web app: UI context for a redesign
 
-This document describes the web app as it exists on **2026-11-28**: every page, option, label, message and rule. It is written for a designer (or a design AI) who will redesign the interface. It describes what is there. It does not propose a new design, and it says little about colours, fonts or styles on purpose.
+This document describes the web app as it exists on **2026-11-28**: every page, option, label, message and rule. **Update 2026-11-28 (store optional, Phase 4 of `docs/STORE-OPTIONAL-PLAN.md`):** the text below describes the new "How do you want the theme?" choice and the theme-zip build. The screenshots of the changed screens (sign-in caption, welcome card, Builds empty state, wizard, Stores intro, build panel) still show the old copy; they are listed in `TODO.md` to retake. It is written for a designer (or a design AI) who will redesign the interface. It describes what is there. It does not propose a new design, and it says little about colours, fonts or styles on purpose.
 
 - **Source of truth:** the code in `src/hosted/*`, `src/factory/*`, `src/Sidebar.tsx`, `src/SetupVideo.tsx`, `src/App.tsx`, `server/hosted/*` and `server/factory/routes.ts`, plus a walk through the local demo.
 - **Screenshots:** `docs/ui-context/` (96 PNGs). Desktop shots are 1440×900; phone shots are 390×844. The full list is in [Appendix C](#appendix-c-screenshot-index).
@@ -36,19 +36,19 @@ This document describes the web app as it exists on **2026-11-28**: every page, 
 
 ## 1. Product in brief
 
-**What it is.** **Manasites** (manasites.com; web app at app.manasites.com; formerly ThemeBot, then Vibeport) rebuilds a website made with AI coding tools, such as a React or "vibe-coded" site, as an **editable Shopify theme in the customer's own Shopify store**. A build also sets up pages, menus, blog posts and, when the site shows them, products. The new theme is added as a **draft theme**. The store's current (live) theme stays live until the owner publishes the new one in Shopify. The look is the "Matchmark" style: the brand mark is a lower-case **m** with a dot, and the sign-in art cycles the words "Measure", "Rebuild", "Match".
+**What it is.** **Manasites** (manasites.com; web app at app.manasites.com; formerly ThemeBot, then Vibeport) rebuilds a website made with AI coding tools, such as a React or "vibe-coded" site, as an **editable Shopify theme**. The customer chooses how they get it: **download a theme zip** (the default; no store needed: the build runs on a Manasites build store, and the customer downloads the zip and a setup pack) or **send it to their own Shopify store** (optional store connection). Built in their store, a build also sets up pages, menus, blog posts and, when the site shows them, products. The new theme is added as a **draft theme** (a downloaded zip also arrives as a draft theme when imported). The store's current (live) theme stays live until the owner publishes the new one in Shopify. The look is the "Matchmark" style: the brand mark is a lower-case **m** with a dot, and the sign-in art cycles the words "Measure", "Rebuild", "Match".
 
 **Who uses it.** Founders, store owners and agencies, who are mostly **not developers**. They:
 
 1. create an account or sign in with an email code;
-2. connect a Shopify store by pasting two keys from a small app they create in Shopify's Dev Dashboard;
-3. start a build from their website's link;
+2. start a build from their website's link;
+3. choose how they get the theme: download a theme zip (default), or send it to a Shopify store they connected by pasting two keys from a small app they create in Shopify's Dev Dashboard (optional);
 4. watch it;
-5. review the draft theme and publish it in Shopify.
+5. download the zip and import it in Shopify, or review the draft theme in their store; then publish it in Shopify.
 
 **How they pay.** With **credits**, which are US dollars. New accounts get free credit (a server setting; $15 in the demo). Each build **holds** the account's "Budget per build", or all the free credit when that is less. The build is charged the **real AI cost × markup** (the markup is ×2 today), and whatever it did not use goes back to the balance. There is no way to buy credits in the app yet. See [Money in the UI](#6-money-in-the-ui).
 
-**The core promise.** "Your website, as a Shopify theme." / "Sign in, connect your store, and Manasites builds it." (sign-in screen).
+**The core promise.** "Your website, as a Shopify theme." / "Sign in, give Manasites your website, and download the theme. Or connect your store and Manasites builds it there." (sign-in screen).
 
 **Truthfulness rules the UI must keep.** These come from the project rules (`CLAUDE.md`).
 
@@ -120,19 +120,20 @@ Routing rules:
 2. They type an email and press **Email me a code** (or **Create my account**). The screen changes to **Check your email** (03).
 3. They type the 6-digit code and press **Sign in** (or **Continue**). A new email creates an account at this first sign-in when sign-up is open, and it gets the welcome credit.
 4. They land on **Builds** (60). A new account sees the **welcome card**: its free credit, three steps and "Buying more credit". Under it is "No builds yet" with **Start a build** (60b).
-5. **Connect the store.** They open **Stores** (61). They can watch the **2-minute setup video** (70b), then follow 3 steps:
+5. **Connect the store (optional).** Only for "Send it to my Shopify store". They open **Stores** (61). They can watch the **2-minute setup video** (70b), then follow 3 steps:
    1. **Create the Manasites app in Shopify**: open the Dev Dashboard, press **Copy permissions** and paste them into the app. "Show the detailed steps" opens a 6-step guide (37).
    2. **Paste the two keys**: the store address, then the Client ID and Client Secret, by hand or with **Paste keys** (61b, 31c).
    3. **Connect**: **Test & connect**. Manasites tests the keys with Shopify, saves them encrypted, and shows the toast "Store connected" (36).
-6. **New build** (70). A 4-part stepper: **01 Website**, **02 Store**, **03 Permissions**, **04 Review & start**.
+6. **New build** (70). A theme-zip build has a 3-part stepper: **01 Website**, **02 Delivery**, **03 Review & start**. A store build has 4 parts: **01 Website**, **02 Store**, **03 Permissions**, **04 Review & start**.
    - Website: a project name and the website link (required), plus an optional project .zip (73).
    - Then "Is this your website?": Manasites opens the link and shows a picture of the home page. They press **Yes, that's my website** (74).
-   - Store: they pick a connected store (78). With a connected store, Permissions is skipped.
+   - **"How do you want the theme?"**: **Download a theme zip** (default, "No store needed") or **Send it to my Shopify store**. The download path goes straight to Review.
+   - Store (store path only): they pick a connected store (78). With a connected store, Permissions is skipped.
    - Review & start (81): they tick **I own this website, or I have the owner's permission** and press **Start building** (82).
 7. The app goes to Builds. The new card shows **Building** (87). The top bar shows the credits being held ("· $10.00 in use").
 8. **Watch the build.** They click the card to open the build panel (88): progress, credits used, live activity, live code (89).
-9. **Result.** The card turns **Done** (10). The panel's Overview says "Your draft theme is ready to look at." with how to preview and publish (15).
-10. **Publish in Shopify.** They press **Open Themes** (or **Themes** in the panel header). It opens the store's Shopify admin → Themes in a new tab. The draft theme is called "<project name> (Manasites draft)" by default. They preview and publish it there. Manasites itself has **no publish button**. The one exception is the optional "Publish live when it passes" switch in the wizard, which is hidden in the demo.
+9. **Result.** The card turns **Done** (10). Store build: the panel's Overview says "Your draft theme is ready to look at." with how to preview and publish (15). Theme-zip build: "Your theme is ready to download." with **Download theme (.zip)**, the setup pack, and the Shopify import steps.
+10. **Publish in Shopify.** (Theme-zip build: they import the zip under Online Store → Themes → Import → Upload zip file, add what the setup pack lists, then preview and publish. The rest of this step is for store builds.) They press **Open Themes** (or **Themes** in the panel header). It opens the store's Shopify admin → Themes in a new tab. The draft theme is called "<project name> (Manasites draft)" by default. They preview and publish it there. Manasites itself has **no publish button**. The one exception is the optional "Publish live when it passes" switch in the wizard, which is hidden in the demo.
 
 **B. Add credits.** There is **no way to buy credits inside the app**.
 
@@ -185,8 +186,8 @@ See [2.2](#22-navigation).
 
 Every page except the New build wizard has a large title and a one-line description:
 
-- Builds: "Builds" / "Every store Manasites is building or has built." On the right: the status pill and **+ New build**.
-- Stores: "Stores" / "The Shopify stores Manasites builds your themes in."
+- Builds: "Builds" / "Every theme Manasites is building or has built." (the desktop app says "Every store …") On the right: the status pill and **+ New build**.
+- Stores: "Stores" / "Optional. Connect a Shopify store and Manasites builds your themes right in it. Without one, you download each theme as a zip."
 - Settings: "Settings" / "How builds run and what they may cost."
 - Usage: "Usage" / "Every AI call and what it cost: per build, per customer, per model, plus internal calls."
 - The wizard has its own heading instead (see 4.4).
@@ -208,7 +209,7 @@ Every page except the New build wizard has a large title and a one-line descript
 - **Side panel ("sheet").** The build detail slides in from the right and covers almost the whole window (up to 1400 px wide); on a phone it is full width.
   - The title bar shows the build name and a close × (aria "Close panel"). Escape closes it, and so does a click on the dimmed strip.
 - **Dropdown menus.** The ⋮ and … buttons open a small list under the button (role "menu"). A click outside closes it. Inside the build panel, **Escape closes the whole panel**, not only the menu.
-- **Video modal (70b).** "Set up your Shopify store & connection" / "All the steps in under two minutes — from signing in to pasting the keys." It plays a 1:44 video (muted, with controls); × is labelled "Close video". If the file is missing: "The video has not been rendered on this computer yet. The written steps in the setup guide cover the same ground."
+- **Video modal (70b).** "Connect your store (optional)" (the desktop app says "Set up your Shopify store & connection") / "All the steps in under two minutes — from signing in to pasting the keys." It plays a 1:44 video (muted, with controls); × is labelled "Close video". If the file is missing: "The video has not been rendered on this computer yet. The written steps in the setup guide cover the same ground."
 
 ### 3.6 Loading, error and offline states
 
@@ -261,7 +262,7 @@ Every refresh pauses while the browser tab is hidden. Settings and Stores load o
 **Layout (desktop, 01).**
 
 - A two-column card on a plain page.
-- **Left:** dark brand art: a large "m." mark, a small label that cycles "MEASURE", "REBUILD", "MATCH", and the caption **"Your website, as a Shopify theme."** / "Sign in, connect your store, and Manasites builds it."
+- **Left:** dark brand art: a large "m." mark, a small label that cycles "MEASURE", "REBUILD", "MATCH", and the caption **"Your website, as a Shopify theme."** / "Sign in, give Manasites your website, and download the theme. Or connect your store and Manasites builds it there."
 - **Right:** "← Back to manasites.com" (a link to the landing page), the "manasites." lockup, two tabs **Sign in** / **Create account**, the form, a demo hint, an error line and a footer line.
 - On a phone, the art column is hidden and only the form card is shown (06).
 
@@ -350,8 +351,8 @@ Every refresh pauses while the browser tab is hidden. Settings and Stores load o
 - Title **"Welcome to Manasites"**.
 - "You have **$15.00** of free credit to try a build. A build never uses more than your free credit." With no free credit left: "You have no free credit right now. Ask for more credit (below) to start a build."
 - Three numbered steps in boxes:
-  1. **Connect a store** — "Add your Shopify store on **Stores**."
-  2. **Start a build** — "Give Manasites your website link on **New build**. The AI engine rebuilds it as a theme."
+  1. **Start a build** — "Give Manasites your website link on **New build**. The AI engine rebuilds it as a Shopify theme."
+  2. **Choose how you get it** — "Download the theme as a zip (no store needed), or connect your store on **Stores** and Manasites builds it there."
   3. **Review the theme** — "Check each page against your website. Your current theme stays live until you publish the new one."
 - **Buying more credit** — "Payments are coming soon. Until then, Manasites support adds credit for you on request." (or "Ask us for more credit: <address>").
 - An × (aria "Hide this card", tooltip "Hide"). Hiding is remembered per account in this browser.
@@ -405,7 +406,7 @@ Failure toasts read "Could not pause the build", "Could not resume the build", "
 
 **Stop dialog (95).**
 
-- "Stop "<name>"?" / "Manasites stops working on this store. Anything already built on the draft theme is kept, and you can delete the build afterwards."
+- "Stop "<name>"?" / "Manasites stops working on this store. Anything already built on the draft theme is kept, and you can delete the build afterwards." (Theme-zip build: "Manasites stops working on this build. You can delete the build afterwards.")
 - Button **Stop build**.
 - Progress steps (95b): "Telling Manasites to stop", "Saving what was already built", "Stopped".
 - No toast of its own: the list raises "<name>: Stopped by you" / "Anything already built on the draft theme is kept." (96).
@@ -413,7 +414,7 @@ Failure toasts read "Could not pause the build", "Could not resume the build", "
 
 **Delete dialog (97).**
 
-- "Delete "<name>"?" / "Removes this build and its history from Manasites. The draft theme, and the pages, menus and other content the build added, stay in your Shopify store; your current theme stays live until you publish."
+- "Delete "<name>"?" / "Removes this build and its history from Manasites. The draft theme, and the pages, menus and other content the build added, stay in your Shopify store; your current theme stays live until you publish." (Theme-zip build: "Removes this build and its history from Manasites, with its theme zip and setup pack. Download them first if you want to keep them. Anything you already imported into your store stays there.")
 - Checkbox: "Also delete its files from Manasites", with a folder icon.
 - Button **Delete build**.
 - Progress steps (97b): "Stopping anything still running", "Removing the build history", ("Deleting its files"), "Tidying up".
@@ -421,11 +422,11 @@ Failure toasts read "Could not pause the build", "Could not resume the build", "
 - Failure toast: "Could not delete the build".
 - Before deleting, the server charges whatever the last run still held.
 
-**Rebuild dialog (22).** "Rebuild "<name>"?" / "Manasites starts this build again from the first step, in the same store. It can use what is left of its budget, and its earlier rounds are cleared from the timeline." Button **Rebuild**.
+**Rebuild dialog (22).** "Rebuild "<name>"?" / "Manasites starts this build again from the first step, in the same store. It can use what is left of its budget, and its earlier rounds are cleared from the timeline." (Theme-zip build: "Manasites starts this build again from the first step. It can use what is left of its budget, and its earlier rounds are cleared from the timeline. When it finishes, you download the new theme zip.") Button **Rebuild**.
 
 **Empty state (60b).**
 
-- A box with an icon. **"No builds yet"** / "Connect your Shopify store, give Manasites your website, and it rebuilds the website as a Shopify theme."
+- A box with an icon. **"No builds yet"** / "Give Manasites your website, and the AI engine rebuilds it as a Shopify theme. Download the theme as a zip, or connect your store and Manasites builds it there."
 - Big button **Start a build**.
 - With a draft saved (85): "No builds yet — but your draft is ready" / "Resume the draft above to finish setting up your first build.", with the button **Resume draft**.
 
@@ -453,7 +454,8 @@ Failure toasts read "Could not pause the build", "Could not resume the build", "
 
 **1. Header (15).**
 
-- The route in large type: "<website host> → <store>.myshopify.com".
+- The route in large type: "<website host> → <store>.myshopify.com" (theme-zip build: "<website host> → theme zip").
+- **Theme-zip build:** its store is a Manasites build store that the customer is never sent to. So the header has a **"Theme zip"** tag instead of "Draft theme", **no Storefront / Admin / Themes links**, and no preview link anywhere. While no build store is free, the status reads "Waiting to start" with "All build slots are busy right now".
 - A **status pill** with an icon (a spinner while running, pause bars when "Paused by you", a check when "Done"). While checking or fixing it adds " · round N".
 - A **"Draft theme"** tag. Tooltip: "Builds go to the unpublished theme "<draft theme name>". Your current theme stays live until you publish."
 - Three small links, each opening a new tab:
@@ -529,7 +531,8 @@ If an action fails, a toast "Could not <action>" carries the server's message.
     - website or store could not be loaded: "Manasites couldn't load your website or the store to compare them — one may be down, behind a password, or showing a blank page. Open both in your browser, then press Resume. Nothing built so far is lost."
     - a failed check: "The check couldn't run. Press Resume to try again. Nothing built so far is lost."
     - otherwise: "Everything built so far is kept. Press Resume to carry on from where it stopped." (Failed or Stopped: "Press Retry to try again. Anything already built on the draft theme is kept.")
-  - **"What next" box** for Done, Checked and Needs a look (15): "Your draft theme is ready to look at." (Needs a look: "The match stopped short of its goal — Differences shows what is still off. You can look at the draft theme as it is.")
+  - **Theme-zip build, "What next" box** for Done, Checked and Needs a look: "Your theme is ready to download." (Needs a look: "The match stopped short of its goal. Differences shows what is still off. You can download the theme as it is.") Then "Download the theme zip, then the setup pack below it.", **Download theme (.zip)** (or **Prepare download**), the **Download the setup pack** link, and "The zip holds the theme only. Pages, menus and products are not in the zip: the setup pack lists them, so you can add them in your store." Then **"Then, in Shopify"**: 1. "Go to Online Store → Themes → Import → Upload zip file, and pick the theme zip. It arrives as a draft theme." 2. "Open the setup pack and add the pages, menus and products it lists." 3. "Preview the theme. When you're happy, publish it. Your current theme stays live until you publish." Last line: "To see how each page turned out before you import it, open Compare. It shows each checked page next to your website."
+  - **Store build, "What next" box** for Done, Checked and Needs a look (15): "Your draft theme is ready to look at." (Needs a look: "The match stopped short of its goal — Differences shows what is still off. You can look at the draft theme as it is.")
     1. "Preview it in Shopify: Online Store → Themes, then Preview on "<draft theme name>"." (With a known draft theme: "Preview it on your store: **Preview the draft theme ↗**".)
     2. "When you're happy, publish it in Shopify under Online Store → Themes. Your current theme stays live until you publish. **Open Themes ↗**"
   - The build progress card, when it is not shown above.
@@ -574,7 +577,7 @@ If an action fails, a toast "Could not <action>" carries the server's message.
 
 ### 4.4 New build wizard
 
-**Purpose.** Create a build: the website (a link, plus an optional project .zip), a confirmation picture, the store, the keys when needed, a review, and the rights confirmation.
+**Purpose.** Create a build: the website (a link, plus an optional project .zip), a confirmation picture, how the customer gets the theme (theme zip or their store), the store and the keys when they chose their store, a review, and the rights confirmation.
 
 **How you get there.** The Builds header **+ New build**, the phone tab **+ New build**, **Start a build** buttons, or **Resume where I left off**.
 
@@ -583,14 +586,14 @@ If an action fails, a toast "Could not <action>" carries the server's message.
 **Page heading (70).**
 
 - **"Build a Shopify theme from your website"**
-- "Give your project a name and your website's link, pick the store you connected, and Manasites builds the theme there as a draft."
+- "Give your project a name and your website's link. Then choose how you get the theme: download it as a zip, or send it to your Shopify store."
 - (The web has no video button here; the setup video is on Stores.)
 
-**Stepper.** One 4-part ruler: **01 Website**, **02 Store**, **03 Permissions**, **04 Review & start**. The current part is highlighted; done parts get a check. On a phone only the current part is named ("01 Website 02 03 04") (73p). Done parts of the store screens can be clicked to go back.
+**Stepper.** Theme-zip build: one 3-part ruler, **01 Website**, **02 Delivery**, **03 Review & start**. Store build: one 4-part ruler, **01 Website**, **02 Store**, **03 Permissions**, **04 Review & start**. The labels switch when the choice on the delivery screen changes. The current part is highlighted; done parts get a check. On a phone only the current part is named ("01 Website 02 03 04") (73p). Done parts of the store screens can be clicked to go back.
 
 #### 01 Website: About your website (70–73, 73b, 73c)
 
-- Card **"About your website"** / "Then you pick the store it goes into."
+- Card **"About your website"** / "Then you choose how you get the theme."
 - **Name this project** (store icon), placeholder "Wild & Sacred". It is focused on load. Help: "Any name you like — it names the build and its draft theme." Error: **"Give the project a name."** (fewer than 2 characters).
 - **Link to your website** (globe icon), placeholder "https://my-website.vercel.app". **Required online.** Help: "Where your website is online now. Manasites compares the new theme with it." Errors: **"Paste your website's address — Manasites compares the new theme with it."** (71) and **"That does not look like a web address — it should start with https://"** (72).
 - **Your website's files (optional)**. A drop zone: "Drop your project .zip here, or click to choose it" / "The zip of your website's source code (the folder your developer or AI tool gave you)."
@@ -613,7 +616,16 @@ If an action fails, a toast "Could not <action>" carries the server's message.
   - on failure, also **Try again** and **Skip this check** (→ Store).
 - Route: `POST /api/factory/intake/preview`, then polling. A throw-away browser on the server takes the picture.
 
-#### 02 Store (76–78b, 76b)
+#### 02 Delivery: How do you want the theme? (not in the screenshots yet)
+
+- Card **"How do you want the theme?"** / "Your website is ready. Now choose where the new theme goes. You do not need a Shopify store to start."
+- Two choice cards (radio group, the same style as the desktop's store-setup choice):
+  - **Download a theme zip** (selected by default; tag "No store needed"): "Manasites builds and checks the theme. When it finishes, you download the theme zip and a setup pack. You import the zip in Shopify under Online Store → Themes → Import." Points: "No store connection, no app keys." / "The setup pack lists the pages, menus and products to add."
+  - **Send it to my Shopify store**: "Connect your store with its app keys. Manasites builds the theme in your store as a draft, and sets up the pages, menus and products for you." Points: "Preview it on your own store." / "Your current theme stays live until you publish."
+- Footer: **Cancel**, **← Back** and **Next →**. Download → Review & start. Store → 02 Store below.
+- The choice is saved with the draft. Back on the Review screen of a theme-zip build returns here.
+
+#### 02 Store (76–78b, 76b) — store builds only
 
 - Card **"Which store should the theme go in?"** / "The new theme is added to this store as a draft theme — your current theme stays live until you publish. A build also adds the pages, menus and blog posts your site needs (and its products, if it shows any)."
 - **Your Shopify store**:
@@ -623,7 +635,7 @@ If an action fails, a toast "Could not <action>" carries the server's message.
 - **Storefront password (optional)**, a password field. Help: "Only needed if visitors need a password to see your store (new stores usually do). Manasites uses it to check its work." When the picked store already has one: "A storefront password is already saved with this store — leave blank to reuse it."
 - Footer: **Cancel**, **← Back** and **Next →**. Back returns to the picture (which is taken again), or to the first screen.
 
-#### 03 Permissions: Store connection (79–80, 79b, 79c)
+#### 03 Permissions: Store connection (79–80, 79b, 79c) — store builds only
 
 **Skipped when a connected store was picked** in 02: Next goes straight to Review.
 
@@ -644,7 +656,8 @@ If an action fails, a toast "Could not <action>" carries the server's message.
     - "It can use up to **$10.00** of credits (your "Budget per build"). You are charged only what it uses."
     - when free credit is less than the budget: "It can use up to **$X** of credits: all your free credit. Your "Budget per build" is $Y, so this build is limited to what you have. You are charged only what it uses."
     - when free credit is under $1 (red): "You have **$X** of free credit. A build needs at least **$1.00** to start. Ask Manasites support for more credit first."
-  - **"Where it goes"**: the store; "Builds a new draft theme, "<name> (Manasites draft)"."; "Your current theme stays live until you publish." (or, with auto-publish on, "**When it passes, the new theme is published live automatically.**"); "It also adds the pages, menus and blog posts your site needs (and its products, if it shows any)."; a small "Live → Draft" picture.
+  - **Theme-zip build: "What you get"** instead of "Where it goes": "Delivery: theme zip download"; "A theme zip, "<name> (Manasites draft)", to download when the build finishes."; "A setup pack: the pages, menus and blog posts to add (and a products file, if your site shows products)."; "You import the zip in Shopify: Online Store → Themes → Import → Upload zip file. Your current theme stays live until you publish." The **Publish live when it passes** switch is not shown. The request is `POST /api/factory/jobs` with `delivery: 'download'` and no store fields.
+  - **Store build: "Where it goes"**: the store; "Builds a new draft theme, "<name> (Manasites draft)"."; "Your current theme stays live until you publish." (or, with auto-publish on, "**When it passes, the new theme is published live automatically.**"); "It also adds the pages, menus and blog posts your site needs (and its products, if it shows any)."; a small "Live → Draft" picture.
 - **Options** card: "Everything below is a sensible default. Change it only if you know why."
   - **Demo only:** "**Local demo:** checking the result against your website needs a real Shopify store, so it is off here — the build runs on a scripted stand-in for the AI."
   - **Production only** (not in the screenshots):
@@ -674,13 +687,13 @@ If an action fails, a toast "Could not <action>" carries the server's message.
 
 ### 4.5 Stores
 
-**Purpose.** Connect the customer's Shopify stores by pasting the two keys of a custom app, and manage the connected stores. *(Redesigned in November 2026: three short steps under a setup video.)*
+**Purpose.** Optional. Connect the customer's Shopify stores by pasting the two keys of a custom app, and manage the connected stores. Only builds sent to the customer's store need it; a theme-zip build needs no store. *(Redesigned in November 2026: three short steps under a setup video.)*
 
-**Who and when.** Every signed-in account. It is needed before the first build, although the wizard also accepts keys directly. The page looks the same with or without saved stores; the list is at the bottom (30).
+**Who and when.** Every signed-in account. It is needed only for "Send it to my Shopify store" builds, and the wizard also accepts keys directly. The page looks the same with or without saved stores; the list is at the bottom (30).
 
-**Card 1: Connect your store (61, 61b, 30).**
+**Card 1: Connect your store (optional) (61, 61b, 30).**
 
-- "Manasites builds your new theme in your store as a draft. Your current theme stays live until you publish the new one. Setup takes about 3 minutes, once per store."
+- "With a connected store, Manasites builds your new theme right in your store as a draft, and sets up the pages, menus and products for you. Without one, you download the theme zip. Your current theme stays live until you publish. Setup takes about 3 minutes, once per store."
 - **Video card**: a still of the video with a play button and "1:44", "VIDEO GUIDE · START HERE", **"Watch the 2-minute setup"**, "See every step in Shopify, from creating the app to copying the two keys." Click → the video modal (70b). Hidden when the video file is missing.
 - **Step 1 — Create the Manasites app in Shopify** / "Make a small app in Shopify's Dev Dashboard and give it these permissions."
   - **Open Shopify Dev Dashboard** (primary, new tab) and **Copy permissions** (becomes "Copied — paste it in Shopify").

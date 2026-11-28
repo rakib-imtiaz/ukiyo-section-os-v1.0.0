@@ -58,7 +58,7 @@ function FactoryInner({ onNavigate, tab, onTabChange, focusJobId, banner }: {
             <div className="glass-heading">
               <div>
                 <h2>Builds</h2>
-                <p>Every store {brand()} is building or has built.</p>
+                <p>{isHosted() ? `Every theme ${brand()} is building or has built.` : `Every store ${brand()} is building or has built.`}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
                 {data?.scheduler && (

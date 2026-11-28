@@ -4,6 +4,13 @@ Newest entries at the top. No passwords or keys in this file — those live in t
 
 ---
 
+## 2026-11-28: store connection becomes optional (plan + code, not deployed)
+
+- **Why:** without a connected store (custom app keys) nobody could build. Shopify imports any theme zip (Online Store → Themes → Import → Upload zip file, 50 MB), so the store connection is now optional. Plan: `docs/STORE-OPTIONAL-PLAN.md`.
+- **Owner decisions:** web builds without a store run on a pool of Manasites build stores (free dev stores); desktop agencies keep their own store; download comes with a setup pack; default on the web is "Download zip". Pipedream (owner has a paid plan) can only do pages, posts and products, not the theme upload, so it is a later option for "Finish setup".
+- **Code so far:** theme zip export + Download button (both versions), setup pack (setup list, products CSV, images), build-store pool with atomic lease and lazy reset (migration 008), admin Build stores page. Not deployed: migration 008 needs the owner's OK.
+- **Scale:** one build per build store at a time; the server, not the stores, limits builds at once. More stores (free, 250 per org) and worker machines later.
+
 ## 2026-11-28: overnight work live, installers 1.0.8
 
 - **Live overnight** (report: `_deliverables/2026-11-28_overnight/`): download page + Download/Sign up in the landing menu, "Create account" sign-up with once-per-person free credit (Cloud migration 8), Builds & usage admin page (stores, queue, tokens per account, web and desktop), invite edit/delete, responsive admin, Aurelune showcase on the landing page with block-by-block reveal, visible rename to Manasites.

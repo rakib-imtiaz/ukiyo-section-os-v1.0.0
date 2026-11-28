@@ -28,6 +28,8 @@ export interface SessionUsage { session: string | null; model: string | null; in
 export interface JobIntake {
   name: string;
   reactUrl: string;
+  /** 'download' (web only): build on a Manasites build store, the user downloads the theme zip. No store fields needed. */
+  delivery?: 'store' | 'download';
   storeUrl: string;
   clientId: string;
   clientSecret: string;

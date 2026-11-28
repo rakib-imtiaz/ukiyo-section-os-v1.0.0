@@ -1,0 +1,166 @@
+// Manasites build stores: the pool that web "download" builds run on (docs/STORE-OPTIONAL-PLAN.md).
+//
+// Life of a download build:
+//   1. Intake: the job is created with a placeholder store (PENDING_STORE_URL) and scaffolded.
+//   2. Scheduler, before launch: bindBuildStore() leases a free store (atomic, one build per store),
+//      writes its keys onto the job and re-scaffolds the workspace for that store. No store free →
+//      the build stays queued with WAITING_DETAIL and starts by itself when one frees up.
+//   3. Finish (converged / exhausted): the theme zip + setup pack are exported, then the store is
+//      released. Its data stays ("dirty") until ANOTHER build needs the store (lazy reset), so a later
+//      check or fix of the same build usually gets the same store back with nothing to rebuild.
+//   4. If the store went to another build meanwhile, the next run of this build gets a different
+//      store: rehydrate() makes a new draft theme there, uploads the theme files and re-creates the
+//      pages, products, posts and menus from the saved setup data.
+// SAFETY: a build store is Manasites' own dev store. resetBuildStore() deletes every page, product,
+// blog and extra menu there, so it only ever runs on rows of the build_stores table.
+import { readFile, rm, writeFile, mkdir } from 'node:fs/promises';
+import path from 'node:path';
+import { config } from '../config';
+import { db, type BuildStoreRecord, type FactoryJobRecord } from '../db';
+import { decrypt, encrypt } from '../security';
+import { scaffoldWorkspace } from './scaffolder';
+import { gql, type SetupData } from './setup-pack';
+import { applySetupData } from './setup-apply';
+import { uploadToDraft } from './theme-sync';
+import { exportTheme, setupDataPath } from './theme-export';
+
+/** The store a download build has before it gets a build store (never contacted). */
+export const PENDING_STORE_URL = 'https://pending-build-store.invalid';
+export const WAITING_DETAIL = 'Waiting for a free build slot. It starts by itself.';
+
+export const isDownloadJob = (job: Pick<FactoryJobRecord, 'delivery'>) => job.delivery === 'download';
+
+/** A short-lived Admin API token for a build store. */
+export async function storeToken(store: BuildStoreRecord): Promise<string> {
+  const response = await fetch(`https://${store.shop_domain}/admin/oauth/access_token`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ client_id: store.client_id, client_secret: decrypt(store.client_secret_cipher), grant_type: 'client_credentials' }),
+  });
+  if (!response.ok) throw new Error(`Could not connect to the build store ${store.shop_domain} (HTTP ${response.status}).`);
+  return ((await response.json()) as { access_token: string }).access_token;
+}
+
+async function rest(store: BuildStoreRecord, accessToken: string, route: string, init: RequestInit = {}) {
+  return fetch(`https://${store.shop_domain}/admin/api/${config.shopify.apiVersion}/${route}`, { ...init, headers: { 'X-Shopify-Access-Token': accessToken, 'Content-Type': 'application/json', ...(init.headers ?? {}) } });
+}
+
+/** Delete every node of one kind (paged), except the ones `keep` names. Returns how many went. */
+async function deleteAll(store: BuildStoreRecord, accessToken: string, list: string, field: string, mutation: string, keep: (node: { handle?: string }) => boolean = () => false) {
+  let deleted = 0;
+  for (let round = 0; round < 40; round += 1) {
+    const data = await gql<Record<string, { nodes: Array<{ id: string; handle?: string }> }>>(store.shop_domain, accessToken, `{ ${field}: ${list} { nodes { id ${list.startsWith('articles') ? '' : 'handle'} } } }`);
+    const nodes = data[field].nodes.filter((node) => !keep(node));
+    if (!nodes.length) return deleted;
+    for (const node of nodes) { await gql(store.shop_domain, accessToken, mutation, { id: node.id }); deleted += 1; }
+  }
+  return deleted;
+}
+
+/** Empty a build store for the next build: draft themes, pages, products, collections, blog posts,
+ *  blogs and extra menus. Files (images) stay: finished themes still load them from here. */
+export async function resetBuildStore(store: BuildStoreRecord): Promise<void> {
+  const accessToken = await storeToken(store);
+  const themes = (await (await rest(store, accessToken, 'themes.json')).json()) as { themes?: Array<{ id: number; role: string }> };
+  for (const theme of themes.themes ?? []) if (theme.role === 'unpublished' || theme.role === 'development') await rest(store, accessToken, `themes/${theme.id}.json`, { method: 'DELETE' });
+  await deleteAll(store, accessToken, 'pages(first: 100)', 'pages', 'mutation($id: ID!) { pageDelete(id: $id) { userErrors { message } } }');
+  await deleteAll(store, accessToken, 'products(first: 100)', 'products', 'mutation($id: ID!) { productDelete(input: { id: $id }) { userErrors { message } } }');
+  await deleteAll(store, accessToken, 'collections(first: 100)', 'collections', 'mutation($id: ID!) { collectionDelete(input: { id: $id }) { userErrors { message } } }', (node) => node.handle === 'frontpage');
+  await deleteAll(store, accessToken, 'articles(first: 100)', 'articles', 'mutation($id: ID!) { articleDelete(id: $id) { userErrors { message } } }');
+  await deleteAll(store, accessToken, 'blogs(first: 50)', 'blogs', 'mutation($id: ID!) { blogDelete(id: $id) { userErrors { message } } }', (node) => node.handle === 'news');
+  await deleteAll(store, accessToken, 'menus(first: 50)', 'menus', 'mutation($id: ID!) { menuDelete(id: $id) { userErrors { message } } }', (node) => node.handle === 'main-menu' || node.handle === 'footer');
+  await db.updateBuildStore(store.id, { dirty: false, last_job_id: null, last_reset_at: new Date().toISOString() });
+}
+
+/** True when this build already made a draft theme somewhere (it has run before). */
+async function hasBuiltBefore(job: FactoryJobRecord) {
+  try { return Boolean(Number((JSON.parse(await readFile(path.join(job.workspace_path, 'qa', 'state', 'theme.json'), 'utf8')) as { dev_theme_id?: number }).dev_theme_id)); }
+  catch { return false; }
+}
+
+/** A build moved to another build store: a new draft theme with the build's files, and its pages,
+ *  products, posts and menus again. Throws when the theme cannot be made (the run must not start). */
+export async function rehydrate(job: FactoryJobRecord, store: BuildStoreRecord): Promise<string[]> {
+  const accessToken = await storeToken(store);
+  const created = await rest(store, accessToken, 'themes.json', { method: 'POST', body: JSON.stringify({ theme: { name: job.dev_theme_name, role: 'unpublished' } }) });
+  if (!created.ok) throw new Error(`Could not make the draft theme on the build store (HTTP ${created.status}).`);
+  const theme = ((await created.json()) as { theme: { id: number } }).theme;
+  const stateDir = path.join(job.workspace_path, 'qa', 'state');
+  await mkdir(stateDir, { recursive: true });
+  const previous = await readFile(path.join(stateDir, 'theme.json'), 'utf8').then((text) => JSON.parse(text) as Record<string, unknown>).catch(() => ({}));
+  await writeFile(path.join(stateDir, 'theme.json'), JSON.stringify({ ...previous, host: store.shop_domain, dev_theme_id: theme.id, live_theme_id: null, preview_base: `https://${store.shop_domain}?preview_theme_id=${theme.id}` }, null, 2));
+  const upload = await uploadToDraft(job);
+  const problems = upload.failed.map((failure) => `${failure.key}: ${failure.error}`);
+  const data = await readFile(setupDataPath(job), 'utf8').then((text) => JSON.parse(text) as SetupData).catch(() => null);
+  if (data) problems.push(...(await applySetupData(store.shop_domain, accessToken, data)).errors);
+  else problems.push('No saved setup data: pages, menus and products were not made again.');
+  return problems;
+}
+
+/** Before a queued download build launches: give it a build store. False = none free (it waits). */
+export async function bindBuildStore(job: FactoryJobRecord): Promise<boolean> {
+  if (!isDownloadJob(job)) return true;
+  const store = await db.leaseBuildStore(job.id);
+  if (!store) {
+    if (job.status_detail !== WAITING_DETAIL) await db.updateFactoryJob(job.id, { status_detail: WAITING_DETAIL });
+    return false;
+  }
+  try {
+    const storeUrl = `https://${store.shop_domain}`;
+    const moved = job.store_url !== storeUrl;
+    // Another build's data is still on this store: empty it first.
+    if (store.dirty && store.last_job_id !== job.id) await resetBuildStore(store);
+    const bound = await db.bindFactoryJobStore(job.id, {
+      store_url: storeUrl, client_id_cipher: encrypt(store.client_id), client_secret_cipher: store.client_secret_cipher, storefront_password_cipher: store.storefront_password_cipher,
+    });
+    if (!bound) throw new Error('This build is not a download build.');
+    if (moved) {
+      const password = store.storefront_password_cipher ? decrypt(store.storefront_password_cipher) : undefined;
+      // Re-write the store's address and keys into the workspace (the React source is already in place).
+      await scaffoldWorkspace({ job: bound, clientId: store.client_id, clientSecret: '', storefrontPassword: password, extraAllow: [] });
+      if (await hasBuiltBefore(bound)) {
+        const problems = await rehydrate(bound, store);
+        if (problems.length) await db.updateFactoryJob(job.id, { status_detail: `Moved to a new build slot (${problems.length} item${problems.length === 1 ? '' : 's'} could not be copied)` });
+      }
+    }
+    return true;
+  } catch (error) {
+    // A store that cannot be used leaves the pool (the admin page shows why); the build waits for another.
+    await db.releaseBuildStore(job.id, { unhealthy: error instanceof Error ? error.message : 'Could not prepare the build store.' });
+    await db.updateFactoryJob(job.id, { status_detail: WAITING_DETAIL });
+    return false;
+  }
+}
+
+/** A download build ended (finished, failed or stopped): save the zip when there is a theme, then
+ *  free the store. If the export fails, the store is still freed but keeps the data (dirty), so a retry
+ *  of the export on the same store is possible until another build needs it. */
+export async function finishDownloadBuild(job: FactoryJobRecord): Promise<void> {
+  if (!isDownloadJob(job)) return;
+  if (['converged', 'exhausted', 'checked'].includes(job.status) && await hasBuiltBefore(job)) {
+    await exportTheme(job).catch(() => {});
+  }
+  await db.releaseBuildStore(job.id);
+}
+
+/** A download build was deleted: free its store and clear the link (its data goes at the next reset). */
+export async function forgetDownloadBuild(jobId: string) {
+  await db.releaseBuildStore(jobId);
+  for (const store of await db.listBuildStores()) if (store.last_job_id === jobId) await db.updateBuildStore(store.id, { last_job_id: null });
+}
+
+/** Admin view of the pool (no secrets). */
+export async function buildStoreSummary() {
+  const stores = await db.listBuildStores();
+  return {
+    total: stores.length,
+    free: stores.filter((store) => store.enabled && store.healthy && !store.leased_job_id).length,
+    stores: stores.map((store) => ({
+      id: store.id, label: store.label, shop_domain: store.shop_domain, enabled: store.enabled, healthy: store.healthy, health_note: store.health_note,
+      busy: Boolean(store.leased_job_id), leased_job_id: store.leased_job_id, leased_at: store.leased_at, dirty: store.dirty, last_reset_at: store.last_reset_at,
+      builds_count: store.builds_count, has_password: Boolean(store.storefront_password_cipher),
+    })),
+  };
+}
+
+/** Remove the workspace's per-store files when a build is deleted (nothing else to do here). */
+export async function clearExport(job: FactoryJobRecord) { await rm(path.join(job.workspace_path, 'export'), { recursive: true, force: true }); }

@@ -9,6 +9,7 @@ import { createFactoryRouter } from '../factory/routes';
 import { hostedConfig } from './config';
 import { createAdminRouter } from './admin';
 import { createAdminInsightsRouter } from './admin-insights';
+import { createAdminBuildStoresRouter } from './admin-build-stores';
 import { createGoogleRouter } from './google';
 import { createHostedRouter } from './routes';
 import { requireSameOrigin, resolveSession } from './session';
@@ -33,6 +34,7 @@ export function mountHostedApi(app: Express) {
   }));
   // The owner's Admin console (proxy to the Cloud's admin API); paths it doesn't list fall through.
   app.use('/api/hosted/admin/insights', createAdminInsightsRouter()); // Builds & usage (admin-insights.ts)
+  app.use('/api/hosted/admin/build-stores', createAdminBuildStoresRouter()); // Build stores (admin-build-stores.ts)
   app.use('/api/hosted/admin', createAdminRouter());
   app.use('/api/hosted/auth/google', createGoogleRouter()); // 404 unless GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET are set
   app.use('/api/hosted', createHostedRouter());

@@ -186,7 +186,8 @@ async function transition(jobId: string, status: string, detail: string | null =
   // A finished build (converged / exhausted / failed / aborted / canceled) → one usage 'build' line.
   if (job && extra.finished_at) void recordBuild(job, null).catch(() => {});
   // A finished build with a draft theme → save the theme zip for download (best effort).
-  if (job && extra.finished_at && !(config.hosted && hostedConfig.demo)) void exportWhenFinished(job).catch(() => {});
+  // (A download build is exported by the scheduler before its build store is given back.)
+  if (job && extra.finished_at && job.delivery !== 'download' && !(config.hosted && hostedConfig.demo)) void exportWhenFinished(job).catch(() => {});
   // Keep the clone-project mirror (kind='clone', linked by factory_job_id) in step with the
   // job on every lifecycle transition — cloning/qa/fixing/converged/exhausted/blocked/failed.
   // Best-effort: a mirror hiccup must never break the convergence loop itself.

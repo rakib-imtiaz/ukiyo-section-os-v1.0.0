@@ -1,5 +1,11 @@
 # Factory store setup — free, no credit card, ~5 minutes
 
+> **When you need this.** The **desktop** app always builds in your own store, so it needs this setup.
+> On the **web** version (app.manasites.com) a store connection is **optional**: without one, the build
+> runs on a Manasites build store and you download the theme zip and a setup pack. Connect a store on
+> the web only if you want Manasites to build right in your store and set up the pages, menus and
+> products for you.
+
 The Clone Factory pushes themes to a Shopify store through a **custom app** (Client ID + Client Secret).
 Everything below is **free** — no paid plan, no credit card — as long as you use a **development store**
 from the Dev Dashboard instead of a regular store from shopify.com (regular stores force a paid plan

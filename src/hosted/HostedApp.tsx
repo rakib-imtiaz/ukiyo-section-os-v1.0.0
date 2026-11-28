@@ -1,9 +1,10 @@
-// The hosted web app: sign in → connect a store → start a build → watch it → done. Reuses the
+// The hosted web app: sign in → start a build → watch it → download the theme zip, or (optional) connect
+// a store first and the build goes straight into it. Reuses the
 // desktop's shell (the Manasites rail, Sidebar.tsx) and its factory screens (build list, wizard,
 // build panel); adds its own rail items (real page links), the account header (email, credits,
 // sign out), the store page and settings.
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { BarChart3, History, Home, Layers, LoaderCircle, LogOut, Receipt, Settings, ShieldAlert, ShieldCheck, Store, Ticket, Users, Wallet, WifiOff } from 'lucide-react';
+import { BarChart3, History, Home, Layers, LoaderCircle, LogOut, Receipt, Settings, ShieldAlert, ShieldCheck, Store, Ticket, Users, Wallet, WifiOff, Warehouse } from 'lucide-react';
 import FactoryApp from '../factory/FactoryApp';
 import { applyFactoryTheme } from '../factory/applyTheme';
 import { ToastProvider } from '../factory/ui';
@@ -46,6 +47,7 @@ function HostedNav({ view, hash, isOwner, email, dark, onToggleTheme, onSignOut 
     const invites = adminLink('a-invites', 'Invite codes', Ticket, '#admin/invites', view === 'admin' && page === 'invites');
     const activity = adminLink('a-activity', 'Activity', History, '#admin/activity', view === 'admin' && page === 'activity');
     const security = adminLink('a-security', 'Security', ShieldAlert, '#admin/security', view === 'admin' && page === 'security');
+    const buildStores = adminLink('a-build-stores', 'Build stores', Warehouse, '#admin/build-stores', view === 'admin' && page === 'build-stores');
     const buildsUsage = adminLink('a-builds', 'Builds & usage', Layers, '#admin/builds', view === 'admin' && page === 'builds');
     const aiUsage = adminLink('a-usage', 'AI usage', BarChart3, '#usage', view === 'usage');
     const adminSettings = adminLink('a-settings', 'Settings', Settings, '#admin/settings', view === 'admin' && page === 'settings');
@@ -53,7 +55,7 @@ function HostedNav({ view, hash, isOwner, email, dark, onToggleTheme, onSignOut 
       <>
         <Sidebar
           groups={[
-            { label: 'Admin', entries: [home, customers, buildsUsage, purchases, invites, activity, security, aiUsage] },
+            { label: 'Admin', entries: [home, customers, buildsUsage, buildStores, purchases, invites, activity, security, aiUsage] },
             { label: 'Settings', entries: [adminSettings] },
           ]}
           dark={dark}
@@ -216,7 +218,7 @@ export default function HostedApp({ demo, cloudError }: { demo: boolean; cloudEr
 
           {view === 'builds' && <FactoryApp tab="dashboard" focusJobId={focusJobId} onTabChange={tabChange} banner={me.account && !me.isOwner ? <WelcomeCard accountId={me.account.id} /> : null} />}
           {view === 'new' && <FactoryApp tab="new" onTabChange={(tab) => { tabChange(tab); void load(); }} />}
-          {view === 'store' && <PageFrame title="Stores" description="The Shopify stores Manasites builds your themes in."><StorePage onBuild={() => go('new')} /></PageFrame>}
+          {view === 'store' && <PageFrame title="Stores" description="Optional. Connect a Shopify store and Manasites builds your themes right in it. Without one, you download each theme as a zip."><StorePage onBuild={() => go('new')} /></PageFrame>}
           {view === 'settings' && <PageFrame title="Settings" description="How builds run and what they may cost."><HostedSettingsPage onChanged={() => void load()} /></PageFrame>}
           {view === 'admin' && me.isOwner && <Suspense fallback={<div className="app-boot"><LoaderCircle className="spin" size={26} /></div>}><AdminApp dark={dark} /></Suspense>}
           {view === 'usage' && me.isOwner && <PageFrame title="Usage" description="Every AI call and what it cost: per build, per customer, per model, plus internal calls."><UsagePage /></PageFrame>}

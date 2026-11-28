@@ -18,7 +18,8 @@ import { checkStoreAccess, runScriptedCollector, listChromeProfiles, type Script
 import { fetchAppSecretViaPartnerApi } from './partner-api';
 import { pageProgress, stepProgressSummary, writeAlreadyBuilt } from './progress';
 import { syncStatus, uploadToDraft } from './theme-sync';
-import { downloadName, exportState, savedExport, startExport } from './theme-export';
+import { downloadName, exportState, savedExport, setupZipPath, startExport } from './theme-export';
+import { PENDING_STORE_URL, forgetDownloadBuild } from './build-stores';
 import { KEY_SPECS, accountStatuses, activeEngine, clearLimit, keyStatuses, linkAccount, listEngines, readUsage, recordUsage, removeProviderKey, setActiveEngine, setProviderKey, usageSummary, type AccountProvider, type EngineId, type KeyProvider } from './engines';
 import { awaitPreview, checkShopifyLogin, forgetLoginStatus, getPreview, ingestUpload, inspectProject, openShopifySignIn, publicPreview, startPreview, stopPreview } from './intake';
 import { killTree, ownProcessGroup } from '../platform/proc';
@@ -48,7 +49,8 @@ function publicJob(job: FactoryJobRecord, cost?: JobCost) {
   if (!config.hosted) return { ...rest, running: factoryScheduler.isRunning(job.id) };
   // Hosted mode: no server paths or account ids in the browser.
   const { workspace_path: _workspace, account_id: _account, ...visible } = rest;
-  return { ...visible, workspace_path: '', status_detail: hostedDetail(job.status_detail), error: hostedDetail(job.error), running: factoryScheduler.isRunning(job.id), ...(cost ? { cost } : {}) };
+  // A download build runs on a Manasites build store: its address is never shown to the customer.
+  return { ...visible, ...(job.delivery === 'download' ? { store_url: '' } : {}), workspace_path: '', status_detail: hostedDetail(job.status_detail), error: hostedDetail(job.error), running: factoryScheduler.isRunning(job.id), ...(cost ? { cost } : {}) };
 }
 
 // --- Hosted mode: who may call what -------------------------------------------------------------
@@ -60,7 +62,7 @@ const HOSTED_ROUTES: Array<[string, RegExp]> = [
   ['GET', /^\/jobs$/], ['POST', /^\/jobs$/],
   ['GET', /^\/jobs\/[^/]+$/], ['DELETE', /^\/jobs\/[^/]+$/],
   ['POST', /^\/jobs\/[^/]+\/(rebuild|check|fix|retry|start|pause|cancel|storefront-password|sync|export)$/],
-  ['GET', /^\/jobs\/[^/]+\/(sync|progress|code|activity|screenshots|export|theme\.zip)$/],
+  ['GET', /^\/jobs\/[^/]+\/(sync|progress|code|activity|screenshots|export|theme\.zip|setup\.zip)$/],
   ['GET', /^\/jobs\/[^/]+\/(reports|screenshots)\/.+$/],
   ['GET', /^\/settings$/],
   ['GET', /^\/stores$/], ['POST', /^\/stores$/], ['DELETE', /^\/stores\/[^/]+$/], ['POST', /^\/stores\/[^/]+\/test$/],
@@ -211,14 +213,18 @@ export function createFactoryRouter() {
     let reactUrl: URL;
     try { reactUrl = new URL(String(body.reactUrl ?? '')); if (!/^https?:$/.test(reactUrl.protocol)) throw new Error(); } catch { return { status: 422, payload: { error: 'The React URL must be a valid http(s) URL.' } }; }
     if (account) { const problem = await publicUrlProblem(reactUrl.toString()); if (problem) return { status: 422, payload: { error: problem } }; }
-    const shop = normalizeShop(String(body.storeUrl ?? '').replace(/^https?:\/\//, '').replace(/\/.*$/, ''));
+    // 'download' (web only): the build runs on a Manasites build store that the scheduler assigns
+    // just before it starts, so no store, keys or password come from the customer.
+    const delivery = body.delivery === 'download' ? 'download' : 'store';
+    if (delivery === 'download' && !config.hosted) return { status: 422, payload: { error: 'Theme download builds are only on the web version. Connect a store to build here.' } };
+    const shop = delivery === 'download' ? 'pending-build-store.invalid' : normalizeShop(String(body.storeUrl ?? '').replace(/^https?:\/\//, '').replace(/\/.*$/, ''));
     if (!shop) return { status: 422, payload: { error: 'The store URL must be a *.myshopify.com domain.' } };
     // Credentials come either from the form, or from a saved store (savedStoreId) — in the
     // latter case the secret is decrypted server-side and never round-trips the browser.
-    let clientId = String(body.clientId ?? '').trim();
-    let clientSecret = String(body.clientSecret ?? '').trim();
-    let storefrontPassword = body.storefrontPassword ? String(body.storefrontPassword) : null;
-    if (body.savedStoreId) {
+    let clientId = delivery === 'download' ? '' : String(body.clientId ?? '').trim();
+    let clientSecret = delivery === 'download' ? '' : String(body.clientSecret ?? '').trim();
+    let storefrontPassword = delivery === 'download' ? null : body.storefrontPassword ? String(body.storefrontPassword) : null;
+    if (delivery === 'store' && body.savedStoreId) {
       const found = await db.getFactoryStore(String(body.savedStoreId));
       // Another account's saved store reads exactly like a missing one.
       const saved = found && (!account || found.account_id === account.id) ? found : null;
@@ -231,19 +237,21 @@ export function createFactoryRouter() {
         try { storefrontPassword = decrypt(saved.storefront_password_cipher); } catch { storefrontPassword = null; }
       }
     }
-    if (!/^[0-9a-f]{32}$/i.test(clientId)) return { status: 422, payload: { error: 'The Client ID must be a 32-character hex string.' } };
-    if (!/^shpss_/.test(clientSecret)) return { status: 422, payload: { error: 'The Client Secret must start with shpss_.' } };
+    if (delivery === 'store' && !/^[0-9a-f]{32}$/i.test(clientId)) return { status: 422, payload: { error: 'The Client ID must be a 32-character hex string.' } };
+    if (delivery === 'store' && !/^shpss_/.test(clientSecret)) return { status: 422, payload: { error: 'The Client Secret must start with shpss_.' } };
     const prefix = String(body.prefix ?? '').trim().toLowerCase() || derivePrefix(name);
     if (!/^[a-z][a-z0-9]{1,2}$/.test(prefix)) return { status: 422, payload: { error: 'The prefix must be 2-3 characters (letters/digits, starting with a letter).' } };
     // The local hosted demo never contacts a store, so it builds without the store check (and never publishes).
     const demo = Boolean(account) && hostedConfig.demo;
-    const autoswap = demo ? false : Boolean(body.autoswap);
+    // A download build never publishes: the theme goes to the customer as a zip.
+    const autoswap = demo || delivery === 'download' ? false : Boolean(body.autoswap);
     const autoQa = demo ? false : body.autoQa !== false;
     // An unverified clone must never be published live: autoswap publishes the dev theme to
     // the LIVE theme after convergence, and without auto-QA there is no convergence signal.
     if (autoswap && !autoQa) return { status: 400, payload: { error: 'autoswap requires auto-QA — an unverified clone must never be published live. Enable auto-QA or turn autoswap off.' } };
-    const storeUrl = `https://${shop}`;
-    const duplicate = await db.findActiveFactoryJobByStore(storeUrl);
+    const storeUrl = delivery === 'download' ? PENDING_STORE_URL : `https://${shop}`;
+    // Build stores are shared one build at a time by the scheduler, not by this check.
+    const duplicate = delivery === 'download' ? null : await db.findActiveFactoryJobByStore(storeUrl);
     if (duplicate) {
       // Hosted: never name another account's build.
       const theirs = Boolean(account) && duplicate.account_id !== account!.id;
@@ -284,6 +292,7 @@ export function createFactoryRouter() {
       max_iterations: Math.min(10, Math.max(1, Number(body.maxIterations) || settings.defaultMaxIterations)),
       score_threshold: Math.min(1, Math.max(0.5, Number(body.scoreThreshold) || settings.defaultScoreThreshold)),
       account_id: account?.id ?? null,
+      delivery,
     // Born 'draft' (not launchable) so a concurrent scheduler tick can't grab it and spawn
     // the CLI in a workspace that doesn't exist yet. Promoted to 'queued' only after scaffold.
     }, 'draft');
@@ -493,6 +502,14 @@ export function createFactoryRouter() {
     response.setHeader('Cache-Control', 'no-store');
     response.download(saved.file, downloadName(job));
   }));
+  router.get('/jobs/:id/setup.zip', handle(async (request, response) => {
+    const job = await jobFor(request, response);
+    if (!job) return;
+    const saved = await savedExport(job);
+    if (!saved?.setup || !(await fileExists(setupZipPath(job)))) { response.status(404).json({ error: 'The setup pack is not ready yet. Press "Prepare download" first.' }); return; }
+    response.setHeader('Cache-Control', 'no-store');
+    response.download(setupZipPath(job), downloadName(job).replace(/-theme\.zip$/, '-setup.zip'));
+  }));
 
   router.post('/jobs/:id/retry', handle(async (request, response) => {
     if (passMissing(response)) return;
@@ -594,6 +611,7 @@ export function createFactoryRouter() {
     }
     await db.deleteFactoryJob(job.id);
     if (config.hosted) await forgetJob(job.id).catch(() => {});
+    if (job.delivery === 'download') await forgetDownloadBuild(job.id).catch(() => {});
     response.status(204).end();
   }));
 

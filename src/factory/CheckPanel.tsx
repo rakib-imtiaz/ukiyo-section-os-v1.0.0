@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { ChevronDown, CloudUpload, Loader2, ScanSearch, Square, Wand2 } from 'lucide-react';
 import { DropdownMenu, useToast } from './ui';
 import { api } from './api';
-import type { Job } from './types';
+import { isDownloadJob, type Job } from './types';
 import { brandText, isHosted, isHostedDemo } from '../hosted/mode';
 
 interface Sync { ok: boolean; error?: string; missing: string[]; changed: string[]; total: number }
@@ -23,6 +23,8 @@ export function CheckPanel({ job, running, busy, onChanged, onDraftTheme }: { jo
   const fixing = job.status === 'fixing';
   const idle = !running && !['draft', 'queued'].includes(job.status);
   const outOfDate = (sync?.missing.length ?? 0) + (sync?.changed.length ?? 0);
+  // A download build's draft theme lives on a Manasites build store, not on the customer's store.
+  const draftName = isDownloadJob(job) ? 'the build’s draft theme' : 'the draft theme';
 
   // Draft-theme sync status whenever the build is resting. It also names the draft theme, which the
   // panel's "what next" box links to as a preview.
@@ -66,7 +68,7 @@ export function CheckPanel({ job, running, busy, onChanged, onDraftTheme }: { jo
     try {
       const result = await api.syncUpload(job.id);
       const failedNote = isHosted() ? `${result.failed.length} could not be uploaded — press upload again to retry them` : `${result.failed.length} could not be uploaded — see factory/logs/sync.log`;
-      toast.push({ title: `Uploaded ${result.uploaded.length} file${result.uploaded.length === 1 ? '' : 's'} to the draft theme`, detail: result.failed.length ? failedNote : undefined, variant: result.failed.length ? 'warning' : 'default' });
+      toast.push({ title: `Uploaded ${result.uploaded.length} file${result.uploaded.length === 1 ? '' : 's'} to ${draftName}`, detail: result.failed.length ? failedNote : undefined, variant: result.failed.length ? 'warning' : 'default' });
       setSync(await api.syncStatus(job.id, true));
       return result.failed.length === 0;
     } catch (error) {
@@ -101,7 +103,7 @@ export function CheckPanel({ job, running, busy, onChanged, onDraftTheme }: { jo
           <button type="button" className="jd-check__btn" disabled={busy} onClick={() => void run(checking ? 'Could not stop the check' : 'Could not stop fixing', () => api.pause(job.id))}><Square /> {checking ? 'Stop checking' : 'Stop fixing'}</button>
         ) : (
           <>
-            <button type="button" className="jd-check__btn jd-check__btn--primary" disabled={!idle || acting || syncing || isHostedDemo()} onClick={onRunCheck} title={isHostedDemo() ? 'The local demo has no real store to check' : 'Compare the draft theme with your website — a scripted check, no AI cost'}>
+            <button type="button" className="jd-check__btn jd-check__btn--primary" disabled={!idle || acting || syncing || isHostedDemo()} onClick={onRunCheck} title={isHostedDemo() ? 'The local demo has no real store to check' : `Compare ${draftName} with your website — a scripted check, no AI cost`}>
               <ScanSearch /> Run check <small>free</small>
             </button>
             <DropdownMenu
@@ -118,7 +120,7 @@ export function CheckPanel({ job, running, busy, onChanged, onDraftTheme }: { jo
         )}
         {idle && sync?.ok && outOfDate > 0 && !askUpload && (
           <button type="button" className="jd-check__sync" disabled={syncing} onClick={() => void upload()} title={[...sync.missing, ...sync.changed].slice(0, 12).join('\n')}>
-            {syncing ? <Loader2 className="jd-spin" /> : <CloudUpload />} {outOfDate} file{outOfDate === 1 ? '' : 's'} not on the draft theme yet — upload
+            {syncing ? <Loader2 className="jd-spin" /> : <CloudUpload />} {outOfDate} file{outOfDate === 1 ? '' : 's'} not on {draftName} yet — upload
           </button>
         )}
         {idle && sync?.ok && outOfDate === 0 && <span className="jd-check__ok">Draft theme is up to date</span>}
@@ -127,7 +129,7 @@ export function CheckPanel({ job, running, busy, onChanged, onDraftTheme }: { jo
 
       {askUpload && (
         <div className="jd-ask">
-          <p><b>{outOfDate} theme file{outOfDate === 1 ? " isn't" : "s aren't"} on the draft theme yet.</b> A check now would test the old version. Uploads go to the unpublished draft theme only — your current theme stays live until you publish.</p>
+          <p><b>{outOfDate} theme file{outOfDate === 1 ? " isn't" : "s aren't"} on {draftName} yet.</b> A check now would test the old version. {isDownloadJob(job) ? 'Uploads go to the build’s draft theme only, not to your store.' : 'Uploads go to the unpublished draft theme only — your current theme stays live until you publish.'}</p>
           <div>
             <button type="button" className="jd-check__btn jd-check__btn--primary" disabled={syncing} onClick={() => void (async () => { if (await upload()) { setAskUpload(false); void startCheck(); } })()}>
               {syncing ? <Loader2 className="jd-spin" /> : <CloudUpload />} Upload &amp; check

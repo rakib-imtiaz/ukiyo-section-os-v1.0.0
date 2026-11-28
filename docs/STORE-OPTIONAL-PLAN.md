@@ -121,6 +121,34 @@ Two ways to connect for this step:
   (owner pastes them; never in chat or the repo). Full one-click (theme upload too) needs our own
   public Shopify app with Shopify's review; then plain Shopify OAuth, no Pipedream.
 
+## Scale (owner asked: what about 100 customers?)
+
+- **The limit is the server, not the stores.** Each build runs the AI engine and a headless browser;
+  one VPS like ours runs a few builds at once. Not all customers build at the same time.
+- **Build stores:** one build per store at a time. About 10 stores serve about 10 builds at once.
+  Dev stores are free (250 per org; more orgs if needed).
+- **Lease is atomic:** one `UPDATE … FOR UPDATE SKIP LOCKED` in Postgres, so builds on several servers
+  never get the same store.
+- **Fair queue:** first come, first served; one running download build per account.
+- **Lazy reset:** a finished build keeps its data on its store until another build needs that store,
+  so a later check or fix of the same build usually reuses the store with nothing to rebuild.
+  When the store went to someone else, the build moves: a new draft theme, the theme files, and the
+  pages, products, posts and menus again from the saved setup data.
+- **Later:** a Shopify CLI script (`shopify store create dev`, CLI 4.8+) to make stores; worker
+  machines that take builds from the same database queue; health checks that take broken stores out.
+
+## Status (2026-11-28)
+
+| Phase | State |
+| --- | --- |
+| 1 Theme zip | Done, tests pass |
+| 1 Real import check | Done (chhgad-mu) |
+| 2 Setup pack | Done, tests pass |
+| 3 Build stores | Code done, tests pass |
+| 3 Live test | Needs build stores |
+| 4 UI + copy | Done, checked in demo |
+| 5 Finish setup | Later |
+
 ## Deploy rules
 
 - Web app: standing OK, with a DB backup first.
@@ -130,8 +158,8 @@ Two ways to connect for this step:
 
 ## Risks
 
-- Shopify may reject `shopify://shop_images/…` values for files that do not exist in the importing
-  store. The Phase 2 spike checks this; the fallback is to leave the picker empty.
+- ~~Shopify may reject `shopify://shop_images/…` values for missing files.~~ Checked 2026-11-28 on
+  chhgad-mu: the upload works, the value is kept, the picker shows empty and the URL fallback renders.
 - Images keep loading from the build store's CDN until the user uploads them. Files are kept on the
   build stores for that reason.
 - Dev stores are meant for development. Building themes on them fits that use, but the owner should

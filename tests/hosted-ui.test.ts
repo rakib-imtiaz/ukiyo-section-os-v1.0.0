@@ -14,7 +14,7 @@ import { SIGNUP_MODES, billingText, givesText } from '../src/hosted/admin/Settin
 import { worstSeverity } from '../src/hosted/admin/SecurityPage';
 import type { CustomerDetail } from '../src/hosted/admin/api';
 import { stepperLabels, wizardPhase } from '../src/factory/EasyFlow';
-import { clearWizardDraft, getWizardDraft } from '../src/factory/NewJobWizard';
+import { clearWizardDraft, getWizardDraft, jobRequest, wizardReady, type JobForm } from '../src/factory/NewJobWizard';
 
 describe('hosted pages in the address bar', () => {
   it('maps each page hash, and leaves anything after the page name to that page', () => {
@@ -142,6 +142,38 @@ describe('the one wizard stepper (the four-part ruler)', () => {
     expect(wizardPhase(2, false)).toBe(1);
     expect(wizardPhase(3, false)).toBe(3);
   });
+  it('online theme-zip build: website, delivery, review & start (no store, no permissions)', () => {
+    expect(stepperLabels(true, true, true)).toEqual(['Website', 'Delivery', 'Review & start']);
+    expect(wizardPhase(1, true, 0, true)).toBe(0); // the picture
+    expect(wizardPhase(2, true, 0, true)).toBe(1); // how do you want the theme?
+    expect(wizardPhase(3, true, 2, true)).toBe(2); // review & start
+    expect(stepperLabels(false, true, true)).toEqual(['Website', 'Store', 'Permissions', 'Review & start']); // desktop: never
+  });
+});
+
+describe('a theme-zip build on the web (no store needed)', () => {
+  const form: JobForm = {
+    name: 'Golden Crumb', reactUrl: 'https://golden.example', reactFilesPath: '',
+    storeUrl: '', clientId: '', clientSecret: '', savedStoreId: null, storefrontPassword: '',
+    prefix: 'gc', devThemeName: 'Golden Crumb (Manasites draft)', autoswap: true, autoQa: true, qaMode: 'both', qaEngine: 'playwright',
+    maxIterations: 5, threshold: 0.92, rightsConfirmed: true,
+  };
+  it('is ready to start with the store and key fields empty', () => {
+    expect(wizardReady(form, { delivery: 'download', hosted: true, filesOk: false })).toEqual({ step1Ready: true, step2Ready: true, step3Ready: true });
+    // Sending it to a store still needs the store and its keys, and the desktop always does.
+    expect(wizardReady(form, { delivery: 'store', hosted: true, filesOk: false })).toMatchObject({ step1Ready: false, step2Ready: false });
+    expect(wizardReady(form, { delivery: 'download', hosted: false, filesOk: false })).toMatchObject({ step1Ready: false, step2Ready: false });
+  });
+  it('sends delivery "download" and no store fields, and never publishes by itself', () => {
+    const body = jobRequest(form, 'download');
+    expect(body).toMatchObject({ delivery: 'download', name: 'Golden Crumb', reactUrl: 'https://golden.example', prefix: 'gc', autoswap: false, rightsConfirmed: true });
+    for (const key of ['storeUrl', 'clientId', 'clientSecret', 'savedStoreId', 'storefrontPassword']) expect(body).not.toHaveProperty(key);
+  });
+  it('a store build sends what it always did (no delivery field: the server default is "store")', () => {
+    const body = jobRequest({ ...form, storeUrl: 'https://admin.shopify.com/store/golden-crumb/themes', clientId: 'a'.repeat(32), clientSecret: 'shpss_x' }, 'store');
+    expect(body).toMatchObject({ storeUrl: 'golden-crumb.myshopify.com', clientId: 'a'.repeat(32), clientSecret: 'shpss_x', autoswap: true });
+    expect(body).not.toHaveProperty('delivery');
+  });
 });
 
 describe('the draft card on Builds', () => {
@@ -157,19 +189,24 @@ describe('the draft card on Builds', () => {
   });
   afterEach(() => { vi.unstubAllGlobals(); setHostedMode(false); });
 
-  const easy = (step: number) => store.set('factory-easy-draft', JSON.stringify({ step, storeName: 'Golden Crumb', siteUrl: 'https://golden.example', setupMode: 'manual' }));
+  const easy = (step: number, delivery: 'store' | 'download' = 'store') => store.set('factory-easy-draft', JSON.stringify({ step, storeName: 'Golden Crumb', siteUrl: 'https://golden.example', setupMode: 'manual', delivery }));
   const expert = (step: number) => store.set('factory-wizard-draft', JSON.stringify({ step, name: 'Golden Crumb', reactUrl: 'https://golden.example' }));
 
   it('never counts past "step 4 of 4"', () => {
-    easy(0); expect(getWizardDraft()).toEqual({ name: 'Golden Crumb', step: 1 });
+    easy(0); expect(getWizardDraft()).toEqual({ name: 'Golden Crumb', step: 1, total: 4 });
     easy(1); expect(getWizardDraft()?.step).toBe(1);
     easy(3); expert(0); expect(getWizardDraft()?.step).toBe(2);
     easy(3); expert(1); expect(getWizardDraft()?.step).toBe(3);
     easy(3); expert(2); expect(getWizardDraft()?.step).toBe(4);
   });
   it('a store-screens draft on its own still reads as step 2, 3 or 4', () => {
-    expert(1); expect(getWizardDraft()).toEqual({ name: 'Golden Crumb', step: 3 });
+    expert(1); expect(getWizardDraft()).toEqual({ name: 'Golden Crumb', step: 3, total: 4 });
     expert(2); expect(getWizardDraft()?.step).toBe(4);
+  });
+  it('a theme-zip draft counts three steps: website, delivery, review', () => {
+    easy(0, 'download'); expect(getWizardDraft()).toEqual({ name: 'Golden Crumb', step: 1, total: 3 });
+    easy(2, 'download'); expect(getWizardDraft()?.step).toBe(2);
+    easy(3, 'download'); expert(2); expect(getWizardDraft()).toEqual({ name: 'Golden Crumb', step: 3, total: 3 });
   });
   it('throwing the draft away clears both parts, so no card is left', () => {
     easy(3); expert(2);

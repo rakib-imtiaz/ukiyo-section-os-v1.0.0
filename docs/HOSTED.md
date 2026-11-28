@@ -1,8 +1,9 @@
 # Manasites hosted mode (Manasites online)
 
-The same Manasites web app, run as a service for many customers: **sign in → connect your store →
-start a build → watch it → done.** One switch turns it on; without it the desktop app and the
-internal edition behave exactly as before.
+The same Manasites web app, run as a service for many customers: **sign in → start a build → watch it
+→ download the theme zip**, or, if the customer connects a store (optional), the build goes straight into
+that store as a draft. One switch turns it on; without it the desktop app and the internal edition
+behave exactly as before. Plan and status of the store-optional work: `docs/STORE-OPTIONAL-PLAN.md`.
 
 ```
 browser ──cookie tb_session──▶ app server (THEMEBOT_HOSTED=1)            Manasites Cloud
@@ -36,10 +37,11 @@ a second account that sees nothing) and saves screenshots plus `results.json` to
 | Screen | What it does |
 |---|---|
 | Sign in | Two tabs: **Sign in** and **Create account** (direct links: `https://app.manasites.com/?signup=1` and `…/#signup`). Both are email → 6-digit code; "Continue with Google" shows when the server has its Google keys (below). A new email creates its account at the first sign-in when sign-up is **open** (the default; admin Settings → Web app, or `CLOUD_WEB_SIGNUP`). **Invite only**: a new account needs a valid invite code. **Closed**: no new accounts, and invite codes are refused. "Create account" asks the server which mode is on and what a new account gets (`GET /api/hosted/signup-info`): open = "Get $X free credit to try a build", invite = an invite-code field, closed = "Sign-ups are closed. Ask for an invite." |
-| Welcome card | On Builds, for an account on the free web plan that never bought credits (`GET /api/hosted/welcome`): its free credit, three steps (connect a store, start a build, review the theme) and "Buying more credit": payments are coming soon; ask `THEMEBOT_SUPPORT_EMAIL` (no address set = "Manasites support adds credit for you on request"). "Hide" is remembered per account in that browser. |
+| Welcome card | On Builds, for an account on the free web plan that never bought credits (`GET /api/hosted/welcome`): its free credit, three steps (start a build, choose how you get it: theme zip or your connected store, review the theme) and "Buying more credit": payments are coming soon; ask `THEMEBOT_SUPPORT_EMAIL` (no address set = "Manasites support adds credit for you on request"). "Hide" is remembered per account in that browser. |
 | Header | Account email, free credits (and what running builds hold), Sign out. |
-| Your store | "Connect your store": the `*.myshopify.com` address + the custom app's Client ID and Client Secret (the keys the factory already uses). Saved per account, encrypted; the secret is never sent back and the Client ID only as `••••last4`. |
-| New build | The existing wizard: name, website link and/or project `.zip`, the "is this your website?" picture, pick a connected store, review, start. |
+| Stores | Optional. "Connect your store (optional)": with a store, the build goes into it as a draft and sets up pages, menus and products; without one, the customer downloads the theme zip. The `*.myshopify.com` address + the custom app's Client ID and Client Secret (the keys the factory already uses). Saved per account, encrypted; the secret is never sent back and the Client ID only as `••••last4`. |
+| New build | The existing wizard: name, website link and/or project `.zip`, the "is this your website?" picture, then **"How do you want the theme?"**: **Download a theme zip** (default, no store needed: straight to review, `delivery: 'download'`, no store fields sent) or **Send it to my Shopify store** (pick a connected store, its keys, review). Review, start. |
+| Build page (download build) | No Storefront / Admin / Themes links (its store is a Manasites build store), the header reads "website → theme zip", and the finish box leads with **Download theme (.zip)** + the setup pack, then the Shopify import steps. While no build store is free the build waits as "Waiting to start · All build slots are busy right now". |
 | Builds | The existing build list and build panel: live activity, live code, progress — plus **cost so far** against the budget. |
 | Settings | Build engine (always Manasites Engine online), **Budget per build**, credits and their history. |
 

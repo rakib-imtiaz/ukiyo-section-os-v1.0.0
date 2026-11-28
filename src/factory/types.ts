@@ -15,7 +15,14 @@ export interface Job {
   running: boolean;
   /** Hosted mode: credits this build has used so far, against its budget. */
   cost?: { creditsUsd: number; budgetUsd: number; live: boolean };
+  /** How the customer gets the theme. 'download' (web only): the build runs on a Manasites build store
+   *  and the customer downloads the theme zip + setup pack; `store_url` is then that build store, which
+   *  the customer must never be sent to. Missing on older servers = 'store'. */
+  delivery?: 'store' | 'download';
 }
+
+/** A build the customer downloads as a theme zip (no store of theirs). */
+export const isDownloadJob = (job: Pick<Job, 'delivery'> | null | undefined) => job?.delivery === 'download';
 
 export interface Iteration {
   id: string; job_id: string; iteration: number; kind: 'clone' | 'qa' | 'fix'; status: string;
@@ -199,7 +206,9 @@ export function buildIdFromHash(hash: string): string | null {
 }
 
 /** The Rebuild confirmation — the same on the card menu and in the panel. */
-export const rebuildText = () => (isHosted()
+export const rebuildText = (job?: Pick<Job, 'delivery'> | null) => (isDownloadJob(job)
+  ? 'Manasites starts this build again from the first step. It can use what is left of its budget, and its earlier rounds are cleared from the timeline. When it finishes, you download the new theme zip.'
+  : isHosted()
   ? 'Manasites starts this build again from the first step, in the same store. It can use what is left of its budget, and its earlier rounds are cleared from the timeline.'
   : 'Manasites starts this build again from the first step, on the same store with the same connection. The last run’s reports are kept in the project folder; its rounds are cleared from this timeline.');
 
@@ -231,6 +240,12 @@ export function plainDetail(detail: string | null | undefined): string {
     .replace(/^(?:CLI|Fix session) stalled:\s*wall-clock cap (\d+)m exceeded/i, 'Paused: this step ran longer than $1 minutes')
     .replace(/Headless \/clone-theme run in progress/i, 'Building the theme…')
     .replace(/^Building with (?:ThemeBot|Manasites) Cloud/, 'Building the theme')
+    // Download builds wait for a Manasites build store (server: "Waiting for a free build slot…").
+    .replace(/^Waiting for a free build slot\b[.…]*\s*(.*)$/is, (_all, rest: string) => {
+      // "It starts by itself" is already said on the "What to do" line.
+      const extra = rest.replace(/\bIt starts by itself\b[.…]?/i, '').trim().replace(/^\((.*)\)$/s, '$1').replace(/[.…]+$/, '');
+      return `All build slots are busy right now${extra ? ` (${extra})` : ''}`;
+    })
     .replace(/Waiting for a free slot/i, 'Waiting for its turn to start')
     .replace(/^Re-queued$/, 'Waiting for its turn to start')
     .replace(/^Canceled by user$/, 'Anything already built on the draft theme is kept.')
@@ -364,5 +379,5 @@ export interface BuildStep { id: string; kind: string; title: string; status: Bu
 export type ThemeExportState =
   | { state: 'idle' }
   | { state: 'running'; startedAt?: number; done?: number }
-  | { state: 'done'; result: { bytes: number; files: number; themeName: string; warnings: string[]; exportedAt: number; fileName: string } }
+  | { state: 'done'; result: { bytes: number; files: number; themeName: string; warnings: string[]; exportedAt: number; fileName: string; setup: { bytes: number; pages: number; menus: number; products: number; posts: number; images: number; missingImages: string[] } | null; setupError?: string } }
   | { state: 'error'; error: string; at: number };

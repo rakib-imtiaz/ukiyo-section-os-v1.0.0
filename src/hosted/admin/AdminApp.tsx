@@ -14,6 +14,7 @@ import { ActivityPage } from './ActivityPage';
 import { AdminSettingsPage } from './SettingsPage';
 import { SecurityPage } from './SecurityPage';
 import { BuildsPage } from './BuildsPage';
+import { BuildStoresPage } from './BuildStoresPage';
 import './admin.css';
 
 export default function AdminApp({ dark }: { dark: boolean }) {
@@ -39,6 +40,7 @@ export default function AdminApp({ dark }: { dark: boolean }) {
             {route.page === 'invites' && <InvitesPage />}
             {route.page === 'activity' && <ActivityPage />}
             {route.page === 'security' && <SecurityPage />}
+            {route.page === 'build-stores' && <BuildStoresPage />}
             {route.page === 'settings' && <AdminSettingsPage />}
           </div>
         </ConfirmProvider>

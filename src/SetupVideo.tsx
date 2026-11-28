@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Play, X } from 'lucide-react';
+import { isHosted } from './hosted/mode';
 
 /** Vite's dev proxy stalls on video Range requests — stream straight from the API origin in
  *  dev (port 5173 → API on 8787); in production the app is served by the API itself. */
@@ -38,7 +39,8 @@ function VideoModal({ onClose }: { onClose: () => void }) {
       <div className="gvid__panel" onClick={(event) => event.stopPropagation()}>
         <div className="gvid__head">
           <div>
-            <b>Set up your Shopify store &amp; connection</b>
+            {/* Online the store is optional (a build can be downloaded as a theme zip instead). */}
+            <b>{isHosted() ? 'Connect your store (optional)' : <>Set up your Shopify store &amp; connection</>}</b>
             <span>All the steps in under two minutes — from signing in to pasting the keys.</span>
           </div>
           <button type="button" className="gvid__close" onClick={onClose} aria-label="Close video"><X size={18} /></button>

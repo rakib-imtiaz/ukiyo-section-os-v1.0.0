@@ -9,7 +9,7 @@
 |---|---|---|---|---|
 | A | `@` (getvibeport.com) | 179.197.243.215 | 300 | Landing page |
 | CNAME | `www` | getvibeport.com | 300 | www.getvibeport.com → same landing page |
-| A | `app` | 179.197.243.215 | 300 | Web app: sign in, connect store, build |
+| A | `app` | 179.197.243.215 | 300 | Web app: sign in, build, download the theme (connecting a store is optional) |
 | A | `api` | 179.197.243.215 | 300 | ThemeBot Cloud: accounts, credits, sign-in codes; desktop apps connect here |
 | TXT | `resend._domainkey` | `p=MIGfMA0…wIDAQAB` (DKIM key from Resend) | 3600 | Proves emails really come from us |
 | CNAME | `send` | send.forge.rmta.net | 3600 | Email sending (Resend) |
