@@ -215,11 +215,12 @@
   .adm-scroll[data-stack] .adm-table tbody > tr { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 14px 0; border-top: 1px solid var(--mm-line); }
   .adm-scroll[data-stack] .adm-table tbody > tr:first-child { border-top: 0; padding-top: 2px; }
   .adm-scroll[data-stack] .adm-table tbody > tr > td {
-    position: relative; display: block; width: auto; min-width: 0; height: auto; padding: 0 0 0 7.75rem;
+    position: relative; display: flow-root; width: auto; min-width: 0; height: auto; padding: 0 0 0 7.75rem;
     border: 0; background: none; box-shadow: none; text-align: left; white-space: normal; overflow-wrap: break-word; line-height: 20px;
   }
   .adm-scroll[data-stack] .adm-table tbody > tr > td::before {
-    content: attr(data-label); position: absolute; left: 0; top: 0; width: 7.25rem;
+    /* A float in the left padding (not absolute): a two-line label or an empty value still makes the row tall enough. */
+    content: attr(data-label); float: left; margin-left: -7.75rem; width: 7.25rem;
     font: 500 11px/20px var(--mm-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mm-muted); overflow-wrap: break-word;
   }
   .adm-scroll[data-stack] .adm-table tbody > tr > td:first-child { position: static; padding: 0 0 2px; font-weight: 600; }

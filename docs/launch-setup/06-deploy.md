@@ -240,6 +240,12 @@ The owner said **"deploy"** on 2026-10-16. What went live and how it was done:
 | Landing | Release `20261127-215706-245f9d1`: the demo store is now "Aurelune" (fictional fragrance brand, 8 sections) in the hero (original + editor + phone), story, The check, What you get; block-by-block scroll reveal on every section. Checked live: no Golden Crumb, no sideways scroll |
 | Landing (again) | Release `20261127-220155-245f9d1`: final showcase pictures (`site/img/showcase/*.webp`, 412 KB) re-rendered after the first deploy. Checked live: `home.webp` 200 |
 
+## Update 2026-11-28 (11): admin phone fixes (standing permission)
+
+| Step | Result |
+|---|---|
+| Web app | DB backup `vibeport-20261128-082854-pre-app-deploy.sql.gz`; release `20261128-082904-daf0659` (+ uncommitted fixes): phone More sheet shows "Signed in as <email>"; Builds & usage "Rank by" menu sorts by any column; admin phone cards no longer overlap two-line labels. Checked: new code in the live bundle, app.manasites.com and app.manahouse.us 200 |
+
 ## How to update later
 
 - **Landing page only:** `HOST=… SSH_KEY=… ./deploy/app/deploy-app.sh --site`

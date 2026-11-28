@@ -4,6 +4,13 @@ Newest entries at the top. No passwords or keys in this file — those live in t
 
 ---
 
+## 2026-11-28: overnight work live, installers 1.0.8
+
+- **Live overnight** (report: `_deliverables/2026-11-28_overnight/`): download page + Download/Sign up in the landing menu, "Create account" sign-up with once-per-person free credit (Cloud migration 8), Builds & usage admin page (stores, queue, tokens per account, web and desktop), invite edit/delete, responsive admin, Aurelune showcase on the landing page with block-by-block reveal, visible rename to Manasites.
+- **Starting credit** stays $0 until the owner says "turn on $5".
+- **Git:** the owner committed and tagged `desktop-all-3` (`daf0659`). GitHub blocked the first push over the fake Shopify secret in the setup video; the string is now split so scanners don't flag it. GitHub built and uploaded installers **1.0.8** (Windows, Mac Apple Silicon, Mac Intel) by itself.
+- **Morning fixes live** (web app `20261128-082904`): phone More sheet shows who is signed in; Builds & usage sorts by any column on phones; admin phone cards no longer overlap labels. Old Golden Crumb images deleted.
+
 ## 2026-11-27 (afternoon): new logo live, first Mac build
 
 - **Logo:** the owner picked option 03 from a ChatGPT sheet: "manasites." with a round yellow point (the "m." alone as the icon). Live on manasites.com (release `20261127-080553`); the desktop app has the same icon.

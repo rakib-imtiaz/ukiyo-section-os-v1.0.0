@@ -86,12 +86,12 @@ in the right section, with who does them: **You** (owner) or **Claude** (develop
 - [x] **Claude:** landing nav has **Download** and **Sign up** (`?signup=1`); pricing buttons "Download the app" / "Start free"; live (2026-11-28)
 
 ### Open after the night of 2026-11-28 (report: `_deliverables/2026-11-28_overnight/`)
-- [ ] **You:** commit, push and tag `desktop-all-3` (builds the new desktop installer: new sign-in look, Manasites names, token reporting)
+- [x] **You:** commit, push and tag `desktop-all-3`; installers 1.0.8 live on the download links (2026-11-28)
 - [ ] **You:** give the 10+ early users desktop-plan accounts or invite codes (web sign-ups can't use the desktop app)
-- [ ] **Claude:** Builds & usage on phones: no column sorting in the stacked cards
-- [ ] **Claude:** the admin More menu doesn't show the owner's email
-- [ ] **Claude:** retake the `docs/ui-context` screenshots (rename + new pages)
-- [ ] **Claude:** delete the unused `site/img/site-golden-crumb*` files
+- [x] **Claude:** Builds & usage on phones: the "Rank by" menu now also sorts by any column; phone cards no longer overlap a two-line label or an empty value (all admin tables). Checked at 390 px + admin sweep 360–1440: no problems (2026-11-28)
+- [x] **Claude:** the phone More sheet shows "Signed in as <email>" above Sign out (admin and normal menus). Checked at 390 px (2026-11-28)
+- [x] **Claude:** retook the `docs/ui-context` screenshots (91 retaken, 8 new, 6 dropped) and updated `docs/UI_CONTEXT.md`; retake any time with `node scripts/ui-context/capture.mjs` while `npm run hosted:dev` runs (2026-11-28)
+- [x] **Claude:** deleted the unused `site/img/site-golden-crumb*` files; `scripts/site/capture.mjs` no longer makes them (2026-11-28)
 
 ## Before strangers can use it (public launch)
 - [ ] **Claude:** build sandboxes, so each customer's build runs sealed off in its own Docker box on the server. Needs your OK to install Docker on the server

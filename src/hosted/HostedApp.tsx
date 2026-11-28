@@ -31,7 +31,9 @@ const OFFLINE_NOTICE = 'We can’t reach your account right now. Trying again au
 
 /** The rail and the phone tabs, as links: every page is its own browser-history entry. Usage and
  *  Admin are only for the owner's accounts (THEMEBOT_ADMIN_EMAILS on the server). */
-function HostedNav({ view, hash, isOwner, dark, onToggleTheme, onSignOut }: { view: View; hash: string; isOwner: boolean; dark: boolean; onToggleTheme: () => void; onSignOut: () => void }) {
+function HostedNav({ view, hash, isOwner, email, dark, onToggleTheme, onSignOut }: { view: View; hash: string; isOwner: boolean; email?: string; dark: boolean; onToggleTheme: () => void; onSignOut: () => void }) {
+  // Phones hide the top bar's email pill, so the More sheet says who is signed in, above Sign out.
+  const signOutRow = <>{email && <div className="mm-more__who" title={email}>Signed in as <b>{email}</b></div>}<button type="button" className="mm-nav__item" onClick={onSignOut}><LogOut size={18} strokeWidth={1.7} aria-hidden /><span>Sign out</span></button></>;
   const link = (id: View, label: string, icon: NavEntry['icon']): NavEntry => ({ id, label, icon, href: `#${id}`, active: view === id });
   // Owner mode (Admin and Usage pages): the menu holds only the admin work (owner 2026-11-28: "an admin
   // is only for doing administrative work"). No builds, stores, credits or New build here.
@@ -60,7 +62,7 @@ function HostedNav({ view, hash, isOwner, dark, onToggleTheme, onSignOut }: { vi
         <MobileTabBar
           tabs={[home, customers, purchases]}
           more={[buildsUsage, activity, security, aiUsage, adminSettings]}
-          moreExtra={<button type="button" className="mm-nav__item" onClick={onSignOut}><LogOut size={18} strokeWidth={1.7} aria-hidden /><span>Sign out</span></button>}
+          moreExtra={signOutRow}
           dark={dark}
           onToggleTheme={onToggleTheme}
           newBuild={{ href: '#admin/invites', active: view === 'admin' && page === 'invites', label: 'Invite' }}
@@ -87,7 +89,7 @@ function HostedNav({ view, hash, isOwner, dark, onToggleTheme, onSignOut }: { vi
       <MobileTabBar
         tabs={[builds, stores, settings]}
         more={isOwner ? [usage, admin] : []}
-        moreExtra={<button type="button" className="mm-nav__item" onClick={onSignOut}><LogOut size={18} strokeWidth={1.7} aria-hidden /><span>Sign out</span></button>}
+        moreExtra={signOutRow}
         dark={dark}
         onToggleTheme={onToggleTheme}
         newBuild={{ href: '#new', active: view === 'new' }}
@@ -199,7 +201,7 @@ export default function HostedApp({ demo, cloudError }: { demo: boolean; cloudEr
   return (
     <div className="glass-shell" data-hosted="1">
       <div className="glass-window">
-        <HostedNav view={view} hash={hash} isOwner={Boolean(me.isOwner)} dark={dark} onToggleTheme={toggleTheme} onSignOut={() => void signOut()} />
+        <HostedNav view={view} hash={hash} isOwner={Boolean(me.isOwner)} email={me.account?.email} dark={dark} onToggleTheme={toggleTheme} onSignOut={() => void signOut()} />
         <main className="glass-main" ref={mainRef}>
           <header className="glass-topbar hosted-topbar">
             <span className="mm-topbar-brand"><BrandLockup size={24} /></span>

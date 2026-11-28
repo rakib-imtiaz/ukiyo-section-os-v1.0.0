@@ -24,6 +24,20 @@ const TOP = [
   { id: '-active30', label: 'Top users: most active, 30 days' },
 ];
 
+/** Every column, so phones (where the table turns into cards with no headers) can still sort by it. */
+const COLUMNS = [
+  { id: 'email', label: 'Account, A to Z' },
+  { id: '-stores', label: 'Stores, most first' },
+  { id: '-builds', label: 'Builds, most first' },
+  { id: '-running', label: 'Running now, most first' },
+  { id: '-last', label: 'Last build, newest first' },
+  { id: '-tokens', label: 'AI tokens, most first' },
+  { id: '-cost', label: 'AI cost, highest first' },
+  { id: '-credits', label: 'Credits spent, most first' },
+  { id: '-paid', label: 'Paid, most first' },
+  { id: '-score', label: 'Best match first' },
+];
+
 export function BuildsPage() {
   const [q, setQ] = useState('');
   const query = useDebounced(q.trim(), 300);
@@ -46,7 +60,8 @@ export function BuildsPage() {
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { setOffset(0); }, [query, filter, sort]);
   const sortBy = (key: string) => setSort((current) => (current === `-${key}` ? key : `-${key}`));
-  const top = TOP.some((entry) => entry.id === sort) ? sort : '';
+  // The menu shows the current sort when it is one of its rows; a reversed column sort shows "Sorted by a column".
+  const top = TOP.some((entry) => entry.id === sort) || COLUMNS.some((entry) => entry.id === sort) ? sort : '';
 
   return (
     <div className="adm-page">
@@ -66,6 +81,9 @@ export function BuildsPage() {
               <Select value={top} onChange={(event) => setSort(event.target.value || '-last')} aria-label="Rank by">
                 {!top && <option value="">Sorted by a column</option>}
                 {TOP.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
+                <optgroup label="Sort by column">
+                  {COLUMNS.filter((entry) => !TOP.some((t) => t.id === entry.id)).map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
+                </optgroup>
               </Select>
             </label>
           </div>

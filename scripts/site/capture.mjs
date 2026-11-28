@@ -8,8 +8,7 @@
 // from .hosted-dev/dev.log, where the local Cloud prints it), then walks the build wizard twice:
 //   820 wide @2x → app-wizard-*-card-wide.webp (just the wizard card, for tablet and desktop)
 //   430 wide @2x → app-wizard-*-card.webp (just the wizard card, for phones)
-// It also captures the demo website itself (site-golden-crumb.webp) and where its sections sit
-// (site-golden-crumb.json), for the landing page's "your site → Shopify sections" picture.
+// The landing page's showcase pictures (site/img/showcase) come from a separate render.
 // Demo-only details (the "Local demo" badge and notices, test email, 127.0.0.1 address, demo budget)
 // are swapped for neutral sample values before each shot. Nothing here talks to Shopify or a real AI.
 import { spawn } from 'node:child_process';
@@ -141,23 +140,6 @@ try {
   }
 
   await send('Page.enable');
-  await setView({ name: 'desktop', width: 1440, height: 900, mobile: false });
-
-  // 1. The demo website itself, and where its sections are.
-  await send('Page.navigate', { url: SITE });
-  await sleep(1500);
-  await js(`(() => { const f = document.querySelector('footer'); if (f) f.textContent = 'Golden Crumb Bakery · Open daily from 7am'; return true; })()`);
-  await send('Emulation.setDeviceMetricsOverride', { width: 1200, height: 900, deviceScaleFactor: 2, mobile: false });
-  await sleep(500);
-  const layout = await js(`(() => {
-    const height = document.documentElement.scrollHeight;
-    const part = (selector, name) => { const el = document.querySelector(selector); if (!el) return null; const r = el.getBoundingClientRect(); return { name, top: +(100 * (r.top + scrollY) / height).toFixed(2), height: +(100 * r.height / height).toFixed(2) }; };
-    return { width: 1200, height, sections: [part('header.nav', 'Header'), part('section.hero', 'Hero'), part('section.features', 'Product cards'), part('section.cta', 'Call to action'), part('footer', 'Footer')].filter(Boolean) };
-  })()`);
-  const siteShot = await send('Page.captureScreenshot', { format: 'webp', quality: 90, captureBeyondViewport: true, clip: { x: 0, y: 0, width: 1200, height: layout.height, scale: 1 } });
-  writeFileSync(path.join(outDir, 'site-golden-crumb.webp'), Buffer.from(siteShot.result.data, 'base64'));
-  writeFileSync(path.join(outDir, 'site-golden-crumb.json'), JSON.stringify(layout, null, 2) + '\n');
-  console.log('-> site/img/site-golden-crumb.webp + .json', JSON.stringify(layout.sections));
   await setView({ name: 'desktop', width: 1440, height: 900, mobile: false });
 
   // 2. Sign in through the app's API; the local Cloud prints the code to the dev log.
