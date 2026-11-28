@@ -10,6 +10,16 @@ in the right section, with who does them: **You** (owner) or **Claude** (develop
 
 ## Now (this week)
 
+### Store connection optional: download the theme as a zip (plan: docs/STORE-OPTIONAL-PLAN.md)
+- [x] **Claude:** research + plan; decisions recorded: build stores for web only, setup pack + optional connect, default "Download zip" (2026-11-28)
+- [ ] **Claude:** Phase 1: theme zip export (server + Download button, both versions) — code written 2026-11-28, tests wait for `npm ci`
+- [ ] **Claude:** Phase 1 real check: import an exported zip into the test store chhgad-mu
+- [ ] **Claude:** Phase 2: setup pack (SETUP.html, products.csv, images/)
+- [ ] **You:** create 3 free dev stores "Manasites Build 1–3" in the Manasites Dev Dashboard org + install one builder app on each (or OK Claude to do it in Chrome)
+- [ ] **Claude:** Phase 3: web build-store pool, migration 008 (ask before deploy), store reset, re-lease for later fixes
+- [ ] **Claude:** Phase 4: UI + copy on web, desktop, landing, docs (~60 places)
+- [ ] **Claude:** Phase 5 (later): one-click "Finish setup" — custom-app keys, or Pipedream Connect (pages, blog, products only)
+
 ### Prove the web version works end to end
 - [ ] **You:** create a free Shopify **development** store (Shopify Dev Dashboard) and a custom app for it, then paste its two keys into **Your store** on app.getvibeport.com
 - [ ] **You:** paste the link of the site to rebuild (a vibe-coded React site you own) — chosen 2026-10-22, link still to come

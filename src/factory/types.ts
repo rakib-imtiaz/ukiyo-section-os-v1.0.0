@@ -359,3 +359,10 @@ export function liveSentence(live: LiveStatus, now = Date.now()): { text: string
 
 export type BuildStepStatus = 'pending' | 'running' | 'done' | 'failed' | 'skipped';
 export interface BuildStep { id: string; kind: string; title: string; status: BuildStepStatus; page?: string }
+
+/** GET /api/factory/jobs/:id/export — the theme zip for Shopify's "Upload zip file". */
+export type ThemeExportState =
+  | { state: 'idle' }
+  | { state: 'running'; startedAt?: number; done?: number }
+  | { state: 'done'; result: { bytes: number; files: number; themeName: string; warnings: string[]; exportedAt: number; fileName: string } }
+  | { state: 'error'; error: string; at: number };

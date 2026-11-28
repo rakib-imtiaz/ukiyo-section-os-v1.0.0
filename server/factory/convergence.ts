@@ -16,6 +16,8 @@ import { pageProgress, readLocalBuild, readStepProgress, stepsDir, writeLocalBui
 import type { FactorySettings, RunResult, SessionUsage } from './types';
 import { resourcePath } from '../runtime-paths';
 import { killTree, ownProcessGroup } from '../platform/proc';
+import { hostedConfig } from '../hosted/config';
+import { exportWhenFinished } from './theme-export';
 
 const min = (minutes: number) => minutes * 60_000;
 
@@ -183,6 +185,8 @@ async function transition(jobId: string, status: string, detail: string | null =
   const job = await db.updateFactoryJob(jobId, { status, status_detail: detail, ...extra });
   // A finished build (converged / exhausted / failed / aborted / canceled) → one usage 'build' line.
   if (job && extra.finished_at) void recordBuild(job, null).catch(() => {});
+  // A finished build with a draft theme → save the theme zip for download (best effort).
+  if (job && extra.finished_at && !(config.hosted && hostedConfig.demo)) void exportWhenFinished(job).catch(() => {});
   // Keep the clone-project mirror (kind='clone', linked by factory_job_id) in step with the
   // job on every lifecycle transition — cloning/qa/fixing/converged/exhausted/blocked/failed.
   // Best-effort: a mirror hiccup must never break the convergence loop itself.

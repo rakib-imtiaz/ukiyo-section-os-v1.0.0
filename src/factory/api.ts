@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isHosted } from '../hosted/mode';
-import type { Job, Iteration, SchedulerStatus, SettingsResponse, FactorySettings, QaSelftestResult, CredCheckResult, FactoryStore, CollectionMethod, LoginStatus, UploadResult, ProjectInfo, PreviewRun, EasyStatus, StoreAccess } from './types';
+import type { ThemeExportState, Job, Iteration, SchedulerStatus, SettingsResponse, FactorySettings, QaSelftestResult, CredCheckResult, FactoryStore, CollectionMethod, LoginStatus, UploadResult, ProjectInfo, PreviewRun, EasyStatus, StoreAccess } from './types';
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api/factory${path}`, {
@@ -22,6 +22,10 @@ export const api = {
   fix: (id: string, rounds: number) => request<{ job: Job }>(`/jobs/${id}/fix`, { method: 'POST', body: JSON.stringify({ rounds }) }),
   syncStatus: (id: string, force = false) => request<{ ok: boolean; error?: string; themeId: number | null; missing: string[]; changed: string[]; total: number }>(`/jobs/${id}/sync${force ? '?force=1' : ''}`),
   syncUpload: (id: string) => request<{ uploaded: string[]; failed: Array<{ key: string; error: string }> }>(`/jobs/${id}/sync`, { method: 'POST' }),
+  /** Theme zip: how far the export is; start one; the file itself is GET /jobs/:id/theme.zip. */
+  exportStatus: (id: string) => request<ThemeExportState>(`/jobs/${id}/export`),
+  exportTheme: (id: string) => request<{ state: string }>(`/jobs/${id}/export`, { method: 'POST' }),
+  themeZipUrl: (id: string) => `/api/factory/jobs/${id}/theme.zip`,
   rebuild: (id: string) => request<{ job: Job; alreadyBuilt?: { done: number; total: number } }>(`/jobs/${id}/rebuild`, { method: 'POST' }),
   pause: (id: string) => request<{ job: Job }>(`/jobs/${id}/pause`, { method: 'POST' }),
   cancel: (id: string) => request<{ job: Job }>(`/jobs/${id}/cancel`, { method: 'POST' }),

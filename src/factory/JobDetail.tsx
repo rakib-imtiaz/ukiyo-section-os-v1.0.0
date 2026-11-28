@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, Code2, LayoutGrid, MoreHorizontal, Square, Store, Bug, CheckCircle2, CircleDashed, Columns2, ExternalLink, FileText, FolderOpen, Globe, Hammer, LayoutDashboard, Palette, Pause, Play, RotateCcw, ScanSearch, ScrollText, TerminalSquare, XCircle } from 'lucide-react';
+import { Activity, Code2, LayoutGrid, MoreHorizontal, Square, Store, Bug, CheckCircle2, CircleDashed, Columns2, Download, ExternalLink, FileText, FolderOpen, Globe, Hammer, LayoutDashboard, Palette, Pause, Play, RotateCcw, ScanSearch, ScrollText, TerminalSquare, XCircle } from 'lucide-react';
 import { Badge, Button, ConfirmDialog, DropdownMenu, Progress, Select, Sheet, Skeleton, Tabs, useToast } from './ui';
 import { api, usePoll } from './api';
 import { ActivityFeed } from './ActivityFeed';
@@ -10,7 +10,7 @@ import { CompareView } from './CompareView';
 import { MatchRuler } from './MatchRuler';
 import {
   STATUS_META, issueKindMeta,
-  type InteractionsReport, type Iteration, type Job, type QaIssue, type QaSubscores, type SectionsReport, blockedHint, buildActions, isBuilding, plainDetail, plainRoundStatus, rebuildText, isDeveloperMode } from './types';
+  type InteractionsReport, type Iteration, type Job, type ThemeExportState, type QaIssue, type QaSubscores, type SectionsReport, blockedHint, buildActions, isBuilding, plainDetail, plainRoundStatus, rebuildText, isDeveloperMode } from './types';
 import { openTerminalSession } from '../TerminalPane';
 import { openBrowserCompare } from '../BrowserPane';
 import { brand, isHosted, money } from '../hosted/mode';
@@ -66,6 +66,46 @@ function NextSteps({ job, themeId, onThemes }: { job: Job; themeId: number | nul
           : <>Preview it in Shopify: Online Store → Themes, then Preview on “{job.dev_theme_name}”.</>}</li>
         <li>When you’re happy, publish it in Shopify under Online Store → Themes. Your current theme stays live until you publish. <button type="button" className="font-semibold text-foreground underline underline-offset-2" onClick={onThemes}>Open Themes <ExternalLink className="inline size-3.5" /></button></li>
       </ol>
+      <ThemeDownload job={job} />
+    </div>
+  );
+}
+
+const megabytes = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0)} MB`;
+
+/** The draft theme as a .zip, for Shopify's Online Store → Themes → Import → Upload zip file. */
+function ThemeDownload({ job }: { job: Job }) {
+  const toast = useToast();
+  const [state, setState] = useState<ThemeExportState | null>(null);
+  const running = state?.state === 'running';
+  useEffect(() => {
+    let alive = true;
+    const load = () => api.exportStatus(job.id).then((next) => { if (alive) setState(next); }).catch(() => {});
+    void load();
+    const timer = running ? window.setInterval(load, 2000) : undefined;
+    return () => { alive = false; if (timer) window.clearInterval(timer); };
+  }, [job.id, running]);
+  const prepare = () => api.exportTheme(job.id).then(() => setState({ state: 'running' })).catch((error: unknown) => toast.push({ title: 'Could not prepare the theme zip', detail: error instanceof Error ? error.message : undefined, variant: 'destructive' }));
+  return (
+    <div className="mt-3 border-t border-success/20 pt-3">
+      <p className="font-bold">Download the theme</p>
+      <p className="text-muted-foreground">Upload it to any Shopify store: Online Store → Themes → Import → Upload zip file. It arrives as a draft theme, and your current theme stays live until you publish.</p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        {state?.state === 'done' ? (
+          <>
+            <a className="jd-btn jd-btn--primary" href={api.themeZipUrl(job.id)} download={state.result.fileName}><Download /> Download theme (.zip)</a>
+            <span className="text-muted-foreground">{megabytes(state.result.bytes)} · {state.result.files} files · made {new Date(state.result.exportedAt).toLocaleString()}</span>
+            <button type="button" className="font-semibold text-foreground underline underline-offset-2" onClick={() => void prepare()}>Make it again</button>
+          </>
+        ) : running ? (
+          <span className="flex items-center gap-2 text-muted-foreground"><CircleDashed className="size-4 animate-spin" /> Preparing the zip{state.done ? ` · ${state.done} files read` : ''}…</span>
+        ) : (
+          <button type="button" className="jd-btn jd-btn--outline" onClick={() => void prepare()}><Download /> Prepare download</button>
+        )}
+      </div>
+      {state?.state === 'error' && <p className="mt-1 text-destructive">{state.error}</p>}
+      {state?.state === 'done' && state.result.warnings.filter((warning) => warning.includes('MB')).map((warning) => <p key={warning} className="mt-1 text-warning">{warning}</p>)}
+      <p className="mt-1.5 text-[12.5px] text-muted-foreground">The zip holds the theme only. Pages, menus and products live in the store, so a different store needs them created there too.</p>
     </div>
   );
 }

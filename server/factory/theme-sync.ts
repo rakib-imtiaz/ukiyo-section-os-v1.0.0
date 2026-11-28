@@ -12,7 +12,7 @@ import { config } from '../config';
 import type { FactoryJobRecord } from '../db';
 import { decrypt, normalizeShop } from '../security';
 
-const THEME_DIRS = ['layout', 'sections', 'blocks', 'snippets', 'templates', 'config', 'locales', 'assets'];
+export const THEME_DIRS = ['layout', 'sections', 'blocks', 'snippets', 'templates', 'config', 'locales', 'assets'];
 const TEXT_EXT = /\.(liquid|json|css|js|mjs|svg|txt|md)$/i;
 
 export interface SyncStatus {
@@ -26,7 +26,7 @@ export interface SyncStatus {
   checkedAt: number;
 }
 
-async function token(job: FactoryJobRecord) {
+export async function token(job: FactoryJobRecord) {
   const shop = normalizeShop(job.store_url);
   if (!shop) throw new Error('This build has no valid store address.');
   const response = await fetch(`https://${shop}/admin/oauth/access_token`, {
@@ -37,14 +37,14 @@ async function token(job: FactoryJobRecord) {
   return { shop, accessToken: ((await response.json()) as { access_token: string }).access_token };
 }
 
-async function draftTheme(job: FactoryJobRecord, shop: string, accessToken: string) {
+export async function draftTheme(job: FactoryJobRecord, shop: string, accessToken: string, options: { allowLive?: boolean } = {}) {
   const state = JSON.parse(await readFile(path.join(job.workspace_path, 'qa', 'state', 'theme.json'), 'utf8')) as { dev_theme_id?: number };
   const themeId = Number(state.dev_theme_id);
   if (!themeId) throw new Error('This build has no draft theme yet.');
   const response = await fetch(`https://${shop}/admin/api/${config.shopify.apiVersion}/themes/${themeId}.json`, { headers: { 'X-Shopify-Access-Token': accessToken } });
   if (!response.ok) throw new Error(`The draft theme could not be found (HTTP ${response.status}).`);
   const theme = ((await response.json()) as { theme: { id: number; name: string; role: string } }).theme;
-  if (theme.role === 'main') throw new Error('Refusing to sync: that theme is the live theme.');
+  if (theme.role === 'main' && !options.allowLive) throw new Error('Refusing to sync: that theme is the live theme.');
   return theme;
 }
 

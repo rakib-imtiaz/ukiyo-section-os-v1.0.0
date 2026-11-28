@@ -18,6 +18,7 @@ import { checkStoreAccess, runScriptedCollector, listChromeProfiles, type Script
 import { fetchAppSecretViaPartnerApi } from './partner-api';
 import { pageProgress, stepProgressSummary, writeAlreadyBuilt } from './progress';
 import { syncStatus, uploadToDraft } from './theme-sync';
+import { downloadName, exportState, savedExport, startExport } from './theme-export';
 import { KEY_SPECS, accountStatuses, activeEngine, clearLimit, keyStatuses, linkAccount, listEngines, readUsage, recordUsage, removeProviderKey, setActiveEngine, setProviderKey, usageSummary, type AccountProvider, type EngineId, type KeyProvider } from './engines';
 import { awaitPreview, checkShopifyLogin, forgetLoginStatus, getPreview, ingestUpload, inspectProject, openShopifySignIn, publicPreview, startPreview, stopPreview } from './intake';
 import { killTree, ownProcessGroup } from '../platform/proc';
@@ -58,8 +59,8 @@ function publicJob(job: FactoryJobRecord, cost?: JobCost) {
 const HOSTED_ROUTES: Array<[string, RegExp]> = [
   ['GET', /^\/jobs$/], ['POST', /^\/jobs$/],
   ['GET', /^\/jobs\/[^/]+$/], ['DELETE', /^\/jobs\/[^/]+$/],
-  ['POST', /^\/jobs\/[^/]+\/(rebuild|check|fix|retry|start|pause|cancel|storefront-password|sync)$/],
-  ['GET', /^\/jobs\/[^/]+\/(sync|progress|code|activity|screenshots)$/],
+  ['POST', /^\/jobs\/[^/]+\/(rebuild|check|fix|retry|start|pause|cancel|storefront-password|sync|export)$/],
+  ['GET', /^\/jobs\/[^/]+\/(sync|progress|code|activity|screenshots|export|theme\.zip)$/],
   ['GET', /^\/jobs\/[^/]+\/(reports|screenshots)\/.+$/],
   ['GET', /^\/settings$/],
   ['GET', /^\/stores$/], ['POST', /^\/stores$/], ['DELETE', /^\/stores\/[^/]+$/], ['POST', /^\/stores\/[^/]+\/test$/],
@@ -464,6 +465,33 @@ export function createFactoryRouter() {
     if (factoryScheduler.isRunning(job.id)) { response.status(409).json({ error: 'The build is running — its own uploads are in progress.' }); return; }
     try { response.json(await uploadToDraft(job)); }
     catch (error) { response.status(409).json({ error: error instanceof Error ? error.message : 'Could not upload.' }); }
+  }));
+
+  // Theme zip: the draft theme as a .zip for Online Store → Themes → Import → Upload zip file.
+  // POST prepares it (reads the theme from the store), GET /export says how far it is, GET /theme.zip
+  // sends the saved file. The zip holds theme folders only, never workspace files.
+  router.get('/jobs/:id/export', handle(async (request, response) => {
+    const job = await jobFor(request, response);
+    if (!job) return;
+    const state = await exportState(job);
+    // Never send a server path to the browser.
+    response.json(state.state === 'done' ? { state: 'done', result: { ...state.result, file: undefined, fileName: downloadName(job) } } : state);
+  }));
+  router.post('/jobs/:id/export', handle(async (request, response) => {
+    const job = await jobFor(request, response);
+    if (!job) return;
+    if (config.hosted && hostedConfig.demo) { response.status(409).json({ error: DEMO_STORE }); return; }
+    if ((await exportState(job)).state === 'running') { response.status(202).json({ state: 'running' }); return; }
+    startExport(job);
+    response.status(202).json({ state: 'running' });
+  }));
+  router.get('/jobs/:id/theme.zip', handle(async (request, response) => {
+    const job = await jobFor(request, response);
+    if (!job) return;
+    const saved = await savedExport(job);
+    if (!saved) { response.status(404).json({ error: 'The theme zip is not ready yet. Press "Prepare download" first.' }); return; }
+    response.setHeader('Cache-Control', 'no-store');
+    response.download(saved.file, downloadName(job));
   }));
 
   router.post('/jobs/:id/retry', handle(async (request, response) => {
