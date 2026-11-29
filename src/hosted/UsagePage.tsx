@@ -14,7 +14,12 @@ const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(und
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const shortModel = (id: string) => id.replace(/^claude-/, '').replace(/-(\d+)-(\d+)$/, ' $1.$2');
-const PURPOSE: Record<string, string> = { build: 'Build', clone: 'Build', fix: 'Fix round', 'store-setup': 'Store setup', internal: 'Internal' };
+const PURPOSE: Record<string, string> = {
+  build: 'Build', clone: 'Build', fix: 'Fix round', 'store-setup': 'Store setup', internal: 'Internal',
+  // A build that runs in steps: one purpose per step kind.
+  'build:preflight': 'Getting ready', 'build:inventory': 'Planning', 'build:bootstrap': 'Theme setup', 'build:store-setup': 'Store setup step',
+  'build:page': 'Building pages', 'build:verify': 'Checking pages', 'build:final': 'Wrapping up',
+};
 /** A build's status as the customer sees it ("Done", not "converged"). */
 const statusLabel = (status: string | null) => (status ? STATUS_META[status as JobStatus]?.label ?? status.replace(/_/g, ' ') : '—');
 
@@ -220,8 +225,9 @@ export function UsagePage() {
                       <td title={build.status ?? undefined}>{statusLabel(build.status)}</td>
                       <td className="num">{build.runs || '—'}</td>
                       <td className="num font-semibold">{cost(build.aiUsd)}</td>
-                      <td className="num">{cost(build.chargedUsd)}</td>
-                      <td className="num">{cost(build.marginUsd)}</td>
+                      {build.ownerBuild && build.chargedUsd == null
+                        ? <><td className="num text-muted-foreground" title="Your own build (an admin account): it skipped the credit check">owner build — no credits used</td><td className="num">—</td></>
+                        : <><td className="num">{cost(build.chargedUsd)}</td><td className="num">{cost(build.marginUsd)}</td></>}
                       <td>
                         {Object.entries(build.byModel).sort((a, b) => b[1] - a[1]).map(([model, usd]) => <span key={model} className="u-chip">{shortModel(model)} {cost(usd)}</span>)}
                         {Object.entries(build.byPurpose).sort((a, b) => b[1] - a[1]).map(([purpose, usd]) => <span key={purpose} className="u-chip">{PURPOSE[purpose] ?? purpose} {cost(usd)}</span>)}

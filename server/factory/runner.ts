@@ -15,6 +15,7 @@ import { killTree, ownProcessGroup } from '../platform/proc';
 import { resourcePath } from '../runtime-paths';
 import { ledgerTotal } from '../../engine/src/cost';
 import { hostedEngineCap } from '../hosted/holds';
+import { hostedEngineKey, hostedEngineSpawn } from '../hosted/ai-engine';
 import { openLiveSession } from './live-status';
 import { sessionUsage } from './session-usage';
 
@@ -184,10 +185,11 @@ export function engineLaunch(args: string[]): { command: string; args: string[] 
 /** The Anthropic key the engine bills to: THEMEBOT_ENGINE_API_KEY, else the Anthropic key saved in
  *  Settings → AI engines, else the API key connected for Claude. */
 async function engineApiKey(): Promise<string | null> {
+  // Hosted mode bills Manasites' own key only: the one the owner saved in Admin → AI engine, else
+  // THEMEBOT_ENGINE_API_KEY. Never a key saved in the desktop's operator screens.
+  if (config.hosted) return hostedEngineKey('anthropic').catch(() => process.env.THEMEBOT_ENGINE_API_KEY?.trim() || null);
   const fromEnv = process.env.THEMEBOT_ENGINE_API_KEY?.trim();
   if (fromEnv) return fromEnv;
-  // Hosted mode bills Manasites' own key only — never a key someone saved in an operator screen.
-  if (config.hosted) return null;
   const saved = await providerKey('anthropic').catch(() => null);
   if (saved) return saved;
   return (await claudeEnv().catch(() => ({} as Record<string, string>))).ANTHROPIC_API_KEY ?? null;
@@ -200,6 +202,40 @@ function engineEnv(): Record<string, string> {
     if (value != null && /^THEMEBOT_ENGINE_/i.test(key) && !/API_KEY/i.test(key)) out[key] = value;
   }
   return out;
+}
+
+// --- Sessions of one build side by side -------------------------------------------------------
+// The engine checks the build's ledger against its cap before every AI request. Two sessions that
+// check at the same moment can each send one more request, so together they passed the cap by two
+// requests (2026-11-29, step builds with 2 pages at once). A session that starts while others of
+// the same build run gets a lower cap: one reserve per other session. Then the build passes its cap
+// by one request at most, as a single session does.
+
+/** What a session holds back for each other running session of its build: about one large request. */
+export const sessionReserveUsd = (cap: number) => Math.min(1, Math.max(0.2, cap * 0.04));
+
+/** The cap a new session gets when `othersRunning` sessions of the same build are running. */
+export function sessionBudget(cap: number, othersRunning: number): number {
+  if (othersRunning <= 0) return cap;
+  return Math.max(0, Math.round((cap - othersRunning * sessionReserveUsd(cap)) * 100) / 100);
+}
+
+interface SessionSlot { others: number; release: () => void }
+const sessionsByJob = new Map<string, number>();
+/** Counts a session of this build as running until release() (safe to call twice). */
+export function holdSessionSlot(jobId: string): SessionSlot {
+  const others = sessionsByJob.get(jobId) ?? 0;
+  sessionsByJob.set(jobId, others + 1);
+  let released = false;
+  return {
+    others,
+    release: () => {
+      if (released) return;
+      released = true;
+      const left = (sessionsByJob.get(jobId) ?? 1) - 1;
+      if (left > 0) sessionsByJob.set(jobId, left); else sessionsByJob.delete(jobId);
+    },
+  };
 }
 
 const budgetText = (spent: number, cap: number) => `Build budget reached: $${spent.toFixed(2)} of the $${cap.toFixed(2)} cap is spent. Raise "Budget per build" in Settings, then press Resume.`;
@@ -280,6 +316,23 @@ export function describeStreamEvent(message: Record<string, unknown>, cwd: strin
   return out;
 }
 
+/** Signal outcomes that mean "the session did its job". */
+const SUCCESS_SIGNALS = new Set<RunResult['outcome']>(['sentinel', 'final']);
+
+/**
+ * The factory stops a session once its completion file appears. The engine then ends with
+ * `error_during_execution` (status "aborted"), which read as a failed session on the Usage page and
+ * in the logs (2026-11-29). When `stoppedAfterSignal`, such a result message becomes a success
+ * (`stopped_after_finish: true` keeps the trace). Any other message comes back unchanged.
+ */
+export function finishedResult(message: Record<string, unknown>, stoppedAfterSignal: boolean): Record<string, unknown> {
+  if (!stoppedAfterSignal || message.type !== 'result' || !message.is_error) return message;
+  const status = (message.themebot as { status?: string } | undefined)?.status;
+  if (message.subtype !== 'error_during_execution' && status !== 'aborted') return message;
+  if (status === 'budget') return message;
+  return { ...message, is_error: false, subtype: 'success', stopped_after_finish: true, ...(message.themebot ? { themebot: { ...(message.themebot as object), status: 'success' } } : {}) };
+}
+
 /** The session's last line, once the run's outcome is known: a session that wrote its completion
  *  file did its work, even when the engine stopped right after (budget) — that is not an error. */
 export function finalSessionLine(line: Omit<BuildEvent, 'at'>, outcome: RunResult['outcome']): Omit<BuildEvent, 'at'> {
@@ -299,6 +352,9 @@ function run(spec: RunSpec): RunHandle {
   let budgetStop: string | null = null;
   let engineError: string | null = null;
   let engineResultSeen = false;
+  // Set when the factory stops the session because its completion signal file appeared: the session
+  // then ends with "error_during_execution / aborted", but it did its job (see finishedResult).
+  let stoppedAfterSignal = false;
   const rawLog = spec.rawLog !== false;
   const clean = (value: string) => (spec.scrub ? scrubSecrets(value) : value);
 
@@ -331,6 +387,7 @@ function run(spec: RunSpec): RunHandle {
       return { outcome, exitCode: null, detail };
     };
 
+    let sessionSlot: SessionSlot | null = null;
     try {
       let env: NodeJS.ProcessEnv;
       let launch: { command: string; args: string[] };
@@ -343,20 +400,31 @@ function run(spec: RunSpec): RunHandle {
         const key = scripted ? null : await engineApiKey();
         if (!scripted && !key) return stopBeforeStart('spawn_error', 'Manasites Engine needs an Anthropic API key: add one in Settings → AI engines (Anthropic), or set THEMEBOT_ENGINE_API_KEY.');
         const tags = spec.usageTag ? { job: spec.usageTag.jobId, jobName: spec.usageTag.jobName.slice(0, 120), purpose: spec.usageTag.kind } : { purpose: 'internal' };
-        env = buildSpawnEnv({ ...engineEnv(), ...(key ? { ANTHROPIC_API_KEY: key } : {}), CLAUDE_FACTORY_JOB: '1', THEMEBOT_ENGINE_USAGE_LOG: aiUsageLogPath(), THEMEBOT_ENGINE_USAGE_TAGS: JSON.stringify(tags) });
-        launch = engineLaunch([...spec.args, '--max-budget-usd', String(selection.budgetUsd), ...(ledger ? ['--ledger', ledger] : [])]);
+        // OpenRouter (non-Claude models): only when a tier is routed there (THEMEBOT_ENGINE_ROUTE_<TIER>).
+        // Hosted mode: Admin → AI engine's routes, efforts, host order and key win over the env.
+        const hostedAi = config.hosted ? await hostedEngineSpawn().catch(() => null) : null;
+        const openRouterKey = scripted ? undefined : hostedAi ? hostedAi.openRouterKey ?? undefined : Object.keys(process.env).some((name) => /^THEMEBOT_ENGINE_ROUTE_/i.test(name)) ? process.env.MANASITES_OPENROUTER_API_KEY?.trim() : undefined;
+        env = buildSpawnEnv({ ...engineEnv(), ...(hostedAi?.env ?? {}), ...(key ?{ ANTHROPIC_API_KEY: key } : {}), ...(openRouterKey ? { OPENROUTER_API_KEY: openRouterKey } : {}), CLAUDE_FACTORY_JOB: '1', THEMEBOT_ENGINE_USAGE_LOG: aiUsageLogPath(), THEMEBOT_ENGINE_USAGE_TAGS: JSON.stringify(tags) });
+        // Sessions of one build running side by side (web step builds run 2 pages at once) each hold
+        // back a reserve for the others, so together they pass the cap by one request at most.
+        sessionSlot = spec.usageTag ? holdSessionSlot(spec.usageTag.jobId) : null;
+        const sessionCap = sessionSlot ? sessionBudget(selection.budgetUsd, sessionSlot.others) : selection.budgetUsd;
+        launch = engineLaunch([...spec.args, '--max-budget-usd', String(sessionCap), ...(ledger ? ['--ledger', ledger] : [])]);
       } else {
         // claudeEnv(): an API key the user connected in the app (otherwise the CLI's own sign-in).
         env = buildSpawnEnv({ ...(await claudeEnv()), CLAUDE_FACTORY_JOB: '1' });
         launch = claudeLaunch(spec.args);
       }
       if (killedReason) {
+        sessionSlot?.release();
         writeLog(`[factory ${new Date().toISOString()}] stopped before the session started\n`);
         logClosed = true; log.end();
         return { outcome: 'killed', exitCode: null, detail: 'stopped before the session started' };
       }
       child = spawn(launch.command, launch.args, { cwd: spec.cwd, shell: false, windowsHide: true, detached: ownProcessGroup, env });
+      child.on('close', () => sessionSlot?.release());
     } catch (error) {
+      sessionSlot?.release();
       logClosed = true; log.end();
       return { outcome: 'spawn_error', exitCode: null, detail: error instanceof Error ? error.message : 'spawn failed' };
     }
@@ -431,7 +499,7 @@ function run(spec: RunSpec): RunHandle {
       return byModel;
     };
     const usageTimer = setInterval(() => { if (!resultSeen) saveUsage(replyTotals(), { partial: true }); }, 120_000);
-    child.on('close', () => { clearInterval(usageTimer); if (!resultSeen) saveUsage(replyTotals(), { partial: true, is_error: true }); });
+    child.on('close', () => { clearInterval(usageTimer); if (!resultSeen) saveUsage(replyTotals(), { partial: true, is_error: !stoppedAfterSignal }); });
 
     let finishEvents = (_outcome: RunResult['outcome']) => {};
     // Stream-json → readable events file (line-buffered; bad lines are skipped, never fatal).
@@ -458,7 +526,7 @@ function run(spec: RunSpec): RunHandle {
           const line = buffer.slice(0, index).trim(); buffer = buffer.slice(index + 1);
           if (!line.startsWith('{')) continue;
           try {
-            const message = JSON.parse(line) as Record<string, unknown>;
+            const message = finishedResult(JSON.parse(line) as Record<string, unknown>, stoppedAfterSignal);
             live?.feed(message);
             if (typeof message.session_id === 'string' && message.session_id !== sessionId) {
               sessionId = message.session_id;
@@ -538,7 +606,7 @@ function run(spec: RunSpec): RunHandle {
       const poller = setInterval(() => {
         void (async () => {
           const found = await findSignal();
-          if (found) { killTree(child); settle({ outcome: spec.signals[found], exitCode: child.exitCode, signalFile: found }); }
+          if (found) { stoppedAfterSignal = SUCCESS_SIGNALS.has(spec.signals[found]); killTree(child); settle({ outcome: spec.signals[found], exitCode: child.exitCode, signalFile: found }); }
         })();
       }, 5_000);
 
@@ -728,7 +796,8 @@ export function spawnStep(job: FactoryJobRecord, step: CloudStep, model: BotMode
     eventPrefix: step.page ? `[${step.page.name}]` : undefined,
     logPath: path.join(job.workspace_path, 'factory', 'logs', 'clone-0.log'),
     eventsPath: path.join(job.workspace_path, 'factory', 'logs', 'clone-0.events.jsonl'),
-    usageTag: { jobId: job.id, jobName: job.name, kind: `build: ${step.title}`, model },
+    // Purpose per step kind ("build:page", "build:verify", …): the Usage page sums the cost of each kind.
+    usageTag: { jobId: job.id, jobName: job.name, kind: `build:${/^[a-z-]{1,20}$/.test(step.kind) ? step.kind : 'step'}`, model },
     signals: {
       [signal]: 'sentinel',
       [path.join(reports, 'BLOCKED.md')]: 'blocked',

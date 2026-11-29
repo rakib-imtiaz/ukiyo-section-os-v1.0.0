@@ -300,9 +300,10 @@ export function ConfirmDialog({ open, title, description, confirmLabel = 'Confir
   const guardedCancel = () => { if (!locked) onCancel(); };
   useEffect(() => {
     if (!open) return;
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !busy) onCancel(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    // Escape closes only the dialog, not the panel behind it (capture first, then defaultPrevented).
+    const onKey = (event: KeyboardEvent) => { if (event.key !== 'Escape') return; event.preventDefault(); if (!busy) onCancel(); };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, [open, onCancel, busy]);
   useEffect(() => { if (open && mounted) requestAnimationFrame(() => cancelRef.current?.focus()); }, [open, mounted]);
   if (!mounted) return null;
@@ -359,7 +360,8 @@ export function Sheet({ open, onClose, title, children, wide }: { open: boolean;
   const content = open ? { title, children } : frozen.current;
   useEffect(() => {
     if (!open) return;
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
+    // A menu or dialog inside the panel handles its own Escape first (defaultPrevented).
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !event.defaultPrevented) onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
@@ -393,10 +395,12 @@ export function DropdownMenu({ trigger, items, label = 'Actions', triggerClassNa
   useEffect(() => {
     if (!open) return;
     const onClick = (event: MouseEvent) => { if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false); };
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };
+    // Escape closes only this menu: caught first (capture) and not passed on, so the panel or dialog
+    // the menu sits in stays open.
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setOpen(false); } };
     window.addEventListener('mousedown', onClick);
-    window.addEventListener('keydown', onKey);
-    return () => { window.removeEventListener('mousedown', onClick); window.removeEventListener('keydown', onKey); };
+    window.addEventListener('keydown', onKey, true);
+    return () => { window.removeEventListener('mousedown', onClick); window.removeEventListener('keydown', onKey, true); };
   }, [open]);
   return (
     <div className="relative" ref={ref}>

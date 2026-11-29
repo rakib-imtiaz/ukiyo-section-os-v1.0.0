@@ -1,0 +1,13 @@
+{
+  "factory": true,
+  "approved": true,
+  "name": "Hearth and Wick (after)",
+  "react_url": "https://site1.179-197-243-215.sslip.io",
+  "store_url": "https://manasites-build-3.myshopify.com",
+  "autoswap": false,
+  "prefix": "haw",
+  "dev_theme_name": "Hearth and Wick (after) (Manasites draft)",
+  "job_id": "bd24d17b-1f44-4fed-9b24-f83879d1d369",
+  "mint_url": "http://127.0.0.1:8797/api/factory/jobs/bd24d17b-1f44-4fed-9b24-f83879d1d369/mint-token",
+  "mint_key": "e7eb4b0e70c68f7263c07ae631e4c7c30abe9e6a16a4f0ae7ca68d16265ed3fa"
+}

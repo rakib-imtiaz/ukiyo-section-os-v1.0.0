@@ -15,7 +15,7 @@ import type { ScriptedTurn } from '../engine/src/client';
 import { startTestCloud, type TestCloud } from '../cloud/tests/helpers';
 
 const SERVICE = 'svc-hosted-test-0123456789abcdef0123456789';
-const ENV_KEYS = ['THEMEBOT_HOSTED', 'THEMEBOT_HOSTED_DEMO', 'THEMEBOT_HOSTED_ALLOW_PRIVATE_URLS', 'THEMEBOT_HOSTED_SERVICE_TOKEN', 'THEMEBOT_CLOUD_URL', 'THEMEBOT_CLOUD_PUBKEY', 'FACTORY_WORKSPACE_ROOT', 'THEMEBOT_DATA_DIR', 'THEMEBOT_ENGINE_FAKE_SCRIPT', 'THEMEBOT_BUILD_ENGINE', 'FACTORY_LAUNCH_STAGGER_SEC', 'THEMEBOT_HOSTED_BUDGET_USD', 'APP_URL', 'THEMEBOT_ADMIN_EMAILS', 'THEMEBOT_ENGINE_USAGE_LOG', 'THEMEBOT_AI_DAILY_CAP_USD', 'THEMEBOT_AI_MONTHLY_CAP_USD', 'THEMEBOT_BUILD_MODEL'];
+const ENV_KEYS = ['THEMEBOT_HOSTED', 'THEMEBOT_HOSTED_DEMO', 'THEMEBOT_HOSTED_ALLOW_PRIVATE_URLS', 'THEMEBOT_HOSTED_SERVICE_TOKEN', 'THEMEBOT_CLOUD_URL', 'THEMEBOT_CLOUD_PUBKEY', 'FACTORY_WORKSPACE_ROOT', 'THEMEBOT_DATA_DIR', 'THEMEBOT_ENGINE_FAKE_SCRIPT', 'THEMEBOT_BUILD_ENGINE', 'FACTORY_LAUNCH_STAGGER_SEC', 'THEMEBOT_HOSTED_BUDGET_USD', 'APP_URL', 'THEMEBOT_ADMIN_EMAILS', 'THEMEBOT_ENGINE_USAGE_LOG', 'THEMEBOT_AI_DAILY_CAP_USD', 'THEMEBOT_AI_MONTHLY_CAP_USD', 'THEMEBOT_BUILD_MODEL', 'THEMEBOT_HOSTED_STEP_BUILDS'];
 const saved: Record<string, string | undefined> = {};
 
 let tmp: string;
@@ -73,6 +73,9 @@ beforeAll(async () => {
     FACTORY_LAUNCH_STAGGER_SEC: '0', APP_URL: 'http://localhost:5180', THEMEBOT_ADMIN_EMAILS: 'Owner@Example.com',
     // The credit sums below are worked out at Opus prices (hosted builds default to Sonnet otherwise).
     THEMEBOT_BUILD_MODEL: 'opus',
+    // The billing sums below are for one /clone-theme session. Step builds (the default online) are
+    // covered by tests/hosted-steps.test.ts.
+    THEMEBOT_HOSTED_STEP_BUILDS: 'off',
   });
   for (const key of ['THEMEBOT_ENGINE_USAGE_LOG', 'THEMEBOT_AI_DAILY_CAP_USD', 'THEMEBOT_AI_MONTHLY_CAP_USD']) delete process.env[key];
   for (const key of ['THEMEBOT_CLOUD_PUBKEY', 'THEMEBOT_ENGINE_FAKE_SCRIPT', 'THEMEBOT_BUILD_ENGINE', 'THEMEBOT_HOSTED_BUDGET_USD']) delete process.env[key];
@@ -217,7 +220,7 @@ describe('account separation', () => {
     expect((await call(b.cookie, 'POST', `/api/factory/intake/preview/${id}/stop`, {})).body).toEqual({ stopped: false });
     expect((await call(a.cookie, 'GET', `/api/factory/intake/preview/${id}`)).status).toBe(200);
     expect((await call(a.cookie, 'POST', `/api/factory/intake/preview/${id}/stop`, {})).body).toEqual({ stopped: true });
-    // A project folder is never previewed on the server in hosted mode.
+    // A folder that is not one of the account's own uploads is never previewed (or built) on the server.
     expect((await call(a.cookie, 'POST', '/api/factory/intake/preview', { path: tmp })).status).toBe(422);
   });
 

@@ -40,13 +40,15 @@ export function hostedDetail(text: string | null): string | null {
     .replace(/\biterations?\b/g, (word) => (word === 'iteration' ? 'round' : 'rounds')));
 }
 
-/** Where a build keeps its own notes (qa/…, factory/…), in plain words. */
-function noteName(file: string): string {
+/** The build's best-known note files (qa/…, factory/…) in plain words; null for any other file. */
+function knownNote(file: string): string | null {
   if (/(^|\/)qa\/state\/inventory\.json$/.test(file)) return 'the page plan';
   if (/(^|\/)qa\/reports\/final\.md$/.test(file)) return 'the final report';
   if (/(^|\/)factory\/steps\/[^/]+\.done$/.test(file)) return 'the step as done';
-  return 'build notes';
+  return null;
 }
+/** A note file in a "Writing …" / "Saved …" line: its plain name, else "build notes". */
+const noteName = (file: string) => knownNote(file) ?? 'build notes';
 const NOTE_PATH = /^(?:qa|factory)\//;
 
 /**
@@ -60,6 +62,9 @@ export function hostedActivityText(text: string): string | null {
   const prefix = match?.[1] ?? '';
   let body = match?.[2] ?? text;
   if (/^Build budget: /.test(body)) return null;   // engine dollars; the panel shows credits
+  // A command ("$ node qa/scratch/files.mjs") keeps its real relative paths: "$ node build notes"
+  // told nobody what ran (2026-11-29).
+  if (/^\$ /.test(body)) return prefix + rebrand(body.replace(/\bclaude-(?:opus|sonnet|haiku)[\w.-]*/gi, 'AI engine'));
   body = body
     .replace(/^Session started \(.*\)$/, 'Session started (AI engine)')
     .replace(/^(Helper started: .*?) — (?:haiku|sonnet|opus)\b.*$/i, '$1')
@@ -71,8 +76,24 @@ export function hostedActivityText(text: string): string | null {
       : /\.png$/i.test(file) ? 'Picture taken'
       : /\.done$/.test(file) ? 'Step finished'
       : `Saved ${noteName(file)}`))
-    // Anywhere else in a line (tool errors, the AI's own notes): the same plain names.
-    .replace(/(?<![\w/])(?:qa|factory)\/[\w./-]*[\w-]/g, (file) => noteName(file))
+    // Anywhere else in a line (tool errors, the AI's own notes): plain names for the best-known
+    // notes, the real relative path for every other file ("grep: build notes: No such file" was
+    // unreadable).
+    .replace(/(?<![\w/])(?:qa|factory)\/[\w./-]*[\w-]/g, (file) => knownNote(file) ?? file)
     .replace(/\bclaude-(?:opus|sonnet|haiku)[\w.-]*/gi, 'AI engine');
   return prefix + rebrand(body);
+}
+
+/**
+ * Drops a line that repeats the line before it with the same text in the same second (seven
+ * "Saved build notes" in one second, 2026-11-29). Lines must be sorted by time.
+ */
+export function dedupeActivity<T extends { at: number; text: string }>(events: T[]): T[] {
+  const out: T[] = [];
+  for (const entry of events) {
+    const last = out[out.length - 1];
+    if (last && last.text === entry.text && Math.floor(last.at / 1000) === Math.floor(entry.at / 1000)) continue;
+    out.push(entry);
+  }
+  return out;
 }

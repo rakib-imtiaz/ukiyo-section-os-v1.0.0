@@ -1,6 +1,7 @@
 // /api/hosted — sign-in, account, credits and settings for the hosted web app.
 //
-//   GET  /me              { signedIn, account, credits, settings, demo }   (signedIn: false, never 401)
+//   GET  /me              { signedIn, account, credits, settings, demo, holds: { count, usd }, creditRequest,
+//                         openCreditRequests (owner only) }   (signedIn: false, never 401)
 //   GET  /signup-info     { mode, creditsUsd, google, supportEmail }  public: the sign-in page's "Create account"
 //                         copy (mode/creditsUsd null when the account service doesn't say)
 //   GET  /welcome         { show, welcomeCreditsUsd, availableUsd, supportEmail }  the new-user card on Builds
@@ -20,6 +21,8 @@ import { MIN_RUN_USD, defaultBudget, effectiveBudget, hostedSettings, saveDefaul
 import { getFactorySettings, lockedFields } from '../factory/settings';
 import { clearSessionCookie, clientIp, currentAccount, forgetSession, rememberCredits, rememberSession, requireHostedAccount, resolveSession, sessionToken, setSessionCookie } from './session';
 import type { CloudCredits } from './cloud';
+import { customerView, latestRequest, openRequestCount } from './credit-requests';
+import { readHolds } from './holds';
 import { isAdminEmail, saveSpendLimits, spendLimitsView, usageCsv, usageDashboard, usageWindow } from './usage';
 
 type AsyncHandler = (request: Request, response: Response, next: NextFunction) => Promise<unknown>;
@@ -49,6 +52,12 @@ export function inviteCodeOf(value: unknown): string | null {
   return code && code.length <= 32 && /^[A-Za-z0-9 -]+$/.test(code) ? code : null;
 }
 
+/** Credits held by this account's running builds (owner builds hold none). */
+async function holdsOf(accountId: string): Promise<{ count: number; usd: number }> {
+  const holds = Object.values(await readHolds().catch(() => ({}))).filter((hold) => hold.accountId === accountId && !hold.owner);
+  return { count: holds.length, usd: Math.round(holds.reduce((sum, hold) => sum + hold.amountUsd, 0) * 100) / 100 };
+}
+
 const settingsView = async (accountId: string, credits: CloudCredits | undefined) => {
   const settings = await hostedSettings(accountId);
   const build = effectiveBudget(settings.budgetUsd, credits?.availableUsd);
@@ -68,7 +77,16 @@ export function createHostedRouter() {
     // cloudError = "the account service didn't answer", not "signed out": the app keeps a signed-in user in.
     catch (error) { response.json({ signedIn: false, demo: hostedConfig.demo, cloudError: error instanceof Error ? error.message : 'Manasites can’t reach its account service.' }); return; }
     if (!session) { response.json({ signedIn: false, demo: hostedConfig.demo }); return; }
-    response.json({ signedIn: true, demo: hostedConfig.demo, account: session.account, credits: session.credits, settings: await settingsView(session.account.id, session.credits), isOwner: isAdminEmail(session.account.email) });
+    const isOwner = isAdminEmail(session.account.email);
+    const [settings, holds, latest, openRequests] = await Promise.all([
+      settingsView(session.account.id, session.credits), holdsOf(session.account.id), latestRequest(session.account.id).catch(() => null),
+      isOwner ? openRequestCount().catch(() => 0) : Promise.resolve(undefined),
+    ]);
+    response.json({
+      signedIn: true, demo: hostedConfig.demo, account: session.account, credits: session.credits, settings, isOwner,
+      // The credits button: what running builds hold now, and the answer to the newest credit request.
+      holds, creditRequest: latest ? customerView(latest) : null, ...(openRequests !== undefined ? { openCreditRequests: openRequests } : {}),
+    });
   }));
 
   // The sign-in page's "Create an account": which sign-up mode is on and what a new account gets.

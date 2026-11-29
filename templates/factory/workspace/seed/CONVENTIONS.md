@@ -32,7 +32,7 @@ Verify every external asset URL returns 200 before shipping it as a default.
 1. **Pull first**: `node pull.mjs` (MODE=backup snapshots cloud state to `qa/state/cloud-backup/<ts>/`) before touching any theme file. The cloud is the source of truth.
 2. **Log every edit**: append to `seed/edits.log` — `<ISO timestamp> | <file path> | <one-line summary> | pre-edit-size=<bytes> | pre-edit-sha=<short hash>`.
 3. **Snapshot before overwrite**: copy the pre-edit file to `seed/.snapshots/<timestamp>/` first.
-4. **Push only edited files**: `ONLY=<a,b> node push.mjs`. NEVER bulk-push the whole tree.
+4. **Push only edited files**: `ONLY=<a,b> node push.mjs`. NEVER bulk-push the whole tree. Write the variable in front of the command (`ONLY=a,b node push.mjs`), not with `env` (`env ONLY=… node` is not an allowed command).
 
 ## What to output
 

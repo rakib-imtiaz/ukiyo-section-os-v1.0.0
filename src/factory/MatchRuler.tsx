@@ -73,7 +73,8 @@ export function MatchRuler({ value, target, history, size = 'lg', label = 'Match
         <div className="mm-ruler__track">
           {ghosts.length > 0 && <span className="mm-ruler__ghosts" aria-hidden>{ghosts.map((at, index) => <i key={index} style={{ '--at': at } as CSSProperties} />)}</span>}
           <span className="mm-ruler__fill" aria-hidden />
-          <span className="mm-ruler__target" aria-hidden><b>{goal}%</b></span>
+          {/* The goal is a labelled marker ("Goal 92%"), never a number that looks like a score. */}
+          <span className="mm-ruler__target" aria-hidden><b>Goal {goal}%</b></span>
           {/* The reading is the big number beside the ruler, so the needle carries no label of its own. */}
           {pct != null && <span className="mm-ruler__needle" aria-hidden />}
         </div>

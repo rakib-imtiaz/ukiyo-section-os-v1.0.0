@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, ArrowRight, CheckCircle2, Coins, Factory, FolderOpen, MoreVertical, PencilLine, PlayCircle, Timer, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CheckCircle2, Coins, Factory, FolderOpen, MoreVertical, PencilLine, PlayCircle, Square, Timer, X } from 'lucide-react';
 import { brand, isHosted, money } from '../hosted/mode';
 import { Badge, Button, ConfirmDialog, DropdownMenu, EmptyState, LiveDot, Progress, Skeleton, useToast, type BusyStep } from './ui';
 import { FlipNumber, SpotlightCard } from './fx';
@@ -53,7 +53,7 @@ function JobCard({ job, onOpen, menuItems }: { job: Job; onOpen: () => void; men
   const running = isBuilding(job);
   const detail = job.status_detail
     ? plainDetail(job.status_detail)
-    : `${job.react_url.replace(/^https?:\/\//, '')} → ${isDownloadJob(job) ? 'theme zip' : job.store_url.replace('https://', '')}`;
+    : `${job.referenceLabel ?? job.react_url.replace(/^https?:\/\//, '')} → ${isDownloadJob(job) ? 'theme zip' : job.store_url.replace('https://', '')}`;
   return (
     <SpotlightCard live={running} className="build-card flex flex-col" role="link" tabIndex={0} aria-label={`Open ${job.name}`}
       onClick={onOpen} onKeyDown={(event) => { if (event.key === 'Enter' && event.target === event.currentTarget) { event.preventDefault(); onOpen(); } }}>
@@ -171,13 +171,15 @@ export function Dashboard({ jobs, scheduler, loading, onOpen, onNew, refresh }: 
     catch (error) { toast.push({ title: failed, detail: error instanceof Error ? error.message : undefined, variant: 'destructive' }); }
   };
 
-  const counts: Record<StatFilter, number> = { running: 0, queued: 0, converged: 0, attention: 0 };
+  const counts: Record<StatFilter, number> = { running: 0, queued: 0, converged: 0, stopped: 0, attention: 0 };
   for (const job of jobs) counts[statGroup(job.status)] += 1;
   // Clicking a stat tile shows only those builds; clicking it again shows all.
   const [filter, setFilter] = useState<StatFilter | null>(null);
   const toggleFilter = (next: StatFilter) => setFilter((current) => (current === next ? null : next));
   const shown = filter ? jobs.filter((job) => statGroup(job.status) === filter) : jobs;
-  const FILTER_LABEL: Record<StatFilter, string> = { running: 'building', queued: 'waiting', converged: 'finished', attention: 'needing you' };
+  const FILTER_LABEL: Record<StatFilter, string> = { running: 'building', queued: 'waiting', converged: 'finished', stopped: 'stopped by you', attention: 'needing you' };
+  // "Stopped" shows only when a build was stopped (or that filter is on), so the row stays four wide.
+  const showStopped = counts.stopped > 0 || filter === 'stopped';
 
   if (loading) {
     return (
@@ -204,12 +206,13 @@ export function Dashboard({ jobs, scheduler, loading, onOpen, onNew, refresh }: 
         </div>
       )}
 
-      <div className="stagger grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className={`stagger grid grid-cols-2 gap-4 ${showStopped ? 'sm:grid-cols-3 lg:grid-cols-5' : 'lg:grid-cols-4'}`}>
         {/* Every build counts in exactly one tile (types.ts statGroup): waiting = waiting to start or
-            paused by you; finished = done, checked or stopped by you; needs you = everything else that stopped. */}
+            paused by you; finished = done or checked; stopped = stopped by you; needs you = everything else that stopped. */}
         <StatTile icon={<PlayCircle />} label="Building" value={counts.running} active={filter === 'running'} onClick={() => toggleFilter('running')} />
         <StatTile icon={<Timer />} label="Waiting" value={counts.queued} active={filter === 'queued'} onClick={() => toggleFilter('queued')} />
         <StatTile icon={<CheckCircle2 />} label="Finished" value={counts.converged} active={filter === 'converged'} onClick={() => toggleFilter('converged')} />
+        {showStopped && <StatTile icon={<Square />} label="Stopped" value={counts.stopped} active={filter === 'stopped'} onClick={() => toggleFilter('stopped')} />}
         <StatTile icon={<AlertTriangle />} label="Needs you" value={counts.attention} alert active={filter === 'attention'} onClick={() => toggleFilter('attention')} />
       </div>
 

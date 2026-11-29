@@ -15,7 +15,7 @@ afterAll(async () => { await rm(tmp, { recursive: true, force: true }); });
 describe('the model table', () => {
   it('maps the three tiers to the ids and list prices verified against the claude-api skill', () => {
     expect(MODELS.opus).toMatchObject({ id: 'claude-opus-5-5', rates: { input: 4, output: 20, cacheRead: 0.2, cacheWrite5m: 5, cacheWrite1h: 8 } });
-    expect(MODELS.sonnet).toMatchObject({ id: 'claude-sonnet-5-5', rates: { input: 2, output: 10, cacheRead: 0.2, cacheWrite5m: 2.5, cacheWrite1h: 4 } });
+    expect(MODELS.sonnet).toMatchObject({ id: 'claude-sonnet-5-5', rates: { input: 2, output: 10, cacheRead: 0.1, cacheWrite5m: 2.5, cacheWrite1h: 4 } });
     expect(MODELS.haiku).toMatchObject({ id: 'claude-haiku-5-5', rates: { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite5m: 0.125, cacheWrite1h: 0.2 } });
     expect(MODELS.haiku.longPrompt).toEqual({ over: 100_000, rates: { input: 0.5, output: 2.5, cacheRead: 0.05, cacheWrite5m: 0.625, cacheWrite1h: 1 } });
   });

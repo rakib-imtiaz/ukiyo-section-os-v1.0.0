@@ -1,0 +1,124 @@
+{
+  "buildId": "lbld_sOESlHd5JizI",
+  "recipeVersion": "2026.11.24-steps.4",
+  "updatedAt": "2026-11-28T22:10:05.581Z",
+  "state": "done",
+  "detail": null,
+  "steps": [
+    {
+      "id": "preflight",
+      "kind": "preflight",
+      "title": "Getting ready",
+      "status": "done"
+    },
+    {
+      "id": "inventory",
+      "kind": "inventory",
+      "title": "Planning the pages",
+      "status": "done"
+    },
+    {
+      "id": "bootstrap",
+      "kind": "bootstrap",
+      "title": "Setting up the theme",
+      "status": "done"
+    },
+    {
+      "id": "store-setup",
+      "kind": "store-setup",
+      "title": "Setting up the store",
+      "status": "done"
+    },
+    {
+      "id": "page:home",
+      "kind": "page",
+      "title": "Building page: Home",
+      "status": "done",
+      "page": "/"
+    },
+    {
+      "id": "verify:home",
+      "kind": "verify",
+      "title": "Checking page: Home",
+      "status": "done",
+      "page": "/"
+    },
+    {
+      "id": "page:shop",
+      "kind": "page",
+      "title": "Building page: Shop",
+      "status": "done",
+      "page": "/shop"
+    },
+    {
+      "id": "verify:shop",
+      "kind": "verify",
+      "title": "Checking page: Shop",
+      "status": "done",
+      "page": "/shop"
+    },
+    {
+      "id": "page:product-cedar-and-smoke",
+      "kind": "page",
+      "title": "Building page: Product",
+      "status": "done",
+      "page": "/product/cedar-and-smoke"
+    },
+    {
+      "id": "verify:product-cedar-and-smoke",
+      "kind": "verify",
+      "title": "Checking page: Product",
+      "status": "done",
+      "page": "/product/cedar-and-smoke"
+    },
+    {
+      "id": "page:about",
+      "kind": "page",
+      "title": "Building page: Our Story",
+      "status": "done",
+      "page": "/about"
+    },
+    {
+      "id": "verify:about",
+      "kind": "verify",
+      "title": "Checking page: Our Story",
+      "status": "done",
+      "page": "/about"
+    },
+    {
+      "id": "page:faq",
+      "kind": "page",
+      "title": "Building page: FAQ",
+      "status": "done",
+      "page": "/faq"
+    },
+    {
+      "id": "verify:faq",
+      "kind": "verify",
+      "title": "Checking page: FAQ",
+      "status": "done",
+      "page": "/faq"
+    },
+    {
+      "id": "page:contact",
+      "kind": "page",
+      "title": "Building page: Contact",
+      "status": "done",
+      "page": "/contact"
+    },
+    {
+      "id": "verify:contact",
+      "kind": "verify",
+      "title": "Checking page: Contact",
+      "status": "done",
+      "page": "/contact"
+    },
+    {
+      "id": "final",
+      "kind": "final",
+      "title": "Wrapping up",
+      "status": "done"
+    }
+  ],
+  "unacked": []
+}

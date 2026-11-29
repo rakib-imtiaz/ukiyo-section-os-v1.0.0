@@ -10,6 +10,10 @@
 //   safety net    a sweep every minute settles holds whose build is no longer running.
 //
 // "Check" runs use no AI and hold nothing.
+//
+// Owner builds (accounts in THEMEBOT_ADMIN_EMAILS, owners.ts) skip the credit check: the run gets a
+// local hold only (no Cloud hold, nothing charged), so the engine still stops at "Budget per build".
+// The server-wide AI caps still apply. The Usage page labels them "owner build — no credits used".
 import { ledgerTotal } from '../../engine/src/cost';
 import { db, type FactoryJobRecord } from '../db';
 import { engineLedgerPath } from '../factory/runner';
@@ -18,6 +22,7 @@ import { ACTIVE_STATUSES } from '../factory/types';
 import { MIN_RUN_USD, effectiveBudget, hostedSettings } from './accounts';
 import { HostedCloudError, hostedCloud } from './cloud';
 import { addCharge, holdFor, readCharges, readHolds, writeHold, type RunHold } from './holds';
+import { isOwnerAccount, markOwnerBuild } from './owners';
 import { rememberCredits } from './session';
 import { SpendLimitReached, assertSpendAllowed } from './usage';
 
@@ -41,7 +46,7 @@ export function billingAnswer(error: unknown): { status: number; payload: Record
 
 /** Credits too low to start any run: the message names what to do (no prices: payments come later). */
 const tooLittleCredit = (availableUsd: number, neededUsd: number) => new BillingError(402, 'INSUFFICIENT_CREDITS',
-  `A build needs at least $${MIN_RUN_USD.toFixed(2)} of free credit and $${Math.max(0, availableUsd).toFixed(2)} is free. Ask Manasites support to add credits.`,
+  `A build needs at least $${MIN_RUN_USD.toFixed(2)} of free credit and $${Math.max(0, availableUsd).toFixed(2)} is free. Press the credits button at the top, then "Request credits".`,
   { neededUsd, availableUsd });
 
 /**
@@ -50,6 +55,7 @@ const tooLittleCredit = (availableUsd: number, neededUsd: number) => new Billing
  */
 export async function precheckCredits(accountId: string): Promise<void> {
   await assertSpendAllowed();
+  if (await isOwnerAccount(accountId)) return;
   const [{ credits }, settings] = await Promise.all([hostedCloud.credits(accountId, 1), hostedSettings(accountId)]);
   if (effectiveBudget(settings.budgetUsd, credits.availableUsd).usd < MIN_RUN_USD) throw tooLittleCredit(credits.availableUsd, Math.min(settings.budgetUsd, MIN_RUN_USD));
 }
@@ -59,6 +65,7 @@ export async function placeRunHold(job: FactoryJobRecord): Promise<RunHold> {
   if (!job.account_id) throw new BillingError(500, 'NO_ACCOUNT', 'This build does not belong to an account.');
   await settleRun(job.id, { force: true }); // an earlier run of this build that wasn't settled yet
   await assertSpendAllowed();
+  if (await isOwnerAccount(job.account_id)) return placeOwnerHold(job);
   const [{ credits }, settings, spent, charges] = await Promise.all([hostedCloud.credits(job.account_id, 1), hostedSettings(job.account_id), engineSpent(job.id), readCharges()]);
   const charged = charges[job.id]?.totalUsd ?? 0;
   const left = round2(settings.budgetUsd - charged);
@@ -75,6 +82,24 @@ export async function placeRunHold(job: FactoryJobRecord): Promise<RunHold> {
   const answer = await hostedCloud.hold(job.account_id, ref, amount, job.name.slice(0, 120));
   rememberCredits(job.account_id, answer.credits);
   const hold: RunHold = { ref, accountId: job.account_id, jobName: job.name, budgetUsd: clamped ? round2(charged + amount) : settings.budgetUsd, markup: credits.markup, amountUsd: amount, ledgerBefore: spent, at: new Date().toISOString() };
+  await writeHold(job.id, hold);
+  return hold;
+}
+
+/**
+ * An owner build's run: no Cloud hold. The engine gets "Budget per build" minus what this build
+ * already used (at the credit markup), like a customer build, but nothing is held or charged.
+ */
+async function placeOwnerHold(job: FactoryJobRecord): Promise<RunHold> {
+  const accountId = job.account_id!;
+  const [answer, settings, spent] = await Promise.all([hostedCloud.credits(accountId, 1).catch(() => null), hostedSettings(accountId), engineSpent(job.id)]);
+  const markup = answer?.credits.markup && answer.credits.markup > 0 ? answer.credits.markup : 2;
+  const left = round2(settings.budgetUsd - spent * markup);
+  if (left < MIN_RUN_USD) throw new BillingError(402, 'BUDGET_USED', `This build has used its whole budget ($${settings.budgetUsd.toFixed(2)} of credits). Raise "Budget per build" in Settings, then press Resume.`, { budgetUsd: settings.budgetUsd });
+  const run = ((await readCharges())[job.id]?.runs ?? 0) + 1;
+  await addCharge(job.id, 0, run);
+  await markOwnerBuild(job.id);
+  const hold: RunHold = { ref: `job-${job.id}-run-${run}`, accountId, jobName: job.name, budgetUsd: settings.budgetUsd, markup, amountUsd: left, ledgerBefore: spent, at: new Date().toISOString(), owner: true };
   await writeHold(job.id, hold);
   return hold;
 }
@@ -101,6 +126,8 @@ async function settleNow(jobId: string, options: { force?: boolean }) {
     const job = await db.getFactoryJob(jobId);
     if (job && (job.status === 'queued' || (ACTIVE_STATUSES as string[]).includes(job.status))) return;
   }
+  // An owner build: nothing was held in the Cloud and nothing is charged.
+  if (hold.owner) { await addCharge(jobId, 0); await writeHold(jobId, null); return; }
   const engineUsd = Math.max(0, (await engineSpent(jobId)) - hold.ledgerBefore);
   let charged = 0;
   try {
@@ -119,6 +146,7 @@ async function settleNow(jobId: string, options: { force?: boolean }) {
 export async function releaseRun(jobId: string): Promise<void> {
   const hold = await holdFor(jobId);
   if (!hold) return;
+  if (hold.owner) { await writeHold(jobId, null); return; }
   try { const answer = await hostedCloud.release(hold.accountId, hold.ref); rememberCredits(hold.accountId, answer.credits); }
   catch (error) { if (!(error instanceof HostedCloudError && error.status === 404)) throw error; }
   await writeHold(jobId, null);
@@ -131,6 +159,8 @@ export interface JobCost {
   budgetUsd: number;
   /** A run holds credits right now. */
   live: boolean;
+  /** An owner build: no credits are held or charged (creditsUsd is what it would have cost). */
+  owner?: boolean;
 }
 
 /** Live cost of each build, for the build list and the progress card. */
@@ -141,7 +171,7 @@ export async function jobCosts(jobs: FactoryJobRecord[], budgetUsd: number): Pro
     const hold = holds[job.id];
     const charged = charges[job.id]?.totalUsd ?? 0;
     const live = hold ? Math.min(hold.amountUsd, Math.max(0, (await engineSpent(job.id)) - hold.ledgerBefore) * hold.markup) : 0;
-    out.set(job.id, { creditsUsd: round2(charged + live), budgetUsd: hold?.budgetUsd ?? budgetUsd, live: Boolean(hold) });
+    out.set(job.id, { creditsUsd: round2(charged + live), budgetUsd: hold?.budgetUsd ?? budgetUsd, live: Boolean(hold), ...(hold?.owner ? { owner: true } : {}) });
   }));
   return out;
 }

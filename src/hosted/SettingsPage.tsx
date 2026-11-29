@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import { Bot, Coins, Gauge, Save, Wallet } from 'lucide-react';
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Field, Input, Spinner, useToast } from '../factory/ui';
-import { hostedApi, type HostedCredits, type HostedSettings, type LedgerEntry } from './api';
+import { hostedApi, type CreditRequest, type HostedCredits, type HostedSettings, type LedgerEntry } from './api';
+import { RequestCreditsForm, budgetWorthText, holdText, requestText } from './CreditsPill';
 import { money } from './mode';
 
 const KIND_LABEL: Record<string, string> = { grant: 'Added by Manasites', adjust: 'Adjusted by Manasites', signup: 'Welcome credits', purchase: 'Credit pack', refund: 'Credit pack refunded', charge: 'Build' };
@@ -15,10 +16,15 @@ export function HostedSettingsPage({ onChanged }: { onChanged: () => void }) {
   const [credits, setCredits] = useState<HostedCredits | null>(null);
   const [ledger, setLedger] = useState<LedgerEntry[]>([]);
   const [saving, setSaving] = useState(false);
+  const [holds, setHolds] = useState<{ count: number; usd: number } | null>(null);
+  const [requests, setRequests] = useState<CreditRequest[] | null>(null);
+  const loadRequests = () => { void hostedApi.creditRequests().then((value) => setRequests(value.requests)).catch(() => {}); };
 
   useEffect(() => {
     void hostedApi.settings().then((value) => { setSettings(value); setBudget(value.budgetUsd.toFixed(2)); }).catch(() => {});
     void hostedApi.credits().then((value) => { setCredits(value.credits); setLedger(value.ledger); }).catch(() => {});
+    void hostedApi.me().then((value) => setHolds(value.holds ?? null)).catch(() => {});
+    loadRequests();
   }, []);
 
   const amount = Number(budget);
@@ -32,7 +38,9 @@ export function HostedSettingsPage({ onChanged }: { onChanged: () => void }) {
   };
 
   if (!settings) return <div className="flex justify-center py-20"><Spinner className="size-7" /></div>;
-  const engineCap = settings.markup ? amount / settings.markup : null;
+  const worth = valid ? budgetWorthText(amount, settings.markup) : null;
+  const held = holdText(holds, credits?.heldUsd);
+  const waiting = requests?.some((entry) => entry.status === 'open') ?? false;
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 pb-16">
@@ -52,10 +60,10 @@ export function HostedSettingsPage({ onChanged }: { onChanged: () => void }) {
       <Card className="rise-in">
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><Gauge className="size-5" /> Budget per build</CardTitle>
-          <CardDescription>The most one build may use, in credits. A build needs this much free credit to start; it is charged only what it actually uses, and stops (keeping everything it built) if it reaches the budget.</CardDescription>
+          <CardDescription>The most one build may use, in credits. While a build runs, its whole budget is held. When it ends, it is charged only what it used and the rest is free again. A build that reaches its budget stops and keeps everything it built.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <Field label="Budget per build (USD)" error={!valid ? `Between $1 and ${money(settings.maxBudgetUsd)}.` : null} help={engineCap != null && valid ? `About ${money(engineCap)} of AI work at today’s rate (×${settings.markup}).` : undefined}>
+          <Field label="Budget per build (USD)" error={!valid ? `Between $1 and ${money(settings.maxBudgetUsd)}.` : null} help={worth ? `${worth}.` : undefined}>
             <Input type="number" min={1} max={settings.maxBudgetUsd} step={0.5} value={budget} onChange={(event) => setBudget(event.target.value)} aria-label="Budget per build" />
           </Field>
           <div><Button onClick={() => void save()} disabled={saving || !valid || Math.abs(amount - settings.budgetUsd) < 0.005}>{saving ? <Spinner className="text-primary-foreground" /> : <Save />} Save</Button></div>
@@ -65,7 +73,7 @@ export function HostedSettingsPage({ onChanged }: { onChanged: () => void }) {
       <Card className="rise-in">
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><Wallet className="size-5" /> Credits</CardTitle>
-          <CardDescription>Credits pay for builds. You can’t buy credits in the app yet: for now, credits are added by Manasites support. A lower “Budget per build” (above) needs less free credit to start a build.</CardDescription>
+          <CardDescription>Credits pay for builds. You can’t buy credits in the app yet: ask for more below and Manasites adds them. A lower “Budget per build” (above) needs less free credit to start a build.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {credits ? (
@@ -78,6 +86,18 @@ export function HostedSettingsPage({ onChanged }: { onChanged: () => void }) {
               ))}
             </div>
           ) : <Spinner />}
+          {held && <p className="text-[13.5px] font-semibold">{held}</p>}
+          <div className="flex flex-col gap-2 rounded-xl border border-border p-4">
+            <p className="text-[14px] font-bold">Request credits</p>
+            {waiting
+              ? <p className="text-[13px] font-medium text-muted-foreground">Your request is waiting for an answer. You can ask again once it is answered.</p>
+              : <RequestCreditsForm onSent={() => { loadRequests(); onChanged(); }} />}
+            {requests && requests.length > 0 && (
+              <ul className="mt-1 flex flex-col gap-1.5" aria-label="Your credit requests">
+                {requests.slice(0, 5).map((entry) => <li key={entry.id} className="text-[13px] font-medium"><span className="text-muted-foreground">{new Date(entry.createdAt).toLocaleDateString()} · </span>{requestText(entry)}</li>)}
+              </ul>
+            )}
+          </div>
           {ledger.length > 0 && (
             <ul className="flex flex-col divide-y divide-border rounded-xl border border-border" aria-label="Credit history">
               {ledger.map((entry) => (

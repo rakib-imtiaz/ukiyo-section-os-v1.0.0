@@ -1,0 +1,1 @@
+Built /about: sections/haw-about-story, haw-about-values, haw-about-visit and templates/page.haw_about.json. All pushed to dev theme (template succeeded on retry after the sections existed). Contact button uses shopify://pages/contact; Shop button uses shopify://collections/all (the shop is a collection, not a page). Not visually checked; the check step does that.

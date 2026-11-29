@@ -68,7 +68,13 @@ self-test. These routes don't exist in hosted mode (404), whatever the UI shows.
 - Links are fetched from our servers, so links to this machine or a private network are refused
   (`THEMEBOT_HOSTED_ALLOW_PRIVATE_URLS=1` allows them for local demos only; ignored in production).
   The "is this your website?" picture uses a throw-away headless browser, never the operator's
-  signed-in profile; an uploaded project is never run as a loose preview on the server.
+  signed-in profile.
+- No live link (2026-11-29): a build may compare against its uploaded files instead
+  (`server/factory/local-reference.ts`). A plain HTML/CSS zip is served as it is on 127.0.0.1 for
+  the build; no customer code runs. A JS project (React, Vite …) is built only inside bubblewrap
+  (`bwrap`: no network, the app's secrets and other builds hidden). Without a working `bwrap` the web
+  version refuses JS projects without a link, at upload, intake and the picture step. Zips are
+  unpacked in Node with no `..`, absolute paths or links, and size limits (60k files / 1 GB).
 - Tests: `tests/hosted.test.ts` (account A vs B: list, read, start, change, delete builds and
   stores, borrow uploads/folders/saved stores, previews, settings; credits) and
   `cloud/tests/web.test.ts` (web sessions, credits, credit packs).
@@ -123,10 +129,12 @@ App server (hosted):
 | `THEMEBOT_HOSTED_BUDGET_USD` | Default "Budget per build" for accounts that never set their own (10). The admin Settings page overrides it (stored in `app_settings` as `hosted_default_budget`). |
 | `THEMEBOT_HOSTED_DEMO=1` | Local demo: no store contact, checking off. Refused in production. |
 | `THEMEBOT_HOSTED_ALLOW_PRIVATE_URLS=1` | Local demo: allow localhost/private links. Ignored in production. |
+| `THEMEBOT_HOSTED_UNSANDBOXED_BUILDS=1` | **Unsafe, local testing only.** Builds uploaded JS projects without bubblewrap: the customer's build script runs as the app user and could read the app's secrets. Default off. Ignored in production. |
 | `THEMEBOT_HOSTED_ORIGINS` | Extra browser origins allowed to send changes (comma-separated). |
 | `THEMEBOT_ADMIN_EMAILS` | Accounts that see the owner's **Usage** page (`#usage`) and the **Admin** console (`#admin`): AI cost of every build and call, charges, margin, CSV, spend limits. Everyone else gets 404. |
 | `THEMEBOT_CLOUD_ADMIN_TOKEN` | The Cloud's `ADMIN_TOKEN`, for the owner's **Admin** console (`/api/hosted/admin/*` → Cloud `/v1/admin/*`, docs/ADMIN-CONSOLE.md). Server-side only, never sent to a browser. Without it the console answers 503 "admin token not configured". On the server: copy it from `/etc/themebot-cloud/cloud.env` into `/etc/vibeport-app/app.env` with a command, never shown. |
 | `THEMEBOT_BUILD_MODEL`, `THEMEBOT_FIX_MODEL` | `opus`, `sonnet` or `haiku`: the highest model the build steps / the fix rounds may use. Online the defaults are `sonnet` (every page; helpers pick Haiku themselves) and `opus` (fix rounds only). A step that asks for more gets the cap. |
+| `THEMEBOT_HOSTED_STEP_BUILDS` | On by default: a build runs as short AI sessions, one per step (getting ready, planning, theme setup, store setup, one per page, one check per page, wrap-up), from the recipe in `cloud/recipe` in this process (`server/factory/step-service.ts`; step history in `factory/steps-build.json`). At most 2 steps run side by side. `off` goes back to one long `/clone-theme` session. A build that started as one session before this was on stays on it until a Rebuild. |
 | `THEMEBOT_AI_DAILY_CAP_USD`, `THEMEBOT_AI_MONTHLY_CAP_USD` | Starting spend limits for the whole service (the admin Settings page overrides them). At the limit, new build runs are refused (429 `SPEND_LIMIT`) until the next UTC day/month. |
 | `FACTORY_CONCURRENCY` | Builds that run at the same time (2); the rest wait in the queue. Shown read-only on the admin Settings page. |
 | `THEMEBOT_ENGINE_USAGE_LOG` | The AI usage log (default `<FACTORY_WORKSPACE_ROOT>/.factory/ai-usage.jsonl`): one line per priced AI response, tagged with build / step / model. |
@@ -206,8 +214,9 @@ its own headless browser.
   DNS-rebinding gap of the link check). Until then hosted mode is for trusted testers only.
 - **Shopify one-click connect app** (OAuth) instead of pasting custom-app keys.
 - **Marketing site** with sign-up and Lemon Squeezy credit-pack checkout.
-- Recipe: hosted builds use the server's own recipe templates; moving them to Cloud steps per
-  account (watermarks, recipe off the worker) comes with the sandboxes.
+- Recipe: hosted builds run the step recipe (`cloud/recipe`) in the app server itself, with no
+  watermark. Serving the steps from the Cloud per account (watermarks, recipe off the worker) comes
+  with the sandboxes.
 - Fair queueing between customers (today one shared queue, `FACTORY_CONCURRENCY`), email
   receipts, a usage page, account deletion / data export, Postgres-backed sessions cache for more
   than one app server.

@@ -5,7 +5,8 @@
 //   claude-opus-5-5            $4 / $20 per MTok, cache read $0.20, 5-min cache write $5, 1-hour $8.
 //                              1M context, 128K output. Thinking is always on (adaptive); effort is the
 //                              control, and its API default is `medium`, so it is always sent.
-//   claude-sonnet-5-5          $2 / $10, cache read $0.20, writes $2.50 / $4. 1M context, 128K output.
+//   claude-sonnet-5-5          $2 / $10, cache read $0.10 (rechecked 2026-11-29: 0.05x input, not the
+//                              $0.20 of Sonnet 5), writes $2.50 / $4. 1M context, 128K output.
 //   claude-haiku-5-5           Two rate cards by prompt length: $0.10 / $0.50 when the prompt is 100K
 //                              tokens or fewer, $0.50 / $2.50 above that; cache reads 0.1x input, writes
 //                              1.25x (5 min) / 2x (1 hour). 1M context, 128K output. Adaptive thinking
@@ -68,7 +69,7 @@ export const MODELS: Record<Tier, ModelSpec> = {
   },
   sonnet: {
     tier: 'sonnet', id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5',
-    rates: { input: 2, output: 10, cacheRead: 0.2, cacheWrite5m: 2.5, cacheWrite1h: 4 },
+    rates: { input: 2, output: 10, cacheRead: 0.1, cacheWrite5m: 2.5, cacheWrite1h: 4 },
     contextWindow: 1_000_000, maxOutput: 128_000, requestMaxTokens: 64_000,
     // `medium` is the documented starting point for agentic coding and multistep tool use on Sonnet 5.5.
     thinking: 'adaptive', effort: 'medium',
@@ -83,10 +84,34 @@ export const MODELS: Record<Tier, ModelSpec> = {
     // Thinking counts toward max_tokens, so requests leave room for it. Tune with THEMEBOT_ENGINE_EFFORT_HAIKU.
     // No progress notes (display "updates" is not offered on Haiku) and no refusal fallback exists for it.
     thinking: 'adaptive', effort: 'medium',
-    fallbacks: null, progressUpdates: false, compaction: true, compactionTrigger: 150_000, minCacheTokens: 512,
+    // Compact before the 100K long-prompt card: above it every Haiku token costs 5x.
+    fallbacks: null, progressUpdates: false, compaction: true, compactionTrigger: 90_000, minCacheTokens: 512,
     longPrompt: { over: 100_000, rates: { input: 0.5, output: 2.5, cacheRead: 0.05, cacheWrite5m: 0.625, cacheWrite1h: 1 } },
   },
 };
+
+/**
+ * Non-Anthropic models, reached through OpenRouter (engine/src/openrouter.ts). Their ids contain a "/"
+ * ("maker/model"); a Claude id never does. Rates are the dearest zero-data-retention host we route to
+ * (checked 2026-11-29 on openrouter.ai/api/v1/models + /endpoints/zdr), so the meter never under-counts.
+ * OpenRouter lists no separate cache-write price for these hosts: writes are billed as input.
+ *   deepseek/deepseek-v4.1-flash-1017  Fireworks $0.15 / $0.60, Google Vertex $0.30 / $1.20, cached $0.006
+ *   openai/gpt-6.1-terra               $1 / $5, cached $0.05, write $1.25
+ *   google/gemini-4-hydrogen           $1.50 / $7.50, cached $0.075
+ *   google/gemini-4-neon               $3 / $15, cached $0.15
+ * Route a tier to one with THEMEBOT_ENGINE_ROUTE_<TIER>=<id> (resolveModel).
+ */
+export const OPENROUTER_MODELS: Record<string, { name: string; rates: Rates; contextWindow: number; requestMaxTokens: number }> = {
+  'deepseek/deepseek-v4.1-flash-1017': { name: 'DeepSeek V4.1 Flash', rates: { input: 0.3, output: 1.2, cacheRead: 0.006, cacheWrite5m: 0.3, cacheWrite1h: 0.3 }, contextWindow: 1_048_576, requestMaxTokens: 32_000 },
+  'openai/gpt-6.1-terra': { name: 'GPT-6.1 Terra', rates: { input: 1, output: 5, cacheRead: 0.05, cacheWrite5m: 1.25, cacheWrite1h: 1.25 }, contextWindow: 1_050_000, requestMaxTokens: 32_000 },
+  'google/gemini-4-hydrogen': { name: 'Gemini 4 Hydrogen', rates: { input: 1.5, output: 7.5, cacheRead: 0.075, cacheWrite5m: 1.5, cacheWrite1h: 1.5 }, contextWindow: 1_048_576, requestMaxTokens: 32_000 },
+  'google/gemini-4-neon': { name: 'Gemini 4 Neon', rates: { input: 3, output: 15, cacheRead: 0.15, cacheWrite5m: 3, cacheWrite1h: 3 }, contextWindow: 1_048_576, requestMaxTokens: 32_000 },
+};
+
+/** True for an OpenRouter model id ("maker/model"); Claude ids have no "/". */
+export function isOpenRouterModel(id: string): boolean {
+  return id.includes('/');
+}
 
 /** Models the engine never asks for but can be billed for (refusal fallbacks, ids from older ledgers). */
 const BILLED_ONLY: Record<string, Rates> = {
@@ -129,6 +154,12 @@ export function ratesFor(modelId: string, promptTokens = 0): { rates: Rates; kno
   const id = modelId.trim().toLowerCase();
   const card = (spec: ModelSpec) => (spec.longPrompt && promptTokens > spec.longPrompt.over ? spec.longPrompt.rates : spec.rates);
   for (const spec of Object.values(MODELS)) if (id === spec.id) return { rates: card(spec), known: true };
+  if (OPENROUTER_MODELS[id]) return { rates: OPENROUTER_MODELS[id].rates, known: true };
+  // OpenRouter can answer with the host's dated id ("deepseek/deepseek-v4.1-flash-20261017").
+  if (isOpenRouterModel(id)) {
+    const routed = Object.keys(OPENROUTER_MODELS).filter((known) => id.startsWith(known.replace(/-\d{4}$/, ''))).sort((a, b) => b.length - a.length)[0];
+    return routed ? { rates: OPENROUTER_MODELS[routed].rates, known: true } : { rates: UNKNOWN_RATES, known: false };
+  }
   if (BILLED_ONLY[id]) return { rates: BILLED_ONLY[id], known: true };
   // Dated snapshots of a known id (e.g. claude-opus-5-20260101) — longest known prefix wins.
   const known = [...Object.values(MODELS).map((spec) => [spec.id, card(spec)] as const), ...Object.entries(BILLED_ONLY)]
@@ -166,8 +197,11 @@ export function capTier(wanted: Tier, ceiling: Tier): Tier {
  * The spec a session or sub-agent runs with, after operator overrides:
  *   THEMEBOT_ENGINE_EFFORT_<TIER>=low|medium|high|xhigh|max   per-tier effort (models that take one)
  *   THEMEBOT_ENGINE_BETAS=off                                 no fallbacks, progress notes or compaction
+ *   THEMEBOT_ENGINE_ROUTE_<TIER>=<maker/model>                run this tier on an OpenRouter model
  */
 export function resolveModel(tier: Tier, env: NodeJS.ProcessEnv = process.env): ModelSpec {
+  const route = env[`THEMEBOT_ENGINE_ROUTE_${tier.toUpperCase()}`]?.trim().toLowerCase();
+  if (route && isOpenRouterModel(route)) return openRouterSpec(tier, route);
   const base = MODELS[tier];
   const spec: ModelSpec = { ...base, rates: { ...base.rates } };
   const effort = env[`THEMEBOT_ENGINE_EFFORT_${tier.toUpperCase()}`]?.trim().toLowerCase();
@@ -176,4 +210,22 @@ export function resolveModel(tier: Tier, env: NodeJS.ProcessEnv = process.env): 
     spec.fallbacks = null; spec.progressUpdates = false; spec.compaction = false;
   }
   return spec;
+}
+
+/**
+ * The spec for a tier routed to an OpenRouter model. It keeps the tier (so sub-agent caps still work)
+ * and drops every Anthropic-only feature: no thinking/effort fields, no refusal fallback, no progress
+ * notes, no server-side compaction (keep these sessions short instead). An id missing from
+ * OPENROUTER_MODELS is billed at the dearest rates the engine knows.
+ */
+export function openRouterSpec(tier: Tier, id: string): ModelSpec {
+  const known = OPENROUTER_MODELS[id];
+  const maxTokens = known?.requestMaxTokens ?? 32_000;
+  return {
+    tier, id, name: known?.name ?? id,
+    rates: { ...(known?.rates ?? UNKNOWN_RATES) },
+    contextWindow: known?.contextWindow ?? 1_000_000, maxOutput: maxTokens, requestMaxTokens: maxTokens,
+    thinking: 'off', effort: null, fallbacks: null, progressUpdates: false, compaction: false, compactionTrigger: Number.MAX_SAFE_INTEGER,
+    minCacheTokens: 0, longPrompt: null,
+  };
 }

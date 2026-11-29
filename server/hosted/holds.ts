@@ -20,6 +20,8 @@ export interface RunHold {
   /** Engine dollars the build had spent before this run (its ledger total). */
   ledgerBefore: number;
   at: string;
+  /** An owner build (THEMEBOT_ADMIN_EMAILS): no credits were held in the Cloud and none are charged. */
+  owner?: boolean;
 }
 export interface JobCharges { totalUsd: number; runs: number }
 

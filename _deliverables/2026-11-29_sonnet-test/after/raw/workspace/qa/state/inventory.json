@@ -1,0 +1,355 @@
+{
+  "pages": [
+    {
+      "route": "/",
+      "name": "Home",
+      "react_file": "src/pages/Home.tsx",
+      "shopify_handle": "home",
+      "template": "index.json",
+      "band_count": 5,
+      "bands": [
+        "hero",
+        "trust-bar",
+        "bestsellers",
+        "story",
+        "reviews-carousel"
+      ],
+      "features": [
+        "carousel (auto-rotating reviews)"
+      ],
+      "complexity": "complex",
+      "model": "opus"
+    },
+    {
+      "route": "/shop",
+      "name": "Shop",
+      "react_file": "src/pages/Shop.tsx",
+      "shopify_handle": "all",
+      "template": "collection.json",
+      "type": "collection",
+      "band_count": 2,
+      "bands": [
+        "header",
+        "product-grid-with-category-tabs-and-sort"
+      ],
+      "features": [
+        "tabs (category filter)",
+        "sort select"
+      ],
+      "complexity": "complex",
+      "model": "opus"
+    },
+    {
+      "route": "/product/cedar-and-smoke",
+      "route_pattern": "/product/:slug",
+      "name": "Product",
+      "react_file": "src/pages/ProductPage.tsx",
+      "shopify_handle": "cedar-and-smoke",
+      "template": "product.json",
+      "type": "product",
+      "band_count": 2,
+      "bands": [
+        "product-main (gallery, variants, qty, add to cart)",
+        "related-products"
+      ],
+      "features": [
+        "image gallery",
+        "variant selector",
+        "quantity stepper",
+        "cart add"
+      ],
+      "complexity": "complex",
+      "model": "opus"
+    },
+    {
+      "route": "/about",
+      "name": "Our Story",
+      "react_file": "src/pages/About.tsx",
+      "shopify_handle": "about",
+      "template": "page.haw_about.json",
+      "band_count": 3,
+      "bands": [
+        "story-hero",
+        "values",
+        "visit-workshop"
+      ],
+      "features": [],
+      "complexity": "simple",
+      "model": "sonnet"
+    },
+    {
+      "route": "/faq",
+      "name": "FAQ",
+      "react_file": "src/pages/FAQ.tsx",
+      "shopify_handle": "faq",
+      "template": "page.haw_faq.json",
+      "band_count": 1,
+      "bands": [
+        "faq-accordion"
+      ],
+      "features": [
+        "accordion"
+      ],
+      "complexity": "simple",
+      "model": "sonnet"
+    },
+    {
+      "route": "/contact",
+      "name": "Contact",
+      "react_file": "src/pages/Contact.tsx",
+      "shopify_handle": "contact",
+      "template": "page.haw_contact.json",
+      "band_count": 2,
+      "bands": [
+        "contact-info",
+        "contact-form"
+      ],
+      "features": [
+        "form validation"
+      ],
+      "complexity": "simple",
+      "model": "sonnet"
+    }
+  ],
+  "header": {
+    "announcement": "FREE SHIPPING ON ORDERS OVER $60 · POURED IN PORTLAND, MAINE",
+    "logo": "Hearth & Wick",
+    "nav_items": [
+      {
+        "label": "Shop",
+        "url": "/shop"
+      },
+      {
+        "label": "Our Story",
+        "url": "/about"
+      },
+      {
+        "label": "FAQ",
+        "url": "/faq"
+      },
+      {
+        "label": "Contact",
+        "url": "/contact"
+      }
+    ],
+    "layout": "centered logo; first 2 links left, last 2 links right plus cart icon with count; mobile menu adds Home first",
+    "mobile_extra": [
+      {
+        "label": "Home",
+        "url": "/"
+      }
+    ],
+    "dropdowns": {}
+  },
+  "footer": {
+    "brand": "Hearth & Wick",
+    "blurb": "Small-batch soy candles and home fragrance, poured by hand in a converted boatyard workshop in Portland, Maine.",
+    "newsletter": {
+      "label": "Join the list for first access to new scents",
+      "placeholder": "you@example.com",
+      "button": "Join",
+      "success": "Thank you. Your first note arrives soon.",
+      "error": "Please enter a valid email address."
+    },
+    "columns": [
+      {
+        "title": "Shop",
+        "links": [
+          {
+            "label": "All products",
+            "url": "/shop"
+          },
+          {
+            "label": "Candles",
+            "url": "/shop?cat=Candles"
+          },
+          {
+            "label": "Diffusers",
+            "url": "/shop?cat=Diffusers"
+          },
+          {
+            "label": "Gift sets",
+            "url": "/shop?cat=Gift Sets"
+          }
+        ]
+      },
+      {
+        "title": "Company",
+        "links": [
+          {
+            "label": "Our story",
+            "url": "/about"
+          },
+          {
+            "label": "FAQ & shipping",
+            "url": "/faq"
+          },
+          {
+            "label": "Contact",
+            "url": "/contact"
+          },
+          {
+            "label": "Home",
+            "url": "/"
+          }
+        ]
+      }
+    ],
+    "social": [],
+    "policies": [],
+    "copyright": "© 2026 Hearth & Wick Candle Co. All rights reserved."
+  },
+  "blog": {
+    "data_file": null,
+    "articles": [],
+    "note": "No blog in the React app"
+  },
+  "products": {
+    "data_file": "src/data/products.ts",
+    "categories": [
+      "Candles",
+      "Diffusers",
+      "Room Sprays",
+      "Gift Sets"
+    ],
+    "count": 10,
+    "items": [
+      {
+        "slug": "cedar-and-smoke",
+        "name": "Cedar & Smoke",
+        "category": "Candles",
+        "price": 34,
+        "bestseller": true
+      },
+      {
+        "slug": "fig-leaf",
+        "name": "Fig Leaf",
+        "category": "Candles",
+        "price": 32,
+        "bestseller": true
+      },
+      {
+        "slug": "salt-and-sage",
+        "name": "Salt & Sage",
+        "category": "Candles",
+        "price": 32,
+        "bestseller": false
+      },
+      {
+        "slug": "amber-hour",
+        "name": "Amber Hour",
+        "category": "Candles",
+        "price": 36,
+        "bestseller": false
+      },
+      {
+        "slug": "meadow-reed-diffuser",
+        "name": "Meadow Reed Diffuser",
+        "category": "Diffusers",
+        "price": 38,
+        "bestseller": true
+      },
+      {
+        "slug": "winter-orchard-diffuser",
+        "name": "Winter Orchard Diffuser",
+        "category": "Diffusers",
+        "price": 38,
+        "bestseller": false
+      },
+      {
+        "slug": "linen-room-spray",
+        "name": "Linen Room Spray",
+        "category": "Room Sprays",
+        "price": 22,
+        "bestseller": false
+      },
+      {
+        "slug": "citrus-grove-spray",
+        "name": "Citrus Grove Spray",
+        "category": "Room Sprays",
+        "price": 22,
+        "bestseller": false
+      },
+      {
+        "slug": "the-slow-sunday-set",
+        "name": "The Slow Sunday Set",
+        "category": "Gift Sets",
+        "price": 72,
+        "bestseller": true
+      },
+      {
+        "slug": "the-cabin-trio",
+        "name": "The Cabin Trio",
+        "category": "Gift Sets",
+        "price": 84,
+        "bestseller": false
+      }
+    ],
+    "variants": [
+      {
+        "label": "4 oz travel tin",
+        "delta": -10
+      },
+      {
+        "label": "8 oz glass jar",
+        "delta": 0
+      },
+      {
+        "label": "14 oz three-wick",
+        "delta": 14
+      }
+    ],
+    "note": "Full descriptions, notes, burn times and image sets live in products.ts; product step must read it"
+  },
+  "images": [
+    {
+      "react_path": "https://images.unsplash.com/photo-1602874801007-bd458bb1b8b6?w=1200&q=80",
+      "intended_handle": "img-a",
+      "status": 200
+    },
+    {
+      "react_path": "https://images.unsplash.com/photo-1603006905003-be475563bc59?w=1200&q=80",
+      "intended_handle": "img-b",
+      "status": 200
+    },
+    {
+      "react_path": "https://images.unsplash.com/photo-1596433809252-260c2745dfdd?w=1200&q=80",
+      "intended_handle": "img-c",
+      "status": 200
+    },
+    {
+      "react_path": "https://images.unsplash.com/photo-1507473885765-e6ed057f782c?w=1200&q=80",
+      "intended_handle": "img-d",
+      "status": 200
+    },
+    {
+      "react_path": "https://images.unsplash.com/photo-1583847268964-b28dc8f51f92?w=1200&q=80",
+      "intended_handle": "img-e",
+      "status": 200
+    },
+    {
+      "react_path": "https://images.unsplash.com/photo-1513519245088-0e12902e5a38?w=1200&q=80",
+      "intended_handle": "img-f",
+      "status": 200
+    },
+    {
+      "react_path": "https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?w=1200&q=80",
+      "intended_handle": "img-g",
+      "status": 200
+    },
+    {
+      "react_path": "https://images.unsplash.com/photo-1618220179428-22790b461013?w=1200&q=80",
+      "intended_handle": "img-h",
+      "status": 200
+    }
+  ],
+  "modals": [
+    {
+      "react_component": "CartDrawer",
+      "used_in": [
+        "App (global)"
+      ]
+    }
+  ],
+  "anim_libs": []
+}

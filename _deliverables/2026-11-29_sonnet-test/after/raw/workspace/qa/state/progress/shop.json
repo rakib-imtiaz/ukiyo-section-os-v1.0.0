@@ -1,0 +1,4 @@
+{ "route": "/shop", "status": "needs_manual_review", "iterations": 1,
+  "failing": ["all specialists: rendered preview not verifiable (storefront password-gated, no browser tools); only static source review of sections vs Shop.tsx done, strings matched"],
+  "shared_issues": ["config/settings_schema.json: was missing in dev theme (preview 422); added a minimal one and pushed"],
+  "reports": "qa/reports/shop/", "screenshots": "qa/screenshots/shop/" }

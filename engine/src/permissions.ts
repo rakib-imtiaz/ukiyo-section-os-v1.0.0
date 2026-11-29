@@ -99,13 +99,25 @@ export function checkCommand(permissions: Permissions, command: string, workspac
     for (const assignment of segment.assignments) {
       if (FORBIDDEN_ENV.test(assignment.name)) return { ok: false, reason: `Setting ${assignment.name} is not allowed.` };
     }
-    if (!segment.words.length) return { ok: false, reason: 'A command with only variable assignments is not allowed.' };
-    const text = segment.words.join(' ');
+    // `env NAME=value … cmd` is the same as `NAME=value … cmd`: check the names, then judge `cmd`.
+    // env's own options (-i, -u, -S …) are refused: -S splits a string into a new command line.
+    let words = segment.words;
+    if (words[0] === 'env') {
+      let next = 1;
+      for (; next < words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[next]); next++) {
+        const variable = words[next].slice(0, words[next].indexOf('='));
+        if (FORBIDDEN_ENV.test(variable)) return { ok: false, reason: `Setting ${variable} is not allowed.` };
+      }
+      if (next < words.length && words[next].startsWith('-')) return { ok: false, reason: 'Options of env are not allowed; write NAME=value before the command instead.' };
+      words = words.slice(next);
+    }
+    if (!words.length) return { ok: false, reason: 'A command with only variable assignments is not allowed.' };
+    const text = words.join(' ');
     for (const rule of permissions.bashDeny) if (matches(rule, text)) return { ok: false, reason: `"${text.slice(0, 80)}" is blocked in this project (deny rule "${rule.text}${rule.prefix ? ':*' : ''}").` };
-    const name = segment.words[0];
+    const name = words[0];
     if (name === 'cd') {
-      const target = segment.words[1];
-      if (!target || segment.words.length > 2 || /[$~`*?]/.test(target)) return { ok: false, reason: 'cd needs one literal folder inside the project.' };
+      const target = words[1];
+      if (!target || words.length > 2 || /[$~`*?]/.test(target)) return { ok: false, reason: 'cd needs one literal folder inside the project.' };
       const next = path.resolve(cwd, target);
       if (!inside(root, next)) return { ok: false, reason: 'cd outside the project folder is not allowed.' };
       cwd = next;

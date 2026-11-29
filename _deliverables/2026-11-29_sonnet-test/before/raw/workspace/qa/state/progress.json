@@ -1,0 +1,12 @@
+{
+  "note": "Built and server-render checked only. The 7-specialist QA loop has NOT been run; the factory convergence loop is expected to do it.",
+  "pages": {
+    "/": "built_render_ok",
+    "/shop": "built_render_ok",
+    "/product/:slug": "built_render_ok",
+    "/about": "built_render_ok",
+    "/faq": "built_render_ok",
+    "/contact": "built_render_ok",
+    "404": "built_render_ok"
+  }
+}

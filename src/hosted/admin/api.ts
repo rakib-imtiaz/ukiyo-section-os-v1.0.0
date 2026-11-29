@@ -76,6 +76,38 @@ export interface AppSettings {
   defaultBudgetUsd: number; defaultBudgetSource: SettingSource; envDefaultBudgetUsd: number; maxBudgetUsd: number;
   concurrency: number; concurrencyFromEnv: boolean;
 }
+/** GET /ai (server/hosted/admin-ai.ts): keys only masked. */
+export type AiProvider = 'anthropic' | 'openrouter';
+export type Tier = 'opus' | 'sonnet' | 'haiku';
+export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+export interface Rates { input: number; output: number; cacheRead: number; cacheWrite5m: number; cacheWrite1h: number }
+export interface AiKeyRow {
+  provider: AiProvider; name: string; prefix: string; envName: string;
+  saved: { masked: string; savedAt: string | null; savedBy: string | null } | null;
+  unreadable: boolean; server: { masked: string } | null; inUse: 'admin' | 'env' | null;
+}
+export interface AiRole { id: string; label: string; what: string; tier: Tier | null; settable: boolean; source: 'admin' | 'env' | 'default' | 'fixed'; envName: string | null; runsOn: string; note: string | null; escalation: string | null }
+export interface AiTierSlot { tier: Tier; model: string; modelId: string; name: string; effort: Effort | null; defaultEffort: Effort | null; source: 'admin' | 'env' | 'default' }
+export interface AiKeyCheck { ok: boolean | null; message: string; limitUsd?: number | null; usageUsd?: number | null; remainingUsd?: number | null }
+export interface AiEnginePageData {
+  keys: AiKeyRow[]; roles: AiRole[]; tiers: Record<Tier, AiTierSlot>;
+  models: { claude: Array<{ tier: Tier; id: string; name: string; rates: Rates; defaultEffort: Effort | null }>; openRouter: Array<{ id: string; name: string; rates: Rates }>; efforts: Effort[] };
+  routing: { providers: string[]; source: 'admin' | 'env' | 'default'; defaults: string[]; zdrHosts: string[]; envName: string };
+  warnings: string[];
+  history: Array<{ at: string; by: string | null; action: string; detail: string }>;
+  money: { defaultBudgetUsd: number; defaultBudgetSource: SettingSource; today: { anthropicUsd: number; openRouterUsd: number; calls: number } };
+  concurrency: { value: number; fromEnv: boolean };
+}
+export interface AiRolesChange {
+  orchestrator?: Tier | null; fixes?: Tier | null;
+  tiers?: Partial<Record<Tier, { model: string; effort?: Effort | null } | null>>;
+  providers?: string[] | null;
+}
+/** GET /credit-requests (server/hosted/credit-requests.ts). */
+export interface AdminCreditRequest {
+  id: string; accountId: string; email: string; amountUsd: number; note: string | null; status: 'open' | 'approved' | 'declined';
+  createdAt: string; decidedAt: string | null; decidedBy: string | null; reply: string | null; grantedUsd: number | null;
+}
 export type FlagSeverity = 'low' | 'medium' | 'high';
 /** GET /security/flags: accounts whose use doesn't look like one team on its own computers. */
 export interface SecurityFlags {
@@ -148,6 +180,14 @@ export const adminApi = {
   saveAppSettings: (body: { defaultBudgetUsd: number }) => send<AppSettings>('PUT', '/app-settings', body),
   /** Replaces both AI caps (null = no cap). */
   saveLimits: (body: { dailyUsd: number | null; monthlyUsd: number | null }) => send<{ limits: { dailyUsd: number | null; monthlyUsd: number | null } }>('PUT', '/limits', body),
+  ai: () => request<AiEnginePageData>('/ai'),
+  saveAiKey: (provider: AiProvider, key: string) => send<{ check: AiKeyCheck; page: AiEnginePageData }>('PUT', `/ai/keys/${provider}`, { key }),
+  testAiKey: (provider: AiProvider) => send<{ check: AiKeyCheck; page: AiEnginePageData }>('POST', `/ai/keys/${provider}/test`),
+  removeAiKey: (provider: AiProvider) => request<{ page: AiEnginePageData }>(`/ai/keys/${provider}`, { method: 'DELETE' }),
+  saveAiRoles: (change: AiRolesChange) => send<{ page: AiEnginePageData }>('PUT', '/ai/roles', change),
+  creditRequests: (status: 'open' | 'all') => request<{ requests: AdminCreditRequest[]; openCount: number }>(`/credit-requests?status=${status}`),
+  approveCreditRequest: (requestId: string, amountUsd: number, note: string) => send<{ request: AdminCreditRequest; openCount: number }>('POST', `/credit-requests/${id(requestId)}/approve`, { amountUsd, note }),
+  declineCreditRequest: (requestId: string, note: string) => send<{ request: AdminCreditRequest; openCount: number }>('POST', `/credit-requests/${id(requestId)}/decline`, { note }),
   securityFlags: (hours = 24) => request<SecurityFlags>(`/security/flags?hours=${hours}`),
 };
 

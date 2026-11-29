@@ -7,7 +7,7 @@ import { config } from '../config';
 import { db, type FactoryJobRecord } from '../db';
 import { decrypt } from '../security';
 import { CloudPassError, CloudRequestError, cloudFetch, cloudRequired } from '../cloud-client';
-import { runQa } from './qa';
+import { runQa, summarizeCheck } from './qa';
 import { QaCaptureError, runQaViaCloud } from './qa-cloud';
 import { buildSpawnEnv, clearSignalFiles, cloneBlockerSignals, effectiveModel, forgetCloneSession, modelCapNote, noteActivity, removeWorkspaceTranscripts, resumableCloneSession, spawnClone, spawnFix, spawnStep, stepSignalPath, type CloudStep, type RunHandle } from './runner';
 import { trustWorkspace } from './scaffolder';
@@ -18,6 +18,7 @@ import { resourcePath } from '../runtime-paths';
 import { killTree, ownProcessGroup } from '../platform/proc';
 import { hostedConfig } from '../hosted/config';
 import { exportWhenFinished } from './theme-export';
+import { localStepService, type StepCall } from './step-service';
 
 const min = (minutes: number) => minutes * 60_000;
 
@@ -253,9 +254,11 @@ export async function driveJob(jobId: string, control: DriveControl) {
     // Hand-started check / fix rounds: straight to the loop, never the first build step.
     if (control.mode) { await runConvergenceLoop(job, settings, control); return; }
 
-    // --- Stage 1: the build. Manasites Cloud configured → the recipe arrives one step at a time;
-    // otherwise (internal edition, dev) one headless /clone-theme session from the local templates.
-    const built = recipeFromCloud() ? await runCloudBuild(job, settings, control) : await runLocalClone(job, settings, control);
+    // --- Stage 1: the build. Manasites Cloud configured (desktop), or a web build → the recipe
+    // arrives one step at a time, one short AI session per step; otherwise (internal edition, dev,
+    // THEMEBOT_HOSTED_STEP_BUILDS=off) one headless /clone-theme session from the local templates.
+    const steps = await stepSource(job);
+    const built = steps ? await runStepBuild(job, settings, control, steps) : await runLocalClone(job, settings, control);
     if (!built) return;
 
     job = (await db.getFactoryJob(jobId))!;
@@ -365,6 +368,8 @@ async function runLocalClone(job: FactoryJobRecord, settings: FactorySettings, c
 }
 
 /** The status line of a build finished with "Finish now". */
+const NOTHING_TO_FIX = (score: number | null) => `Stopped at ${score == null ? 'this' : `${(score * 100).toFixed(1)}%`} match: nothing left to fix. The differences left are all marked "It's fine".`;
+
 export const FINISHED_EARLY = 'Finished early by you — the build’s last checks didn’t run. Press Run check (free) to see how well it matches.';
 
 /**
@@ -411,10 +416,40 @@ export async function finishBuildNow(jobId: string) {
 // Cloud keeps the step history, so Resume continues at the first unfinished step. After every step
 // Claude Code's transcript for this workspace is deleted (the CLI also runs with
 // --no-session-persistence); logs hold only the readable events, never the raw stream.
+//
+// Web (hosted) builds run the same loop against the local step service (step-service.ts): the
+// same recipe and the same next/result rules, with the step history in factory/steps-build.json.
+// Every step is its own short engine session; all of them spend from the build's one ledger, so the
+// build's budget cap holds across steps.
 
 /** True when this server talks to Manasites Cloud (THEMEBOT_CLOUD_URL) — the recipe then comes from
  *  there. Not tied to the edition: an internal build with a Cloud configured uses it too. */
 export const recipeFromCloud = () => cloudRequired;
+
+/**
+ * True when web (hosted) builds run as step sessions in this process (the default). One long
+ * /clone-theme session re-reads its whole history on every AI call, which made it the main cost of
+ * a build. THEMEBOT_HOSTED_STEP_BUILDS=off goes back to that single session.
+ */
+export const hostedStepBuilds = () => config.hosted && !/^(off|0|false|no)$/i.test(process.env.THEMEBOT_HOSTED_STEP_BUILDS?.trim() ?? '');
+
+/** Where a step build gets its steps: Manasites Cloud over HTTP, or the local step service. */
+export interface StepSource { call: StepCall; local: boolean }
+
+/**
+ * The step source for this job's build, or null for one /clone-theme session. A web build that
+ * already started (or finished) its first build stage as one session before step builds were
+ * turned on stays on that session, so its work is not done again: it has no step build yet, but a
+ * started run with a build log. A Rebuild clears both, so it runs in steps.
+ */
+export async function stepSource(job: FactoryJobRecord): Promise<StepSource | null> {
+  if (recipeFromCloud()) return { call: (route, body) => cloudFetch(route, body), local: false };
+  if (!hostedStepBuilds()) return null;
+  const workspace = job.workspace_path;
+  const singleSession = !(await fileExists(path.join(stepsDir(workspace), 'build.json')))
+    && Boolean(job.started_at) && await fileExists(path.join(workspace, 'factory', 'logs', 'clone-0.log'));
+  return singleSession ? null : { call: localStepService(job), local: true };
+}
 
 type PlanEntry = { id: string; kind: string; title: string; status: StepEntry['status']; page?: string };
 interface NextAnswer { step?: CloudStep; wait?: boolean; done?: boolean; blocked?: string; code?: string; plan?: PlanEntry[]; recipeVersion?: string }
@@ -459,8 +494,8 @@ async function inventoryPages(workspace: string): Promise<Array<Record<string, u
   });
 }
 
-/** Creates the Cloud build for this job's run and resets the local step state. */
-async function createCloudBuild(job: FactoryJobRecord, startedAt: string, keepSteps = false): Promise<LocalBuild> {
+/** Creates the step build (Cloud or local) for this job's run and resets the local step state. */
+async function createCloudBuild(job: FactoryJobRecord, startedAt: string, keepSteps = false, call: StepCall = cloudFetch): Promise<LocalBuild> {
   // Old signal files would end the new build's steps the moment they start.
   if (!keepSteps) await rm(stepsDir(job.workspace_path), { recursive: true, force: true }).catch(() => {});
   // A Rebuild lists the pages already built: their page steps check them instead of rewriting.
@@ -469,7 +504,7 @@ async function createCloudBuild(job: FactoryJobRecord, startedAt: string, keepSt
     const already = JSON.parse(await readFile(path.join(job.workspace_path, 'qa', 'state', 'already-built.json'), 'utf8')) as { pages?: Array<{ route?: unknown }> };
     rebuiltRoutes = withinBudget((already.pages ?? []).map((page) => page.route).filter((route): route is string => typeof route === 'string' && route.length <= 200).slice(0, 200));
   } catch { /* not a rebuild */ }
-  const created = await cloudFetch<{ buildId: string; recipeVersion?: string; plan?: PlanEntry[] }>('/v1/builds', {
+  const created = await call<{ buildId: string; recipeVersion?: string; plan?: PlanEntry[] }>('/v1/builds', {
     name: job.name, prefix: job.prefix, storeHost: new URL(job.store_url).host, reactUrl: job.react_url,
     root: job.workspace_path, devThemeName: job.dev_theme_name, qaEngine: job.qa_engine, rebuiltRoutes,
   });
@@ -480,7 +515,7 @@ async function createCloudBuild(job: FactoryJobRecord, startedAt: string, keepSt
 
 /** Uploads the inventory's pages whenever they changed since the last upload (chunked: the Cloud
  *  takes small bodies). The Cloud plans one build step and one check step per page. */
-async function syncPages(job: FactoryJobRecord, build: LocalBuild): Promise<LocalBuild> {
+async function syncPages(job: FactoryJobRecord, build: LocalBuild, call: StepCall): Promise<LocalBuild> {
   const pages = await inventoryPages(job.workspace_path);
   if (!pages?.length) return build;
   const hash = createHash('sha256').update(JSON.stringify(pages)).digest('hex').slice(0, 32);
@@ -493,7 +528,7 @@ async function syncPages(job: FactoryJobRecord, build: LocalBuild): Promise<Loca
     chunks[chunks.length - 1].push(page);
     size += bytes;
   }
-  for (const [index, chunk] of chunks.entries()) await cloudFetch(`/v1/builds/${build.buildId}/pages`, { pages: chunk, replace: index === 0 });
+  for (const [index, chunk] of chunks.entries()) await call(`/v1/builds/${build.buildId}/pages`, { pages: chunk, replace: index === 0 });
   const next = { ...build, pagesHash: hash };
   await writeLocalBuild(job.workspace_path, next);
   return next;
@@ -542,9 +577,14 @@ const STEP_OUTCOME: Record<RunResult['outcome'], string> = {
   budget: 'blocked',
 };
 
-/** Stage 1 on Manasites Cloud steps. True when the Cloud says every step is finished. */
-async function runCloudBuild(job: FactoryJobRecord, settings: FactorySettings, control: DriveControl): Promise<boolean> {
+/** Stage 1 in steps (Manasites Cloud, or the local step service of a web build). True when the step
+ *  source says every step is finished. */
+async function runStepBuild(job: FactoryJobRecord, settings: FactorySettings, control: DriveControl, source: StepSource): Promise<boolean> {
   const workspace = job.workspace_path;
+  const call = source.call;
+  // What to tell the person when the step source said no. Local steps never need sign-in or a network.
+  const problem = (error: unknown) => (source.local ? `The build stopped before its next step: ${error instanceof Error ? error.message : 'unknown error'} Press Resume to try again.` : cloudProblem(error));
+  const working = source.local ? 'Building your theme' : 'Building with Manasites Cloud';
   const startedAt = job.started_at ?? new Date().toISOString();
   // Resume after a blocker: the old BLOCKED.md / ABORTED.md must not end the new run at once.
   await clearSignalFiles(cloneBlockerSignals(job));
@@ -554,10 +594,10 @@ async function runCloudBuild(job: FactoryJobRecord, settings: FactorySettings, c
   let build: LocalBuild;
   try {
     const existing = await readLocalBuild(workspace);
-    build = existing && sameInstant(existing.jobStartedAt, startedAt) ? existing : await createCloudBuild(job, startedAt);
+    build = existing && sameInstant(existing.jobStartedAt, startedAt) ? existing : await createCloudBuild(job, startedAt, false, call);
   } catch (error) {
     if (control.signal.aborted) return false; // stopped meanwhile: the stop set the status
-    await transition(job.id, 'blocked', cloudProblem(error), { started_at: startedAt });
+    await transition(job.id, 'blocked', problem(error), { started_at: startedAt });
     return false;
   }
   // Stopped while the Cloud build was being looked up / created: keep the status the stop set, but
@@ -570,7 +610,8 @@ async function runCloudBuild(job: FactoryJobRecord, settings: FactorySettings, c
   progress.state = 'running';
   progress.detail = null;
   const running = new Map<string, { step: CloudStep; handle: RunHandle; ended: Promise<{ id: string; result: RunResult }> }>();
-  const limit = Math.max(1, settings.pageConcurrency ?? 2);
+  // Web builds run at most 2 steps side by side: the server runs a few builds at once.
+  const limit = Math.min(source.local ? 2 : 4, Math.max(1, settings.pageConcurrency ?? 2));
   let ranSteps = 0;
   let recreated = false;
 
@@ -584,13 +625,13 @@ async function runCloudBuild(job: FactoryJobRecord, settings: FactorySettings, c
     const titles = [...running.values()].map((entry) => entry.step.title);
     const done = progress.steps.filter((entry) => entry.status === 'done').length;
     const where = progress.steps.length ? ` (${done} of ${progress.steps.length} steps done)` : '';
-    return titles.length ? `${titles.slice(0, 2).join(' · ')}${titles.length > 2 ? ` +${titles.length - 2} more` : ''}${where}` : `Building with Manasites Cloud${where}`;
+    return titles.length ? `${titles.slice(0, 2).join(' · ')}${titles.length > 2 ? ` +${titles.length - 2} more` : ''}${where}` : `${working}${where}`;
   };
   // usage: the AI tokens the step used on the person's own AI account (the owner's Builds & usage page).
   const report = async (stepId: string, outcome: string, detail?: string, later = false, usage?: SessionUsage) => {
     try {
       if (later) throw new Error('deliver later');
-      const answer = await cloudFetch<{ plan?: PlanEntry[] }>(`/v1/builds/${build.buildId}/result`, { stepId, outcome, session, ...(detail ? { detail: detail.slice(0, 400) } : {}), ...(usage ? { usage } : {}) });
+      const answer = await call<{ plan?: PlanEntry[] }>(`/v1/builds/${build.buildId}/result`, { stepId, outcome, session, ...(detail ? { detail: detail.slice(0, 400) } : {}), ...(usage ? { usage } : {}) });
       await save(answer.plan);
     } catch {
       // Delivered with the next request instead (the Cloud would otherwise hand this step out again).
@@ -631,7 +672,7 @@ async function runCloudBuild(job: FactoryJobRecord, settings: FactorySettings, c
   };
 
   if (control.signal.aborted) await db.updateFactoryJob(job.id, { started_at: startedAt });
-  else await transition(job.id, 'cloning', 'Building with Manasites Cloud', { started_at: startedAt });
+  else await transition(job.id, 'cloning', working, { started_at: startedAt });
   const iterationRow = await recordIteration(job, 0, 'clone', path.join('factory', 'logs', 'clone-0.log'));
   const killAll = (reason?: string) => Promise.all([...running.values()].map((entry) => entry.handle.kill(reason))).then(() => {});
   control.registerKill(killAll);
@@ -648,9 +689,9 @@ async function runCloudBuild(job: FactoryJobRecord, settings: FactorySettings, c
       let answer: NextAnswer | null = null;
       while (!stop && !control.signal.aborted && running.size < limit) {
         try {
-          build = await syncPages(job, build);
+          build = await syncPages(job, build, call);
           const finished = unackedBatch(progress.unacked);
-          answer = await cloudFetch<NextAnswer>(`/v1/builds/${build.buildId}/next`, { session, running: [...running.keys()], finished, facts: await facts() });
+          answer = await call<NextAnswer>(`/v1/builds/${build.buildId}/next`, { session, running: [...running.keys()], finished, facts: await facts() });
           progress.unacked = progress.unacked.slice(finished.length);
         } catch (error) {
           if (control.signal.aborted) break; // stopped meanwhile: not a Cloud problem
@@ -659,14 +700,14 @@ async function runCloudBuild(job: FactoryJobRecord, settings: FactorySettings, c
           if (error instanceof CloudRequestError && error.status === 404 && !recreated && running.size === 0) {
             recreated = true;
             try {
-              build = await createCloudBuild(job, startedAt, true);
+              build = await createCloudBuild(job, startedAt, true, call);
               progress.buildId = build.buildId;
               const doneIds = new Set([...progress.steps.filter((entry) => entry.status === 'done').map((entry) => entry.id), ...progress.unacked.filter((entry) => entry.outcome === 'done').map((entry) => entry.id)]);
               progress.unacked = [...doneIds].map((id) => ({ id, outcome: 'done' }));
               continue;
-            } catch (retryError) { stop = { status: 'blocked', detail: cloudProblem(retryError), iteration: 'failed' }; break; }
+            } catch (retryError) { stop = { status: 'blocked', detail: problem(retryError), iteration: 'failed' }; break; }
           }
-          stop = { status: 'blocked', detail: cloudProblem(error), iteration: 'failed' };
+          stop = { status: 'blocked', detail: problem(error), iteration: 'failed' };
           break;
         }
         progress.recipeVersion = answer.recipeVersion ?? progress.recipeVersion;
@@ -684,7 +725,7 @@ async function runCloudBuild(job: FactoryJobRecord, settings: FactorySettings, c
       if (running.size === 0) {
         if (!stop && !control.signal.aborted) {
           if (answer?.done) done = true;
-          else stop = { status: 'blocked', detail: answer?.blocked ?? 'Manasites Cloud had no step to run. Press Resume to try again.', iteration: 'failed' };
+          else stop = { status: 'blocked', detail: answer?.blocked ?? `${source.local ? 'The build' : 'Manasites Cloud'} had no step to run. Press Resume to try again.`, iteration: 'failed' };
         }
         break;
       }
@@ -799,7 +840,18 @@ async function runConvergenceLoop(job: FactoryJobRecord, settings: FactorySettin
     const checkedAt = await stat(path.join(job.workspace_path, summaryPath)).then((info) => info.mtimeMs, () => 0);
     if (checkedAt && (await newestThemeChange(job)) <= checkedAt) {
       const lastRow = (await db.listFactoryIterations(job.id)).filter((row) => row.kind === 'qa' && row.iteration === lastDone).at(-1);
-      const issues = Number((lastRow?.breakdown as { issues?: number } | null)?.issues ?? 0);
+      let issues = Number((lastRow?.breakdown as { issues?: number } | null)?.issues ?? 0);
+      // The customer may have marked differences "It's fine" since that check: write its summary
+      // again without them, so the fixer never pays to "fix" them (local scoring; the Cloud's
+      // summary is filtered on its side).
+      if (!cloudRequired) {
+        const fresh = await summarizeCheck(job, lastDone, settings).catch(() => null);
+        if (fresh) issues = fresh.issueCount;
+        if (fresh && issues === 0) {
+          await transition(job.id, 'checked', NOTHING_TO_FIX(job.last_score), { finished_at: new Date().toISOString() });
+          return;
+        }
+      }
       if (!(await runFixSession(job, lastDone, summaryPath, issues, false, settings, control, fixLabel(lastDone)))) return;
       limit = startIteration + mode.rounds - 1;
     }
@@ -888,7 +940,12 @@ async function runConvergenceLoop(job: FactoryJobRecord, settings: FactorySettin
       return;
     }
 
-    // c) Fix session (then the next pass re-checks)
+    // c) Fix session (then the next pass re-checks). Nothing left to fix (every difference left is
+    //    marked "It's fine"): a fix round would only cost money, so the run ends here.
+    if (qa.issueCount === 0) {
+      await transition(job.id, mode ? 'checked' : 'exhausted', NOTHING_TO_FIX(qa.score), { finished_at: new Date().toISOString() });
+      return;
+    }
     if (!(await runFixSession(job, iteration, qa.summaryPath, qa.issueCount, regressed, settings, control, fixLabel(iteration)))) return;
   }
 }

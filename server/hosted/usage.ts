@@ -14,6 +14,7 @@ import { db } from '../db';
 import { aiUsageLogPath } from '../factory/runner';
 import { hostedConfig } from './config';
 import { hostedCloud, type CloudUsageReport } from './cloud';
+import { ownerBuilds } from './owners';
 
 export interface UsageLine {
   at: number; session: string; model: string; kind: string; usd: number;
@@ -125,7 +126,7 @@ export interface UsageDashboard {
   totals: { today: Money; month: Money; window: Money; allTime: Money; builds: Money; internal: Money };
   charged: CloudUsageReport['totals'] | null; creditsIn: Record<string, number>; markup: number | null; cloudError: string | null;
   byDay: Array<{ day: string; buildsUsd: number; internalUsd: number; calls: number }>;
-  builds: Array<{ jobId: string; name: string; account: string | null; status: string | null; first: string; last: string; aiUsd: number; calls: number; runs: number; chargedUsd: number | null; marginUsd: number | null; byModel: Record<string, number>; byPurpose: Record<string, number> }>;
+  builds: Array<{ jobId: string; name: string; account: string | null; status: string | null; first: string; last: string; aiUsd: number; calls: number; runs: number; chargedUsd: number | null; marginUsd: number | null; byModel: Record<string, number>; byPurpose: Record<string, number>; ownerBuild: boolean }>;
   internal: Array<{ at: string; purpose: string; model: string; usd: number; tokens: number; session: string }>;
   byModel: Array<{ model: string; aiUsd: number; calls: number; input: number; output: number; cacheRead: number; cacheWrite: number }>;
   byAccount: CloudUsageReport['byAccount'];
@@ -186,6 +187,7 @@ export async function usageDashboard(fromMs: number, toMs: number, now = Date.no
     charges.set(jobId, entry);
   }
   const jobs = new Map((await db.listFactoryJobs().catch(() => [])).map((job) => [job.id, job]));
+  const owned = await ownerBuilds().catch(() => new Set<string>());
 
   const limits = await spendLimits();
   const spent = { todayUsd: round4(totals.today.aiUsd), monthUsd: round4(totals.month.aiUsd) };
@@ -204,7 +206,7 @@ export async function usageDashboard(fromMs: number, toMs: number, now = Date.no
         first: new Date(build.first).toISOString(), last: new Date(build.last).toISOString(),
         aiUsd: round4(build.money.aiUsd), calls: build.money.calls, runs: charge?.runs ?? 0,
         chargedUsd: charge ? round4(charge.chargedUsd) : null, marginUsd: charge ? round4(charge.chargedUsd - build.money.aiUsd) : null,
-        byModel: round(build.byModel), byPurpose: round(build.byPurpose),
+        byModel: round(build.byModel), byPurpose: round(build.byPurpose), ownerBuild: owned.has(build.jobId),
       };
     }),
     internal: internal.reverse().slice(0, 300),

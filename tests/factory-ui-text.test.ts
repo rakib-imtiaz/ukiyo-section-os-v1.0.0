@@ -13,11 +13,13 @@ afterEach(() => setHostedMode(false));
 
 describe('stat tiles', () => {
   it('count every status in exactly one tile, so the tiles add up to the cards', () => {
-    const counts = { running: 0, queued: 0, converged: 0, attention: 0 };
+    const counts = { running: 0, queued: 0, converged: 0, stopped: 0, attention: 0 };
     for (const status of ALL) counts[statGroup(status)] += 1;
-    expect(counts.running + counts.queued + counts.converged + counts.attention).toBe(ALL.length);
+    expect(counts.running + counts.queued + counts.converged + counts.stopped + counts.attention).toBe(ALL.length);
     expect((['paused', 'queued'] as JobStatus[]).map(statGroup)).toEqual(['queued', 'queued']);
-    expect(['converged', 'checked', 'canceled'].map((status) => statGroup(status as JobStatus))).toEqual(['converged', 'converged', 'converged']);
+    expect(['converged', 'checked'].map((status) => statGroup(status as JobStatus))).toEqual(['converged', 'converged']);
+    // A build stopped by the owner is not Finished (owner 2026-11-29).
+    expect(statGroup('canceled')).toBe('stopped');
     expect(['draft', 'blocked', 'exhausted', 'failed', 'aborted'].map((status) => statGroup(status as JobStatus))).toEqual(Array(5).fill('attention'));
   });
 });

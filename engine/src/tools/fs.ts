@@ -9,8 +9,11 @@ import { fail, ok, type ToolContext, type ToolDef } from './types';
 
 const IMAGE_TYPES: Record<string, 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp'> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-const MAX_READ_CHARS = 200_000;
-const DEFAULT_LINES = 2000;
+// Every Read result is stored in the conversation and re-read on each later call, so reads stay short
+// by default (2026-11-29 cost review: tool results were ~3/4 of the new tokens in a build); the model
+// pages through longer files with offset/limit.
+const MAX_READ_CHARS = 60_000;
+const DEFAULT_LINES = 600;
 const MAX_LINE = 2000;
 const SKIP_DIRS = new Set(['node_modules', '.git']);
 

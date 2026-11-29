@@ -177,6 +177,15 @@ export function LiveCode({ jobId, running }: { jobId: string; running: boolean }
     return { path: current.path, lines, typingFrom: current.prefix.length, typingTo: current.prefix.length + typedLines.length, writing: shown < current.typed.length, cursorLine: current.prefix.length + typedLines.length - 1 };
   }, [current, shown, pinned]);
 
+  // A new file starts being written: open its folder once, so the file being written is in view. The
+  // owner can close it again; it opens again only for the next file written there.
+  const writingPath = current && !pinned ? current.path : null;
+  useEffect(() => {
+    if (!writingPath) return;
+    const dir = writingPath.replace(/^\//, '').split('/')[0];
+    setClosed((set) => { if (!set.has(dir)) return set; const next = new Set(set); next.delete(dir); return next; });
+  }, [writingPath]);
+
   // Folder tree in the theme's own order; newest file first inside each folder.
   const tree = useMemo(() => {
     const ORDER = ['layout', 'sections', 'blocks', 'snippets', 'templates', 'config', 'locales', 'assets'];
@@ -227,11 +236,12 @@ export function LiveCode({ jobId, running }: { jobId: string; running: boolean }
           <aside className="lc-files" aria-label="Theme files">
             {recent.length === 0 && <p className="lc-empty">{error ? 'Not available yet.' : 'No theme files yet.'}</p>}
             {tree.map((group) => {
-              const isOpen = !closed.has(group.dir) || group.files.some((file) => file.path === view?.path);
+              // The owner's choice wins; a file starting to be written opens its folder once (effect above).
+              const isOpen = !closed.has(group.dir);
               return (
                 <div key={group.dir} className="lc-dir">
-                  <button type="button" className="lc-dir__head" aria-expanded={isOpen} onClick={() => setClosed((set) => { const next = new Set(set); if (next.has(group.dir)) next.delete(group.dir); else next.add(group.dir); return next; })}>
-                    <ChevronRight className={`lc-dir__chev${isOpen ? ' is-open' : ''}`} />
+                  <button type="button" className="lc-dir__head" aria-expanded={isOpen} title={isOpen ? `Close ${group.dir}` : `Open ${group.dir}`} onClick={() => setClosed((set) => { const next = new Set(set); if (next.has(group.dir)) next.delete(group.dir); else next.add(group.dir); return next; })}>
+                    <ChevronRight className={`lc-dir__chev${isOpen ? ' is-open' : ''}`} aria-hidden />
                     {isOpen ? <FolderOpen className="lc-dir__icon" /> : <Folder className="lc-dir__icon" />}
                     <span>{group.dir}</span>
                     <small>{group.files.length}</small>

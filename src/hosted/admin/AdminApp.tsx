@@ -1,5 +1,5 @@
 // The owner's Admin console (docs/ADMIN-CONSOLE.md): Home, Customers (+ one customer), Purchases,
-// Invite codes, Activity, Security, Settings. Owner-only: HostedApp shows it only when /me says isOwner, and
+// Invite codes, Activity, Security, Settings, AI engine, Credit requests. Owner-only: HostedApp shows it only when /me says isOwner, and
 // the server answers 404 to anyone else. The page lives in the hash (#admin/…), one history entry each.
 import { useEffect, useState } from 'react';
 import { ToastProvider } from '../../factory/ui';
@@ -15,6 +15,8 @@ import { AdminSettingsPage } from './SettingsPage';
 import { SecurityPage } from './SecurityPage';
 import { BuildsPage } from './BuildsPage';
 import { BuildStoresPage } from './BuildStoresPage';
+import { AiEnginePage } from './AiEnginePage';
+import { CreditRequestsPage } from './CreditRequestsPage';
 import './admin.css';
 
 export default function AdminApp({ dark }: { dark: boolean }) {
@@ -42,6 +44,8 @@ export default function AdminApp({ dark }: { dark: boolean }) {
             {route.page === 'security' && <SecurityPage />}
             {route.page === 'build-stores' && <BuildStoresPage />}
             {route.page === 'settings' && <AdminSettingsPage />}
+            {route.page === 'ai-engine' && <AiEnginePage />}
+            {route.page === 'credit-requests' && <CreditRequestsPage />}
           </div>
         </ConfirmProvider>
       </ToastProvider>

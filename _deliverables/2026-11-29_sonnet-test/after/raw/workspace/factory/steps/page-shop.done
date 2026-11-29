@@ -1,0 +1,1 @@
+Built Shop page: sections/haw-shop-header.liquid, sections/haw-shop-grid.liquid, templates/collection.json. Pushed to dev theme (3 ok). Grid uses collection.products with client-side category tabs (by product type, ?cat= supported) and sort. Not visually verified; the check step does that. Note: badges depend on 'bestseller'/'new' product tags.

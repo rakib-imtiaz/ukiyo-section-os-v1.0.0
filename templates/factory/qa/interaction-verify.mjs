@@ -3,13 +3,24 @@
 // behaviors. Links are verified statically (target mapping); buttons/toggles are
 // clicked with state isolation. Deterministic — no LLM involved.
 //
-// Env: REACT_BASE, SHOPIFY_BASE, STORE_PASSWORD, ITER, PW_ROOT
-// Reads: qa/state/handles.json, qa/state/theme.json
-// Writes: qa/reports/factory/interactions-<iter>.{json,md}
+// Speed (2026-11-29: about 1.7 min per page before):
+//   * Header and footer controls are the same on every page: each is clicked once per run, and
+//     its result is reused on the other pages.
+//   * Pages that share one Shopify template (10 product pages): the first is tested fully; the
+//     others reuse its results for controls with the same name and click at most
+//     LIGHT_CLICKS_PER_ROUTE controls of their own.
+//   Fairness: a reused result counts exactly like a fresh click (same weight per control and page
+//   as before), and a control left unclicked is "untested" and EXCLUDED from the score, never
+//   counted as passed. A finding repeated on many pages is reported once.
+//
+// Env: REACT_BASE, SHOPIFY_BASE, STORE_PASSWORD, ITER, PW_ROOT, QA_BROWSER_CHANNEL
+// Reads: qa/state/handles.json, qa/state/theme.json, qa/state/accepted-keys.json
+// Writes: qa/reports/factory/interactions-<iter>.{json,md}, qa/state/check-progress.json
 import {
-  loadPlaywright, settle, gotoRoute, dismissOverlays, handlePassword,
+  loadPlaywright, launchBrowser, settle, gotoRoute, openShopify, dismissOverlays, handlePassword,
   discoverRoutes, computeShopifyPath, isCatalogPath, loadHandles, shopifyState, withPreview,
-  diceSimilarity, writeJsonReport, writeMdReport,
+  diceSimilarity, writeJsonReport, writeMdReport, writeProgress, loadAcceptedKeys, issueKey, isAcceptedIssue,
+  templateGroups, mergeTemplateIssues,
   effectSummary, effectsEquivalent, isDenylistedClick, linkTargetMatches as linkTargetMatchesShared,
 } from './qa-shared.mjs';
 
@@ -19,12 +30,14 @@ const ITER = Number(process.env.ITER || '1');
 if (!REACT_BASE || !SHOPIFY_BASE) { console.error('REACT_BASE and SHOPIFY_BASE are required'); process.exit(1); }
 
 const MAX_CLICKS_PER_ROUTE = 15; // interactive (non-link) elements actually clicked; overflow is reported, never silent
+const LIGHT_CLICKS_PER_ROUTE = 3; // own clicks on a page whose template was already tested fully
 const CLICK_SETTLE_MS = 800;
 
 const { chromium } = await loadPlaywright();
-const browser = await chromium.launch({ headless: process.env.QA_HEADED !== '1' });
+const browser = await launchBrowser(chromium);
 const handles = loadHandles();
 const { previewSuffix } = shopifyState();
+const accepted = loadAcceptedKeys();
 
 // ---------- inventory (runs in-page) ----------
 
@@ -141,6 +154,8 @@ async function recordClickEffect(page, base, route, item, opts) {
 // Navigation destinations are compared with the same route-mapping tolerance as links.
 const equivalent = (reactEffect, shopifyEffect) => effectsEquivalent(reactEffect, shopifyEffect, handles);
 const linkTargetMatches = (reactHref, shopifyHref) => linkTargetMatchesShared(reactHref, shopifyHref, handles);
+// The Shopify route with the draft-theme preview query: clicks must test the draft, not the live theme.
+const previewRoute = (shopifyPath) => (previewSuffix ? `${shopifyPath}${shopifyPath.includes('?') ? '&' : '?'}${previewSuffix}` : shopifyPath);
 
 // ---------- main ----------
 
@@ -148,34 +163,62 @@ const discovery = await browser.newPage({ viewport: { width: 1440, height: 900 }
 const routes = await discoverRoutes(discovery, REACT_BASE, handles);
 await discovery.close();
 console.log(`click-verifying ${routes.length} route(s)`);
+const groups = templateGroups(routes.map((route) => ({ route, shopifyPath: computeShopifyPath(route, handles) })));
+writeProgress('clicks', 0, routes.length);
 
-const issues = [];
-let issueSeq = 0;
-const issueId = () => `i${ITER}-${++issueSeq}`;
+const rawIssues = [];
+const acceptedIssues = [];
 const pages = [];
 let totalTested = 0;
 let totalSame = 0;
 let totalUntested = 0;
+let totalReused = 0;
+
+// Results of clicks already made: header/footer controls per run, main controls per template.
+const sharedClicks = new Map();
+// Header/footer findings are reported once (they are the same on every page), on the first page that
+// showed them, but counted on every page: finding id -> that first page.
+const chromeFirstPage = new Map();
 
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 const reactPage = await context.newPage();
 const shopifyPage = await context.newPage();
 const shopifyOpts = { password: process.env.STORE_PASSWORD };
 
-for (const route of routes) {
+for (const [routeIndex, route] of routes.entries()) {
   const shopifyPath = computeShopifyPath(route, handles);
-  if (!shopifyPath) continue;
-  const pageResult = { route, elements: 0, tested: 0, same: 0, different: 0, missing: 0, clicked: 0, verifiedStatic: 0, untested: 0, skippedClicks: 0 };
+  if (!shopifyPath) { writeProgress('clicks', routeIndex + 1, routes.length); continue; }
+  const group = groups.get(route);
+  const light = Boolean(group.template) && group.first !== route;
+  const pageResult = { route, elements: 0, tested: 0, same: 0, different: 0, missing: 0, clicked: 0, reused: 0, verifiedStatic: 0, untested: 0, skippedClicks: 0, ...(group.template ? { template: group.template, mode: light ? 'light' : 'full' } : {}) };
+  const started = Date.now();
+
+  // Every finding passes here: "It's fine" ones count as passed; header/footer ones are listed once.
+  const finding = (issue, item) => {
+    const chromeId = item && item.region !== 'main' ? `${issue.kind}|${item.region}|${item.key}` : null;
+    const firstSeen = chromeId ? chromeFirstPage.get(chromeId) : undefined;
+    if (chromeId && !firstSeen) chromeFirstPage.set(chromeId, route);
+    const chromeIssue = chromeId ? { ...issue, page: firstSeen ?? route, title: `${issue.title} — on every page` } : null;
+    if (isAcceptedIssue(issue, accepted, group) || (chromeIssue && isAcceptedIssue(chromeIssue, accepted))) { acceptedIssues.push({ ...(chromeIssue ?? issue), key: issueKey(chromeIssue ?? issue) }); return 'accepted'; }
+    if (chromeIssue) {
+      if (firstSeen) return 'counted';
+      rawIssues.push(chromeIssue);
+      return 'counted';
+    }
+    rawIssues.push(issue);
+    return 'counted';
+  };
+  const pass = () => { pageResult.same++; totalSame++; };
 
   try {
     const reactNav = await gotoRoute(reactPage, REACT_BASE, route, {});
-    if (!reactNav.ok) { pageResult.status = 'unreachable'; pages.push(pageResult); continue; }
+    if (!reactNav.ok) { pageResult.status = 'unreachable'; pages.push(pageResult); writeProgress('clicks', routeIndex + 1, routes.length); continue; }
     await dismissOverlays(reactPage);
     await settle(reactPage, { quietMs: 600 });
     const shopifyUrl = withPreview(SHOPIFY_BASE, shopifyPath, previewSuffix);
-    const nav = await shopifyPage.goto(shopifyUrl, { waitUntil: 'domcontentloaded', timeout: 45_000 }).catch(() => null);
-    await handlePassword(shopifyPage, shopifyOpts.password);
-    if (!nav || nav.status() === 404) { pageResult.status = isCatalogPath(shopifyPath) ? 'catalog_unseeded' : 'missing_page'; pages.push(pageResult); continue; } // section-compare already reports missing pages / unseeded catalog
+    // openShopify opens the page again after the password (Shopify lands on home after it).
+    const nav = await openShopify(shopifyPage, shopifyUrl, shopifyOpts.password);
+    if (!nav || nav.status() === 404) { pageResult.status = isCatalogPath(shopifyPath) ? 'catalog_unseeded' : 'missing_page'; pages.push(pageResult); writeProgress('clicks', routeIndex + 1, routes.length); continue; } // section-compare already reports missing pages / unseeded catalog
     await dismissOverlays(shopifyPage);
     await settle(shopifyPage, { quietMs: 600 });
 
@@ -196,13 +239,17 @@ for (const route of routes) {
     // Links: static target verification. Commerce/destructive actions (add-to-cart, buy, checkout,
     // subscribe, form submits): NEVER clicked — presence/match verified statically. Remaining
     // actions: real clicks (capped). Overflow beyond the cap is NOT scored (coverage_gap only).
+    // Where a click result already exists (header/footer, or the template's full page) it is reused.
+    const sharedId = (item) => (item.region !== 'main' ? `chrome|${item.region}|${item.key}` : group.template ? `template|${group.template}|${item.key}` : null);
     const actionItems = reactItems.filter((item) => item.kind === 'action');
     const denied = new Set(actionItems.filter((item) => isDenylistedClick(item)));
-    const clickable = actionItems.filter((item) => !denied.has(item));
-    const clickBudget = new Set(clickable.slice(0, MAX_CLICKS_PER_ROUTE));
-    pageResult.skippedClicks = clickable.length - clickBudget.size;
+    const toClick = actionItems.filter((item) => !denied.has(item) && !(sharedId(item) && sharedClicks.has(sharedId(item))));
+    const clickBudget = new Set(toClick.slice(0, light ? LIGHT_CLICKS_PER_ROUTE : MAX_CLICKS_PER_ROUTE));
+    pageResult.skippedClicks = toClick.length - clickBudget.size;
     if (pageResult.skippedClicks > 0) {
-      issues.push({ id: issueId(), kind: 'coverage_gap', page: route, title: `${pageResult.skippedClicks} interactive element(s) beyond the ${MAX_CLICKS_PER_ROUTE}-click budget were not exercised`, detail: 'These elements are EXCLUDED from the interaction score (untested is not passed). Raise MAX_CLICKS_PER_ROUTE or verify manually.' });
+      rawIssues.push({ kind: 'coverage_gap', page: route, title: light
+        ? `${pageResult.skippedClicks} control(s) not clicked: this page shares the ${group.template} template with ${group.first}, which was tested fully`
+        : `${pageResult.skippedClicks} interactive element(s) beyond the ${MAX_CLICKS_PER_ROUTE}-click budget were not exercised`, detail: 'These elements are EXCLUDED from the interaction score (untested is not passed).' });
     }
 
     for (const item of reactItems) {
@@ -210,78 +257,91 @@ for (const route of routes) {
       if (!match) {
         // Presence check is itself a static verification — a missing element is tested-and-failed.
         pageResult.tested++; totalTested++;
-        pageResult.missing++;
-        issues.push({ id: issueId(), kind: 'missing_interaction', page: route, title: `Missing on Shopify: ${item.tag} "${item.name || item.href}" (${item.region})`, detail: item.kind === 'link' ? `React link -> ${item.href}` : 'Interactive element absent from the clone.' });
+        const issue = { kind: 'missing_interaction', page: route, title: `Missing on Shopify: ${item.tag} "${item.name || item.href}" (${item.region})`, detail: item.kind === 'link' ? `React link -> ${item.href}` : 'Interactive element absent from the clone.' };
+        if (finding(issue, item) === 'accepted') pass(); else pageResult.missing++;
         continue;
       }
       if (item.kind === 'link') {
         pageResult.tested++; totalTested++;
-        if (linkTargetMatches(item.href, match.href)) { pageResult.same++; totalSame++; }
-        else {
-          pageResult.different++;
-          issues.push({ id: issueId(), kind: 'interaction_target', page: route, title: `Link "${item.name}" points to the wrong place`, detail: `React -> ${item.href} · Shopify -> ${match.href} (expected ${computeShopifyPath((item.href || '').split(/[?#]/)[0], handles) ?? item.href})` });
-        }
+        if (linkTargetMatches(item.href, match.href)) { pass(); continue; }
+        const issue = { kind: 'interaction_target', page: route, title: `Link "${item.name}" points to the wrong place`, detail: `React -> ${item.href} · Shopify -> ${match.href} (expected ${computeShopifyPath((item.href || '').split(/[?#]/)[0], handles) ?? item.href})` };
+        if (finding(issue, item) === 'accepted') pass(); else pageResult.different++;
         continue;
       }
       if (denied.has(item)) {
         // verified_static: present + name-matched, deliberately not clicked (real commerce action).
         pageResult.tested++; totalTested++;
         pageResult.verifiedStatic++;
-        pageResult.same++; totalSame++;
+        pass();
         continue;
       }
-      if (!clickBudget.has(item)) { pageResult.untested++; totalUntested++; continue; } // beyond budget: NOT scored, flagged via coverage_gap
-      pageResult.tested++; totalTested++;
-      pageResult.clicked++;
-      const reactEffect = await recordClickEffect(reactPage, REACT_BASE, route, item, {});
-      const shopifyEffect = await recordClickEffect(shopifyPage, SHOPIFY_BASE, shopifyPath, match, shopifyOpts);
-      if (equivalent(reactEffect, shopifyEffect)) { pageResult.same++; totalSame++; }
+      const id = sharedId(item);
+      let result = id ? sharedClicks.get(id) : undefined;
+      if (result) { pageResult.reused++; totalReused++; }
+      else if (!clickBudget.has(item)) { pageResult.untested++; totalUntested++; continue; } // not clicked: NOT scored, flagged via coverage_gap
       else {
-        pageResult.different++;
-        const kind = shopifyEffect?.noop && !reactEffect?.noop ? 'interaction_noop' : 'interaction_target';
-        issues.push({ id: issueId(), kind, page: route, title: `"${item.name}" behaves differently`, detail: `React: ${effectSummary(reactEffect)} · Shopify: ${effectSummary(shopifyEffect)}${shopifyEffect?.consoleErrors?.length ? `\nShopify console errors: ${shopifyEffect.consoleErrors.join(' | ')}` : ''}` });
+        pageResult.clicked++;
+        const reactEffect = await recordClickEffect(reactPage, REACT_BASE, route, item, {});
+        const shopifyEffect = await recordClickEffect(shopifyPage, SHOPIFY_BASE, previewRoute(shopifyPath), match, shopifyOpts);
+        result = { reactEffect, shopifyEffect, same: equivalent(reactEffect, shopifyEffect) };
+        if (id) sharedClicks.set(id, result);
       }
+      pageResult.tested++; totalTested++;
+      if (result.same) { pass(); continue; }
+      const { reactEffect, shopifyEffect } = result;
+      const kind = shopifyEffect?.noop && !reactEffect?.noop ? 'interaction_noop' : 'interaction_target';
+      const issue = { kind, page: route, title: `"${item.name}" behaves differently`, detail: `React: ${effectSummary(reactEffect)} · Shopify: ${effectSummary(shopifyEffect)}${shopifyEffect?.consoleErrors?.length ? `\nShopify console errors: ${shopifyEffect.consoleErrors.join(' | ')}` : ''}` };
+      if (finding(issue, item) === 'accepted') pass(); else pageResult.different++;
     }
     for (const item of shopifyItems) {
       if (!reactItems.some((reactItem) => reactItem.key === item.key || diceSimilarity(reactItem.name, item.name) >= 0.8)) {
-        issues.push({ id: issueId(), kind: 'extra_interaction', page: route, title: `Extra on Shopify: ${item.tag} "${item.name || item.href}"`, detail: 'Not present in the React original (informational).' });
+        const issue = { kind: 'extra_interaction', page: route, title: `Extra on Shopify: ${item.tag} "${item.name || item.href}"`, detail: 'Not present in the React original (informational).' };
+        finding(issue, item);
       }
     }
+    pageResult.seconds = Math.round((Date.now() - started) / 1000);
     pages.push(pageResult);
-    console.log(`  ${route}: ${pageResult.same}/${pageResult.tested} tested-same, ${pageResult.missing} missing, ${pageResult.different} different (${pageResult.clicked} clicked, ${pageResult.verifiedStatic} static, ${pageResult.untested} untested)`);
+    console.log(`  ${route}: ${pageResult.same}/${pageResult.tested} tested-same, ${pageResult.missing} missing, ${pageResult.different} different (${pageResult.clicked} clicked, ${pageResult.reused} reused, ${pageResult.verifiedStatic} static, ${pageResult.untested} untested${light ? ', light' : ''}) ${pageResult.seconds}s`);
   } catch (error) {
     pageResult.status = 'error';
     pageResult.reason = error.message?.slice(0, 200);
     pages.push(pageResult);
     console.log(`  ${route}: ERROR ${error.message}`);
   }
+  writeProgress('clicks', routeIndex + 1, routes.length);
 }
 
 await browser.close();
 
-// Score = tested-equivalent / tested-total. "Tested" means clicked or statically verified
-// (links, commerce-denylisted controls, presence checks). Untested overflow beyond the click
-// budget is EXCLUDED from the score — untested is never counted as passed.
+// Score = tested-equivalent / tested-total. "Tested" means clicked, reused from an identical
+// control (header/footer, same template) or statically verified (links, commerce-denylisted
+// controls, presence checks). Untested controls are EXCLUDED from the score — never counted as passed.
 const interaction = totalTested ? totalSame / totalTested : 0;
+let issueSeq = 0;
+const allIssues = mergeTemplateIssues(rawIssues, groups).map((issue) => ({ id: `i${ITER}-${++issueSeq}`, ...issue, key: issue.key ?? issueKey(issue) }));
+const acceptedList = acceptedIssues.map((issue) => ({ id: `i${ITER}-${++issueSeq}`, ...issue }));
 // extra_interaction and coverage_gap are informational: excluded from the fixer's FIX-THESE scoring issues
-const scoringIssues = issues.filter((issue) => issue.kind !== 'extra_interaction' && issue.kind !== 'coverage_gap');
-writeJsonReport(`interactions-${ITER}.json`, { interaction: Number(interaction.toFixed(4)), tested: totalTested, same: totalSame, untested: totalUntested, issues: scoringIssues, informational: issues.filter((issue) => !scoringIssues.includes(issue)), pages });
+const scoringIssues = allIssues.filter((issue) => issue.kind !== 'extra_interaction' && issue.kind !== 'coverage_gap');
+writeJsonReport(`interactions-${ITER}.json`, { interaction: Number(interaction.toFixed(4)), tested: totalTested, same: totalSame, untested: totalUntested, reused: totalReused, issues: scoringIssues, informational: allIssues.filter((issue) => !scoringIssues.includes(issue)), accepted: acceptedList, pages });
 
 const md = [
   `# Interaction verification — iteration ${ITER}`, '',
   `React (truth): ${REACT_BASE}`, `Shopify (clone): ${SHOPIFY_BASE}`, '',
   `> Scoring note: parity = tested-equivalent / tested-total. Commerce/destructive controls`,
   `> (add-to-cart, buy, checkout, subscribe, form submits) are never clicked — they are verified`,
-  `> statically ("Static" column) and count as tested. Elements beyond the click budget are`,
+  `> statically ("Static" column) and count as tested. Header/footer controls are clicked once and`,
+  `> the result is reused on every page ("Reused"); pages that share a template reuse the first`,
+  `> page's results and click at most ${LIGHT_CLICKS_PER_ROUTE} controls of their own. Controls not clicked are`,
   `> untested and EXCLUDED from the score (reported as coverage_gap).`, '',
   `**Interaction parity: ${(interaction * 100).toFixed(1)}%** (${totalSame}/${totalTested} tested elements behave the same${totalUntested ? `; ${totalUntested} untested, excluded` : ''})`, '',
-  '| Route | Elements (R) | Tested | Same | Static | Missing | Different | Clicked | Untested |',
-  '|---|---|---|---|---|---|---|---|---|',
-  ...pages.map((page) => `| ${page.route} | ${page.elements} | ${page.tested} | ${page.same} | ${page.verifiedStatic} | ${page.missing} | ${page.different} | ${page.clicked} | ${page.untested} |`),
+  '| Route | Elements (R) | Tested | Same | Static | Missing | Different | Clicked | Reused | Untested | Seconds |',
+  '|---|---|---|---|---|---|---|---|---|---|---|',
+  ...pages.map((page) => `| ${page.route}${page.mode === 'light' ? ' (light)' : ''} | ${page.elements} | ${page.tested} | ${page.same} | ${page.verifiedStatic} | ${page.missing} | ${page.different} | ${page.clicked} | ${page.reused} | ${page.untested} | ${page.seconds ?? '-'} |`),
   '',
   `## Behavioral differences (${scoringIssues.length})`, '',
   ...scoringIssues.map((issue) => `- **[${issue.kind}]** \`${issue.page}\` ${issue.title}${issue.detail ? `\n  ${issue.detail.replace(/\n/g, '\n  ')}` : ''}`),
   '',
+  ...(acceptedList.length ? [`## Marked "It's fine" by the customer (${acceptedList.length}, counted as passed)`, '', ...acceptedList.map((issue) => `- [${issue.kind}] \`${issue.page}\` ${issue.title}`), ''] : []),
 ].join('\n');
 writeMdReport(`interactions-${ITER}.md`, md);
 console.log(`interaction=${interaction.toFixed(3)} issues=${scoringIssues.length}`);

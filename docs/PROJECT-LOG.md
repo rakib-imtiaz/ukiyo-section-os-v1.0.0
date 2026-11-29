@@ -4,11 +4,19 @@ Newest entries at the top. No passwords or keys in this file — those live in t
 
 ---
 
-## 2026-11-28: store connection becomes optional (plan + code, not deployed)
+## 2026-11-29: first web test builds, AI cost research, short sessions live
+
+- **Build stores:** the 3 build stores are on Admin → Build stores (owner pasted keys). The first web build without a store (Eco Eli) stopped first on a dead Anthropic key (replaced by the owner, `/root/set-ai-key.sh`), then at the $5 AI cap ($10 of credits × markup 2) after $4.72 in 19 min with no page done.
+- **Test build "Hearth and Wick (before)":** 7-page test store, served at `site1.179-197-243-215.sslip.io`. Copy step: 32 AI calls, 8.7 min, $1.68 by the meter (about $1.41 at the right price). The match check compared every page with Shopify's home page (password redirect bug) and was stopped by the owner before any fix round. Total AI cost $1.68. Evidence and 20+ findings: `_deliverables/2026-11-29_sonnet-test/before/FINDINGS.md`.
+- **Research:** `_deliverables/2026-11-29_ai-cost-research/REPORT.md` (Claude-only savings: short sessions, small tool output, scripts, routing; target ~$12–18 per 17-page build) and `REPORT-2-other-models.md` (DeepSeek V4.1 Flash via OpenRouter as the cheap option; customer code only to zero-retention hosts).
+- **OpenRouter:** owner bought $20; key `manasites-server` ($10 limit, no expiry) saved on the server as `MANASITES_OPENROUTER_API_KEY`; privacy set to "ZDR only", no training. Not used by builds yet.
+- **Live (web app `20261128-215602-f3f4e13`):** short step sessions for web builds, the check fix, the price fix, smaller tool output, the OpenRouter connector (off).
+
+## 2026-11-28: store connection becomes optional (live)
 
 - **Why:** without a connected store (custom app keys) nobody could build. Shopify imports any theme zip (Online Store → Themes → Import → Upload zip file, 50 MB), so the store connection is now optional. Plan: `docs/STORE-OPTIONAL-PLAN.md`.
 - **Owner decisions:** web builds without a store run on a pool of Manasites build stores (free dev stores); desktop agencies keep their own store; download comes with a setup pack; default on the web is "Download zip". Pipedream (owner has a paid plan) can only do pages, posts and products, not the theme upload, so it is a later option for "Finish setup".
-- **Code so far:** theme zip export + Download button (both versions), setup pack (setup list, products CSV, images), build-store pool with atomic lease and lazy reset (migration 008), admin Build stores page. Not deployed: migration 008 needs the owner's OK.
+- **Code so far:** theme zip export + Download button (both versions), setup pack (setup list, products CSV, images), build-store pool with atomic lease and lazy reset (migration 008), admin Build stores page. **Live** (web app `20261128-135829-f3f4e13`, landing `20261128-135958-f3f4e13`) after the owner's "deploy"; migration 008 tested on a throwaway copy first. Images snap in: proven on chhgad-mu. Build stores still to add.
 - **Scale:** one build per build store at a time; the server, not the stores, limits builds at once. More stores (free, 250 per org) and worker machines later.
 
 ## 2026-11-28: overnight work live, installers 1.0.8

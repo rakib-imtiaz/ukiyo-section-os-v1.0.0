@@ -19,6 +19,12 @@ export interface Job {
    *  and the customer downloads the theme zip + setup pack; `store_url` is then that build store, which
    *  the customer must never be sent to. Missing on older servers = 'store'. */
   delivery?: 'store' | 'download';
+  /** While a check runs: its stage and counts (server, when it sends them). */
+  checkProgress?: import('./panelModel').CheckProgress | null;
+  /** The AI engine's own spend on this build (GET /jobs/:id only). */
+  ai?: import('./panelModel').JobAi | null;
+  /** Set for builds without a live link (they compare against the uploaded files): show this, not react_url. */
+  referenceLabel?: string | null;
 }
 
 /** A build the customer downloads as a theme zip (no store of theirs). */
@@ -86,8 +92,9 @@ export type CollectionMethod = 'llm' | 'managed' | 'scripted' | 'bookmarklet' | 
 /** Result of GET /api/factory/shopify-login — is the built-in browser signed in to Shopify? */
 export interface LoginStatus { signedIn: boolean; checkedAt: number; url: string | null; detail: string; browserAvailable: boolean }
 
-export type Framework = 'next' | 'vite' | 'cra' | 'remix' | 'gatsby' | 'astro' | 'unknown';
-export interface ProjectInfo { root: string; name: string | null; framework: Framework; devScript: string | null; pages: string[]; hasNodeModules: boolean }
+export type Framework = 'next' | 'vite' | 'cra' | 'remix' | 'gatsby' | 'astro' | 'html' | 'unknown';
+/** kind 'static': plain HTML/CSS/JS (served as it is); 'node': a JS project. buildScript: "build" when it has one. */
+export interface ProjectInfo { root: string; name: string | null; framework: Framework; devScript: string | null; pages: string[]; hasNodeModules: boolean; kind?: 'static' | 'node'; buildScript?: string | null; needsLink?: boolean }
 export interface UploadResult { intakeId: string; reactFilesPath: string; info: ProjectInfo }
 
 export type PreviewPhase = 'queued' | 'installing' | 'starting' | 'capturing' | 'done' | 'failed' | 'stopped';
@@ -114,7 +121,7 @@ export interface EasyStatus { run: EasyRun | null; collector: { running: boolean
 
 /** Friendly framework label for the confirmation screen. */
 export const FRAMEWORK_LABEL: Record<Framework, string> = {
-  next: 'Next.js', vite: 'Vite + React', cra: 'Create React App', remix: 'Remix', gatsby: 'Gatsby', astro: 'Astro', unknown: 'a JavaScript project',
+  next: 'Next.js', vite: 'Vite + React', cra: 'Create React App', remix: 'Remix', gatsby: 'Gatsby', astro: 'Astro', html: 'plain HTML and CSS', unknown: 'a JavaScript project',
 };
 
 /** What runs the builds: the Claude Code CLI, or Manasites Engine (our agent on the Claude API). */
@@ -171,12 +178,14 @@ const ACTIVE: JobStatus[] = ['scaffolding', 'cloning', 'qa_running', 'fixing'];
 /** The build is working right now (or its run is still winding down). */
 export const isBuilding = (job: Pick<Job, 'status' | 'running'>) => Boolean(job.running) || ACTIVE.includes(job.status);
 
-/** The four stat tiles on Builds. Every status belongs to exactly one, so the numbers add up to the cards. */
-export type StatGroup = 'running' | 'queued' | 'converged' | 'attention';
+/** The stat tiles on Builds. Every status belongs to exactly one, so the numbers add up to the cards.
+ *  A build the owner stopped is not "Finished": it has its own tile, Stopped. */
+export type StatGroup = 'running' | 'queued' | 'converged' | 'stopped' | 'attention';
 const STAT_GROUP: Record<JobStatus, StatGroup> = {
   scaffolding: 'running', cloning: 'running', qa_running: 'running', fixing: 'running',
   queued: 'queued', paused: 'queued',
-  converged: 'converged', checked: 'converged', canceled: 'converged',
+  converged: 'converged', checked: 'converged',
+  canceled: 'stopped',
   draft: 'attention', blocked: 'attention', exhausted: 'attention', failed: 'attention', aborted: 'attention',
 };
 export const statGroup = (status: JobStatus): StatGroup => STAT_GROUP[status] ?? 'attention';
@@ -254,6 +263,10 @@ export function plainDetail(detail: string | null | undefined): string {
     .replace(/Paused by user — press Retry to resume/i, 'Paused by you')
     // How a build ended, without the checker's vocabulary.
     .replace(/^Clone complete — QA skipped \(auto-QA off\)/, 'Theme built — automatic checking was off')
+    // A check round of the build's own loop: "Iteration 1/5 — running QA comparison".
+    .replace(/^Iteration (\d+)\/(\d+)\s*[—-]\s*running (?:QA|checking) comparison\.?$/i, 'Checking round $1 of $2')
+    .replace(/^(?:Iteration (\d+)\/(\d+)|Fix round (\d+) of (\d+))\s*[—-]\s*fixing (\d+) issue\(s\)/i, (_all, a?: string, b?: string, c?: string, d?: string, count?: string) => `Fixing, round ${a ?? c} of ${b ?? d}: ${count} difference${count === '1' ? '' : 's'}`)
+    .replace(/^Iteration (\d+)\/(\d+)\b/i, 'Round $1 of $2')
     .replace(/^Converged at ([\d.]+)% after (\d+) iteration\(s\)/, (_all, score: string, count: string) => `Done — ${pct(score)} match after ${rounds(count)}`)
     .replace(/^Iterations exhausted at ([\d.]+)% \(< (\d+)%\)\./, (_all, score: string, goal: string) => `Stopped at ${pct(score)} match (goal ${goal}%): no fix rounds left.`)
     .replace(/^Stopped: two consecutive score regressions \(now ([\d.]+)%\) — manual review needed\./, (_all, score: string) => `Stopped: the match got worse twice in a row (now ${pct(score)}). Have a look at the differences.`)

@@ -6,6 +6,7 @@ import { config } from '../config';
 import { parseCookies } from '../security';
 import { hostedConfig } from './config';
 import { HostedCloudError, hostedCloud, type CloudCredits } from './cloud';
+import { noteAccount } from './owners';
 
 /** plan: the Cloud's plan ('web' = the free web plan); left out by older cached entries. */
 export interface HostedAccount { id: string; email: string; plan?: string }
@@ -43,6 +44,7 @@ export function forgetSession(token: string | null) { if (token) cache.delete(to
 
 /** Remembers what the Cloud just said about a session (sign-in answers, credit changes). */
 export function rememberSession(token: string, account: HostedAccount, credits: CloudCredits) {
+  noteAccount(account);
   if (cache.size >= MAX_CACHED) cache.delete(cache.keys().next().value as string);
   cache.set(token, { account, credits, at: Date.now() });
 }

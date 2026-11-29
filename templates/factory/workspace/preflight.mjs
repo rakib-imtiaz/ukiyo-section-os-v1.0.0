@@ -19,7 +19,11 @@ const { token, scope, host } = minted;
 console.log(`\nOK token mint: token shpat_...${token.slice(-4)}`);
 console.log(`   scopes: ${scope || '(none reported)'}`);
 const REQUIRED = ['write_themes', 'read_themes'];
-const missing = REQUIRED.filter((s) => !(scope || '').includes(s));
+// A write scope includes its read scope: Shopify often lists only write_themes (2026-11-29: a false
+// "missing read_themes" made the AI reason past this check).
+const granted = new Set((scope || '').split(/[\s,]+/).filter(Boolean));
+const covers = (s) => granted.has(s) || (s.startsWith('read_') && granted.has(`write_${s.slice(5)}`));
+const missing = REQUIRED.filter((s) => !covers(s));
 if (missing.length) { console.log(`FAIL missing scopes: ${missing.join(', ')}`); process.exit(1); }
 
 const c = client(token, host);

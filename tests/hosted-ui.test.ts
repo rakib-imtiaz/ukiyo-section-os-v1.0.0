@@ -248,3 +248,44 @@ describe('the Stores page', () => {
     expect(readFileSync('deploy/app/deploy-app.sh', 'utf8')).toContain('video/setup-guide/out/setup-guide.mp4');
   });
 });
+
+describe('credits words (the credits button and Settings)', async () => {
+  const { budgetWorthText, holdText, requestText } = await import('../src/hosted/CreditsPill');
+  it('explains a hold: how much, by how many builds, and that the rest comes back', () => {
+    expect(holdText({ count: 1, usd: 40 })).toBe('$40.00 held by 1 running build — returned minus what it uses.');
+    expect(holdText({ count: 2, usd: 15 })).toBe('$15.00 held by 2 running builds — returned minus what they use.');
+    expect(holdText({ count: 0, usd: 0 }, 0)).toBeNull();
+    expect(holdText(null, 12)).toBe('$12.00 held by running builds — returned minus what they use.');
+  });
+  it('says plainly what a budget buys', () => {
+    expect(budgetWorthText(40, 2)).toBe('$40.00 of credits = up to $20.00 of AI work');
+    expect(budgetWorthText(40, null)).toBeNull();
+  });
+  it('tells the customer where their credit request stands', () => {
+    const base = { id: 'cr_1', amountUsd: 25, note: null, createdAt: '2026-11-29T00:00:00Z', decidedAt: null, reply: null, grantedUsd: null };
+    expect(requestText({ ...base, status: 'open' })).toBe('You asked for $25.00. Waiting for an answer.');
+    expect(requestText({ ...base, status: 'approved', grantedUsd: 20, reply: 'Enjoy' })).toBe('Approved: $20.00 added to your credits. “Enjoy”');
+    expect(requestText({ ...base, status: 'declined' })).toBe('Your request for $25.00 was declined.');
+  });
+});
+
+describe('Admin → AI engine and Credit requests', async () => {
+  const { hostsFromText, rolesChange } = await import('../src/hosted/admin/AiEnginePage');
+  it('have their own addresses', () => {
+    expect(adminRouteFromHash('#admin/ai-engine')).toEqual({ page: 'ai-engine' });
+    expect(adminRouteFromHash('#admin/credit-requests')).toEqual({ page: 'credit-requests' });
+    expect(adminHash({ page: 'credit-requests' })).toBe('#admin/credit-requests');
+  });
+  it('reads the OpenRouter host order', () => {
+    expect(hostsFromText('')).toBeNull();
+    expect(hostsFromText(' any ')).toEqual([]);
+    expect(hostsFromText('Fireworks, google-vertex')).toEqual(['fireworks', 'google-vertex']);
+  });
+  it('sends only what changed; empty means back to the server default', () => {
+    const tiers = { opus: { model: '', effort: '' as const }, sonnet: { model: '', effort: '' as const }, haiku: { model: '', effort: '' as const } };
+    const saved = { orchestrator: 'opus' as const, fixes: '' as const, tiers, hosts: '' };
+    expect(rolesChange(saved, saved)).toEqual({});
+    expect(rolesChange(saved, { ...saved, orchestrator: '', tiers: { ...tiers, haiku: { model: 'deepseek/deepseek-v4.1-flash-1017', effort: '' } }, hosts: 'fireworks' }))
+      .toEqual({ orchestrator: null, tiers: { haiku: { model: 'deepseek/deepseek-v4.1-flash-1017', effort: null } }, providers: ['fireworks'] });
+  });
+});

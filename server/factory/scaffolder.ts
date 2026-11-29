@@ -7,6 +7,7 @@ import { hmac } from '../security';
 import type { FactoryJobRecord } from '../db';
 import { resourcePath } from '../runtime-paths';
 import { cloudRequired } from '../cloud-client';
+import { DESKTOP_ZIP_LIMITS, HOSTED_ZIP_LIMITS, ZipError, extractZipSafe, removeLinks } from './safe-unzip';
 
 /**
  * Per-job capability key for the localhost-only token-mint endpoint. Deterministically derived
@@ -45,6 +46,20 @@ function hostOf(url: string) { return new URL(url).host; }
 /** True when the path looks like a zip archive (wizard may hand us a .zip instead of a folder). */
 export function isZipPath(target: string) { return /\.zip$/i.test(target.trim()); }
 
+/** A website in a folder: a package.json (a JS project) or an index.html (plain HTML/CSS/JS site),
+ *  within `depth` levels. Used by routes' /validate, job intake and zip intake. */
+export async function containsSiteFiles(root: string, depth = 3): Promise<boolean> {
+  if (await exists(path.join(root, 'package.json')) || await exists(path.join(root, 'index.html'))) return true;
+  if (depth === 0) return false;
+  try {
+    for (const entry of await readdir(root, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
+      if (await containsSiteFiles(path.join(root, entry.name), depth - 1)) return true;
+    }
+  } catch { /* unreadable dir */ }
+  return false;
+}
+
 /** Shared package.json probe (also used by routes' /validate + intake): searches `depth` levels deep. */
 export async function containsPackageJson(root: string, depth = 3): Promise<boolean> {
   if (await exists(path.join(root, 'package.json'))) return true;
@@ -71,11 +86,27 @@ function runExtractor(command: string, args: string[]) {
 }
 
 /**
- * Extract a zip without adding npm deps, using what each OS ships: PowerShell Expand-Archive on
- * Windows, `ditto` on macOS, `unzip` or Python's zipfile on Linux. Throws an actionable error
- * when none works.
+ * Extract a zip safely (safe-unzip.ts: no zip-slip, no links, size limits). Only on a desktop, and
+ * only when the zip uses a compression type Node cannot unpack (Deflate64, bzip2, LZMA), the OS
+ * tool takes over: the entry names were already checked, and every link it makes is removed after.
  */
 async function extractZip(zipPath: string, destDir: string) {
+  try {
+    await extractZipSafe(zipPath, destDir, config.hosted ? HOSTED_ZIP_LIMITS : DESKTOP_ZIP_LIMITS);
+    return;
+  } catch (error) {
+    if (!(error instanceof ZipError) || error.code !== 'UNSUPPORTED_METHOD' || config.hosted) throw error;
+  }
+  await extractZipWithOsTool(zipPath, destDir);
+  await removeLinks(destDir);
+}
+
+/**
+ * Extract a zip without adding npm deps, using what each OS ships: PowerShell Expand-Archive on
+ * Windows, `ditto` on macOS, `unzip` or Python's zipfile on Linux. Throws an actionable error
+ * when none works. Desktop fallback only (see extractZip).
+ */
+async function extractZipWithOsTool(zipPath: string, destDir: string) {
   await mkdir(destDir, { recursive: true });
   const attempts: Array<{ label: string; command: string; args: string[] }> = [];
   if (process.platform === 'win32') {
@@ -133,7 +164,7 @@ async function extractInnerZips(dir: string) {
 /**
  * Ingest the wizard's react_files source into the workspace: a folder is copied as-is; a .zip is
  * extracted (handling single-root wrappers and one level of zip-of-zips), then validated to
- * actually contain a React project (package.json within 3 levels).
+ * actually contain a website (package.json or index.html within 3 levels).
  */
 export async function ingestReactSource(source: string, target: string) {
   if (!(await exists(source))) throw new Error(`react_files source not found: ${source}`);
@@ -142,12 +173,14 @@ export async function ingestReactSource(source: string, target: string) {
     await extractZip(source, target);
     await unwrapSingleRoot(target);
     if (await extractInnerZips(target)) await unwrapSingleRoot(target);
-    if (!(await containsPackageJson(target))) {
-      throw new Error(`The extracted zip does not contain a package.json within 3 levels: ${source}. Make sure the archive holds the React project source (not a build output).`);
+    if (!(await containsSiteFiles(target))) {
+      throw new Error(`The extracted zip holds no website: no package.json and no index.html within 3 levels (${path.basename(source)}). Zip the website's source folder, or its HTML files.`);
     }
     return;
   }
   await cp(source, target, { recursive: true });
+  // Web version: a build never keeps a link that could point outside its own folder.
+  if (config.hosted) await removeLinks(target);
 }
 
 /**

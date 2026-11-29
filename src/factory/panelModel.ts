@@ -1,0 +1,194 @@
+// The build panel's numbers and words, as pure functions (tested in tests/build-panel.test.ts):
+// progress counters, time left, the check's stage line, the match meter, the cost meter, which tabs
+// show, and plain words for raw server errors. The panel components only render what these return.
+import type { BuildProgress, Job } from './types';
+
+/** What a running check is doing (the server adds it to the job while a check runs). */
+export interface CheckProgress {
+  stage: 'sections' | 'clicks' | 'scoring';
+  done: number;
+  total: number;
+  etaMin?: number | null;
+  /** The round's match so far, 0–1, when the server sends it. */
+  scoreSoFar?: number | null;
+}
+
+/** The AI engine's own spend on this build (GET /jobs/:id `ai`). */
+export interface JobAi { usd: number; tier: 'light' | 'standard' | 'strongest' | null; lastAt: number | null; capUsd: number | null }
+
+/** The page-not-found page is a theme template, not a page of the site: it never counts. */
+export const isNotFoundName = (name: string | null | undefined) => /\bnot[\s_-]?found\b|\b404\b|^\*$/i.test(String(name ?? '').trim());
+
+export interface ProgressCounts {
+  pagesDone: number;
+  /** null: no page plan yet, so there is no "of N". */
+  pagesTotal: number | null;
+  sectionsBuilt: number;
+  sectionsTotal: number | null;
+  files: number;
+}
+
+/**
+ * Pages and sections done. Step builds count their page steps (factory/steps/progress.json); other
+ * builds count the plan's pages against the templates on disk. With no plan, the counters still move:
+ * section files written, pages started.
+ */
+export function progressCounts(progress: BuildProgress): ProgressCounts {
+  const files = Object.values(progress.files ?? {}).reduce((sum, value) => sum + value, 0);
+  const pages = (progress.pages ?? []).filter((page) => !isNotFoundName(page.name) && !isNotFoundName(page.route));
+  const pageSteps = (progress.steps ?? []).filter((step) => step.kind === 'page' && !isNotFoundName(step.page) && !isNotFoundName(step.title.replace(/^Building page:\s*/i, '')));
+  const planDone = pages.filter((page) => page.built >= page.planned).length;
+  let pagesDone: number; let pagesTotal: number | null;
+  if (pageSteps.length) {
+    pagesTotal = pageSteps.length;
+    pagesDone = Math.min(pagesTotal, Math.max(pageSteps.filter((step) => step.status === 'done' || step.status === 'skipped').length, progress.planned ? planDone : 0));
+  } else if (progress.planned) {
+    pagesTotal = pages.length;
+    pagesDone = planDone;
+  } else {
+    pagesTotal = null;
+    pagesDone = pages.filter((page) => page.hasTemplate).length;
+  }
+  const sectionsPlanned = progress.planned ? pages.reduce((sum, page) => sum + page.planned, 0) : 0;
+  const sectionsBuilt = progress.planned ? pages.reduce((sum, page) => sum + page.built, 0) : 0;
+  // No plan, or a plan without section counts: the section files on disk are the honest number.
+  const sectionFiles = progress.files?.sections ?? 0;
+  const useFiles = !progress.planned || (sectionsBuilt < sectionFiles && sectionsPlanned <= pages.length);
+  return {
+    pagesDone, pagesTotal,
+    sectionsBuilt: useFiles ? sectionFiles : sectionsBuilt,
+    sectionsTotal: useFiles ? null : sectionsPlanned || null,
+    files,
+  };
+}
+
+/** Time left from the work done so far, or null while there is nothing to measure the pace on. */
+export function estimateLeftMs(progress: BuildProgress, counts = progressCounts(progress)): number | null {
+  if (progress.etaMs != null) return progress.etaMs;
+  const elapsed = progress.elapsedMs;
+  if (!(elapsed > 0)) return null;
+  const steps = progress.stepTotals;
+  if (steps && steps.total > 0 && steps.done >= 2 && steps.done < steps.total) return Math.round((elapsed / steps.done) * (steps.total - steps.done));
+  if (counts.pagesTotal && counts.pagesDone >= 1 && counts.pagesDone < counts.pagesTotal) return Math.round((elapsed / counts.pagesDone) * (counts.pagesTotal - counts.pagesDone));
+  return null;
+}
+
+/** What the time box showed last, so the next reading can't jump up without a reason. */
+export interface EtaMemory { leftMs: number; at: number; plan: string; floorSince: number | null }
+const FLOOR = 60_000;
+
+/**
+ * "About N min left" that only counts down. It may go up only when the plan changed (more pages or
+ * steps than before), or when it has sat at "about 1 min" for 3 minutes while work is still left
+ * (the first guess was too low: then it says so honestly instead of staying at 1 min).
+ */
+export function steadyEta(previous: EtaMemory | null, rawMs: number | null, now: number, plan: string): EtaMemory | null {
+  if (rawMs == null) {
+    if (!previous) return null;
+    const decayed = Math.max(FLOOR, previous.leftMs - (now - previous.at));
+    return { leftMs: decayed, at: now, plan: previous.plan, floorSince: decayed <= FLOOR ? previous.floorSince ?? now : null };
+  }
+  const raw = Math.max(0, rawMs);
+  if (raw === 0) return { leftMs: 0, at: now, plan, floorSince: null };
+  if (!previous || previous.plan !== plan) return { leftMs: Math.max(FLOOR, raw), at: now, plan, floorSince: null };
+  const decayed = Math.max(FLOOR, previous.leftMs - (now - previous.at));
+  if (raw <= decayed) return { leftMs: Math.max(FLOOR, raw), at: now, plan, floorSince: raw <= FLOOR ? previous.floorSince ?? now : null };
+  const floorSince = decayed <= FLOOR ? previous.floorSince ?? now : null;
+  if (floorSince != null && now - floorSince >= 3 * 60_000) return { leftMs: raw, at: now, plan, floorSince: null };
+  return { leftMs: decayed, at: now, plan, floorSince };
+}
+
+/** The plan's size, as a key: when it changes, the estimate may start again. */
+export const planKey = (counts: ProgressCounts, progress: Pick<BuildProgress, 'stepTotals'>) => `${counts.pagesTotal ?? '-'}/${counts.sectionsTotal ?? '-'}/${progress.stepTotals?.total ?? '-'}`;
+
+const stageWords: Record<CheckProgress['stage'], string> = {
+  sections: 'Comparing sections',
+  clicks: 'Testing links and buttons',
+  scoring: 'Working out the match',
+};
+
+/** "Comparing sections: 9 of 16 pages · about 15 min left". Null without check progress. */
+export function checkStageText(progress: CheckProgress | null | undefined): string | null {
+  if (!progress || !stageWords[progress.stage]) return null;
+  const counts = progress.stage !== 'scoring' && progress.total > 0 ? `: ${Math.min(progress.done, progress.total)} of ${progress.total} pages` : '';
+  const eta = progress.etaMin != null && Number.isFinite(progress.etaMin) && progress.etaMin > 0 ? ` · about ${Math.max(1, Math.round(progress.etaMin))} min left` : '';
+  return `${stageWords[progress.stage]}${counts}${eta}`;
+}
+
+/**
+ * The match meter. Hidden until there is a score. While a round runs and the server sends a score so
+ * far, it shows that, labelled "so far". The goal is a marker, never a second unlabelled number.
+ */
+export function matchMeter(job: Pick<Job, 'last_score' | 'score_threshold' | 'status' | 'iteration'> & { checkProgress?: CheckProgress | null }): { value: number; caption: string } | null {
+  const progress = job.status === 'qa_running' ? job.checkProgress ?? null : null;
+  const goal = `Goal ${Math.round(job.score_threshold * 100)}%`;
+  if (progress && progress.scoreSoFar != null && Number.isFinite(progress.scoreSoFar)) {
+    const pages = progress.total > 0 && progress.stage !== 'scoring' ? `${Math.min(progress.done, progress.total)} of ${progress.total} pages checked, ` : '';
+    return { value: progress.scoreSoFar, caption: `Round ${Math.max(1, job.iteration)}: ${pages}${Math.round(progress.scoreSoFar * 100)}% so far · ${goal}` };
+  }
+  if (job.last_score == null) return null;
+  return { value: job.last_score, caption: `${job.last_score >= job.score_threshold ? 'Goal reached' : goal}${job.iteration > 0 ? ` · after round ${job.iteration}` : ''}` };
+}
+
+const TIER_WORD: Record<NonNullable<JobAi['tier']>, string> = { light: 'light model', standard: 'standard model', strongest: 'strongest model' };
+
+export interface CostView {
+  spentUsd: number; budgetUsd: number; share: number; warn: boolean; over: boolean;
+  ai: { usd: number; capUsd: number | null } | null;
+  /** "At this rate about $Z for the whole build" — once a page is done and pages are left. */
+  forecastUsd: number | null;
+  /** "standard model", while the AI engine works on this build. */
+  model: string | null;
+}
+
+/** The cost meter's numbers: credits against the budget (what the owner pays) and the AI engine's own cost. */
+export function costView(job: Pick<Job, 'cost' | 'running'> & { ai?: JobAi | null }, counts?: Pick<ProgressCounts, 'pagesDone' | 'pagesTotal'> | null): CostView | null {
+  if (!job.cost || !(job.cost.budgetUsd > 0)) return null;
+  const spent = Math.max(0, job.cost.creditsUsd);
+  const share = Math.min(1, spent / job.cost.budgetUsd);
+  const forecast = counts && counts.pagesTotal && counts.pagesDone >= 1 && counts.pagesDone < counts.pagesTotal && spent > 0
+    ? Math.round((spent / counts.pagesDone) * counts.pagesTotal * 100) / 100
+    : null;
+  const recent = job.ai?.lastAt != null && Date.now() - job.ai.lastAt < 3 * 60_000;
+  return {
+    spentUsd: spent, budgetUsd: job.cost.budgetUsd, share, warn: share >= 0.8, over: spent >= job.cost.budgetUsd - 0.005,
+    ai: job.ai ? { usd: job.ai.usd, capUsd: job.ai.capUsd } : null,
+    forecastUsd: forecast,
+    model: job.running && recent && job.ai?.tier ? TIER_WORD[job.ai.tier] : null,
+  };
+}
+
+/** A build the budget stopped (not the owner, not an error). */
+export const isBudgetStop = (job: Pick<Job, 'status' | 'status_detail'>) => ['blocked', 'aborted', 'failed', 'paused'].includes(job.status) && /budget/i.test(job.status_detail ?? '');
+
+export type PanelTab = 'timeline' | 'compare' | 'issues' | 'code' | 'log' | 'reports';
+
+/**
+ * Tabs show only when they have something: while it copies, the main view and Live code; Compare once
+ * a check has taken its first pictures; What's still different after the first check result.
+ */
+export function visibleTabs(input: { status: Job['status']; lastScore: number | null; reports: string[]; developer: boolean }): PanelTab[] {
+  const checked = input.reports.some((name) => /^factory\/(sections|interactions)-\d+\.json$/.test(name));
+  const checking = input.status === 'qa_running' || input.status === 'fixing';
+  const tabs: PanelTab[] = ['timeline'];
+  if (checked || checking || input.lastScore != null) tabs.push('compare');
+  if (checked) tabs.push('issues');
+  tabs.push('code');
+  if (input.developer) tabs.push('log', 'reports');
+  return tabs;
+}
+
+/** Raw server errors ("ENOENT: no such file … theme.zip") in plain words. Plain text passes through. */
+export function friendlyError(text: string | null | undefined, context: 'zip' | 'sync' | 'general' = 'general'): string {
+  const raw = String(text ?? '').trim();
+  if (!raw) return '';
+  if (/ENOENT|no such file or directory/i.test(raw)) {
+    if (/theme\.zip|\.zip\b/i.test(raw) || context === 'zip') return 'The theme zip is made when the build finishes.';
+    return context === 'sync' ? 'The draft theme can’t be compared yet: the build hasn’t written these files.' : 'This isn’t ready yet. It appears when the build gets to it.';
+  }
+  if (/EACCES|EPERM|EBUSY/i.test(raw)) return 'A file was busy. Try again in a minute.';
+  if (/ECONNREFUSED|ECONNRESET|ETIMEDOUT|fetch failed|socket hang up/i.test(raw)) return 'The store didn’t answer. Try again in a minute.';
+  if (/^HTTP 5\d\d$/.test(raw)) return 'Something went wrong on our side. Try again in a minute.';
+  // Never a server path: "/var/lib/…/x.json" or "C:\builds\…".
+  return raw.replace(/(?:[A-Za-z]:\\|\/(?:var|opt|home|root|tmp|usr|srv)\/)[^\s'"`)]+/g, 'a build file');
+}

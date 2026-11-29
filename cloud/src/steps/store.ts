@@ -2,22 +2,10 @@
 import { newId } from '../crypto';
 import type { CloudContext } from '../context';
 import type { BuildPage, StepRecord } from './plan';
+import { recordsFromRows, type BuildMeta, type BuildStatus, type StepOutcome } from './protocol';
 
-export type BuildStatus = 'running' | 'blocked' | 'aborted' | 'done';
-
-/** Job details the app sends when a build starts; they fill the recipe's placeholders. */
-export interface BuildMeta {
-  name: string;
-  prefix: string;
-  storeHost: string;
-  reactUrl: string;
-  root: string;
-  devThemeName: string;
-  qaEngine: string;
-  /** Routes a Rebuild found already built (their page steps verify instead of rewriting). */
-  rebuiltRoutes: string[];
-  appVersion: string | null;
-}
+// The build's meta, statuses and step outcomes are shared with the web app's local step service.
+export { STEP_OUTCOMES, type BuildMeta, type BuildStatus, type StepOutcome } from './protocol';
 
 export interface BuildRow {
   id: string;
@@ -34,10 +22,6 @@ export interface BuildRow {
 }
 
 export interface LoadedBuild { row: BuildRow; meta: BuildMeta; pages: BuildPage[] }
-
-/** Outcomes the app reports for a step. 'done' = its signal file appeared. */
-export const STEP_OUTCOMES = ['done', 'failed', 'blocked', 'aborted', 'timeout', 'inactivity', 'usage_limit', 'spawn_error', 'killed'] as const;
-export type StepOutcome = typeof STEP_OUTCOMES[number];
 
 export function createBuild(ctx: CloudContext, accountId: string, deviceId: string, meta: BuildMeta, recipeVersion: string): BuildRow {
   const now = ctx.now();
@@ -72,17 +56,7 @@ interface StepRow { id: number; step_id: string; attempt: number; session: strin
 /** Per step id: done?, failures in this session, attempts, last status/detail. */
 export function stepRecords(ctx: CloudContext, buildId: string, session: string | null): Map<string, StepRecord> {
   const rows = ctx.db.sql.prepare('SELECT id, step_id, attempt, session, status, detail FROM build_steps WHERE build_id = ? ORDER BY id').all(buildId) as unknown as StepRow[];
-  const records = new Map<string, StepRecord>();
-  for (const row of rows) {
-    const record = records.get(row.step_id) ?? { done: false, failuresThisSession: 0, attempts: 0, lastStatus: null, lastDetail: null };
-    if (row.status === 'done') record.done = true;
-    if (row.status === 'failed' && session && row.session === session) record.failuresThisSession += 1;
-    record.attempts = Math.max(record.attempts, row.attempt);
-    record.lastStatus = row.status;
-    record.lastDetail = row.detail;
-    records.set(row.step_id, record);
-  }
-  return records;
+  return recordsFromRows(rows, session);
 }
 
 /** Records that a step was handed out; returns its attempt number. Counts toward the build's cap. */

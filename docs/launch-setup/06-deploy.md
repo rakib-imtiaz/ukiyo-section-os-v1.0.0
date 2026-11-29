@@ -246,6 +246,15 @@ The owner said **"deploy"** on 2026-10-16. What went live and how it was done:
 |---|---|
 | Web app | DB backup `vibeport-20261128-082854-pre-app-deploy.sql.gz`; release `20261128-082904-daf0659` (+ uncommitted fixes): phone More sheet shows "Signed in as <email>"; Builds & usage "Rank by" menu sorts by any column; admin phone cards no longer overlap two-line labels. Checked: new code in the live bundle, app.manasites.com and app.manahouse.us 200 |
 
+## Update 2026-11-28 (12): store connection optional (owner: "deploy", incl. migration 008)
+
+| Step | Result |
+|---|---|
+| Test first | Migration 008 + lease/release SQL run on a throwaway schema-only copy (`vibeport_mig_test_008`), all checks pass, copy dropped |
+| Web app | DB backup `vibeport-20261128-195813-pre-app-deploy.sql.gz` (backups now chmod 600); release `20261128-135829-f3f4e13`: theme zip + setup pack download, build-store pool (migration 008: `factory_jobs.delivery`, `build_stores`), "How do you want the theme?" on New build, admin Build stores page. Checked: `build_stores` exists, service active with no errors, app.manasites.com and app.manahouse.us 200, Build stores page loads for the owner |
+| Landing page | release `20261128-135958-f3f4e13`: FAQ says a store connection is optional (Import → Upload zip file) |
+| Not yet | No build stores in the pool: download builds wait until the owner adds them on Admin → Build stores |
+
 ## How to update later
 
 - **Landing page only:** `HOST=… SSH_KEY=… ./deploy/app/deploy-app.sh --site`
@@ -265,3 +274,20 @@ Every deploy still needs the owner's explicit "deploy".
 - **No payments:** the price buttons lead to the web app; the Lemon Squeezy links come later.
 - **The web app still says "ThemeBot"** inside; renaming it is on the list.
 - **No Privacy/Terms pages yet.** Needed before inviting strangers.
+
+## Update 2026-11-29 (13): short build sessions, check fix, price fix (standing permission)
+
+- **Released:** web app `20261128-215602-f3f4e13` (the stamp shows the last commit; the release contains the uncommitted working tree). Database backed up first: `/root/db-backups/vibeport-20261128-215548-pre-app-deploy.sql.gz` (gzip test OK). No migrations. No build was running.
+- **What's in it:** web builds run as short step sessions, one per page (`THEMEBOT_HOSTED_STEP_BUILDS=off` brings back the single session); the match check re-opens the page after the store password (it compared every page with the home page before) and hides Shopify's preview bar; Sonnet 5.5 cache reads priced at $0.10, not $0.20 (engine + Usage page); Haiku compacts at 90k; shorter Read and Bash output; OpenRouter connector in the engine (off until a tier is routed with `THEMEBOT_ENGINE_ROUTE_<TIER>`).
+- **Checked:** app.manasites.com, manasites.com, app.manahouse.us, app.getvibeport.com → 200; `vibeport-app` active; the new files are in `/opt/vibeport-app/current`.
+- **Also on the server tonight:** Caddy site `site1.179-197-243-215.sslip.io` (`/etc/caddy/sites/manasites-test-sites.caddy`, files in `/opt/manasites-test-sites/site-1-store`) serves the 7-page test store for test builds (noindex). Validated with Caddy's env loaded before the reload. Remove after the tests. Key scripts `/root/set-ai-key.sh` and `/root/set-openrouter-key.sh` (hidden prompt, key tested before saving).
+
+## Update 2026-11-29 (14): night work of 4 agents (standing permission)
+
+- **Released:** web app `20261128-223840-f3f4e13` (uncommitted working tree). Database backed up first: `/root/db-backups/vibeport-20261128-223833-pre-app-deploy.sql.gz` (gzip test OK). No migrations (new settings live in `app_settings` rows). No build was running.
+- **What's in it:**
+  - Build panel fixes and the new cost meter: counters, time left, folders, tabs only with content, Match meter with live check stages, "Still different" with Show me / Fix this / It's fine, budget-stop box, ⋯ menu, Escape, Stopped tile.
+  - Match check fixes: both check scripts re-open the page after the store password and test the draft theme; less scorer noise; faster click test; live `checkProgress`; zip on stop; push order; preflight write ⊇ read; session result; activity de-duplicated.
+  - Admin → AI engine (keys, roles, routing, money), Credit requests, owner builds without credits, Back to workspace, credit holds explained.
+  - Builds without a live link (plain HTML zips; JS projects refused on the web until `bwrap` exists); engine accepts `env NAME=value cmd`.
+- **Checked:** full test suite 813 pass (only the 13 known browser tests fail, no local Playwright browser); the combined build loaded in the local demo (AI engine, Credit requests, credits popover, build panel); after the deploy app.manasites.com, manasites.com, app.manahouse.us and app.getvibeport.com → 200, `vibeport-app` active, the new files on the server; the new panel and the live check stages seen on the live site.

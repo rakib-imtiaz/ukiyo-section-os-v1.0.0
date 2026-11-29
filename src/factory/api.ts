@@ -51,6 +51,10 @@ export const api = {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return JSON.parse(await response.text()) as T;
   },
+  /** "It's fine": differences the owner accepted (the fixer skips them). */
+  acceptedIssues: (id: string) => request<{ issues: Array<{ key: string; kind: string; page: string; title: string; at: string }> }>(`/jobs/${id}/accepted-issues`),
+  setAcceptedIssues: (id: string, change: { accept?: Array<{ kind: string; page: string; title: string }>; undo?: string[] }) =>
+    request<{ issues: Array<{ key: string; kind: string; page: string; title: string; at: string }> }>(`/jobs/${id}/accepted-issues`, { method: 'POST', body: JSON.stringify(change) }),
   listScreenshots: (id: string) => request<{ screenshots: string[] }>(`/jobs/${id}/screenshots`),
   screenshotUrl: (id: string, name: string) => `/api/factory/jobs/${id}/screenshots/${name}`,
   settings: () => request<SettingsResponse>('/settings'),

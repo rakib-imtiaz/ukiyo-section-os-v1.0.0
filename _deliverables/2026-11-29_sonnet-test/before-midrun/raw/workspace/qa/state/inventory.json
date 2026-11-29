@@ -1,0 +1,17 @@
+{
+  "pages": [
+    { "route": "/", "react_file": "src/pages/Home.tsx", "shopify_handle": "(index)", "template": "index.json", "model": "opus", "note": "built by orchestrator directly" },
+    { "route": "/shop", "react_file": "src/pages/Shop.tsx", "shopify_handle": "shop", "template": "page.haw_shop.json", "model": "opus" },
+    { "route": "/product/:slug", "react_file": "src/pages/ProductPage.tsx", "shopify_handle": "/products/<slug>", "template": "product.json", "model": "opus" },
+    { "route": "/about", "react_file": "src/pages/About.tsx", "shopify_handle": "about", "template": "page.haw_about.json", "model": "sonnet" },
+    { "route": "/faq", "react_file": "src/pages/FAQ.tsx", "shopify_handle": "faq", "template": "page.haw_faq.json", "model": "sonnet" },
+    { "route": "/contact", "react_file": "src/pages/Contact.tsx", "shopify_handle": "contact", "template": "page.haw_contact.json", "model": "sonnet" },
+    { "route": "*", "react_file": "src/pages/NotFound.tsx", "shopify_handle": "(404)", "template": "404.json", "model": "sonnet" }
+  ],
+  "header": { "nav_items": ["Shop", "Our Story", "FAQ", "Contact"], "menu_handle": "haw-main-menu" },
+  "footer": { "columns": ["Shop", "Company"], "menu_handle": "haw-footer" },
+  "blog": null,
+  "images": ["hero", "story"],
+  "modals": [{ "react_component": "CartDrawer", "implemented_as": "sections/haw-cart-drawer.liquid" }],
+  "anim_libs": []
+}

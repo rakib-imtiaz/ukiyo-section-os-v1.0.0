@@ -12,7 +12,8 @@ import { fail, ok, type ToolDef } from './types';
 
 const DEFAULT_TIMEOUT_MS = 120_000;
 const MAX_TIMEOUT_MS = 600_000;
-const MAX_OUTPUT = 30_000;
+// Command output stays in the conversation (re-read on every later call): keep the start and the end.
+const MAX_OUTPUT = 12_000;
 
 /** bash for the Bash tool: CLAUDE_CODE_GIT_BASH_PATH / Git for Windows on Windows, /bin/bash elsewhere. */
 export function findBash(env: NodeJS.ProcessEnv = process.env): string | null {
@@ -29,7 +30,7 @@ export function findBash(env: NodeJS.ProcessEnv = process.env): string | null {
 export function commandEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const out: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(env)) {
-    if (value == null || /^(ANTHROPIC_|THEMEBOT_ENGINE)/i.test(key)) continue;
+    if (value == null || /^(ANTHROPIC_|OPENROUTER_|MANASITES_OPENROUTER|THEMEBOT_ENGINE)/i.test(key)) continue;
     out[key] = value;
   }
   return out;

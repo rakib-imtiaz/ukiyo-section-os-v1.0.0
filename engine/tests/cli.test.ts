@@ -79,7 +79,10 @@ describe('the engine process', () => {
     if (findBash()) expect(toolResult).toMatchObject({ tool_use_id: 't1', is_error: false, content: 'no key' });
     const result = lines.at(-1)!;
     // $: 1000×2 + 100×10 + 100×2 + 10×10 + 1000×0.2 = 3,500 / 1e6
-    expect(result).toMatchObject({ type: 'result', subtype: 'success', is_error: false, result: 'Finished.', num_turns: 2, total_cost_usd: 0.0035, modelUsage: { 'claude-sonnet-5-5': { inputTokens: 1100, outputTokens: 110, cacheReadInputTokens: 1000, costUSD: 0.0035 } } });
+    expect(result).toMatchObject({ type: 'result', subtype: 'success', is_error: false, result: 'Finished.', num_turns: 2, modelUsage: { 'claude-sonnet-5-5': { inputTokens: 1100, outputTokens: 110, cacheReadInputTokens: 1000 } } });
+    // 1100 in × $2 + 110 out × $10 + 1000 cache reads × $0.10, per million.
+    expect(result.total_cost_usd).toBeCloseTo(0.0034, 10);
+    expect(result.modelUsage['claude-sonnet-5-5'].costUSD).toBeCloseTo(0.0034, 10);
     expect(JSON.stringify(lines)).not.toContain('must-not-leak');
   }, 60_000);
 

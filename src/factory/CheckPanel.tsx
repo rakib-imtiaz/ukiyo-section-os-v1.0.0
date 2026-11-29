@@ -6,7 +6,8 @@ import { useEffect, useState } from 'react';
 import { ChevronDown, CloudUpload, Loader2, ScanSearch, Square, Wand2 } from 'lucide-react';
 import { DropdownMenu, useToast } from './ui';
 import { api } from './api';
-import { isDownloadJob, type Job } from './types';
+import { isDownloadJob, plainDetail, type Job } from './types';
+import { checkStageText, friendlyError } from './panelModel';
 import { brandText, isHosted, isHostedDemo } from '../hosted/mode';
 
 interface Sync { ok: boolean; error?: string; missing: string[]; changed: string[]; total: number }
@@ -60,7 +61,7 @@ export function CheckPanel({ job, running, busy, onChanged, onDraftTheme }: { jo
     if (acting) return;
     setActing(true);
     try { await action(); onChanged(); }
-    catch (error) { toast.push({ title: failed, detail: error instanceof Error ? error.message : undefined, variant: 'destructive' }); }
+    catch (error) { toast.push({ title: failed, detail: error instanceof Error ? friendlyError(error.message) : undefined, variant: 'destructive' }); }
     finally { setActing(false); }
   };
   const upload = async () => {
@@ -72,7 +73,7 @@ export function CheckPanel({ job, running, busy, onChanged, onDraftTheme }: { jo
       setSync(await api.syncStatus(job.id, true));
       return result.failed.length === 0;
     } catch (error) {
-      toast.push({ title: 'Upload failed', detail: error instanceof Error ? error.message : undefined, variant: 'destructive' });
+      toast.push({ title: 'Upload failed', detail: error instanceof Error ? friendlyError(error.message) : undefined, variant: 'destructive' });
       return false;
     } finally { setSyncing(false); }
   };
@@ -82,8 +83,11 @@ export function CheckPanel({ job, running, busy, onChanged, onDraftTheme }: { jo
   const costNote = (rounds: number) => fixCost ? ` · ~$${(fixCost.usd * rounds).toFixed(2)}, ~${fixCost.minutes * rounds} min` : '';
 
   const score = job.last_score;
-  const status = checking ? 'Checking against your website…'
-    : fixing ? (job.status_detail ?? 'Fixing differences…').replace(/ — fixing (\d+) issue\(s\)/, ' — $1 differences')
+  // While it checks: the stage and counts when the server sends them ("Comparing sections: 9 of 16 pages").
+  const stage = checking ? checkStageText(job.checkProgress) : null;
+  const round = job.iteration > 0 ? `Round ${job.iteration}: ` : '';
+  const status = checking ? (stage ? `${round}${stage}` : `${round}checking against your website…`)
+    : fixing ? plainDetail(job.status_detail) || 'Fixing differences…'
     : score == null ? 'Not checked yet — run a check to see how close it is'
     : score >= job.score_threshold ? `Good enough to move forward (goal ${Math.round(job.score_threshold * 100)}%)`
     : `Goal ${Math.round(job.score_threshold * 100)}% — ${Math.round((job.score_threshold - score) * 100)} points to go`;
@@ -119,12 +123,15 @@ export function CheckPanel({ job, running, busy, onChanged, onDraftTheme }: { jo
           </>
         )}
         {idle && sync?.ok && outOfDate > 0 && !askUpload && (
-          <button type="button" className="jd-check__sync" disabled={syncing} onClick={() => void upload()} title={[...sync.missing, ...sync.changed].slice(0, 12).join('\n')}>
-            {syncing ? <Loader2 className="jd-spin" /> : <CloudUpload />} {outOfDate} file{outOfDate === 1 ? '' : 's'} not on {draftName} yet — upload
+          // Which files and why: the build changed them after its last upload, so a check (and, on a
+          // theme-zip build, the zip) would still use the old version until they are uploaded.
+          <button type="button" className="jd-check__sync" disabled={syncing} onClick={() => void upload()}
+            title={`These files changed after the last upload, so a check${isDownloadJob(job) ? ' and the theme zip' : ''} would use the old version:\n${[...sync.missing, ...sync.changed].slice(0, 12).join('\n')}${outOfDate > 12 ? `\n…and ${outOfDate - 12} more` : ''}`}>
+            {syncing ? <Loader2 className="jd-spin" /> : <CloudUpload />} {isDownloadJob(job) ? `Add ${outOfDate} newer file${outOfDate === 1 ? '' : 's'} to the theme` : `${outOfDate} file${outOfDate === 1 ? '' : 's'} not on ${draftName} yet — upload`}
           </button>
         )}
-        {idle && sync?.ok && outOfDate === 0 && <span className="jd-check__ok">Draft theme is up to date</span>}
-        {idle && sync && !sync.ok && <span className="jd-check__warn">{brandText(sync.error ?? '')}</span>}
+        {idle && sync?.ok && outOfDate === 0 && <span className="jd-check__ok">{isDownloadJob(job) ? 'The theme has every file' : 'Draft theme is up to date'}</span>}
+        {idle && sync && !sync.ok && <span className="jd-check__warn">{friendlyError(brandText(sync.error ?? ''), 'sync')}</span>}
       </div>
 
       {askUpload && (

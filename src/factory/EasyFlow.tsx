@@ -44,6 +44,28 @@ export function clearEasyDraft() { localStorage.removeItem(DRAFT_KEY); }
 
 const STEPS = ['About your website', 'Is this your website?', 'Set up the store', 'Ready to go'];
 
+/** Step 1's website part: a link, or the project's files, or both. Without a link the build compares
+ *  against the files, which Manasites serves itself (server/factory/local-reference.ts). */
+export const NEEDS_LINK_TEXT = 'Projects that need building (React, Vite …) need your website’s link for now. Add the link, or upload a plain HTML/CSS site.';
+/** `needsLink`: the web version can't serve these files by themselves (a JS project, see ProjectInfo). */
+export function websiteSource(siteUrl: string, reactFilesPath: string, needsLink = false): { ok: boolean; urlValid: boolean; problem: string | null } {
+  const link = siteUrl.trim();
+  const urlValid = !link || (() => { try { return /^https?:$/.test(new URL(link).protocol); } catch { return false; } })();
+  if (!urlValid) return { ok: false, urlValid, problem: 'That does not look like a web address — it should start with https://' };
+  if (!link && !reactFilesPath) return { ok: false, urlValid, problem: 'Add your website’s link, or upload its files (or both).' };
+  if (!link && needsLink) return { ok: false, urlValid, problem: NEEDS_LINK_TEXT };
+  return { ok: true, urlValid, problem: null };
+}
+
+/** Can step 2 show a picture made from the files (not the link)? Desktop: when the project runs
+ *  (a start command) or is plain HTML. Web: only without a link, when the files are plain HTML or a
+ *  project with a build script (built locked down on the server). */
+export function canPictureFiles(hosted: boolean, siteUrl: string, reactFilesPath: string, info: ProjectInfo | null): boolean {
+  if (!reactFilesPath || !info) return false;
+  if (!hosted) return Boolean(info.devScript) || info.kind === 'static';
+  return !siteUrl.trim() && !info.needsLink && (info.kind === 'static' || Boolean(info.buildScript));
+}
+
 /** The one stepper of the whole flow (Matchmark's four-part ruler): 01 Website (details + picture),
  *  02 Store (pick or set it up), 03 Permissions (the app keys and their check), 04 the final screen —
  *  "Review & start", or "Ready to go" when the desktop's setup script makes the store and its keys.
@@ -142,7 +164,8 @@ function ProjectDrop({ info, reactFilesPath, sourceKind, onUploaded, onClear, on
               Built with <b className="text-foreground">{FRAMEWORK_LABEL[info.framework]}</b>
               {info.pages.length > 0 ? <> · {info.pages.length} page{info.pages.length === 1 ? '' : 's'} found ({info.pages.slice(0, 6).join(', ')}{info.pages.length > 6 ? ', …' : ''})</> : null}
               {/* Online the project is never run for the preview (the picture comes from the link). */}
-              {!info.devScript && !isHosted() && <span className="text-warning"> · This project has no start command, so Manasites will not be able to run it for the preview.</span>}
+              {!info.devScript && info.kind !== 'static' && !isHosted() && <span className="text-warning"> · This project has no start command, so Manasites will not be able to run it for the preview.</span>}
+              {isHosted() && info.kind !== 'static' && (info.needsLink || !info.buildScript) && <span className="text-warning"> · {info.needsLink ? NEEDS_LINK_TEXT : 'This project has no “build” script, so add your website’s link too.'}</span>}
             </p>
           </div>
           <Button variant="ghost" size="sm" onClick={onClear}>Change</Button>
@@ -236,7 +259,7 @@ function PreviewConfirm({ reactFilesPath, siteUrl, canRun, onYes, onNo, onSkip }
     <Card className="rise-in">
       <CardHeader>
         <CardTitle>Is this your website?</CardTitle>
-        <CardDescription>{reactFilesPath && canRun ? 'Manasites is running the project you uploaded and taking a picture of its home page, so you can make sure it is the right one.' : `${brand()} is opening the link you gave and taking a picture of the home page, so you can make sure it is the right one.`}</CardDescription>
+        <CardDescription>{reactFilesPath && canRun ? `${brand()} is getting your website ready from the files you uploaded and taking a picture of its home page, so you can make sure it is the right one.` : `${brand()} is opening the link you gave and taking a picture of the home page, so you can make sure it is the right one.`}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {error && (
@@ -438,12 +461,13 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
     return () => { alive = false; clearInterval(timer); };
   }, []);
 
-  const urlValid = !siteUrl.trim() || (() => { try { const url = new URL(siteUrl.trim()); return /^https?:$/.test(url.protocol); } catch { return false; } })();
-  // Online the link is required: every build is compared against it (the files are optional).
-  const hasSource = hosted ? Boolean(siteUrl.trim()) : Boolean(siteUrl.trim()) || Boolean(reactFilesPath);
-  const step1Ready = storeName.trim().length >= 2 && urlValid && hasSource;
-  // Online, an uploaded project only runs inside its build — the picture comes from the link.
-  const canRunProject = !hosted && Boolean(reactFilesPath && info?.devScript);
+  // A link, or the files, or both. No live site: the build compares against the files instead.
+  const source = websiteSource(siteUrl, reactFilesPath, Boolean(info?.needsLink));
+  const urlValid = source.urlValid;
+  const hasSource = Boolean(siteUrl.trim()) || Boolean(reactFilesPath);
+  const step1Ready = storeName.trim().length >= 2 && source.ok;
+  // Online, the picture comes from the link when there is one; without one, from the files.
+  const canRunProject = canPictureFiles(hosted, siteUrl, reactFilesPath, info);
   const canPreview = canRunProject || Boolean(siteUrl.trim());
   // Both the store creation and the optional Chrome QA ride on the same one-time Chrome setup.
   // The setup itself runs in Manasites' own browser window — the Chrome + Claude setup is only
@@ -504,7 +528,7 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
     <div className="relative mx-auto flex w-full max-w-2xl flex-col gap-6">
       <div className="rise-in">
         <h2 className="text-2xl font-bold tracking-tight">{hosted ? 'Build a Shopify theme from your website' : 'Build a Shopify store from your website'}</h2>
-        <p className="mt-1 text-[14.5px] font-medium leading-relaxed text-muted-foreground">{hosted ? 'Give your project a name and your website’s link. Then choose how you get the theme: download it as a zip, or send it to your Shopify store.' : 'Give your project a name and your website. Then Manasites sets up the Shopify store for you — or you connect one yourself — and builds the theme.'}</p>
+        <p className="mt-1 text-[14.5px] font-medium leading-relaxed text-muted-foreground">{hosted ? 'Give your project a name and your website’s link or its files. Then choose how you get the theme: download it as a zip, or send it to your Shopify store.' : 'Give your project a name and your website. Then Manasites sets up the Shopify store for you — or you connect one yourself — and builds the theme.'}</p>
         {/* The setup video shows the desktop's own flow, not the web's. */}
         {!hosted && <div className="mt-4"><WatchVideoButton label="Watch how it works" /></div>}
       </div>
@@ -523,22 +547,22 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
               <Input value={storeName} onChange={(event) => setStoreName(event.target.value)} placeholder="Wild & Sacred" autoFocus aria-invalid={attempted && storeName.trim().length < 2 || undefined} />
             </Field>
             <Field
-              label={hosted ? 'Link to your website' : 'Link to your website (optional)'} icon={<Globe />}
-              error={siteUrl && !urlValid ? 'That does not look like a web address — it should start with https://' : hosted && attempted && !siteUrl.trim() ? 'Paste your website’s address — Manasites compares the new theme with it.' : null}
-              help={hosted ? 'Where your website is online now. Manasites compares the new theme with it.' : 'If the website is already online somewhere, paste its address. Manasites compares its work against it.'}
+              label={reactFilesPath ? 'Link to your website (optional)' : 'Link to your website'} icon={<Globe />}
+              error={siteUrl && !urlValid ? 'That does not look like a web address — it should start with https://' : null}
+              help={reactFilesPath ? 'No live site? Manasites runs your files instead and compares the new theme with them.' : 'Where your website is online now. Manasites compares the new theme with it. No live site? Upload your files below instead.'}
             >
-              <Input value={siteUrl} onChange={(event) => setSiteUrl(event.target.value)} placeholder="https://my-website.vercel.app" inputMode="url" aria-invalid={(!!siteUrl && !urlValid) || (hosted && attempted && !siteUrl.trim()) || undefined} />
+              <Input value={siteUrl} onChange={(event) => setSiteUrl(event.target.value)} placeholder="https://my-website.vercel.app" inputMode="url" aria-invalid={(!!siteUrl && !urlValid) || (attempted && !hasSource) || undefined} />
             </Field>
             <div className="flex flex-col gap-2">
-              <p className="flex items-center gap-2 text-[13px] font-bold leading-none tracking-tight text-foreground"><FileArchive className="size-4 text-muted-foreground" /> Your website's files{hosted || siteUrl.trim() ? ' (optional)' : ''}</p>
+              <p className="flex items-center gap-2 text-[13px] font-bold leading-none tracking-tight text-foreground"><FileArchive className="size-4 text-muted-foreground" /> Your website's files{siteUrl.trim() ? ' (optional)' : ''}</p>
               <ProjectDrop
                 info={info} reactFilesPath={reactFilesPath} sourceKind={sourceKind}
                 onUploaded={(result) => { setIntakeId(result.intakeId); setReactFilesPath(result.reactFilesPath); setInfo(result.info); setSourceKind('zip'); setConfirmed(false); }}
                 onFolder={(path, projectInfo) => { setIntakeId(null); setReactFilesPath(path); setInfo(projectInfo); setSourceKind('folder'); setConfirmed(false); }}
                 onClear={() => { setIntakeId(null); setReactFilesPath(''); setInfo(null); setConfirmed(false); }}
               />
-              {!hosted && attempted && !hasSource && <p className="text-[13px] font-semibold text-destructive">Add a website link or upload your project files (or both).</p>}
-              {(hosted || !attempted) && <p className="text-[13px] font-medium leading-relaxed text-muted-foreground">{hosted ? 'With your project’s files, Manasites builds a more exact copy.' : 'Manasites runs your project on this computer to see exactly how it should look.'}</p>}
+              {attempted && !source.ok && source.urlValid && <p className="text-[13px] font-semibold text-destructive">{source.problem}</p>}
+              {!(attempted && !source.ok && source.urlValid) && <p className="text-[13px] font-medium leading-relaxed text-muted-foreground">{hosted ? 'A .zip of your project’s source, or of its HTML and CSS files. With your files, Manasites builds a more exact copy.' : 'Manasites runs your project on this computer to see exactly how it should look.'}</p>}
             </div>
           </CardContent>
         </Card>

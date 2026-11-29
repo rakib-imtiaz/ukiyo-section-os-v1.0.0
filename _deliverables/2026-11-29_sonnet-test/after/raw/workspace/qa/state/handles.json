@@ -1,0 +1,92 @@
+[
+  {
+    "route": "/",
+    "handle": "",
+    "shopify_path": "/",
+    "template": "templates/index.json"
+  },
+  {
+    "route": "/shop",
+    "handle": "all",
+    "shopify_path": "/collections/all",
+    "template": "templates/collection.json"
+  },
+  {
+    "route": "/about",
+    "handle": "about",
+    "shopify_path": "/pages/about",
+    "template": "templates/page.haw_about.json"
+  },
+  {
+    "route": "/faq",
+    "handle": "faq",
+    "shopify_path": "/pages/faq",
+    "template": "templates/page.haw_faq.json"
+  },
+  {
+    "route": "/contact",
+    "handle": "contact",
+    "shopify_path": "/pages/contact",
+    "template": "templates/page.haw_contact.json"
+  },
+  {
+    "route": "/product/cedar-and-smoke",
+    "handle": "cedar-and-smoke",
+    "shopify_path": "/products/cedar-and-smoke",
+    "template": "templates/product.json"
+  },
+  {
+    "route": "/product/fig-leaf",
+    "handle": "fig-leaf",
+    "shopify_path": "/products/fig-leaf",
+    "template": "templates/product.json"
+  },
+  {
+    "route": "/product/salt-and-sage",
+    "handle": "salt-and-sage",
+    "shopify_path": "/products/salt-and-sage",
+    "template": "templates/product.json"
+  },
+  {
+    "route": "/product/amber-hour",
+    "handle": "amber-hour",
+    "shopify_path": "/products/amber-hour",
+    "template": "templates/product.json"
+  },
+  {
+    "route": "/product/meadow-reed-diffuser",
+    "handle": "meadow-reed-diffuser",
+    "shopify_path": "/products/meadow-reed-diffuser",
+    "template": "templates/product.json"
+  },
+  {
+    "route": "/product/winter-orchard-diffuser",
+    "handle": "winter-orchard-diffuser",
+    "shopify_path": "/products/winter-orchard-diffuser",
+    "template": "templates/product.json"
+  },
+  {
+    "route": "/product/linen-room-spray",
+    "handle": "linen-room-spray",
+    "shopify_path": "/products/linen-room-spray",
+    "template": "templates/product.json"
+  },
+  {
+    "route": "/product/citrus-grove-spray",
+    "handle": "citrus-grove-spray",
+    "shopify_path": "/products/citrus-grove-spray",
+    "template": "templates/product.json"
+  },
+  {
+    "route": "/product/the-slow-sunday-set",
+    "handle": "the-slow-sunday-set",
+    "shopify_path": "/products/the-slow-sunday-set",
+    "template": "templates/product.json"
+  },
+  {
+    "route": "/product/the-cabin-trio",
+    "handle": "the-cabin-trio",
+    "shopify_path": "/products/the-cabin-trio",
+    "template": "templates/product.json"
+  }
+]

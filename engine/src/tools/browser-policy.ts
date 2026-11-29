@@ -7,12 +7,17 @@
 //   job.json              react_url / store_url
 //   qa/state/theme.json   the store's canonical host and the dev-theme preview URL (once bootstrapped)
 //
-// A page may open only on those hosts, localhost and 127.0.0.1. Everything else is refused.
+// A page may open only on those hosts. localhost and 127.0.0.1 only on the ports those files name
+// (a build without a website link serves its own files there: server/factory/local-reference.ts),
+// never this machine's other services. Everything else is refused.
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 export const LOOPBACK_HOSTS = ['localhost', '127.0.0.1'];
 const REFRESH_MS = 2000;
+const isLoopback = (hostname: string) => LOOPBACK_HOSTS.includes(hostname.toLowerCase().replace(/\.$/, ''));
+/** The port a URL really uses (the scheme's default when it names none). */
+const portOf = (url: URL) => url.port || (url.protocol === 'https:' ? '443' : '80');
 
 export interface SiteTargets {
   /** URLs of the React site (the source of truth). */
@@ -92,7 +97,9 @@ function parse(url: string | URL): URL | null {
 /** The navigation rule, cached from the workspace files (re-read at most every two seconds). */
 export class NavigationPolicy {
   private targets: SiteTargets = { reactUrls: [], storeUrls: [], password: null };
-  private hostnames = new Set<string>(LOOPBACK_HOSTS);
+  private hostnames = new Set<string>();
+  /** Ports on localhost / 127.0.0.1 that the targets name (the two names count as one host). */
+  private loopbackPorts = new Set<string>();
   private storeHosts = new Set<string>();
   private reactHosts = new Set<string>();
   private loadedAt = 0;
@@ -102,27 +109,31 @@ export class NavigationPolicy {
   async refresh(force = false): Promise<void> {
     if (!force && Date.now() - this.loadedAt < REFRESH_MS) return;
     this.targets = await readTargets(this.workspace, this.env);
-    const hostnames = new Set<string>(LOOPBACK_HOSTS);
+    const hostnames = new Set<string>();
+    const loopbackPorts = new Set<string>();
     const storeHosts = new Set<string>();
     const reactHosts = new Set<string>();
     for (const [list, into] of [[this.targets.storeUrls, storeHosts], [this.targets.reactUrls, reactHosts]] as const) {
       for (const raw of list) {
         const url = parse(raw);
         if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:')) continue;
-        hostnames.add(url.hostname.toLowerCase());
+        if (isLoopback(url.hostname)) loopbackPorts.add(portOf(url));
+        else hostnames.add(url.hostname.toLowerCase());
         into.add(url.host.toLowerCase());
       }
     }
     this.hostnames = hostnames;
+    this.loopbackPorts = loopbackPorts;
     this.storeHosts = storeHosts;
     this.reactHosts = reactHosts;
     this.loadedAt = Date.now();
   }
 
-  /** Whether a page may be opened at this URL: http(s) on an allowed host. */
+  /** Whether a page may be opened at this URL: http(s) on an allowed host (loopback: on a named port). */
   allows(raw: string | URL): boolean {
     const url = parse(raw);
     if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:')) return false;
+    if (isLoopback(url.hostname)) return this.loopbackPorts.has(portOf(url));
     return this.hostnames.has(url.hostname.toLowerCase().replace(/\.$/, ''));
   }
 
@@ -139,5 +150,5 @@ export class NavigationPolicy {
   password(): string | null { return this.targets.password; }
 
   /** For messages: the hosts a page may open on. */
-  describe(): string { return [...this.hostnames].join(', '); }
+  describe(): string { return [...[...this.loopbackPorts].map((port) => `127.0.0.1:${port}`), ...this.hostnames].join(', ') || 'none'; }
 }

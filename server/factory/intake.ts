@@ -17,6 +17,7 @@ import { isolatedProbe } from '../hosted/probe';
 import { buildSpawnEnv } from './runner';
 import { ingestReactSource } from './scaffolder';
 import { killTree, ownProcessGroup } from '../platform/proc';
+import { buildReference, listHtml, planReference, projectBuildsAllowed, serveStatic, stopAllLocalReferences } from './local-reference';
 
 async function exists(target: string) { return access(target).then(() => true, () => false); }
 
@@ -72,7 +73,7 @@ export async function openShopifySignIn() {
 // 2. Zip intake + project inspection
 // ---------------------------------------------------------------------------
 
-export type Framework = 'next' | 'vite' | 'cra' | 'remix' | 'gatsby' | 'astro' | 'unknown';
+export type Framework = 'next' | 'vite' | 'cra' | 'remix' | 'gatsby' | 'astro' | 'html' | 'unknown';
 
 export interface ProjectInfo {
   root: string;            // folder that holds package.json
@@ -81,6 +82,21 @@ export interface ProjectInfo {
   devScript: string | null;
   pages: string[];         // best-effort route list for the confirmation screen
   hasNodeModules: boolean;
+  /** 'static': plain HTML/CSS/JS, served as it is. 'node': a JS project (package.json). */
+  kind: 'static' | 'node';
+  /** "build" when package.json has a build script (the web version builds the site with it). */
+  buildScript: string | null;
+  /** Web version: these files can't be the build's website by themselves (a JS project, and no
+   *  build sandbox on this server), so a link is needed. */
+  needsLink?: boolean;
+}
+
+const NO_SITE = 'No website was found inside the upload: no package.json and no index.html. Zip your website\'s source folder, or the folder with its HTML files.';
+
+/** A plain HTML site's ProjectInfo: its pages are its .html files. */
+async function staticInfo(root: string, name: string | null = null): Promise<ProjectInfo> {
+  const pages = (await listHtml(root, 24)).map((file) => ('/' + file.replace(/(^|\/)index\.html?$/i, '').replace(/\.html?$/i, '')).replace(/\/$/, '') || '/');
+  return { root, name, framework: 'html', devScript: null, pages: [...new Set(pages)].sort((a, b) => a.length - b.length || a.localeCompare(b)), hasNodeModules: false, kind: 'static', buildScript: null };
 }
 
 /** Find the first folder (depth ≤ 3) containing a package.json — mirrors containsPackageJson. */
@@ -124,17 +140,28 @@ async function listRoutes(projectRoot: string): Promise<string[]> {
 
 export async function inspectProject(folder: string): Promise<ProjectInfo> {
   const root = await findProjectRoot(folder);
-  if (!root) throw new Error('No package.json was found inside the upload — make sure the zip holds the project source, not a build export.');
+  if (!root) {
+    // No package.json: a plain HTML/CSS/JS site (an index.html) is served as it is.
+    const plan = await planReference(folder).catch(() => null);
+    if (plan?.kind === 'static') return staticInfo(plan.root);
+    throw new Error(NO_SITE);
+  }
   let pkg: { name?: string; scripts?: Record<string, string>; dependencies?: Record<string, string>; devDependencies?: Record<string, string> } = {};
   try { pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')); } catch { /* unreadable → unknown */ }
   const deps = { ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) };
   const framework: Framework = deps.next ? 'next' : deps['@remix-run/dev'] || deps['@remix-run/react'] ? 'remix' : deps.gatsby ? 'gatsby' : deps.astro ? 'astro' : deps.vite ? 'vite' : deps['react-scripts'] ? 'cra' : 'unknown';
   const scripts = pkg.scripts ?? {};
   const devScript = scripts.dev ? 'dev' : scripts.start ? 'start' : scripts.develop ? 'develop' : scripts.serve ? 'serve' : null;
+  const buildScript = typeof scripts.build === 'string' && scripts.build.trim() ? 'build' : null;
+  // A package.json that runs nothing (tooling only) next to an index.html: a plain HTML site.
+  if (!devScript && !buildScript) {
+    const plan = await planReference(folder).catch(() => null);
+    if (plan?.kind === 'static') return staticInfo(plan.root, pkg.name ?? null);
+  }
   // An empty node_modules/ (an interrupted install) must not count as installed: npm writes
   // .package-lock.json and .bin/ only once packages are actually in place.
   const hasNodeModules = (await exists(path.join(root, 'node_modules', '.package-lock.json'))) || (await exists(path.join(root, 'node_modules', '.bin')));
-  return { root, name: pkg.name ?? null, framework, devScript, pages: await listRoutes(root), hasNodeModules };
+  return { root, name: pkg.name ?? null, framework, devScript, pages: await listRoutes(root), hasNodeModules, kind: 'node', buildScript };
 }
 
 /** Persist an uploaded zip under _intake/<id>/ and extract it into react_files/. `root`: where uploads
@@ -149,6 +176,7 @@ export async function ingestUpload(buffer: Buffer, originalName: string, root = 
   const reactFilesPath = path.join(dir, 'react_files');
   await ingestReactSource(zipPath, reactFilesPath);
   const info = await inspectProject(reactFilesPath);
+  if (config.hosted && info.kind === 'node' && !projectBuildsAllowed()) info.needsLink = true;
   await writeFile(path.join(dir, 'intake.json'), JSON.stringify({ intakeId, originalName, zipPath, reactFilesPath, info, createdAt: new Date().toISOString() }, null, 2));
   return { intakeId, dir, reactFilesPath, info };
 }
@@ -159,10 +187,15 @@ export async function ingestUpload(buffer: Buffer, originalName: string, root = 
 
 export type PreviewPhase = 'queued' | 'installing' | 'starting' | 'capturing' | 'done' | 'failed' | 'stopped';
 
+/** path: a project folder. url: a live link. reference: serve the folder the way a build without a
+ *  link does (local-reference.ts: static files, or a locked-down build) — always on the web version.
+ *  workDir: where a locked-down build may work (default: a folder per run under _intake/_reference). */
+export interface PreviewSource { path?: string; url?: string; reference?: boolean; workDir?: string }
+
 export interface PreviewRun {
   id: string;
   phase: PreviewPhase;
-  source: { path?: string; url?: string };
+  source: PreviewSource;
   keepAlive: boolean;
   url: string | null;          // the running site (local dev server or the given link)
   screenshotPath: string | null;
@@ -175,6 +208,8 @@ export interface PreviewRun {
   startedAt: number;
   finishedAt: number | null;
   child: ChildProcess | null;
+  /** Stops the local static server of a reference preview. */
+  closeSite: (() => Promise<void>) | null;
   projectRoot: string | null;
   /** Hosted mode: the account that asked for it (only that account may read it). */
   owner: string | null;
@@ -190,7 +225,7 @@ export interface PreviewStage { id: PreviewStageId; label: string; state: 'pendi
 const STAGE_LABELS: Record<PreviewStageId, string> = { prepare: 'Read the project', install: 'Install packages', start: 'Start the site', check: 'Wait for it to answer', capture: 'Take a picture' };
 const EVENT_LIMIT = 400;
 
-function newStages(source: { path?: string; url?: string }): PreviewStage[] {
+function newStages(source: PreviewSource): PreviewStage[] {
   const ids: PreviewStageId[] = source.path ? ['prepare', 'install', 'start', 'check', 'capture'] : ['check', 'capture'];
   return ids.map((id) => ({ id, label: STAGE_LABELS[id], state: 'pending', startedAt: null, endedAt: null }));
 }
@@ -386,8 +421,23 @@ async function waitUntilReady(url: string, timeoutMs: number, run?: PreviewRun) 
   throw new Error(`The site at ${url} never answered (${lastError}).`);
 }
 
-export function startPreview(source: { path?: string; url?: string }, keepAlive = false, owner: string | null = null): PreviewRun {
-  const run: PreviewRun = { id: randomUUID(), phase: 'queued', source, keepAlive, url: null, screenshotPath: null, log: [], events: [], stages: newStages(source), error: null, startedAt: Date.now(), finishedAt: null, child: null, projectRoot: null, owner };
+/** Serve a project the way a build without a link does: plain files as they are, a JS project
+ *  built locked down (local-reference.ts). Sets run.url and run.closeSite. */
+async function startReferenceSite(run: PreviewRun, info: ProjectInfo) {
+  const plan = await planReference(run.source.path!);
+  const workDir = run.source.workDir ?? path.join(INTAKE_ROOT(), '_reference', run.id);
+  if (plan.kind === 'build') { run.phase = 'installing'; enterStage(run, 'install', 'Building your website from its files (install scripts are off)'); }
+  else skipStage(run, 'install');
+  const built = await buildReference(plan, workDir, { log: (line, kind) => { run.log.push(line.slice(0, 200)); if (run.log.length > LOG_LIMIT) run.log = run.log.slice(-LOG_LIMIT); event(run, kind ?? 'out', line); } });
+  run.phase = 'starting';
+  enterStage(run, 'start', info.kind === 'static' ? 'Serving your HTML files as they are' : 'Serving the built website');
+  const site = await serveStatic(built.serveDir, { spa: built.spa });
+  run.closeSite = site.close;
+  run.url = site.url;
+}
+
+export function startPreview(source: PreviewSource, keepAlive = false, owner: string | null = null): PreviewRun {
+  const run: PreviewRun = { id: randomUUID(), phase: 'queued', source, keepAlive, url: null, screenshotPath: null, log: [], events: [], stages: newStages(source), error: null, startedAt: Date.now(), finishedAt: null, child: null, closeSite: null, projectRoot: null, owner };
   runs.set(run.id, run);
   void (async () => {
     try {
@@ -396,24 +446,29 @@ export function startPreview(source: { path?: string; url?: string }, keepAlive 
         event(run, 'info', `Folder: ${source.path}`);
         const info = await inspectProject(source.path);
         run.projectRoot = info.root;
-        event(run, 'ok', `Found package.json${info.name ? ` for "${info.name}"` : ''} — ${info.framework === 'unknown' ? 'framework not recognised' : `${info.framework} project`}${info.devScript ? `, start command "npm run ${info.devScript}"` : ''}`);
+        if (info.kind === 'static') event(run, 'ok', 'Found a plain HTML site (an index.html, no build step)');
+        else event(run, 'ok', `Found package.json${info.name ? ` for "${info.name}"` : ''} — ${info.framework === 'unknown' ? 'framework not recognised' : `${info.framework} project`}${info.devScript ? `, start command "npm run ${info.devScript}"` : ''}`);
         if (info.pages.length) event(run, 'info', `${info.pages.length} page${info.pages.length === 1 ? '' : 's'} found: ${info.pages.slice(0, 6).join(', ')}${info.pages.length > 6 ? '…' : ''}`);
-        if (!info.devScript) throw new Error('This project has no "dev" or "start" script, so Manasites cannot run it.');
-        if (!info.hasNodeModules) {
-          run.phase = 'installing';
-          enterStage(run, 'install', 'Installing the project\'s packages (first time only)');
-          await neutralizePrivateLockfile(run, info.root);
-          await runNpm(run, 'install --no-audit --no-fund', info.root, INSTALL_TIMEOUT_MS);
+        if (source.reference || info.kind === 'static') {
+          await startReferenceSite(run, info);
         } else {
-          skipStage(run, 'install');
-          event(run, 'info', 'Packages are already installed — skipping the install');
+          if (!info.devScript) throw new Error('This project has no "dev" or "start" script, so Manasites cannot run it.');
+          if (!info.hasNodeModules) {
+            run.phase = 'installing';
+            enterStage(run, 'install', 'Installing the project\'s packages (first time only)');
+            await neutralizePrivateLockfile(run, info.root);
+            await runNpm(run, 'install --no-audit --no-fund', info.root, INSTALL_TIMEOUT_MS);
+          } else {
+            skipStage(run, 'install');
+            event(run, 'info', 'Packages are already installed — skipping the install');
+          }
+          run.phase = 'starting';
+          const port = await freePort();
+          enterStage(run, 'start', `Starting the project on port ${port}`);
+          run.url = await startDevServer(run, info, port);
         }
-        run.phase = 'starting';
-        const port = await freePort();
-        enterStage(run, 'start', `Starting the project on port ${port}`);
-        run.url = await startDevServer(run, info, port);
         enterStage(run, 'check', `Checking that ${run.url} answers`);
-        await waitUntilReady(run.url, READY_TIMEOUT_MS, run);
+        await waitUntilReady(run.url!, READY_TIMEOUT_MS, run);
       } else if (source.url) {
         run.url = source.url;
         enterStage(run, 'check', `Checking that ${run.url} answers`);
@@ -423,6 +478,7 @@ export function startPreview(source: { path?: string; url?: string }, keepAlive 
       }
       run.phase = 'capturing';
       enterStage(run, 'capture', 'Taking a picture of the landing page');
+      if (!run.url) throw new Error('Nothing to preview.');
       event(run, 'cmd', `Opening a hidden Chrome window → ${run.url}`);
       const shotStarted = Date.now();
       // Hosted mode: a throw-away browser per picture — never the managed browser's signed-in profile.
@@ -441,10 +497,11 @@ export function startPreview(source: { path?: string; url?: string }, keepAlive 
       run.finishedAt = Date.now();
       closeStages(run, false);
       pushLog(run, keepAlive && source.path ? 'Preview ready — the local site stays running for the clone.' : 'Preview ready.');
-      if (!keepAlive && source.path) { killTree(run.child); run.child = null; }
+      if (!keepAlive && source.path) { killTree(run.child); run.child = null; await closeSite(run); }
     } catch (error) {
       run.phase = 'failed';
       run.error = error instanceof Error ? error.message : String(error);
+      await closeSite(run);
       run.finishedAt = Date.now();
       closeStages(run, true);
       pushLog(run, `✗ ${run.error}`);
@@ -454,19 +511,28 @@ export function startPreview(source: { path?: string; url?: string }, keepAlive 
   return run;
 }
 
+async function closeSite(run: PreviewRun) {
+  const close = run.closeSite;
+  run.closeSite = null;
+  if (close) await close().catch(() => {});
+}
+
 export function getPreview(id: string): PreviewRun | undefined { return runs.get(id); }
 
 export function stopPreview(id: string) {
   const run = runs.get(id);
   if (!run) return false;
   killTree(run.child); run.child = null;
+  void closeSite(run);
   if (run.phase !== 'done' && run.phase !== 'failed') { run.phase = 'stopped'; run.finishedAt = Date.now(); }
   else if (run.keepAlive) run.phase = 'stopped';
   return true;
 }
 
 export function publicPreview(run: PreviewRun) {
-  const { child: _child, owner: _owner, ...rest } = run;
+  const { child: _child, owner: _owner, closeSite: _closeSite, ...rest } = run;
+  // The web version never shows server folders.
+  if (config.hosted) return { ...rest, source: { url: rest.source.url }, projectRoot: null, elapsedSec: Math.round(((run.finishedAt ?? Date.now()) - run.startedAt) / 1000), hasScreenshot: Boolean(run.screenshotPath) };
   return { ...rest, elapsedSec: Math.round(((run.finishedAt ?? Date.now()) - run.startedAt) / 1000), hasScreenshot: Boolean(run.screenshotPath) };
 }
 
@@ -484,6 +550,8 @@ export async function awaitPreview(id: string, timeoutMs = INSTALL_TIMEOUT_MS + 
 
 /** Stop every dev server we started (shutdown hook). */
 export async function stopAllPreviews() {
-  const stopping = [...runs.values()].map((run) => { const child = run.child; run.child = null; return killTree(child); });
+  const stopping = [...runs.values()].map((run) => { const child = run.child; run.child = null; return Promise.all([killTree(child), closeSite(run)]); });
   await Promise.all(stopping);
+  // And every build's local reference (local-reference.ts): the same shutdown hook.
+  await stopAllLocalReferences();
 }

@@ -1,0 +1,4 @@
+{ "route": "/product/cedar-and-smoke", "status": "passed", "iterations": 1,
+  "failing": [],
+  "shared_issues": ["store currency: prices render 'Tk 24' (store currency BDT) vs React '$24'; fix in Shopify admin currency settings, not theme"],
+  "reports": "qa/reports/product-cedar-and-smoke/", "screenshots": "qa/screenshots/product-cedar-and-smoke/" }

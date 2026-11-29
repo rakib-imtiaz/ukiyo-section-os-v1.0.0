@@ -168,7 +168,7 @@ describe('a new account', () => {
     // Nothing is free while the hold is on: the next build is refused before anything is created.
     const refused = await call(newbie.cookie, 'POST', '/api/factory/jobs', { name: 'Second Try', reactUrl: 'http://127.0.0.1:9/site', storeUrl: 'newbie-two.myshopify.com', clientId: 'c'.repeat(32), clientSecret: 'shpss_mmmmmmmmmmmmmmmm', rightsConfirmed: true });
     expect(refused).toMatchObject({ status: 402, body: { code: 'INSUFFICIENT_CREDITS', availableUsd: 0 } });
-    expect(refused.body.error).toContain('Ask Manasites support to add credits.');
+    expect(refused.body.error).toContain('Request credits');
     await call(newbie.cookie, 'POST', `/api/factory/jobs/${created.body.job.id}/cancel`, {});
   }, 60_000);
 

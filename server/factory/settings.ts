@@ -1,5 +1,6 @@
 import { config } from '../config';
 import { db } from '../db';
+import { adminTiers } from '../hosted/ai-engine';
 import { BOT_MODELS, BUILD_ENGINES, DEFAULT_SCORE_WEIGHTS, type BotModel, type BuildEngine, type FactorySettings } from './types';
 
 const SETTINGS_KEY = 'factory_settings';
@@ -129,8 +130,15 @@ function withEnvOverrides(settings: FactorySettings): FactorySettings {
   };
 }
 
+/** Hosted mode: the Orchestrator and Fix-round tiers the owner set in Admin → AI engine win over the env. */
+async function withAdminTiers(settings: FactorySettings): Promise<FactorySettings> {
+  if (!config.hosted) return settings;
+  const admin = await adminTiers().catch(() => ({ build: null, fix: null }));
+  return { ...settings, ...(admin.build ? { cloneModel: admin.build } : {}), ...(admin.fix ? { fixModel: admin.fix } : {}) };
+}
+
 export async function getFactorySettings(): Promise<FactorySettings> {
-  return withEnvOverrides(await storedSettings());
+  return withAdminTiers(withEnvOverrides(await storedSettings()));
 }
 
 export async function updateFactorySettings(patch: Partial<FactorySettings>): Promise<FactorySettings> {
@@ -139,5 +147,5 @@ export async function updateFactorySettings(patch: Partial<FactorySettings>): Pr
   for (const [field, isLocked] of Object.entries(locked)) if (isLocked) delete (patch as Record<string, unknown>)[field];
   const next = sanitizeSettings(patch, current);
   await db.setSetting(SETTINGS_KEY, next);
-  return withEnvOverrides(next);
+  return withAdminTiers(withEnvOverrides(next));
 }

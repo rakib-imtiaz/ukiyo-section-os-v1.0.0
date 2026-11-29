@@ -57,7 +57,7 @@ describe('parsing a command line', () => {
 describe('what may run', () => {
   it('allows the recipe\'s own commands and the scaffold\'s prefixes', async () => {
     const permissions = await loadPermissions(workspace);
-    for (const command of ['node push.mjs', 'ONLY=sections/hero.liquid node push.mjs', 'npm run build', 'npx playwright --version', 'ls -la sections', 'pwd', 'node qa/a.mjs && node qa/b.mjs || echo failed', 'cd qa && node lib.mjs', 'node x.mjs > qa/reports/out.txt 2>&1', 'node x.mjs 2>/dev/null', 'curl -s https://shop.myshopify.com/'])
+    for (const command of ['node push.mjs', 'ONLY=sections/hero.liquid node push.mjs', 'env ONLY=sections/hero.liquid node push.mjs', 'env A=1 B=2 node push.mjs', 'npm run build', 'npx playwright --version', 'ls -la sections', 'pwd', 'node qa/a.mjs && node qa/b.mjs || echo failed', 'cd qa && node lib.mjs', 'node x.mjs > qa/reports/out.txt 2>&1', 'node x.mjs 2>/dev/null', 'curl -s https://shop.myshopify.com/'])
       expect(checkCommand(permissions, command, workspace), command).toMatchObject({ ok: true });
   });
 
@@ -76,6 +76,13 @@ describe('what may run', () => {
       ['NODE_OPTIONS=--require=evil.js node x.mjs', /Setting NODE_OPTIONS/],
       ['ANTHROPIC_BASE_URL=http://evil node x.mjs', /Setting ANTHROPIC_BASE_URL/],
       ['FOO=1', /only variable assignments/],
+      ['env FOO=1', /only variable assignments/],
+      ['env PATH=/tmp node x.mjs', /Setting PATH is not allowed/],
+      ['env NODE_OPTIONS=--require=evil.js node x.mjs', /Setting NODE_OPTIONS/],
+      ['env -S "node x.mjs"', /Options of env are not allowed/],
+      ['env -i node x.mjs', /Options of env are not allowed/],
+      ['env python script.py', /not an allowed command/],
+      ['env OK=1 rm -rf sections', /blocked in this project/],
       ['pwd -P', /not an allowed command/], // "Bash(pwd)" is exact, not a prefix
     ];
     for (const [command, reason] of cases) {

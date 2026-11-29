@@ -4,7 +4,7 @@
 // build panel); adds its own rail items (real page links), the account header (email, credits,
 // sign out), the store page and settings.
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { BarChart3, History, Home, Layers, LoaderCircle, LogOut, Receipt, Settings, ShieldAlert, ShieldCheck, Store, Ticket, Users, Wallet, WifiOff, Warehouse } from 'lucide-react';
+import { ArrowLeft, BarChart3, Cpu, HandCoins, History, Home, Layers, LoaderCircle, LogOut, Receipt, Settings, ShieldAlert, ShieldCheck, Store, Ticket, Users, WifiOff, Warehouse } from 'lucide-react';
 import FactoryApp from '../factory/FactoryApp';
 import { applyFactoryTheme } from '../factory/applyTheme';
 import { ToastProvider } from '../factory/ui';
@@ -21,6 +21,7 @@ import { StorePage } from './StorePage';
 import { HostedSettingsPage } from './SettingsPage';
 import { UsagePage } from './UsagePage';
 import { WelcomeCard } from './WelcomeCard';
+import { CreditsPill } from './CreditsPill';
 
 // The owner's Admin console: its own chunk, so customers never download it.
 const AdminApp = lazy(() => import('./admin/AdminApp'));
@@ -32,7 +33,7 @@ const OFFLINE_NOTICE = 'We can’t reach your account right now. Trying again au
 
 /** The rail and the phone tabs, as links: every page is its own browser-history entry. Usage and
  *  Admin are only for the owner's accounts (THEMEBOT_ADMIN_EMAILS on the server). */
-function HostedNav({ view, hash, isOwner, email, dark, onToggleTheme, onSignOut }: { view: View; hash: string; isOwner: boolean; email?: string; dark: boolean; onToggleTheme: () => void; onSignOut: () => void }) {
+function HostedNav({ view, hash, isOwner, email, openRequests = 0, dark, onToggleTheme, onSignOut }: { view: View; hash: string; isOwner: boolean; email?: string; openRequests?: number; dark: boolean; onToggleTheme: () => void; onSignOut: () => void }) {
   // Phones hide the top bar's email pill, so the More sheet says who is signed in, above Sign out.
   const signOutRow = <>{email && <div className="mm-more__who" title={email}>Signed in as <b>{email}</b></div>}<button type="button" className="mm-nav__item" onClick={onSignOut}><LogOut size={18} strokeWidth={1.7} aria-hidden /><span>Sign out</span></button></>;
   const link = (id: View, label: string, icon: NavEntry['icon']): NavEntry => ({ id, label, icon, href: `#${id}`, active: view === id });
@@ -51,19 +52,24 @@ function HostedNav({ view, hash, isOwner, email, dark, onToggleTheme, onSignOut 
     const buildsUsage = adminLink('a-builds', 'Builds & usage', Layers, '#admin/builds', view === 'admin' && page === 'builds');
     const aiUsage = adminLink('a-usage', 'AI usage', BarChart3, '#usage', view === 'usage');
     const adminSettings = adminLink('a-settings', 'Settings', Settings, '#admin/settings', view === 'admin' && page === 'settings');
+    const aiEngine = adminLink('a-ai-engine', 'AI engine', Cpu, '#admin/ai-engine', view === 'admin' && page === 'ai-engine');
+    const creditRequests = adminLink('a-credit-requests', openRequests > 0 ? `Credit requests (${openRequests})` : 'Credit requests', HandCoins, '#admin/credit-requests', view === 'admin' && page === 'credit-requests');
+    // The way back to the owner's own builds, at the top of the admin menu.
+    const workspace = adminLink('a-workspace', 'Back to workspace', ArrowLeft, '#builds', false);
     return (
       <>
         <Sidebar
           groups={[
-            { label: 'Admin', entries: [home, customers, buildsUsage, buildStores, purchases, invites, activity, security, aiUsage] },
-            { label: 'Settings', entries: [adminSettings] },
+            { label: 'Workspace', entries: [workspace] },
+            { label: 'Admin', entries: [home, customers, creditRequests, buildsUsage, buildStores, purchases, invites, activity, security, aiUsage] },
+            { label: 'Settings', entries: [aiEngine, adminSettings] },
           ]}
           dark={dark}
           onToggleTheme={onToggleTheme}
         />
         <MobileTabBar
           tabs={[home, customers, purchases]}
-          more={[buildsUsage, activity, security, aiUsage, adminSettings]}
+          more={[workspace, creditRequests, buildsUsage, activity, security, aiUsage, aiEngine, adminSettings]}
           moreExtra={signOutRow}
           dark={dark}
           onToggleTheme={onToggleTheme}
@@ -203,15 +209,13 @@ export default function HostedApp({ demo, cloudError }: { demo: boolean; cloudEr
   return (
     <div className="glass-shell" data-hosted="1">
       <div className="glass-window">
-        <HostedNav view={view} hash={hash} isOwner={Boolean(me.isOwner)} email={me.account?.email} dark={dark} onToggleTheme={toggleTheme} onSignOut={() => void signOut()} />
+        <HostedNav view={view} hash={hash} isOwner={Boolean(me.isOwner)} email={me.account?.email} openRequests={me.openCreditRequests ?? 0} dark={dark} onToggleTheme={toggleTheme} onSignOut={() => void signOut()} />
         <main className="glass-main" ref={mainRef}>
           <header className="glass-topbar hosted-topbar">
             <span className="mm-topbar-brand"><BrandLockup size={24} /></span>
             {reconnecting && <span className="glass-pill hosted-offline" role="status" title="Your builds keep running. This page reconnects by itself."><WifiOff size={14} /> Reconnecting…</span>}
             {(me.demo || demo) && <span className="glass-pill hosted-demo" title="No Shopify store is contacted and the AI is a scripted stand-in">Local demo</span>}
-            {!(me.isOwner && (view === 'admin' || view === 'usage')) && <button type="button" className="glass-pill hosted-credits" onClick={() => go('settings')} title={credits ? `Balance ${money(credits.balanceUsd)} · ${money(credits.heldUsd)} held by running builds` : undefined} aria-label="Credits">
-              <Wallet size={15} /> <b>{money(credits?.availableUsd)}</b> credits{credits && credits.heldUsd > 0 ? <span className="hosted-held"> · {money(credits.heldUsd)} in use</span> : null}
-            </button>}
+            {!(me.isOwner && (view === 'admin' || view === 'usage')) && <CreditsPill credits={credits} holds={me.holds} request={me.creditRequest} dark={dark} onOpenSettings={() => go('settings')} onChanged={() => void load(true)} />}
             <span className="glass-pill hosted-email" title="Signed in">{me.account?.email}</span>
             <button type="button" className="gbtn gbtn--outline hosted-signout" onClick={() => void signOut()} aria-label="Sign out" title="Sign out"><LogOut size={14} /> <span>Sign out</span></button>
           </header>

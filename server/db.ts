@@ -363,6 +363,16 @@ class Repository {
     const next = { ...current, ...Object.fromEntries(entries), updated_at: now() } as FactoryJobRecord; memory.factoryJobs.set(id, next); persistFactoryMemory(); return next;
   }
 
+  /** A build without a website link (server/factory/local-reference.ts): its react_url is the address
+   *  of the copy of the site that Manasites serves from the uploaded files, on this machine. The port
+   *  can change after a restart. Only a loopback http address is accepted here. */
+  async setFactoryJobReferenceUrl(id: string, url: string) {
+    if (!/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(url)) throw new Error('A local reference address must be http://127.0.0.1:<port>.');
+    if (this.pool) return (await this.pool.query<FactoryJobRecord>(`UPDATE factory_jobs SET react_url=$2, updated_at=NOW() WHERE id=$1 RETURNING *`, [id, url])).rows[0] ?? null;
+    const current = memory.factoryJobs.get(id); if (!current) return null;
+    const next = { ...current, react_url: url, updated_at: now() } as FactoryJobRecord; memory.factoryJobs.set(id, next); persistFactoryMemory(); return next;
+  }
+
   /** A download build's store (008): the only way a job's store address and key ciphers change after
    *  intake (the general update above refuses them on purpose). Used by build-stores.ts when it binds
    *  the job to a Manasites build store. */

@@ -34,6 +34,24 @@ export class AnthropicModelClient implements ModelClient {
   }
 }
 
+/**
+ * Sends each request to the right provider: Claude ids to Anthropic, OpenRouter ids ("maker/model",
+ * models.ts isOpenRouterModel) to OpenRouter. A missing key fails that request with a plain error.
+ */
+export class RoutingModelClient implements ModelClient {
+  constructor(private readonly anthropic: ModelClient | null, private readonly openrouter: ModelClient | null) {}
+
+  send(params: BetaMessageStreamParams, hooks: SendHooks): Promise<BetaMessage> {
+    const viaOpenRouter = params.model.includes('/');
+    const client = viaOpenRouter ? this.openrouter : this.anthropic;
+    if (!client) {
+      const message = viaOpenRouter ? `no OpenRouter API key (OPENROUTER_API_KEY) for model ${params.model}` : 'Manasites Engine has no Anthropic API key (ANTHROPIC_API_KEY is not set)';
+      return Promise.reject(Anthropic.APIError.generate(401, { error: { type: 'authentication_error', message } }, message, new Headers()));
+    }
+    return client.send(params, hooks);
+  }
+}
+
 /** One API key, generous retries (the SDK backs off on 429/5xx itself), a long per-request timeout. */
 export function createAnthropicClient(apiKey: string): AnthropicModelClient {
   return new AnthropicModelClient(new Anthropic({ apiKey, maxRetries: 4, timeout: 15 * 60_000 }));

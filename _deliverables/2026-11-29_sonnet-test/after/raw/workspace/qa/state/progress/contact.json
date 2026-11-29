@@ -1,0 +1,4 @@
+{ "route": "/contact", "status": "needs_manual_review", "iterations": 0,
+  "failing": ["Visual/Responsiveness: React uses a 2/5 + 3/5 side-by-side grid on desktop; Shopify stacks info and form in two separate sections", "Content: thank-you message omits the visitor's first name and email (Shopify form has no client state)"],
+  "shared_issues": [],
+  "reports": "qa/reports/contact/", "screenshots": "qa/screenshots/contact/" }

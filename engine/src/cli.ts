@@ -10,10 +10,11 @@ import { realpath } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { Session, type AgentOutcome } from './agent';
 import { parseArgs } from './args';
-import { ScriptedModelClient, createAnthropicClient, type ModelClient, type ScriptedTurn } from './client';
+import { RoutingModelClient, ScriptedModelClient, createAnthropicClient, type ModelClient, type ScriptedTurn } from './client';
+import { createOpenRouterClient } from './openrouter';
 import { CostMeter } from './cost';
 import { Emitter } from './events';
-import { MODELS } from './models';
+import { resolveModel } from './models';
 import { loadPermissions } from './permissions';
 import { expandSlashCommand } from './prompt';
 import { commandEnv, findBash } from './tools/bash';
@@ -52,11 +53,14 @@ async function main(): Promise<number> {
     client = new ScriptedModelClient(JSON.parse(readFileSync(script, 'utf8')) as ScriptedTurn[]);
   } else {
     const key = process.env.ANTHROPIC_API_KEY?.trim();
-    if (!key) return fail('authentication_error: Manasites Engine has no Anthropic API key (ANTHROPIC_API_KEY is not set).');
-    client = createAnthropicClient(key);
+    const openRouterKey = process.env.OPENROUTER_API_KEY?.trim();
+    if (!key && !openRouterKey) return fail('authentication_error: Manasites Engine has no Anthropic API key (ANTHROPIC_API_KEY is not set).');
+    // Claude models go to Anthropic, "maker/model" ids (THEMEBOT_ENGINE_ROUTE_<TIER>) to OpenRouter.
+    client = new RoutingModelClient(key ? createAnthropicClient(key) : null, openRouterKey ? createOpenRouterClient(openRouterKey) : null);
   }
   delete process.env.ANTHROPIC_API_KEY;
   delete process.env.ANTHROPIC_AUTH_TOKEN;
+  delete process.env.OPENROUTER_API_KEY;
 
   const abort = new AbortController();
   for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) process.on(signal, () => abort.abort());
@@ -81,7 +85,7 @@ async function main(): Promise<number> {
     client, workspace, tier: args.tier, meter, emitter, permissions, bashPath, commandEnv: commandEnv(process.env), signal: abort.signal,
     appendSystemPrompt: args.appendSystemPrompt ?? undefined, maxTurns: args.maxTurns ?? undefined, browser,
   });
-  emitter.init(MODELS[args.tier].id, workspace, session.mainToolNames(), { tier: args.tier, budget_usd: args.budgetUsd, command: task.command });
+  emitter.init(resolveModel(args.tier).id, workspace, session.mainToolNames(), { tier: args.tier, budget_usd: args.budgetUsd, command: task.command });
   if (browserNote) emitter.progress(browserNote, 'err');
   else if (browser) emitter.progress('Browser checks: a headless Chromium starts on the first browser tool call (React site, store and localhost only).');
   if (meter.capUsd != null) emitter.progress(`Build budget: $${(await meter.buildSpentUsd()).toFixed(2)} of $${meter.capUsd.toFixed(2)} used so far.`);

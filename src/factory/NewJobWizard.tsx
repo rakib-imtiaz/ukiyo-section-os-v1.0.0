@@ -46,7 +46,9 @@ export interface JobForm {
  *  keys: the server runs it on a Manasites build store. `filesOk`: the local source folder check. */
 export function wizardReady(form: JobForm, opts: { delivery?: Delivery; hosted: boolean; filesOk: boolean }) {
   const download = opts.hosted && opts.delivery === 'download';
-  const website = form.name.trim().length > 0 && isWebUrl(form.reactUrl) && (!form.reactFilesPath || opts.hosted || opts.filesOk);
+  // A link, or the project's files (no live site: the build serves the files itself), or both.
+  const source = form.reactUrl.trim() ? isWebUrl(form.reactUrl) : Boolean(form.reactFilesPath);
+  const website = form.name.trim().length > 0 && source && (!form.reactFilesPath || opts.hosted || opts.filesOk);
   return {
     step1Ready: website && (download || isShopDomain(normalizeShopInput(form.storeUrl))),
     // A picked saved store already holds a validated secret server-side — nothing more to type.
@@ -60,7 +62,8 @@ export function wizardReady(form: JobForm, opts: { delivery?: Delivery; hosted: 
  *  store build sends exactly what it always did (no `delivery`: the server's default is 'store'). */
 export function jobRequest(form: JobForm, delivery: Delivery = 'store'): Record<string, unknown> {
   const common = {
-    name: form.name.trim(), reactUrl: form.reactUrl.trim(), reactFilesPath: form.reactFilesPath || undefined,
+    // No link: the server compares against the files (reactFilesPath) instead.
+    name: form.name.trim(), reactUrl: form.reactUrl.trim() || undefined, reactFilesPath: form.reactFilesPath || undefined,
     prefix: form.prefix, devThemeName: form.devThemeName.trim(), autoQa: form.autoQa, qaMode: form.qaMode, qaEngine: form.qaEngine,
     maxIterations: form.maxIterations, scoreThreshold: form.threshold, rightsConfirmed: form.rightsConfirmed,
   };
@@ -130,16 +133,24 @@ export function NewJobWizard({ defaults, onCreated, onCancel, onOpenBrowser }: {
 /** The stepper when this flow runs on its own (not embedded in the one flow). */
 const STEPS = ['Your store', 'Store connection', 'Review & start'];
 
-/** The review step's credit line online: the budget, limited to the free credits when they are less. */
+/** "$40.00 of credits = up to $20.00 of AI work.": credits are AI cost × the markup (Settings). */
+export function creditsInAiWork(credits: number | null | undefined, markup: number | null | undefined): string | null {
+  if (credits == null || !markup || !(markup > 0)) return null;
+  return `${money(credits)} of credits = up to ${money(Math.floor((credits / markup) * 100) / 100)} of AI work.`;
+}
+
+/** The review step's credit line online: the budget, limited to the free credits when they are less,
+ *  and what it buys in plain words. */
 export function HostedBudgetLine({ settings }: { settings: HostedSettings | null }) {
   const usable = settings?.buildBudgetUsd ?? settings?.budgetUsd ?? null;
+  const plain = creditsInAiWork(usable, settings?.markup);
   if (settings?.budgetLimitedByCredits && usable != null && usable < (settings.minRunUsd ?? 1)) {
-    return <li className="text-destructive"><XCircle aria-hidden /><span>You have <b>{money(settings.availableUsd)}</b> of free credit. A build needs at least <b>{money(settings.minRunUsd ?? 1)}</b> to start. Ask Manasites support for more credit first.</span></li>;
+    return <li className="text-destructive"><XCircle aria-hidden /><span>You have <b>{money(settings.availableUsd)}</b> of free credit. A build needs at least <b>{money(settings.minRunUsd ?? 1)}</b> to start. Press the credits button at the top, then “Request credits”.</span></li>;
   }
   if (settings?.budgetLimitedByCredits) {
-    return <li><Check aria-hidden /><span>It can use up to <b>{money(usable)}</b> of credits: all your free credit. Your “Budget per build” is {money(settings.budgetUsd)}, so this build is limited to what you have. You are charged only what it uses.</span></li>;
+    return <li><Check aria-hidden /><span>It can use up to <b>{money(usable)}</b> of credits: all your free credit. Your “Budget per build” is {money(settings.budgetUsd)}, so this build is limited to what you have.{plain ? <> {plain}</> : null} You are charged only what it uses.</span></li>;
   }
-  return <li><Check aria-hidden /><span>It can use up to <b>{money(usable)}</b> of credits (your “Budget per build”). You are charged only what it uses.</span></li>;
+  return <li><Check aria-hidden /><span>It can use up to <b>{money(usable)}</b> of credits (your “Budget per build”).{plain ? <> {plain}</> : null} You are charged only what it uses.</span></li>;
 }
 
 /** The manual store + keys + review steps. `embedded` = shown as step 4 of the one flow: the
@@ -172,7 +183,8 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
 
   // Step 1 — sources
   const [name, setName] = useState(embedded?.name || stored?.name || '');
-  const [reactUrl, setReactUrl] = useState(embedded?.reactUrl || stored?.reactUrl || '');
+  // Embedded: only what step 1 gave (no link there = the files are compared against, never an old draft's link).
+  const [reactUrl, setReactUrl] = useState(embedded ? embedded.reactUrl : stored?.reactUrl || '');
   const [storeUrl, setStoreUrl] = useState(stored?.storeUrl ?? '');
   const [storefrontPassword, setStorefrontPassword] = useState('');
   const [reactFilesPath, setReactFilesPath] = useState(embedded ? embedded.reactFilesPath : stored?.reactFilesPath ?? '');
@@ -384,9 +396,9 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
             {!givenName && <Field label="Name this project" error={attempted && !name.trim() ? 'Please give the project a name.' : null} help={name ? `Project folder: ${slugify(name) || '—'}` : 'Any name you like — it is used for the project folder and the draft theme.'}>
               <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="Wild & Sacred" autoFocus aria-invalid={attempted && !name.trim() || undefined} />
             </Field>}
-            {embedded && !givenUrl && <p className="text-[13px] font-medium leading-relaxed text-muted-foreground">You gave {brand()} your website's files. It also needs the address where the website runs online, to compare the new theme with it.</p>}
-            {!givenUrl && <Field label="Link to the website to copy" error={reactUrl && !urlValid ? 'That does not look like a web address — it should start with https://' : attempted && !reactUrl.trim() ? 'Please paste the website address.' : null}>
-              <Input value={reactUrl} onChange={(event) => setReactUrl(event.target.value)} placeholder="https://wild-sacred.vercel.app" inputMode="url" aria-invalid={(attempted && !reactUrl.trim()) || (!!reactUrl && !urlValid) || undefined} />
+            {/* Files from step 1 and no link: the build compares against the files, so no link is asked. */}
+            {!givenUrl && !(embedded && givenFiles) && <Field label={reactFilesPath ? 'Link to the website to copy (optional)' : 'Link to the website to copy'} error={reactUrl && !urlValid ? 'That does not look like a web address — it should start with https://' : attempted && !reactUrl.trim() && !reactFilesPath ? 'Please paste the website address, or give its source folder below.' : null}>
+              <Input value={reactUrl} onChange={(event) => setReactUrl(event.target.value)} placeholder="https://wild-sacred.vercel.app" inputMode="url" aria-invalid={(attempted && !reactUrl.trim() && !reactFilesPath) || (!!reactUrl && !urlValid) || undefined} />
             </Field>}
             {hosted && stores.length > 0 && !manualStore ? (
               <Field label="Your Shopify store" error={attempted && !savedStoreId ? 'Pick the store to build in.' : null} ok={savedStore ? `Building in ${savedStore.shop_domain}` : null} help="The stores you connected on the Stores page.">
@@ -530,16 +542,17 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
           {/* Design 05: what we found, how it runs, where it goes. No price here: per-site pricing isn't built. */}
           <div className="mm-review__grid">
             <section className="mm-review__card" aria-label="What we found">
-              <h3>What we found on {(reactUrl || '').replace(/^https?:\/\//, '').replace(/\/+$/, '') || 'your website'}</h3>
+              <h3>{reactUrl ? <>What we found on {reactUrl.replace(/^https?:\/\//, '').replace(/\/+$/, '')}</> : reactFilesPath ? 'What we found in your files' : 'What we found on your website'}</h3>
               {embedded?.previewId
                 ? <figure className="mm-corners mm-review__shot"><img src={api.previewScreenshotUrl(embedded.previewId)} alt="Home page of your website" onError={(event) => { event.currentTarget.parentElement?.classList.add('is-gone'); }} /></figure>
-                : <div className="mm-corners mm-review__noshot"><Globe aria-hidden /><span>{reactUrl || '—'}</span></div>}
+                : <div className="mm-corners mm-review__noshot"><Globe aria-hidden /><span>{reactUrl || (reactFilesPath ? 'Your website’s files' : '—')}</span></div>}
               {(embedded?.pages?.length ?? 0) > 0 ? (
                 <>
                   <ul className="mm-review__pages">{embedded!.pages!.slice(0, 8).map((page) => <li key={page}><span>{page}</span></li>)}</ul>
                   <p className="mm-review__count">Pages found: <b className="mm-mono">{embedded!.pages!.length}</b></p>
                 </>
               ) : <p className="mm-review__muted">The build lists the pages when it plans them, then checks each one against your website.</p>}
+              {!reactUrl && reactFilesPath && <p className="mm-review__muted">No live site: {brand()} runs your files during the build and compares the new theme with them.</p>}
             </section>
             <section className="mm-review__card" aria-label="How it runs">
               <h3>How it runs</h3>

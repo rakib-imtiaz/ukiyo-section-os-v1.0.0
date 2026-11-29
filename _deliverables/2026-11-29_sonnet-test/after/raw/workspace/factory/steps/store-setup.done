@@ -1,0 +1,8 @@
+Store setup done (run directly via qa/scratch/setup.mjs, no sub-agents).
+- Pages about/faq/contact upserted with template suffixes haw_about/haw_faq/haw_contact.
+- 10 products seeded (productSet, Size variants, images from source URLs), published to Online Store. /shop maps to /collections/all (automatic collection, not created).
+- 8 images uploaded to Files; qa/state/images.json written.
+- Menus haw-main-menu and haw-footer created via seed/create-menus.mjs.
+- qa/state/handles.json written (15 entries; product routes are /product/<slug> as in React).
+- No blog in React app; no policies/metafields created (none referenced).
+- Not verified: storefront rendering of pages/products (storefront redirects to password page, 302); header/footer link counts in DOM not checked.

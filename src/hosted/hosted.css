@@ -8,6 +8,23 @@
 .hosted-credits b { font-variant-numeric: tabular-nums; }
 .hosted-credits:hover { border-color: var(--g-blue); }
 .hosted-held { color: var(--g-ink-2); font-weight: 500; }
+/* The credits button's panel: what is free, what running builds hold, "Request credits". */
+.hosted-credits-wrap { position: relative; }
+.hosted-credits-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--g-blue); }
+.hosted-credits-pop { position: absolute; top: calc(100% + 8px); right: 0; z-index: 40; width: min(360px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: #fff; color: var(--foreground); box-shadow: 0 18px 48px -18px rgba(15, 27, 61, .35); }
+.hosted-credits-wrap .hosted-credits-pop { background: #fff; }
+.hosted-credits-wrap .hosted-credits-pop[data-theme='dark'] { background: #1d1f23; }
+.hosted-topbar { z-index: 20; }
+.hosted-credits-pop__big { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.hosted-credits-pop__sub { font-size: 12.5px; font-weight: 500; color: var(--muted-foreground, var(--g-ink-2)); }
+.hosted-credits-pop__line { font-size: 13.5px; font-weight: 600; line-height: 1.45; }
+.hosted-credits-pop__line[data-status='approved'] { color: var(--success, #15803d); }
+.hosted-credits-pop__hint { font-size: 12.5px; line-height: 1.5; color: var(--muted-foreground, var(--g-ink-2)); }
+.hosted-credits-pop__close { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: var(--muted-foreground, var(--g-ink-2)); }
+.hosted-credits-pop__close:hover { background: var(--accent, rgba(0, 0, 0, .05)); }
+@media (max-width: 560px) {
+  .hosted-credits-pop { position: fixed; top: 64px; left: 16px; right: 16px; width: auto; }
+}
 .hosted-email { color: var(--g-ink-2); font-weight: 500; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 .hosted-demo { color: var(--g-blue); }
 .hosted-offline { color: var(--g-amber); border-color: var(--g-amber-line); }

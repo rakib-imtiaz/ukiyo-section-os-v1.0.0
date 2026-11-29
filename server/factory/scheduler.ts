@@ -6,8 +6,11 @@ import { driveJob, finishBuildNow, type DriveControl, type RunMode } from './con
 import { getFactorySettings } from './settings';
 import { ACTIVE_STATUSES } from './types';
 import { bindBuildStore, finishDownloadBuild, isDownloadJob } from './build-stores';
+import { prepareForRun, stopLocalReference } from './local-reference';
 
 type Driver = (jobId: string, control: DriveControl) => Promise<void>;
+/** A build without a link: its local reference starts before each run and stops after it. */
+interface ReferenceHooks { prepare: (jobId: string, signal: AbortSignal) => Promise<boolean>; stop: (jobId: string) => Promise<unknown> }
 
 interface RunningSlot { abort: AbortController; kill: ((reason?: string) => void | Promise<void>) | null; mode?: RunMode; done?: Promise<void>; }
 
@@ -29,7 +32,7 @@ export class FactoryScheduler {
   private modes = new Map<string, RunMode>();
   private async saveModes() { await db.setSetting('factory_run_modes', JSON.stringify(Object.fromEntries(this.modes))).catch(() => {}); }
 
-  constructor(private driver: Driver = driveJob) {}
+  constructor(private driver: Driver = driveJob, private reference: ReferenceHooks = { prepare: prepareForRun, stop: stopLocalReference }) {}
 
   /** Told when a job stops running (its run ended, or it was stopped before it started) — hosted
    *  mode settles the run's credits then (server/hosted/billing.ts). */
@@ -141,14 +144,19 @@ export class FactoryScheduler {
       .then(async () => {
         if (abort.signal.aborted) return; // stopped again before it got going
         await db.updateFactoryJob(jobId, { status: 'scaffolding', status_detail: 'Starting' });
+        // A build without a website link: serve its own files first (local-reference.ts). On
+        // failure the job is already marked failed with a plain message.
+        if (!(await this.reference.prepare(jobId, abort.signal))) return;
         await this.driver(jobId, control);
       })
       .catch(() => {})
       // Only free OUR slot: a stopped run can finish after a resumed run of the same job took the
       // slot, and deleting that one would hide the new run and let a tick launch the job twice.
       // A download build gives its build store back once its run ends (zip saved first when finished).
-      .then(async () => { const ended = await db.getFactoryJob(jobId); if (ended && isDownloadJob(ended) && this.running.get(jobId) === slot) void finishDownloadBuild(ended).then(() => this.tick()).catch(() => {}); })
-      .finally(() => { if (this.running.get(jobId) === slot) this.running.delete(jobId); if (this.modes.get(jobId) === mode) { this.modes.delete(jobId); void this.saveModes(); } if (!this.closing) this.notifyIdle(jobId); void this.tick(); });
+      // (A Stop removes the slot before the run ends: then no other run of this job may hold it. A
+      // server shutdown re-queues the build instead, so it keeps its store.)
+      .then(async () => { const ended = await db.getFactoryJob(jobId); const ours = this.running.get(jobId) === slot || !this.running.has(jobId); if (ended && isDownloadJob(ended) && ours && !this.closing) void finishDownloadBuild(ended).then(() => this.tick()).catch(() => {}); })
+      .finally(() => { if (this.running.get(jobId) === slot) this.running.delete(jobId); if (!this.running.has(jobId)) void this.reference.stop(jobId).catch(() => {}); if (this.modes.get(jobId) === mode) { this.modes.delete(jobId); void this.saveModes(); } if (!this.closing) this.notifyIdle(jobId); void this.tick(); });
   }
 
   private pauseQueueOnUsageLimit() {

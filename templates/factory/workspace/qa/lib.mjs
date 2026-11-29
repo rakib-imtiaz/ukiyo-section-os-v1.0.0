@@ -83,3 +83,18 @@ export function client(token, host) {
     host,
   };
 }
+
+/**
+ * Upload order for theme files: what a file names must exist first, or Shopify answers 422
+ * "section type does not exist" (2026-11-29: footer-group.json went up before the footer section).
+ * Assets and snippets, then section files, then section groups (sections/*.json), then layout,
+ * templates and config.
+ */
+export function pushRank(key) {
+  if (key.startsWith('assets/')) return 0;
+  if (key.startsWith('snippets/')) return 1;
+  if (key.startsWith('sections/')) return key.endsWith('.json') ? 3 : 2;
+  if (key.startsWith('layout/')) return 4;
+  if (key.startsWith('templates/')) return 5;
+  return 6; // config/
+}

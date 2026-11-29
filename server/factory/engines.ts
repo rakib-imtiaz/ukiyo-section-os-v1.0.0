@@ -230,6 +230,8 @@ const PRICES: Array<[string, number, number, number, number]> = [
   ['claude-opus-5', 5, 25, 0.5, 6.25],
   ['claude-opus-4-8', 5, 25, 0.5, 6.25], ['claude-opus-4-7', 5, 25, 0.5, 6.25], ['claude-opus-4-6', 5, 25, 0.5, 6.25], ['claude-opus-4-5', 5, 25, 0.5, 6.25],
   ['claude-opus-4', 15, 75, 1.5, 18.75],
+  // Sonnet 5.5 reads its cache at $0.10 (0.05x input), half of Sonnet 5's $0.20 (rechecked 2026-11-29).
+  ['claude-sonnet-5-5', 2, 10, 0.1, 2.5],
   ['claude-sonnet-5', 2, 10, 0.2, 2.5],
   ['claude-sonnet-4', 3, 15, 0.3, 3.75],
   // Haiku 5.5 bills $0.50 / $2.50 (cache 0.05 / 0.625) for prompts over 100K tokens; session totals

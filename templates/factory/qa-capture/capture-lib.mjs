@@ -35,16 +35,33 @@ export async function loadPlaywright() {
 
 // ---------- Page helpers ----------
 
-/** Shopify storefront password wall. Safe no-op when absent. */
+/** True when the page shows Shopify's storefront password form (checked at once, no waiting). */
+export async function onPasswordPage(page) {
+  let gatePath = false;
+  try { gatePath = /\/password\/?$/.test(new URL(page.url()).pathname); } catch { /* about:blank */ }
+  if (gatePath) return true;
+  return (await page.locator('form[action*="password"] input[type="password"], input#Password').count().catch(() => 0)) > 0;
+}
+
+/** Shopify storefront password wall. Safe no-op when absent: no 3-second wait for a missing field
+ *  (that wait ran twice per click and slowed every click test). */
 export async function handlePassword(page, password = process.env.STORE_PASSWORD) {
   if (!password) return false;
-  const input = page.locator('input#Password, input[name="password"]');
+  if (!(await onPasswordPage(page))) return false;
+  const input = page.locator('form[action*="password"] input[type="password"], input#Password, input[name="password"]').first();
   try { await input.waitFor({ state: 'visible', timeout: 3000 }); } catch { return false; }
   await input.fill(password);
   const submit = page.locator('form[action="/password"] button[type="submit"], form[action*="password"] [type="submit"]');
   if (await submit.count() > 0) await submit.first().click();
+  else await input.press('Enter');
+  await page.waitForURL((url) => !/\/password\/?$/.test(url.pathname), { timeout: 15_000 }).catch(() => {});
   await page.waitForLoadState('networkidle').catch(() => {});
   return true;
+}
+
+/** Hides Shopify's theme-preview bar (it sits over the page in every draft-theme screenshot). */
+export async function hidePreviewBar(page) {
+  await page.addStyleTag({ content: '#preview-bar-iframe, #PBarNextFrameWrapper, .preview-bar__container { display: none !important; }' }).catch(() => {});
 }
 
 /** Best-effort dismissal of consent/cookie overlays. */
@@ -78,8 +95,12 @@ export async function settle(page, { quietMs = 1200 } = {}) {
 /** Navigate to a route; a non-home route that 404s (client-side routing) is reached by clicking its nav link. */
 export async function gotoRoute(page, base, route, { password } = {}) {
   const url = base.replace(/\/$/, '') + route;
-  const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45_000 });
-  await handlePassword(page, password);
+  let response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45_000 });
+  // Shopify sends a locked store to /password and, after the password, to the HOME page — not to
+  // the page we asked for. Open the page again, or every page gets compared with the home page
+  // (found 2026-11-29: a whole check round scored 16 pages against the home page).
+  if (await handlePassword(page, password)) response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45_000 });
+  await hidePreviewBar(page);
   if (route !== '/' && (!response || response.status() === 404)) {
     await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 45_000 });
     await handlePassword(page, password);

@@ -1,0 +1,11 @@
+{
+  "reveal_attribute": "data-haw-reveal",
+  "reveal_snippet": "snippets/haw-animations.liquid",
+  "reveal_usage": "data-haw-reveal=\"up|down|left|right|fade\" (default up) plus optional data-haw-delay=\"<ms>\" for stagger; count-up: <span data-haw-count=\"1200\" data-haw-prefix=\"$\" data-haw-suffix=\"+\">0</span> (or call window.hawCountUp(el)).",
+  "modal_snippet": "snippets/haw-modal.liquid",
+  "modal_source_attribute": "data-modal-source",
+  "modal_usage": "Put a hidden <div data-modal-source=\"name\" hidden>…</div> in the section; open via a trigger with data-haw-modal-open=\"name\" or window.hawModal.open('name') (clones the source into the shell); closes on backdrop, ESC, [data-haw-modal-close] or window.hawModal.close().",
+  "header_section": "sections/haw-header.liquid",
+  "footer_section": "sections/haw-footer.liquid",
+  "menus": { "main": "haw-main-menu", "footer": "haw-footer" }
+}

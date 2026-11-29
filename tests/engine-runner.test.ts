@@ -137,7 +137,7 @@ describe('a session on Manasites Engine', () => {
     expect(result.outcome).toBe('sentinel');
     // What goes to the Cloud with the step result (the owner's Builds & usage page).
     expect(result.usage).toMatchObject({ input: 1580, output: 230, cacheRead: 5500, cacheWrite: 4000 });
-    expect(result.usage!.costUsd).toBeCloseTo(0.01656, 6);
+    expect(result.usage!.costUsd).toBeCloseTo(0.01601, 6);
     const logs = path.join(job.workspace_path, 'factory', 'logs');
     const events = await readFile(path.join(logs, 'clone-0.events.jsonl'), 'utf8');
     expect(events).toContain('Session started (Manasites Engine · claude-sonnet-5-5)');
@@ -147,14 +147,14 @@ describe('a session on Manasites Engine', () => {
     expect(log).toMatch(/spawn Manasites Engine -p --model sonnet --no-session-persistence --output-format stream-json --verbose \(prompt on stdin\)/);
     expect(log).not.toContain('Check things'); // a Cloud step's prompt never reaches the log
 
-    // Exact cost: (1500+80)×2 + (200+30)×10 + 5500×0.2 + 4000×2.5 = 16,560 → $0.01656
-    expect(await (await import('../engine/src/cost')).ledgerTotal(runner.engineLedgerPath(job.id))).toBeCloseTo(0.01656, 9);
+    // Exact cost: (1500+80)×2 + (200+30)×10 + 5500×0.1 + 4000×2.5 = 16,010 → $0.01601 (Sonnet 5.5 cache reads $0.10)
+    expect(await (await import('../engine/src/cost')).ledgerTotal(runner.engineLedgerPath(job.id))).toBeCloseTo(0.01601, 9);
     await waitFor(async () => (await usageLines()).some((line) => line.jobId === job.id));
     const entries = (await usageLines()).filter((line) => line.jobId === job.id && line.type === 'session');
     const tokens = entries.reduce((sum, line) => ({ input: sum.input + line.inputTokens, output: sum.output + line.outputTokens, read: sum.read + line.cacheReadTokens, write: sum.write + line.cacheWriteTokens }), { input: 0, output: 0, read: 0, write: 0 });
     expect(entries.every((line) => line.engine === 'themebot')).toBe(true);
     expect(tokens).toEqual({ input: 1580, output: 230, read: 5500, write: 4000 });
-    expect(entries.reduce((sum, line) => sum + (line.estUsd ?? 0), 0)).toBeCloseTo(0.01656, 9);
+    expect(entries.reduce((sum, line) => sum + (line.estUsd ?? 0), 0)).toBeCloseTo(0.01601, 9);
   }, 60_000);
 
   it('a build that already spent its cap stops before the session starts', async () => {

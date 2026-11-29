@@ -1,0 +1,14 @@
+Final report step done.
+
+Wrote:
+- qa/state/progress.json: merged results for all 6 pages from qa/state/progress/*.json.
+- qa/reports/final.md: dev preview link at top, per-page table, punch list, and manual-finish instructions.
+
+Results: 2 pages passed 7/7 (/product/cedar-and-smoke, /faq). 4 pages need manual review (/, /shop, /about, /contact). 0 pages not built.
+
+Live swap skipped as instructed. Nothing was pushed to the live theme. Every page stays on the dev theme (148094124116); the factory handles dev -> live publish.
+
+Left undone / caveats:
+- No screenshots exist under qa/screenshots/, so no side-by-side comparisons.
+- qa/reports/shop/ is missing even though the Shop progress file points to it.
+- Shared issues to fix in Shopify admin or the theme: store currency is BDT (prices show 'Tk'), and the contact layout and thank-you message differ from React.

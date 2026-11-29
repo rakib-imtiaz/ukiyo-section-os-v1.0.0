@@ -8,7 +8,7 @@ import { detectEngines, resolveExtensions } from '../browser';
 import { centeredWindowArgs, chromeProfileInUse, prepareFreshWindow } from '../window-placement';
 import { db, type FactoryJobRecord } from '../db';
 import { decrypt, encrypt, newSecret, normalizeShop, rateLimit, secureEqual } from '../security';
-import { TEMPLATES_ROOT, containsPackageJson, derivePrefix, isZipPath, mintKeyFor, resolveWorkspacePath, scaffoldWorkspace, slugify, trustWorkspace } from './scaffolder';
+import { TEMPLATES_ROOT, containsSiteFiles, derivePrefix, isZipPath, mintKeyFor, resolveWorkspacePath, scaffoldWorkspace, slugify, trustWorkspace } from './scaffolder';
 import { factoryScheduler } from './scheduler';
 import { getFactorySettings, lockedFields, updateFactorySettings } from './settings';
 import { buildSpawnEnv, scrubSecrets } from './runner';
@@ -17,12 +17,15 @@ import { TERMINAL_STATUSES, type CollectionMethod, type JobIntake } from './type
 import { checkStoreAccess, runScriptedCollector, listChromeProfiles, type ScriptedHandle, type StoreAccess } from './scripted-collector';
 import { fetchAppSecretViaPartnerApi } from './partner-api';
 import { pageProgress, stepProgressSummary, writeAlreadyBuilt } from './progress';
+import { aiNow, registerAcceptedIssues } from './accepted-issues';
+import { checkProgressOf } from './qa';
 import { syncStatus, uploadToDraft } from './theme-sync';
 import { downloadName, exportState, savedExport, setupZipPath, startExport } from './theme-export';
 import { PENDING_STORE_URL, forgetDownloadBuild } from './build-stores';
 import { KEY_SPECS, accountStatuses, activeEngine, clearLimit, keyStatuses, linkAccount, listEngines, readUsage, recordUsage, removeProviderKey, setActiveEngine, setProviderKey, usageSummary, type AccountProvider, type EngineId, type KeyProvider } from './engines';
 import { awaitPreview, checkShopifyLogin, forgetLoginStatus, getPreview, ingestUpload, inspectProject, openShopifySignIn, publicPreview, startPreview, stopPreview } from './intake';
 import { killTree, ownProcessGroup } from '../platform/proc';
+import { LOCAL_REFERENCE_PENDING_URL, REFERENCE_LABEL, chooseReactSource, isLocalReferenceUrl, markLocalReference, referenceProblem, stopLocalReference } from './local-reference';
 import { buildsBlockedReason, cloudRequired } from '../cloud-client';
 import { runSelftestViaCloud } from './qa-cloud';
 import { ledgerTotal } from '../../engine/src/cost';
@@ -32,8 +35,8 @@ import { currentAccount, requireHostedAccount, type HostedAccount } from '../hos
 import { accountIntakeRoot, accountKey, accountRoot, hostedSettings, realInside } from '../hosted/accounts';
 import { publicUrlProblem } from '../hosted/urls';
 import { billingAnswer, jobCosts, placeRunHold, precheckCredits, releaseRun, settleRun, type JobCost } from '../hosted/billing';
-import { forgetJob } from '../hosted/holds';
-import { hostedActivityText, hostedDetail } from './customer-text';
+import { forgetJob, hostedEngineCap } from '../hosted/holds';
+import { dedupeActivity, hostedActivityText, hostedDetail } from './customer-text';
 import { liveSnapshot } from './live-status';
 
 type AsyncHandler = (request: Request, response: Response, next: NextFunction) => Promise<unknown>;
@@ -46,11 +49,16 @@ export function requireFactoryEnabled(_request: Request, response: Response, nex
 
 function publicJob(job: FactoryJobRecord, cost?: JobCost) {
   const { client_id_cipher, client_secret_cipher, storefront_password_cipher, ...rest } = job;
-  if (!config.hosted) return { ...rest, running: factoryScheduler.isRunning(job.id) };
+  // checkProgress: the running check's stage, pages done/total and minutes left (null when no check runs).
+  const checkProgress = checkProgressOf(job.id);
+  // referenceLabel: a build without a link compares against its own files (local-reference.ts);
+  // show this instead of its local address.
+  const referenceLabel = isLocalReferenceUrl(job.react_url) ? REFERENCE_LABEL : null;
+  if (!config.hosted) return { ...rest, running: factoryScheduler.isRunning(job.id), checkProgress, referenceLabel };
   // Hosted mode: no server paths or account ids in the browser.
   const { workspace_path: _workspace, account_id: _account, ...visible } = rest;
   // A download build runs on a Manasites build store: its address is never shown to the customer.
-  return { ...visible, ...(job.delivery === 'download' ? { store_url: '' } : {}), workspace_path: '', status_detail: hostedDetail(job.status_detail), error: hostedDetail(job.error), running: factoryScheduler.isRunning(job.id), ...(cost ? { cost } : {}) };
+  return { ...visible, ...(job.delivery === 'download' ? { store_url: '' } : {}), workspace_path: '', status_detail: hostedDetail(job.status_detail), error: hostedDetail(job.error), running: factoryScheduler.isRunning(job.id), checkProgress, referenceLabel, ...(cost ? { cost } : {}) };
 }
 
 // --- Hosted mode: who may call what -------------------------------------------------------------
@@ -62,7 +70,8 @@ const HOSTED_ROUTES: Array<[string, RegExp]> = [
   ['GET', /^\/jobs$/], ['POST', /^\/jobs$/],
   ['GET', /^\/jobs\/[^/]+$/], ['DELETE', /^\/jobs\/[^/]+$/],
   ['POST', /^\/jobs\/[^/]+\/(rebuild|check|fix|retry|start|pause|cancel|storefront-password|sync|export)$/],
-  ['GET', /^\/jobs\/[^/]+\/(sync|progress|code|activity|screenshots|export|theme\.zip|setup\.zip)$/],
+  ['GET', /^\/jobs\/[^/]+\/(sync|progress|code|activity|screenshots|export|theme\.zip|setup\.zip|accepted-issues)$/],
+  ['POST', /^\/jobs\/[^/]+\/accepted-issues$/],
   ['GET', /^\/jobs\/[^/]+\/(reports|screenshots)\/.+$/],
   ['GET', /^\/settings$/],
   ['GET', /^\/stores$/], ['POST', /^\/stores$/], ['DELETE', /^\/stores\/[^/]+$/], ['POST', /^\/stores\/[^/]+\/test$/],
@@ -210,9 +219,13 @@ export function createFactoryRouter() {
   const intakeJob = async (body: JobIntake, account: HostedAccount | null = null): Promise<{ status: number; payload: Record<string, unknown> }> => {
     const name = String(body.name ?? '').trim();
     if (!name) return { status: 422, payload: { error: 'A project name is required.' } };
-    let reactUrl: URL;
-    try { reactUrl = new URL(String(body.reactUrl ?? '')); if (!/^https?:$/.test(reactUrl.protocol)) throw new Error(); } catch { return { status: 422, payload: { error: 'The React URL must be a valid http(s) URL.' } }; }
-    if (account) { const problem = await publicUrlProblem(reactUrl.toString()); if (problem) return { status: 422, payload: { error: problem } }; }
+    // The website link is optional when the project's files come with the build: then the build
+    // compares against its own files, served on this machine (local-reference.ts).
+    const site = chooseReactSource(body.reactUrl, body.reactFilesPath);
+    if (site.kind === 'error') return { status: 422, payload: { error: site.message } };
+    const localReference = site.kind === 'files';
+    const reactUrl = site.kind === 'link' ? site.url : LOCAL_REFERENCE_PENDING_URL;
+    if (account && site.kind === 'link') { const problem = await publicUrlProblem(reactUrl); if (problem) return { status: 422, payload: { error: problem } }; }
     // 'download' (web only): the build runs on a Manasites build store that the scheduler assigns
     // just before it starts, so no store, keys or password come from the customer.
     const delivery = body.delivery === 'download' ? 'download' : 'store';
@@ -266,8 +279,12 @@ export function createFactoryRouter() {
         // Zip intake: extraction (and the package.json check) happens during scaffolding —
         // here we only verify it's actually a file.
         if (!(await stat(source)).isFile()) return { status: 422, payload: { error: `react_files source ends in .zip but is not a file: ${source}` } };
-      } else if (!(await containsPackageJson(source))) {
-        return { status: 422, payload: { error: 'The react_files folder does not contain a package.json (searched 3 levels deep).' } };
+      } else if (!(await containsSiteFiles(source))) {
+        return { status: 422, payload: { error: 'The react_files folder holds no website: no package.json and no index.html (searched 3 levels deep).' } };
+      } else if (localReference) {
+        // No link: the files themselves must be a website Manasites can serve.
+        const problem = await referenceProblem(source);
+        if (problem) return { status: 422, payload: { error: problem } };
       }
     }
 
@@ -278,7 +295,7 @@ export function createFactoryRouter() {
     for (let attempt = 2; account && await db.factoryJobSlugTaken(slug); attempt++) slug = `${folderSlug}_${attempt}--${accountKey(account.id)}`;
     const requestedQa = String((body as { qaEngine?: string }).qaEngine);
     const job = await db.createFactoryJob({
-      name, slug, workspace_path: workspacePath, react_url: reactUrl.toString().replace(/\/$/, ''), store_url: storeUrl,
+      name, slug, workspace_path: workspacePath, react_url: reactUrl, store_url: storeUrl,
       client_id_cipher: encrypt(clientId), client_secret_cipher: encrypt(clientSecret),
       storefront_password_cipher: storefrontPassword ? encrypt(storefrontPassword) : null,
       prefix, dev_theme_name: String(body.devThemeName ?? '').trim() || `${name} Clone (dev)`,
@@ -305,6 +322,8 @@ export function createFactoryRouter() {
       await db.updateFactoryJob(job.id, { status: 'scaffolding', status_detail: 'Preparing workspace' });
       // Hosted builds never get operator-wide extra permissions.
       await scaffoldWorkspace({ job, clientId, clientSecret, reactFilesPath: body.reactFilesPath, storefrontPassword: storefrontPassword ?? undefined, extraAllow: account ? [] : settings.extraAllow });
+      // Served from the build's own files when it starts (scheduler → local-reference.ts).
+      if (localReference) await markLocalReference(workspacePath);
     } catch (error) {
       const failed = await db.updateFactoryJob(job.id, { status: 'failed', status_detail: 'Scaffolding failed', error: error instanceof Error ? error.message : String(error) });
       if (failed) await db.syncCloneProjectFromJob(failed).catch(() => {});
@@ -376,8 +395,12 @@ export function createFactoryRouter() {
       try { return (await readdir(path.join(reportsDir, sub), { withFileTypes: true })).filter((entry) => entry.isFile()).map((entry) => path.posix.join(sub, entry.name)); } catch { return []; }
     };
     const costs = await costsFor([job], response);
-    response.json({ job: publicJob(job, costs.get(job.id)), iterations: await db.listFactoryIterations(job.id), reports: [...await listReports(), ...await listReports('factory')] });
+    // `ai`: the AI engine's own spend on this build and its model tier, for the panel's cost meter.
+    const ai = await aiNow(engineLedgerPath(job.id)).catch(() => null);
+    const aiCap = config.hosted ? await hostedEngineCap(job.id).catch(() => 0) : 0;
+    response.json({ job: { ...publicJob(job, costs.get(job.id)), ...(ai ? { ai: { ...ai, capUsd: aiCap > 0 ? Math.round(aiCap * 100) / 100 : null } } : {}) }, iterations: await db.listFactoryIterations(job.id), reports: [...await listReports(), ...await listReports('factory')] });
   }));
+  registerAcceptedIssues(router, jobFor);
 
   // Mint a short-lived shpat_ token for a job's workspace scripts WITHOUT ever writing the
   // Shopify Client Secret to disk. Decrypts the job's stored creds in memory, performs the OAuth
@@ -609,6 +632,7 @@ export function createFactoryRouter() {
       const target = path.resolve(job.workspace_path);
       if (target.startsWith(boundary) && await fileExists(target)) await rm(target, { recursive: true, force: true });
     }
+    await stopLocalReference(job.id).catch(() => false);
     await db.deleteFactoryJob(job.id);
     if (config.hosted) await forgetJob(job.id).catch(() => {});
     if (job.delivery === 'download') await forgetDownloadBuild(job.id).catch(() => {});
@@ -632,7 +656,7 @@ export function createFactoryRouter() {
     const job = await jobFor(request, response);
     if (!job) return;
     const startedAt = new Date(job.started_at ?? job.created_at).getTime();
-    const { planned, pages, files, sectionTimes } = await pageProgress(job.workspace_path);
+    const { planned, pages, files, sectionTimes } = await pageProgress(job.workspace_path, { guessWithoutPlan: true });
     const sectionsPlanned = pages.reduce((total, page) => total + page.planned, 0);
     const sectionsBuilt = pages.reduce((total, page) => total + page.built, 0);
     const changedThisRun = [...sectionTimes.values()].filter((at) => at >= startedAt).length;
@@ -767,7 +791,8 @@ export function createFactoryRouter() {
         return text == null ? [] : [{ ...entry, text, kind: entry.kind === 'net' && /^[A-Z][\w ]+: qa\//.test(entry.text) ? 'info' : entry.kind }];
       })
       : events;
-    response.json({ events: shown.slice(-300).map((entry) => ({ ...entry, text: scrubSecrets(entry.text) })), streaming });
+    // Identical lines in the same second ("Saved build notes" ×7) show once.
+    response.json({ events: dedupeActivity(shown).slice(-300).map((entry) => ({ ...entry, text: scrubSecrets(entry.text) })), streaming });
   }));
 
   router.get('/jobs/:id/log', handle(async (request, response) => {
@@ -1461,8 +1486,8 @@ export function createFactoryRouter() {
         response.json({ ok: isFile, detail: isFile ? 'Zip archive detected — it will be extracted into react_files/ during scaffolding.' : 'Path ends in .zip but is not a file.' });
         return;
       }
-      const hasPackage = await containsPackageJson(value);
-      response.json({ ok: hasPackage, detail: hasPackage ? 'React source detected.' : 'No package.json found within 3 levels.' });
+      const hasSite = await containsSiteFiles(value);
+      response.json({ ok: hasSite, detail: hasSite ? 'Website source detected.' : 'No package.json or index.html found within 3 levels.' });
       return;
     }
     if (kind === 'claude' || kind === 'playwright' || kind === 'workspace' || kind === 'path') {
@@ -1722,6 +1747,10 @@ export function createFactoryRouter() {
       let reactUrl = run.siteUrl;
       if (reactUrl) {
         setEasyStep('site', 'done', `Comparing against ${reactUrl}`);
+      } else if (run.reactFilesPath && (await inspectProject(run.reactFilesPath).catch(() => null))?.kind === 'static') {
+        // Plain HTML files: the build serves them itself, for as long as it runs (local-reference.ts).
+        reactUrl = '';
+        setEasyStep('site', 'done', 'Manasites compares against your HTML files, served on this computer while it builds.');
       } else if (run.reactFilesPath) {
         setEasyStep('site', 'active', 'Starting your project on this computer so Manasites can compare against it…');
         const preview = startPreview({ path: run.reactFilesPath }, true);
@@ -1789,14 +1818,20 @@ export function createFactoryRouter() {
   }));
   router.post('/intake/preview', handle(async (request, response) => {
     const account = accountOf(response);
-    // Hosted: links only — an uploaded project runs inside its build, never as a loose preview on the server.
-    const sourcePath = request.body?.path && !account ? String(request.body.path) : undefined;
+    // Hosted: a link, or a project this account uploaded. An upload is never run as is: it is served
+    // the way a build without a link is (plain files, or a locked-down build: local-reference.ts).
+    const sourcePath = request.body?.path ? String(request.body.path) : undefined;
     const url = request.body?.url ? String(request.body.url) : undefined;
+    if (sourcePath && account && !(await realInside(accountIntakeRoot(account.id), sourcePath))) { response.status(422).json({ error: 'That upload is not available any more. Upload your project again.' }); return; }
     if (sourcePath && !(await fileExists(sourcePath))) { response.status(422).json({ error: 'Project folder not found.' }); return; }
+    // Hosted: refuse at once what would not be built (a JS project without the build sandbox).
+    if (sourcePath && account) { const problem = await referenceProblem(sourcePath); if (problem) { response.status(422).json({ error: problem }); return; } }
     if (url) { try { const parsed = new URL(url); if (!/^https?:$/.test(parsed.protocol)) throw new Error(); } catch { response.status(422).json({ error: 'The website link must start with http:// or https://' }); return; } }
     if (url && account) { const problem = await publicUrlProblem(url); if (problem) { response.status(422).json({ error: problem }); return; } }
-    if (!sourcePath && !url) { response.status(422).json({ error: account ? 'Give the link to your website first.' : 'Give a website link or upload a project first.' }); return; }
-    response.status(202).json({ preview: publicPreview(startPreview({ path: sourcePath, url }, false, account?.id ?? null)) });
+    if (!sourcePath && !url) { response.status(422).json({ error: 'Give a website link or upload a project first.' }); return; }
+    // Hosted: a locked-down build works next to the upload (inside the account's own folder).
+    const source = sourcePath && account ? { path: sourcePath, reference: true, workDir: path.join(path.dirname(sourcePath), 'reference') } : { path: sourcePath, url };
+    response.status(202).json({ preview: publicPreview(startPreview(source, false, account?.id ?? null)) });
   }));
   /** A preview run this caller may see (hosted: only the account's own). */
   const previewFor = (request: Request, response: Response) => {

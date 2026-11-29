@@ -131,13 +131,21 @@ export async function bindBuildStore(job: FactoryJobRecord): Promise<boolean> {
   }
 }
 
-/** A download build ended (finished, failed or stopped): save the zip when there is a theme, then
- *  free the store. If the export fails, the store is still freed but keeps the data (dirty), so a retry
- *  of the export on the same store is possible until another build needs it. */
-export async function finishDownloadBuild(job: FactoryJobRecord): Promise<void> {
+/** Statuses that mean the build reached its end (the zip is the finished theme). Any other end
+ *  (Stop, a blocker, the budget, a pause) exports "what was built so far" (ExportResult.partial). */
+const FINISHED_STATUSES = ['converged', 'exhausted', 'checked'];
+
+/** A download build's run ended (finished, failed, stopped or paused): save the theme zip and the
+ *  setup pack while the build store is still this build's, then free the store. Owner 2026-11-29:
+ *  "why can't I download the theme from here?" (a stopped build with 7 pages built had no zip).
+ *  If the export fails, the store is still freed but keeps the data (dirty), so a retry of the export
+ *  on the same store is possible until another build needs it. A build queued again meanwhile (Resume)
+ *  keeps its store. */
+export async function finishDownloadBuild(job: FactoryJobRecord, exportZip: (job: FactoryJobRecord, options: { partial: boolean }) => Promise<unknown> = exportTheme): Promise<void> {
   if (!isDownloadJob(job)) return;
-  if (['converged', 'exhausted', 'checked'].includes(job.status) && await hasBuiltBefore(job)) {
-    await exportTheme(job).catch(() => {});
+  if (job.status === 'queued') return;
+  if (await hasBuiltBefore(job)) {
+    await exportZip(job, { partial: !FINISHED_STATUSES.includes(job.status) }).catch(() => {});
   }
   await db.releaseBuildStore(job.id);
 }

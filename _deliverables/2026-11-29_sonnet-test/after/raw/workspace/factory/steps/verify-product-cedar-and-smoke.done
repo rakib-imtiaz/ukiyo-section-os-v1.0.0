@@ -1,0 +1,1 @@
+Checked product page via rendered-text comparison against ProductPage.tsx. Fixed description drift in sections/haw-product-cedar-and-smoke-main.liquid and pushed. Status passed. Shared issue: store currency shows "Tk" instead of "$". Not done: sub-agent specialists, screenshots, responsive/animation checks.

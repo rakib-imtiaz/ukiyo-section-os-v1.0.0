@@ -1,0 +1,4 @@
+{ "route": "/about", "status": "needs_manual_review", "iterations": 0,
+  "failing": ["all specialists: not run; storefront preview is password-gated for WebFetch and the React page is a JS SPA, so no rendered comparison was possible in this session"],
+  "shared_issues": [],
+  "reports": "qa/reports/about/", "screenshots": "qa/screenshots/about/" }

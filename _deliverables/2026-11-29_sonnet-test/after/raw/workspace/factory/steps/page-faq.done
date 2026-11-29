@@ -1,0 +1,1 @@
+Built FAQ page: sections/haw-faq-main.liquid (hero + accordion, 7 blocks) and templates/page.haw_faq.json. Both pushed to dev theme (template needed a second push after the section existed). Not visually verified; check step follows.

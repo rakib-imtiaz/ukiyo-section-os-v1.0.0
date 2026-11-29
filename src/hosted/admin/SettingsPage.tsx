@@ -253,7 +253,7 @@ function WebForm({ settings, app, onSaved }: { settings: AdminSettings; app: App
         <div className="flex flex-col gap-1.5">
           <span className="adm-field-label">Builds at the same time</span>
           <p className="adm-facts__value adm-num" style={{ fontSize: 20 }}>{app.concurrency}</p>
-          <p className="adm-muted text-[12.5px]">{app.concurrencyFromEnv ? 'Set on the web app server (FACTORY_CONCURRENCY).' : 'Server default (FACTORY_CONCURRENCY). More builds wait in a queue.'}</p>
+          <p className="adm-muted text-[12.5px]">{app.concurrencyFromEnv ? 'Set on the web app server (FACTORY_CONCURRENCY).' : 'Server default (FACTORY_CONCURRENCY).'} One number for all customers: more builds wait in a queue. Limits per plan come later.</p>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-3">

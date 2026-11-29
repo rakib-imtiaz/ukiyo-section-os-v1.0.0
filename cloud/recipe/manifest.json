@@ -1,5 +1,5 @@
 {
-  "recipe_version": "2026.11.24-steps.4",
+  "recipe_version": "2026.11.29-steps.5",
   "_doc": [
     "The Manasites clone recipe, split into steps. It lives ONLY in Manasites Cloud: cloud/src/steps serves one step prompt at a time to a signed-in desktop app, which pipes it into `claude -p` on stdin. Nothing here is ever shipped in the desktop app or written into a job workspace.",
     "Source: templates/factory/commands/clone-theme.md (the single-session /clone-theme command the internal edition still uses), templates/factory/workspace/seed/CONVENTIONS.md and templates/factory/prompts/fix-session.md. Keep both in step when the know-how changes, and bump recipe_version.",

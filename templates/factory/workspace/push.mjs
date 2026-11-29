@@ -3,7 +3,7 @@
 // PUTs each with 429 backoff. Env: THEME_ID (default = dev from qa/state/theme.json),
 // ONLY=a,b (substring filter — push only edited files; never bulk-push blindly).
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
-import { mint, client, ROOT } from './qa/lib.mjs';
+import { mint, client, ROOT, pushRank } from './qa/lib.mjs';
 
 const state = JSON.parse(readFileSync(`${ROOT}/qa/state/theme.json`, 'utf8'));
 const THEME_ID = process.env.THEME_ID || state.dev_theme_id;
@@ -35,6 +35,9 @@ if (existsSync(`${ROOT}/templates/customers`)) assets.push(...walk(`${ROOT}/temp
 
 if (ONLY.length) assets = assets.filter((a) => ONLY.some((o) => a.key.includes(o)));
 
+// Upload order: what a file names must exist first (see pushRank in qa/lib.mjs).
+assets.sort((a, b) => pushRank(a.key) - pushRank(b.key) || a.key.localeCompare(b.key));
+
 console.log(`pushing ${assets.length} asset(s) to theme ${THEME_ID} on ${host}`);
 let ok = 0, fail = 0;
 const failures = [];
@@ -53,10 +56,15 @@ async function putAsset(a) {
   return { ok: false, msg: `${a.key} -> 429 after retries` };
 }
 
-// concurrency 2 to respect the 2 req/s Assets API limit, with pacing
+// concurrency 2 to respect the 2 req/s Assets API limit, with pacing. A batch never mixes two
+// ranks, so a section group never goes up at the same moment as the section it names.
 const CONC = 2;
-for (let i = 0; i < assets.length; i += CONC) {
-  const batch = assets.slice(i, i + CONC);
+for (let i = 0; i < assets.length;) {
+  const rank = pushRank(assets[i].key);
+  let end = i + 1;
+  while (end < assets.length && end - i < CONC && pushRank(assets[end].key) === rank) end++;
+  const batch = assets.slice(i, end);
+  i = end;
   const res = await Promise.all(batch.map(putAsset));
   for (const rr of res) { if (rr.ok) ok++; else { fail++; failures.push(rr.msg); } }
   await sleep(350);

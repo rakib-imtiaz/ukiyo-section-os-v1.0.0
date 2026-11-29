@@ -1,0 +1,39 @@
+{
+  "pages": {
+    "/": {
+      "route": "/", "status": "needs_manual_review", "iterations": 0,
+      "failing": ["all: specialists not run; storefront is password-gated for WebFetch and React is a client-rendered SPA, so no comparison was possible"],
+      "shared_issues": [],
+      "reports": "qa/reports/home/", "screenshots": "qa/screenshots/home/"
+    },
+    "/shop": {
+      "route": "/shop", "status": "needs_manual_review", "iterations": 1,
+      "failing": ["all specialists: rendered preview not verifiable (storefront password-gated, no browser tools); only static source review of sections vs Shop.tsx done, strings matched"],
+      "shared_issues": ["config/settings_schema.json: was missing in dev theme (preview 422); added a minimal one and pushed"],
+      "reports": "qa/reports/shop/", "screenshots": "qa/screenshots/shop/"
+    },
+    "/product/cedar-and-smoke": {
+      "route": "/product/cedar-and-smoke", "status": "passed", "iterations": 1,
+      "failing": [],
+      "shared_issues": ["store currency: prices render 'Tk 24' (store currency BDT) vs React '$24'; fix in Shopify admin currency settings, not theme"],
+      "reports": "qa/reports/product-cedar-and-smoke/", "screenshots": "qa/screenshots/product-cedar-and-smoke/"
+    },
+    "/about": {
+      "route": "/about", "status": "needs_manual_review", "iterations": 0,
+      "failing": ["all specialists: not run; storefront preview is password-gated for WebFetch and the React page is a JS SPA, so no rendered comparison was possible in this session"],
+      "shared_issues": [],
+      "reports": "qa/reports/about/", "screenshots": "qa/screenshots/about/"
+    },
+    "/faq": {
+      "route": "/faq", "status": "passed", "iterations": 1,
+      "failing": [], "shared_issues": [],
+      "reports": "qa/reports/faq/", "screenshots": "qa/screenshots/faq/"
+    },
+    "/contact": {
+      "route": "/contact", "status": "needs_manual_review", "iterations": 0,
+      "failing": ["Visual/Responsiveness: React uses a 2/5 + 3/5 side-by-side grid on desktop; Shopify stacks info and form in two separate sections", "Content: thank-you message omits the visitor's first name and email (Shopify form has no client state)"],
+      "shared_issues": [],
+      "reports": "qa/reports/contact/", "screenshots": "qa/screenshots/contact/"
+    }
+  }
+}

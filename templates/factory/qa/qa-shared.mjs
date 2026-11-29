@@ -1,7 +1,7 @@
 // Shared QA library: Playwright loading, page settling, route discovery,
 // section segmentation + fingerprinting, similarity + alignment, report writers.
 // Pure functions (similarity, alignment, scoring) are exported for unit tests.
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, renameSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -37,16 +37,36 @@ export async function loadPlaywright() {
 
 // ---------- Page interaction helpers ----------
 
-/** Shopify storefront password wall (lifted from gallactic). Safe no-op when absent. */
+/** True when the page shows Shopify's storefront password form (checked at once, no waiting). */
+export async function onPasswordPage(page) {
+  let gatePath = false;
+  try { gatePath = /\/password\/?$/.test(new URL(page.url()).pathname); } catch { /* about:blank */ }
+  if (gatePath) return true;
+  return (await page.locator('form[action*="password"] input[type="password"], input#Password').count().catch(() => 0)) > 0;
+}
+
+/**
+ * Shopify storefront password wall (lifted from gallactic). Safe no-op when absent. Checks for the
+ * form at once: the old 3-second wait for a field that is not there ran twice per click (2026-11-29:
+ * one reason the click test took about 1.7 minutes per page).
+ */
 export async function handlePassword(page, password = process.env.STORE_PASSWORD) {
   if (!password) return false;
-  const input = page.locator('input#Password, input[name="password"]');
+  if (!(await onPasswordPage(page))) return false;
+  const input = page.locator('form[action*="password"] input[type="password"], input#Password, input[name="password"]').first();
   try { await input.waitFor({ state: 'visible', timeout: 3000 }); } catch { return false; }
   await input.fill(password);
-  const submit = page.locator('form[action="/password"] button[type="submit"], form[action*="password"] [type="submit"]');
+  const submit = page.locator('form[action*="password"] button[type="submit"], form[action*="password"] [type="submit"]');
   if (await submit.count() > 0) await submit.first().click();
+  else await input.press('Enter');
+  await page.waitForURL((url) => !/\/password\/?$/.test(url.pathname), { timeout: 15_000 }).catch(() => {});
   await page.waitForLoadState('networkidle').catch(() => {});
   return true;
+}
+
+/** Hides Shopify's theme-preview bar (it sits over the page in every draft-theme screenshot). */
+export async function hidePreviewBar(page) {
+  await page.addStyleTag({ content: '#preview-bar-iframe, #PBarNextFrameWrapper, .preview-bar__container { display: none !important; }' }).catch(() => {});
 }
 
 /** Best-effort dismissal of consent/cookie overlays that would skew comparison. */
@@ -78,23 +98,47 @@ export async function settle(page, { quietMs = 1200 } = {}) {
 }
 
 /**
+ * Open a Shopify page (with the draft-theme preview query). Shopify sends a locked store to
+ * /password and, after the password, to the HOME page — not to the page we asked for. So the page is
+ * opened again after the password, or every page gets compared with the home page (found
+ * 2026-11-29: a whole check round scored 16 pages against the home page). Hides the preview bar.
+ * Never throws: returns the response (null when the load failed).
+ */
+export async function openShopify(page, url, password = process.env.STORE_PASSWORD) {
+  let response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45_000 }).catch(() => null);
+  if (await handlePassword(page, password)) response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45_000 }).catch(() => null);
+  await hidePreviewBar(page);
+  return response;
+}
+
+/**
  * Navigate to a route with SPA fallback: if a non-home route serves the home shell
  * (client-side routing without SSR), navigate by clicking the matching nav link instead.
  */
 export async function gotoRoute(page, base, route, { password } = {}) {
   const url = base.replace(/\/$/, '') + route;
-  const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45_000 });
-  await handlePassword(page, password);
-  if (route !== '/' && (!response || response.status() === 404)) {
+  let response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45_000 });
+  // After the password Shopify lands on the home page: open the page again (see openShopify).
+  if (await handlePassword(page, password)) response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45_000 });
+  await hidePreviewBar(page);
+  const routePath = route.split(/[?#]/)[0];
+  if (routePath !== '/' && (!response || response.status() === 404)) {
     // try client-side navigation from home
     await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 45_000 });
     await handlePassword(page, password);
-    const link = page.locator(`a[href="${route}"], a[href="${route}/"]`).first();
+    const link = page.locator(`a[href="${routePath}"], a[href="${routePath}/"]`).first();
     if (await link.count() === 0) return { ok: false, status: response?.status() ?? 0 };
     await link.click({ timeout: 5000 });
-    await page.waitForURL((current) => current.pathname.replace(/\/$/, '') === route.replace(/\/$/, ''), { timeout: 10_000 }).catch(() => {});
+    await page.waitForURL((current) => current.pathname.replace(/\/$/, '') === routePath.replace(/\/$/, ''), { timeout: 10_000 }).catch(() => {});
   }
   return { ok: true, status: response?.status() ?? 200 };
+}
+
+/** Starts the browser. QA_BROWSER_CHANNEL=chrome uses the installed Chrome (when Playwright's own
+ *  Chromium is not downloaded, e.g. on a dev PC). */
+export async function launchBrowser(chromium) {
+  const channel = process.env.QA_BROWSER_CHANNEL?.trim();
+  return chromium.launch({ headless: process.env.QA_HEADED !== '1', ...(channel ? { channel } : {}) });
 }
 
 // ---------- Route discovery ----------
@@ -171,7 +215,12 @@ export async function discoverRoutes(page, reactBase, handles) {
 
 export async function segmentSections(page) {
   return page.evaluate(() => {
-    const isSkippable = (el) => ['HEADER', 'FOOTER', 'NAV', 'SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'LINK'].includes(el.tagName);
+    const chrome = ['HEADER', 'FOOTER', 'NAV'];
+    // Header/footer wrappers are not page bands either: Shopify's section-group wrappers, and a
+    // wrapper whose only child is a header/footer/nav (otherwise they count as "extra sections").
+    const isSkippable = (el) => ['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'LINK', 'IFRAME', ...chrome].includes(el.tagName)
+      || el.matches('.shopify-section-group-header-group, .shopify-section-group-footer-group, [id$="__announcement-bar"], [id$="__header"], [id$="__footer"]')
+      || (el.children.length === 1 && chrome.includes(el.children[0].tagName));
     const root = document.querySelector('main') || document.body;
     let candidates = [...root.children].filter((el) => el instanceof HTMLElement && !isSkippable(el));
     // unwrap single-child wrappers (page containers) up to 4 levels
@@ -210,8 +259,21 @@ export async function segmentSections(page) {
 
 // ---------- Similarity + alignment (pure — unit tested) ----------
 
+// Prices: the build store's currency is not the source site's ("Tk 54.00" or "54.00 BDT" vs "$54").
+// The theme cannot change that, so every price becomes its plain amount before text is compared.
+const CURRENCY_SIGN = '[$€£¥₹৳₨]';
+const CURRENCY_CODE = '(?:tk|bdt|usd|us\\$|eur|gbp|cad|aud|nzd|inr|rs|pkr|sgd|chf|sek|nok|dkk|jpy|cny|mxn|brl)';
+const PRICE_BEFORE = new RegExp(`(?:${CURRENCY_SIGN}|\\b${CURRENCY_CODE}\\.?)\\s?(\\d[\\d,]*(?:\\.\\d{1,2})?)`, 'gi');
+const PRICE_AFTER = new RegExp(`(\\d[\\d,]*(?:\\.\\d{1,2})?)\\s?(?:${CURRENCY_SIGN}|${CURRENCY_CODE}\\b)`, 'gi');
+
+/** "Tk 54.00", "54.00 BDT", "$54" and "US$54" all become "54". */
+export function normalizePrices(text) {
+  const amount = (raw) => raw.replace(/,/g, '').replace(/\.0+$/, '');
+  return String(text || '').replace(PRICE_BEFORE, (_, value) => amount(value)).replace(PRICE_AFTER, (_, value) => amount(value));
+}
+
 export function tokenize(text) {
-  return (text || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter((token) => token.length > 1);
+  return normalizePrices(text).toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter((token) => token.length > 1);
 }
 
 /** Dice coefficient over token sets (order-insensitive, length-robust). */
@@ -233,8 +295,23 @@ export function headingsMatch(sectionA, sectionB) {
   return headingsA.length > 0 && headingsB.length > 0 && headingsA.some((heading) => headingsB.includes(heading));
 }
 
+/**
+ * "You may also like" and similar bands: Shopify picks and orders the recommended products itself,
+ * so their text never matches the source site's list. Such bands are compared by heading only.
+ */
+export const RELATED_HEADING = /\b(you (may|might|will) also (like|love)|you'll also (like|love)|related products?|recommended( for you| products)?|customers also (bought|viewed|liked)|frequently bought together|complete the (look|set)|more to (love|explore))\b/i;
+export function isRelatedSection(section) {
+  return (section?.headings || []).some((heading) => RELATED_HEADING.test(heading)) || RELATED_HEADING.test((section?.text || '').slice(0, 60));
+}
+
+/** Text similarity of two (possibly joined) bands; related-product bands match on their heading. */
+export function sectionTextScore(sectionA, sectionB) {
+  if (isRelatedSection(sectionA) && isRelatedSection(sectionB)) return 1;
+  return diceSimilarity(sectionA.text, sectionB.text);
+}
+
 export function pairScore(sectionA, sectionB) {
-  const text = diceSimilarity(sectionA.text, sectionB.text);
+  const text = sectionTextScore(sectionA, sectionB);
   return headingsMatch(sectionA, sectionB) ? Math.max(text, 0.7) : text;
 }
 
@@ -271,12 +348,277 @@ export function alignSections(listA, listB, threshold = 0.55) {
 /** First N visibly-different strings between two matched sections (for actionable reports). */
 export function textDiffSamples(sectionA, sectionB, limit = 3) {
   const sentences = (text) => (text || '').split(/(?<=[.!?])\s+|\n+/).map((entry) => entry.trim()).filter((entry) => entry.length > 3);
-  const fromA = sentences(sectionA.text); const setB = new Set(sentences(sectionB.text).map((entry) => entry.toLowerCase()));
-  return fromA.filter((sentence) => !setB.has(sentence.toLowerCase())).slice(0, limit);
+  const key = (sentence) => normalizePrices(sentence).toLowerCase();
+  const fromA = sentences(sectionA.text); const setB = new Set(sentences(sectionB.text).map(key));
+  return fromA.filter((sentence) => !setB.has(key(sentence))).slice(0, limit);
 }
 
 export function sectionTitle(section) {
   return section.headings?.[0] || tokenize(section.text).slice(0, 8).join(' ') || '(unnamed section)';
+}
+
+/** One band made of several neighbouring bands (texts joined, headings and counts summed). */
+export function mergeSections(list, indexes) {
+  const parts = indexes.map((index) => list[index]);
+  if (parts.length === 1) return parts[0];
+  return {
+    ...parts[0],
+    headings: parts.flatMap((part) => part.headings || []).slice(0, 10),
+    text: parts.map((part) => part.text || '').join(' '),
+    imgCount: parts.reduce((sum, part) => sum + (part.imgCount || 0), 0),
+    linkCount: parts.reduce((sum, part) => sum + (part.linkCount || 0), 0),
+    bbox: { y: parts[0].bbox?.y ?? 0, height: parts.reduce((sum, part) => sum + (part.bbox?.height || 0), 0) },
+  };
+}
+
+/**
+ * After alignSections: join bands that one site split and the other did not. Example: the source
+ * site shows a product (title, text, price, form) in one band; the theme shows the same in a media
+ * band and an info band. Plain alignment pairs one of them, scores "10% match" and reports an
+ * "extra section". Here a pair takes unpaired neighbours on either side while that raises its text
+ * score, and an unpaired band is paired with a run of unpaired bands on the other side when their
+ * joined text matches. Returns pairs with `as` / `bs` (the joined indexes) and `score` (text).
+ */
+export function joinSplitSections(listA, listB, alignment, { threshold = 0.55, goodEnough = 0.9 } = {}) {
+  const free = { a: new Set(alignment.missing), b: new Set(alignment.extra) };
+  const pairs = alignment.pairs.map((pair) => ({ a: [pair.a], b: [pair.b], score: sectionTextScore(listA[pair.a], listB[pair.b]) }));
+  const scoreOf = (as, bs) => sectionTextScore(mergeSections(listA, as), mergeSections(listB, bs));
+  const other = (side) => (side === 'a' ? 'b' : 'a');
+  // The index range a pair may grow into on one side: up to the next pair's band on that side.
+  const room = (pair, side) => {
+    const own = pair[side];
+    let low = -1; let high = Infinity;
+    for (const next of pairs) {
+      if (next === pair) continue;
+      for (const index of next[side]) {
+        if (index < own[0]) low = Math.max(low, index);
+        if (index > own[own.length - 1]) high = Math.min(high, index);
+      }
+    }
+    return { low, high };
+  };
+  const grow = (pair, side) => {
+    for (let improved = true; improved && pair.score < goodEnough;) {
+      improved = false;
+      const own = pair[side];
+      const { low, high } = room(pair, side);
+      for (const candidate of [own[0] - 1, own[own.length - 1] + 1]) {
+        if (candidate <= low || candidate >= high || !free[side].has(candidate)) continue;
+        const next = [...own, candidate].sort((x, y) => x - y);
+        const score = side === 'a' ? scoreOf(next, pair.b) : scoreOf(pair.a, next);
+        if (score > pair.score + 0.01) { pair[side] = next; pair.score = score; free[side].delete(candidate); improved = true; break; }
+      }
+    }
+  };
+  // 1. Pairs that match badly take split neighbours (theme side first, then source side).
+  for (const pair of [...pairs].sort((x, y) => x.a[0] - y.a[0])) { grow(pair, 'b'); grow(pair, 'a'); }
+  // 2. An unpaired band whose text sits in one or more unpaired bands of the other side, between
+  //    the same neighbouring pairs.
+  for (const side of ['a', 'b']) {
+    const them = other(side);
+    for (const index of [...free[side]].sort((x, y) => x - y)) {
+      let low = -1; let high = Infinity;
+      for (const pair of pairs) {
+        if (pair[side][pair[side].length - 1] < index) low = Math.max(low, pair[them][pair[them].length - 1]);
+        if (pair[side][0] > index) high = Math.min(high, pair[them][0]);
+      }
+      let best = null;
+      for (const seed of free[them]) {
+        if (seed <= low || seed >= high) continue;
+        const score = side === 'a' ? scoreOf([index], [seed]) : scoreOf([seed], [index]);
+        if (score > 0 && (!best || score > best.score)) best = { seed, score };
+      }
+      if (!best) continue;
+      const pair = { [side]: [index], [them]: [best.seed], score: best.score };
+      free[them].delete(best.seed);
+      pairs.push(pair);
+      grow(pair, them);
+      if (pair.score >= threshold) { free[side].delete(index); continue; }
+      // Not a match after all: give the bands back.
+      pairs.splice(pairs.indexOf(pair), 1);
+      for (const back of pair[them]) free[them].add(back);
+    }
+  }
+  // 3. A picture-only band (no words, so text cannot place it) next to a pair joins that pair when
+  //    the other side shows those pictures inside the paired band (a product gallery split off).
+  const lists = { a: listA, b: listB };
+  const media = (side, indexes) => indexes.reduce((sum, index) => sum + (lists[side][index].imgCount || 0), 0);
+  for (const side of ['a', 'b']) {
+    const them = other(side);
+    for (const index of [...free[side]].sort((x, y) => x - y)) {
+      const band = lists[side][index];
+      if (tokenize(band.text).length || !(band.imgCount > 0)) continue;
+      const pair = pairs.find((entry) => entry[side].includes(index - 1) || entry[side].includes(index + 1));
+      if (!pair || media(them, pair[them]) < media(side, pair[side]) + band.imgCount) continue;
+      pair[side] = [...pair[side], index].sort((x, y) => x - y);
+      free[side].delete(index);
+    }
+  }
+  return {
+    pairs: pairs.sort((x, y) => x.a[0] - y.a[0]).map((pair) => ({ a: pair.a[0], b: pair.b[0], as: pair.a, bs: pair.b, score: pair.score })),
+    missing: [...free.a].sort((x, y) => x - y),
+    extra: [...free.b].sort((x, y) => x - y),
+  };
+}
+
+/**
+ * Stable name of an issue across check rounds: kind + page + the title without numbers ("(42%
+ * match)" and "(band 2 of 3)" change every round). "It's fine" marks are stored under this key.
+ * MUST stay the same as issueKey() in server/factory/accepted-issues.ts (a test checks both agree).
+ */
+export function issueKey(issue) {
+  const title = String(issue.title || '').toLowerCase()
+    .replace(/\(\d+(?:\.\d+)?% match\)/g, '')
+    .replace(/\(band \d+ of \d+\)/g, '')
+    .replace(/\d+(?:\.\d+)?/g, '#')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return `${issue.kind}|${issue.page}|${title}`.slice(0, 400);
+}
+
+/** Title of one finding reported once for all pages of a shared template. */
+export const templateTitle = (title, count, template) => `${title} — on ${count} ${template} pages`;
+
+/** True when the customer marked this issue "It's fine": on its own page, or once for its whole
+ *  template (the merged issue: the template's first page and the template title). */
+export function isAcceptedIssue(issue, accepted, group = null) {
+  if (!accepted?.size) return false;
+  if (accepted.has(issueKey(issue))) return true;
+  return Boolean(group?.template && group.size > 1 && accepted.has(issueKey({ kind: issue.kind, page: group.first, title: templateTitle(issue.title, group.size, group.template) })));
+}
+
+/**
+ * Compare one page's bands (pure). Returns counts, per-section rows, the pair scores for the text
+ * subscore and the issues (no ids yet). `accepted` holds issue keys the customer marked "It's
+ * fine": those count as matched and come back in `accepted`, not in `issues`.
+ */
+export function comparePageSections(route, reactSections, shopifySections, { driftThreshold = 0.9, accepted = new Set(), group = null } = {}) {
+  const alignment = joinSplitSections(reactSections, shopifySections, alignSections(reactSections, shopifySections));
+  const issues = []; const acceptedIssues = []; const sections = []; const pairScores = [];
+  const add = (issue, onAccept) => {
+    issue.key = issueKey(issue);
+    if (isAcceptedIssue(issue, accepted, group)) { acceptedIssues.push(issue); onAccept?.(); } else issues.push(issue);
+  };
+  let matched = alignment.pairs.length;
+  let missing = 0;
+  for (const pair of alignment.pairs) {
+    const reactSection = mergeSections(reactSections, pair.as);
+    const shopifySection = mergeSections(shopifySections, pair.bs);
+    const textScore = pair.score;
+    const structureMatch = pair.as.length === 1 && pair.bs.length === 1 && reactSections[pair.a].shapeHash === shopifySections[pair.b].shapeHash;
+    const title = sectionTitle(reactSections[pair.a]);
+    const row = { react: title, order: [pair.a, pair.b], textScore: Number(textScore.toFixed(3)), structureMatch };
+    if (pair.as.length > 1 || pair.bs.length > 1) row.joined = { react: pair.as, shopify: pair.bs };
+    if (isRelatedSection(reactSections[pair.a])) row.related = true;
+    sections.push(row);
+    // Per-pair score folds in a modest structure component: 0.8*text + 0.2*(structure ? 1 : 0).
+    // A perfect text match with divergent DOM shape scores 0.96 — near-perfect clones still pass.
+    const scoreIndex = pairScores.push(0.8 * textScore + 0.2 * (structureMatch ? 1 : 0)) - 1;
+    if (textScore < driftThreshold) {
+      const samples = textDiffSamples(reactSection, shopifySection);
+      add({
+        kind: 'text_drift', page: route,
+        title: `"${title}" text drifts from React (${Math.round(textScore * 100)}% match)`,
+        detail: samples.length ? `React strings missing/different on Shopify:\n${samples.map((sample) => `> ${sample}`).join('\n')}` : 'Wording differs — compare the screenshots.',
+      }, () => { pairScores[scoreIndex] = 1; });
+    }
+  }
+  for (const index of alignment.missing) {
+    const section = reactSections[index];
+    const title = sectionTitle(section);
+    missing += 1;
+    add({
+      kind: 'missing_section', page: route,
+      title: `Missing section: "${title}" (band ${index + 1} of ${reactSections.length})`,
+      detail: `React band at y=${section.bbox.y} (${section.bbox.height}px, ${section.imgCount} media, ${section.linkCount} links). Excerpt: ${section.text.slice(0, 200)}`,
+    }, () => { matched += 1; missing -= 1; });
+  }
+  for (const index of alignment.extra) {
+    const section = shopifySections[index];
+    const title = sectionTitle(section);
+    add({ kind: 'extra_section', page: route, title: `Extra Shopify section not in React: "${title}"`, detail: `Excerpt: ${section.text.slice(0, 160)}` });
+  }
+  return { matched, missing, extra: alignment.extra.length, sections, pairScores, issues, accepted: acceptedIssues };
+}
+
+// ---------- Pages that share one Shopify template ----------
+
+/** The Shopify template a storefront path renders with, when many pages share it (else null). */
+export function sharedTemplateOf(shopifyPath) {
+  const clean = (shopifyPath || '').split(/[?#]/)[0];
+  if (/^\/products\/[^/]+\/?$/.test(clean)) return 'product';
+  if (/^\/collections\/[^/]+\/?$/.test(clean)) return 'collection';
+  if (/^\/blogs\/[^/]+\/[^/]+\/?$/.test(clean)) return 'article';
+  return null;
+}
+
+/**
+ * Groups routes by shared template: route -> { template, size, first }. `first` is the route of the
+ * group that gets the full click test. Pages with their own template get size 1 and template null.
+ */
+export function templateGroups(entries) {
+  const byTemplate = new Map();
+  for (const { route, shopifyPath } of entries) {
+    const template = sharedTemplateOf(shopifyPath);
+    if (!template) continue;
+    if (!byTemplate.has(template)) byTemplate.set(template, []);
+    byTemplate.get(template).push(route);
+  }
+  const groups = new Map();
+  for (const { route } of entries) groups.set(route, { template: null, size: 1, first: route });
+  for (const [template, routes] of byTemplate) {
+    if (routes.length < 2) continue;
+    for (const route of routes) groups.set(route, { template, size: routes.length, first: routes[0] });
+  }
+  return groups;
+}
+
+/**
+ * One issue per template for the same finding on many pages of that template ("Missing section:
+ * You may also like" on 10 product pages). Findings that differ per page (a product's own text)
+ * stay one per page. The merged issue sits on the template's first page and lists its pages.
+ */
+export function mergeTemplateIssues(issues, groups) {
+  const out = []; const seen = new Map();
+  for (const issue of issues) {
+    const group = groups.get(issue.page);
+    if (!group?.template) { out.push(issue); continue; }
+    const id = `${group.template}|${issueKey({ ...issue, page: '' })}`;
+    const first = seen.get(id);
+    if (!first) { const copy = { ...issue, pages: [issue.page] }; seen.set(id, copy); out.push(copy); continue; }
+    first.pages.push(issue.page);
+  }
+  for (const issue of seen.values()) {
+    if (issue.pages.length < 2) { delete issue.pages; continue; }
+    const group = groups.get(issue.page);
+    issue.page = group.first;
+    issue.title = templateTitle(issue.title, issue.pages.length, group.template);
+    issue.key = issueKey(issue);
+  }
+  return out;
+}
+
+// ---------- Check progress (read by the server for the build page) ----------
+
+const progressStarted = new Map();
+/** Writes qa/state/check-progress.json: the running stage, pages done of total, when it started. */
+export function writeProgress(stage, done, total, extra = {}) {
+  try {
+    if (!progressStarted.has(stage)) progressStarted.set(stage, Date.now());
+    const dir = path.join(ROOT, 'qa', 'state');
+    mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, 'check-progress.json');
+    writeFileSync(`${file}.tmp`, JSON.stringify({ stage, done, total, startedAt: progressStarted.get(stage), updatedAt: Date.now(), ...extra }));
+    renameSync(`${file}.tmp`, file);
+  } catch { /* progress is a help, never a reason to fail the check */ }
+}
+
+/** Issue keys the customer marked "It's fine" (the server writes them before each check). */
+export function loadAcceptedKeys() {
+  try {
+    const raw = JSON.parse(readFileSync(path.join(ROOT, 'qa', 'state', 'accepted-keys.json'), 'utf8'));
+    return new Set((Array.isArray(raw) ? raw : raw?.keys ?? []).filter((key) => typeof key === 'string'));
+  } catch { return new Set(); }
 }
 
 // ---------- Interaction diff classification (pure — unit tested) ----------

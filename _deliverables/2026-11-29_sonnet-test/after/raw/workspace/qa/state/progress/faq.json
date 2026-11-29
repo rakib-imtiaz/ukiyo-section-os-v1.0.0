@@ -1,0 +1,3 @@
+{ "route": "/faq", "status": "passed", "iterations": 1,
+  "failing": [], "shared_issues": [],
+  "reports": "qa/reports/faq/", "screenshots": "qa/screenshots/faq/" }

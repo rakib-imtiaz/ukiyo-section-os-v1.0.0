@@ -45,7 +45,7 @@ describe('the navigation policy', () => {
     expect(parseTargetSiteInfo('https://r.example.com\nhttps://s.myshopify.com\nstore pass: open sesame\n')).toEqual({ reactUrls: ['https://r.example.com'], storeUrls: ['https://s.myshopify.com'], password: 'open sesame' });
   });
 
-  it('allows the React host, every store host (job.json, theme.json), localhost and 127.0.0.1 — nothing else', async () => {
+  it('allows the React host and every store host (job.json, theme.json) — nothing else, not even other local ports', async () => {
     const workspace = path.join(tmp, 'policy');
     await mkdir(path.join(workspace, 'qa', 'state'), { recursive: true });
     await writeFile(path.join(workspace, 'TARGET_SITE_INFO.txt'), 'target site:\n\nhttps://wild.preview.example.app\n\nshopify store:\n\nhttps://wild-sacred.myshopify.com/\n\nstore pass:\n\n\n');
@@ -55,11 +55,23 @@ describe('the navigation policy', () => {
     expect(targets.password).toBe('from-env');   // the runner's STORE_PASSWORD when the file has none
     const policy = new NavigationPolicy(workspace, {});
     await policy.refresh(true);
-    for (const url of ['https://wild.preview.example.app/about', 'https://wild-sacred.myshopify.com/pages/about?preview_theme_id=7', 'https://wild-sacred-2.myshopify.com/', 'http://localhost:5173/', 'http://127.0.0.1:9/x']) expect(policy.allows(url), url).toBe(true);
-    for (const url of ['https://example.com/', 'https://evil.wild.preview.example.app/', 'https://myshopify.com/', 'https://admin.shopify.com/store/wild-sacred', 'file:///C:/Windows/win.ini', 'ftp://127.0.0.1/', 'http://[::1]:5173/', 'not a url']) expect(policy.allows(url), url).toBe(false);
+    for (const url of ['https://wild.preview.example.app/about', 'https://wild-sacred.myshopify.com/pages/about?preview_theme_id=7', 'https://wild-sacred-2.myshopify.com/']) expect(policy.allows(url), url).toBe(true);
+    for (const url of ['http://localhost:5173/', 'http://127.0.0.1:9/x', 'http://127.0.0.1/', 'https://example.com/', 'https://evil.wild.preview.example.app/', 'https://myshopify.com/', 'https://admin.shopify.com/store/wild-sacred', 'file:///C:/Windows/win.ini', 'ftp://127.0.0.1/', 'http://[::1]:5173/', 'not a url']) expect(policy.allows(url), url).toBe(false);
     expect(policy.isStore('https://wild-sacred.myshopify.com/password')).toBe(true);
     expect(policy.isStore('https://wild.preview.example.app/password')).toBe(false);   // never type the store password on the React site
     expect(policy.password()).toBeNull();
+  });
+
+  it('allows a local reference (a build without a link) on its own port only', async () => {
+    const workspace = path.join(tmp, 'local-reference');
+    await mkdir(workspace, { recursive: true });
+    await writeFile(path.join(workspace, 'TARGET_SITE_INFO.txt'), 'target site:\n\nhttp://local-reference.invalid\n\nshopify store:\n\nhttps://wild-sacred.myshopify.com/\n');
+    await writeFile(path.join(workspace, 'job.json'), JSON.stringify({ react_url: 'http://127.0.0.1:41234', store_url: 'https://wild-sacred.myshopify.com' }));
+    const policy = new NavigationPolicy(workspace, {});
+    await policy.refresh(true);
+    for (const url of ['http://127.0.0.1:41234/', 'http://127.0.0.1:41234/about', 'http://localhost:41234/']) expect(policy.allows(url), url).toBe(true);
+    for (const url of ['http://127.0.0.1:41235/', 'http://127.0.0.1/', 'http://localhost:3000/api/factory/jobs']) expect(policy.allows(url), url).toBe(false);
+    expect(policy.describe()).toBe('127.0.0.1:41234, wild-sacred.myshopify.com, local-reference.invalid');
   });
 
   it('tells two sites on one host apart by port', async () => {
@@ -221,7 +233,7 @@ describe.runIf(Boolean(playwright))('the browser tools (local fixture sites, hea
   it('refuses every other site: typed URLs, links, new tabs and server redirects', async () => {
     const typed = await run('BrowserNavigate', { url: 'https://example.com/' });
     expect(typed.isError).toBe(true);
-    expect(text(typed)).toMatch(/^Refused: https:\/\/example\.com\/ is not a site this build may open\. Allowed hosts: localhost, 127\.0\.0\.1, demo-shop\.myshopify\.com, react\.test/);
+    expect(text(typed)).toMatch(/^Refused: https:\/\/example\.com\/ is not a site this build may open\. Allowed hosts: demo-shop\.myshopify\.com, react\.test/);
     expect(text(await run('BrowserNavigate', { url: 'file:///C:/Windows/win.ini' }))).toMatch(/^Refused/);
 
     await run('BrowserNavigate', { url: `${react}/` });

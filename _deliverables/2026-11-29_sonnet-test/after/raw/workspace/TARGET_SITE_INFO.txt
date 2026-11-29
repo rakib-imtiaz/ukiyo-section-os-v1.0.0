@@ -1,0 +1,11 @@
+target site:
+
+https://site1.179-197-243-215.sslip.io
+
+shopify store:
+
+https://manasites-build-3.myshopify.com/
+
+store pass:
+
+12345

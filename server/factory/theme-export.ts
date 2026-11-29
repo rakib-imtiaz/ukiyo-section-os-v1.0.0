@@ -30,6 +30,8 @@ export interface ExportResult {
   /** The setup pack (SETUP.html, products.csv, images/); null when it could not be made. */
   setup: SetupSummary | null;
   setupError?: string;
+  /** True when the build had not finished (stopped, blocked, out of budget): "what was built so far". */
+  partial?: boolean;
 }
 
 export interface SetupSummary { bytes: number; pages: number; menus: number; products: number; posts: number; images: number; missingImages: string[] }
@@ -186,7 +188,7 @@ export async function exportState(job: FactoryJobRecord): Promise<ExportState> {
 }
 
 /** Read the draft theme from the store and save it as a zip in the job's export folder. */
-export async function exportTheme(job: FactoryJobRecord): Promise<ExportResult> {
+export async function exportTheme(job: FactoryJobRecord, options: { partial?: boolean } = {}): Promise<ExportResult> {
   const current = states.get(job.id);
   if (current?.state === 'running') throw new Error('The theme is already being prepared.');
   states.set(job.id, { state: 'running', startedAt: Date.now(), done: 0 });
@@ -204,7 +206,7 @@ export async function exportTheme(job: FactoryJobRecord): Promise<ExportResult> 
     let setup: SetupSummary | null = null; let setupError: string | undefined;
     try { setup = await exportSetupPack(job, shop, accessToken, linkedTheme.images); }
     catch (error) { setupError = error instanceof Error ? error.message : 'Could not make the setup pack.'; }
-    const result: ExportResult = { file: zipPath(job), bytes: zip.length, files: keys.length, themeId: theme.id, themeName: theme.name, warnings, exportedAt: Date.now(), setup, ...(setupError ? { setupError } : {}) };
+    const result: ExportResult = { file: zipPath(job), bytes: zip.length, files: keys.length, themeId: theme.id, themeName: theme.name, warnings, exportedAt: Date.now(), setup, ...(setupError ? { setupError } : {}), ...(options.partial ? { partial: true } : {}) };
     await writeFile(manifestPath(job), JSON.stringify({ ...result, file: undefined }, null, 2));
     states.set(job.id, { state: 'done', result });
     return result;

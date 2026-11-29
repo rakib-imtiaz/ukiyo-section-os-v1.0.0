@@ -40,7 +40,11 @@ function useNarrow(query = '(max-width: 720px)') {
   return narrow;
 }
 
-export function CompareView({ jobId, reports, threshold, reactUrl }: { jobId: string; reports: string[]; threshold: number; reactUrl: string }) {
+export function CompareView({ jobId, reports, threshold, reactUrl, focus }: {
+  jobId: string; reports: string[]; threshold: number; reactUrl: string;
+  /** "Show me" from What's still different: open this page with this difference picked. */
+  focus?: { route: string; issueId: string; nonce: number } | null;
+}) {
   const { data: shotData, loading } = usePoll(() => api.listScreenshots(jobId), 15000, [jobId]);
   const shots = useMemo(() => (shotData?.screenshots ?? []).map(parseShot).filter((shot): shot is Shot => shot != null), [shotData]);
   const rounds = useMemo(() => [...new Set([...reportRounds(reports), ...shots.map((shot) => shot.round)])].sort((a, b) => a - b), [reports, shots]);
@@ -77,8 +81,19 @@ export function CompareView({ jobId, reports, threshold, reactUrl }: { jobId: st
   const [viewport, setViewport] = useState<Viewport>('desktop');
   const [activeDiff, setActiveDiff] = useState<number | null>(null);
   useEffect(() => { setActiveDiff(null); }, [route, round]);
+  // Show me: jump to the page, then pick the difference once that page's list is loaded.
+  const [wanted, setWanted] = useState<string | null>(null);
+  useEffect(() => { if (focus) { setPickedRoute(focus.route); setWanted(focus.issueId); } }, [focus?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const diffs = useMemo(() => (route && current ? differencesFor(route, current.sections, current.interactions) : []), [route, current]);
+  useEffect(() => {
+    if (!wanted) return;
+    const hit = diffs.find((diff) => diff.id === wanted);
+    if (!hit) return;
+    setActiveDiff(hit.n);
+    if (hit.band) setMode('diff');
+    setWanted(null);
+  }, [wanted, diffs]);
   const shotFor = (side: Shot['side']) => (route ? shots.find((shot) => shot.round === round && shot.slug === slugOfRoute(route) && shot.side === side && shot.viewport === viewport)?.name ?? null : null);
   const original = shotFor('react');
   const draft = shotFor('shopify');

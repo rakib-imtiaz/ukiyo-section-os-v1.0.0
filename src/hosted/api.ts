@@ -11,7 +11,17 @@ export type SignupMode = 'open' | 'invite' | 'closed';
 export interface SignupInfo { mode: SignupMode | null; creditsUsd: number | null; google: boolean; supportEmail: string | null }
 /** The welcome card on Builds (new accounts on the free web plan that never bought credits). */
 export interface WelcomeInfo { show: boolean; welcomeCreditsUsd: number | null; availableUsd: number; supportEmail: string | null }
-export interface HostedMe { signedIn: boolean; demo: boolean; account?: HostedAccount; credits?: HostedCredits; settings?: HostedSettings; cloudError?: string; isOwner?: boolean }
+export interface HostedMe {
+  signedIn: boolean; demo: boolean; account?: HostedAccount; credits?: HostedCredits; settings?: HostedSettings; cloudError?: string; isOwner?: boolean;
+  /** Credits held by this account's running builds now. */
+  holds?: { count: number; usd: number };
+  /** The newest credit request and its answer. */
+  creditRequest?: CreditRequest | null;
+  /** Owner only: credit requests waiting for an answer. */
+  openCreditRequests?: number;
+}
+/** A customer's credit request (server/hosted/credit-requests.ts). */
+export interface CreditRequest { id: string; amountUsd: number; note: string | null; status: 'open' | 'approved' | 'declined'; createdAt: string; decidedAt: string | null; reply: string | null; grantedUsd: number | null }
 export interface LedgerEntry { id: number; amountUsd: number; kind: string; note: string | null; at: string | null }
 
 // The owner's Usage page (server/hosted/usage.ts).
@@ -23,7 +33,7 @@ export interface UsageDashboard {
   totals: { today: UsageMoney; month: UsageMoney; window: UsageMoney; allTime: UsageMoney; builds: UsageMoney; internal: UsageMoney };
   charged: UsageCharged | null; creditsIn: Record<string, number>; markup: number | null; cloudError: string | null;
   byDay: Array<{ day: string; buildsUsd: number; internalUsd: number; calls: number }>;
-  builds: Array<{ jobId: string; name: string; account: string | null; status: string | null; first: string; last: string; aiUsd: number; calls: number; runs: number; chargedUsd: number | null; marginUsd: number | null; byModel: Record<string, number>; byPurpose: Record<string, number> }>;
+  builds: Array<{ jobId: string; name: string; account: string | null; status: string | null; first: string; last: string; aiUsd: number; calls: number; runs: number; chargedUsd: number | null; marginUsd: number | null; byModel: Record<string, number>; byPurpose: Record<string, number>; ownerBuild?: boolean }>;
   internal: Array<{ at: string; purpose: string; model: string; usd: number; tokens: number; session: string }>;
   byModel: Array<{ model: string; aiUsd: number; calls: number; input: number; output: number; cacheRead: number; cacheWrite: number }>;
   byAccount: Array<{ accountId: string; email: string | null } & UsageCharged>;
@@ -56,6 +66,8 @@ export const hostedApi = {
   credits: () => request<{ credits: HostedCredits; ledger: LedgerEntry[] }>('/credits'),
   settings: () => request<HostedSettings>('/settings'),
   saveSettings: (budgetUsd: number) => request<HostedSettings>('/settings', { method: 'PUT', body: JSON.stringify({ budgetUsd }) }),
+  creditRequests: () => request<{ requests: CreditRequest[]; open: boolean; maxUsd: number }>('/credit-requests'),
+  requestCredits: (amountUsd: number, note: string) => request<{ request: CreditRequest }>('/credit-requests', { method: 'POST', body: JSON.stringify({ amountUsd, note }) }),
   usage: (from: string, to: string) => request<UsageDashboard>(`/admin/usage?from=${from}&to=${to}`),
   saveLimits: (dailyUsd: number | null, monthlyUsd: number | null) => request<{ limits: { dailyUsd: number | null; monthlyUsd: number | null } }>('/admin/limits', { method: 'PUT', body: JSON.stringify({ dailyUsd, monthlyUsd }) }),
 };

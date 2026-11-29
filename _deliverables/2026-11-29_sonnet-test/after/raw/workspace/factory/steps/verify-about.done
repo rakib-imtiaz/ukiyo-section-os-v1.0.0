@@ -1,0 +1,1 @@
+Verification of /about NOT performed: no specialists were spawned. The preview URL returned the storefront password page and the React page is a client-rendered SPA with no readable content via fetch. Marked needs_manual_review in qa/state/progress/about.json. Sections exist: haw-about-story, haw-about-values, haw-about-visit. No theme files changed.

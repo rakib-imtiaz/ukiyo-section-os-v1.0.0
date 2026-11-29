@@ -283,7 +283,7 @@ prompt). The app keeps its step requests under 8 kB of lists (late results, rebu
 
 **Cloud mode vs local mode on the desktop.** `server/cloud-client.ts` `cloudRequired` is true when
 the server was started with `THEMEBOT_CLOUD_URL` (customer desktop builds). Then the build runs on
-Cloud steps (`runCloudBuild` in `server/factory/convergence.ts`), fix prompts come from `/fix`, QA is
+Cloud steps (`runStepBuild` in `server/factory/convergence.ts`), fix prompts come from `/fix`, QA is
 captured locally and scored by the Cloud (`checkAgainstSite` → `runQaViaCloud`), the QA self-test
 is scored by the Cloud, and the scaffolder writes no recipe into the workspace (no
 `.claude/commands/clone-theme.md`, no `seed/CONVENTIONS.md`, no `qa/factory/*.mjs`;

@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, Code2, LayoutGrid, MoreHorizontal, Square, Store, Bug, CheckCircle2, CircleDashed, Columns2, Download, ExternalLink, FileText, FolderOpen, Globe, Hammer, LayoutDashboard, Palette, Pause, Play, RotateCcw, ScanSearch, ScrollText, TerminalSquare, XCircle } from 'lucide-react';
-import { Badge, Button, ConfirmDialog, DropdownMenu, Progress, Select, Sheet, Skeleton, Tabs, useToast } from './ui';
+import { Activity, Code2, Eye, LayoutGrid, Link2, MoreHorizontal, Square, Store, Bug, CheckCircle2, CircleDashed, Columns2, Download, ExternalLink, FileText, Flag, FolderOpen, Globe, Hammer, LayoutDashboard, Palette, Pause, Play, RotateCcw, ScanSearch, ScrollText, Settings2, TerminalSquare, XCircle } from 'lucide-react';
+import { Badge, ConfirmDialog, DropdownMenu, Select, Sheet, Skeleton, Tabs, useToast } from './ui';
+import { CostMeter, openBudgetSettings } from './CostMeter';
+import { WhatsDifferent } from './WhatsDifferent';
+import { friendlyError, isBudgetStop, matchMeter, visibleTabs, type PanelTab } from './panelModel';
+import './build-panel.css';
 import { api, usePoll } from './api';
 import { ActivityFeed } from './ActivityFeed';
 import { LiveCode } from './LiveCode';
@@ -43,10 +47,6 @@ function BuildSummary({ job }: { job: Job }) {
     <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-2 rounded-xl border border-border bg-card p-4 text-[13.5px] font-medium">
       <dt className="text-[11.5px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Status</dt>
       <dd className="flex flex-wrap items-center gap-2"><Badge variant={meta.tone}>{meta.label}</Badge>{detail && <span className="text-muted-foreground">{detail}</span>}</dd>
-      {job.cost && <>
-        <dt className="text-[11.5px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Credits</dt>
-        <dd><b className="tabular-nums">{money(job.cost.creditsUsd)}</b> used of the {money(job.cost.budgetUsd)} budget{job.cost.live ? ' · updating live' : ''}</dd>
-      </>}
       {todo && <>
         <dt className="text-[11.5px] font-bold uppercase tracking-[0.08em] text-muted-foreground">What to do</dt>
         <dd>{todo}</dd>
@@ -110,7 +110,7 @@ function ThemeDownload({ job, lead = false }: { job: Job; lead?: boolean }) {
     const timer = running ? window.setInterval(load, 2000) : undefined;
     return () => { alive = false; if (timer) window.clearInterval(timer); };
   }, [job.id, running]);
-  const prepare = () => api.exportTheme(job.id).then(() => setState({ state: 'running' })).catch((error: unknown) => toast.push({ title: 'Could not prepare the theme zip', detail: error instanceof Error ? error.message : undefined, variant: 'destructive' }));
+  const prepare = () => api.exportTheme(job.id).then(() => setState({ state: 'running' })).catch((error: unknown) => toast.push({ title: 'Could not prepare the theme zip', detail: error instanceof Error ? friendlyError(error.message) : undefined, variant: 'destructive' }));
   return (
     <div className={lead ? 'mt-2' : 'mt-3 border-t border-success/20 pt-3'}>
       {!lead && <p className="font-bold">Download the theme</p>}
@@ -130,7 +130,7 @@ function ThemeDownload({ job, lead = false }: { job: Job; lead?: boolean }) {
           <button type="button" className="jd-btn jd-btn--outline" onClick={() => void prepare()}><Download /> Prepare download</button>
         )}
       </div>
-      {state?.state === 'error' && <p className="mt-1 text-destructive">{state.error}</p>}
+      {state?.state === 'error' && <p className="mt-1 text-destructive">{friendlyError(state.error, 'zip')}</p>}
       {state?.state === 'done' && state.result.warnings.filter((warning) => warning.includes('MB')).map((warning) => <p key={warning} className="mt-1 text-warning">{warning}</p>)}
       <p className="mt-1.5 text-[12.5px] text-muted-foreground">{lead
         ? 'The zip holds the theme only. Pages, menus and products are not in the zip: the setup pack lists them, so you can add them in your store.'
@@ -438,15 +438,17 @@ function Reports({ jobId, reports }: { jobId: string; reports: string[] }) {
 export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null; onClose: () => void; onNavigate?: (view: 'terminal' | 'browser') => void }) {
   const { data, refresh } = usePoll(() => jobId ? api.getJob(jobId) : Promise.resolve(null), 3000, [jobId]);
   const toast = useToast();
-  const [tab, setTab] = useState('timeline');
+  const [tab, setTab] = useState<PanelTab>('timeline');
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [confirmRebuild, setConfirmRebuild] = useState(false);
   const [confirmFinish, setConfirmFinish] = useState(false);
+  // "Show me" on a difference: Compare opens at that page with that difference picked.
+  const [compareFocus, setCompareFocus] = useState<{ route: string; issueId: string; nonce: number } | null>(null);
   const devMode = isDeveloperMode();
   const hosted = isHosted();
   // The draft theme's id, once the match card has looked it up (it powers the preview link).
   const [themeId, setThemeId] = useState<number | null>(null);
-  useEffect(() => { setTab('timeline'); setConfirmCancel(false); setConfirmFinish(false); setThemeId(null); }, [jobId]);
+  useEffect(() => { setTab('timeline'); setConfirmCancel(false); setConfirmFinish(false); setThemeId(null); setCompareFocus(null); }, [jobId]);
   const job: Job | undefined = data?.job;
   // A theme-zip build (web): no store links, the download is the finish step.
   const download = isDownloadJob(job);
@@ -458,6 +460,15 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
     if (job.last_score != null && !isBuilding(job)) setTab('compare');
   }, [job]);
   const meta = job ? STATUS_META[job.status] : null;
+
+  // The theme zip, for the ⋯ menu: offered only once it exists.
+  const [zip, setZip] = useState<ThemeExportState | null>(null);
+  useEffect(() => {
+    if (!job?.id) return;
+    let alive = true;
+    void api.exportStatus(job.id).then((state) => { if (alive) setZip(state); }).catch(() => { if (alive) setZip(null); });
+    return () => { alive = false; };
+  }, [job?.id, job?.status]);
 
   // Online, the open panel is in the address bar as "#builds/<id>", so a build can be linked to and a
   // reload comes back to it. Replaced, not pushed: page history (#builds, #store, …) is the app shell's.
@@ -476,7 +487,7 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
     if (acting) return;
     setActing(true);
     try { await action(); if (done) toast.push({ title: done, variant: 'default' }); await refresh(); }
-    catch (error) { toast.push({ title: failed, detail: error instanceof Error ? error.message : undefined, variant: 'destructive' }); }
+    catch (error) { toast.push({ title: failed, detail: error instanceof Error ? friendlyError(error.message) : undefined, variant: 'destructive' }); }
     finally { setActing(false); }
   };
 
@@ -487,7 +498,14 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
     // Online: the customer's own browser (it is signed in to their Shopify) — never a window on the server.
     if (isHosted()) { const handle = job.store_url.replace(/^https?:\/\//, '').replace(/\.myshopify\.com.*$/i, ''); window.open(`https://admin.shopify.com/store/${handle}${adminPath}`, '_blank', 'noopener'); return; }
     try { await api.easySigninWindow(undefined, job.store_url, adminPath); }
-    catch (error) { toast.push({ title: 'Could not open the store admin', detail: error instanceof Error ? error.message : undefined, variant: 'destructive' }); }
+    catch (error) { toast.push({ title: 'Could not open the store admin', detail: error instanceof Error ? friendlyError(error.message) : undefined, variant: 'destructive' }); }
+  };
+
+  const copyLink = async () => {
+    if (!job) return;
+    const link = `${window.location.origin}${window.location.pathname}#builds/${encodeURIComponent(job.id)}`;
+    try { await navigator.clipboard.writeText(link); toast.push({ title: 'Build link copied', detail: 'Anyone signed in to this account can open it.', variant: 'default' }); }
+    catch { toast.push({ title: 'Could not copy the link', detail: link, variant: 'warning' }); }
   };
 
   // Same state rules as the Dashboard card menu (mirrors the server's checks).
@@ -505,17 +523,46 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
     }} />
   ) : null;
 
+  // A build the budget stopped: plain words and the two choices (raise and resume / keep what is built).
+  const budgetBox = (current: Job) => {
+    const left = current.cost ? current.cost.budgetUsd - current.cost.creditsUsd : 0;
+    // Enough left for one more run: the server needs at least $1 to start one (MIN_RUN_USD).
+    const raised = Boolean(current.cost) && left >= 1;
+    const resumable = buildActions(current).resume || buildActions(current).retry;
+    return (
+      <div className="pb-budget" role="status">
+        <p className="pb-budget__title">This build stopped at its budget.</p>
+        <p>{current.cost ? `It used ${money(current.cost.creditsUsd)} of its ${money(current.cost.budgetUsd)} budget. ` : ''}Everything built so far is kept. Choose what to do next:</p>
+        <div className="pb-budget__choices">
+          <div className="pb-budget__choice">
+            <b>Raise the budget and carry on</b>
+            <span>{raised ? `"Budget per build" is now ${money(current.cost!.budgetUsd)}, so ${money(left)} is left for this build.` : 'Raise "Budget per build" in Settings, then come back and press Resume.'}</span>
+            {raised && resumable
+              ? <button type="button" className="jd-btn jd-btn--primary" disabled={acting} onClick={() => { setTab('code'); void act('Build resumed', 'Could not resume the build', () => api.retry(current.id)); }}><Play /> Resume</button>
+              : <button type="button" className="jd-btn jd-btn--primary" onClick={() => openBudgetSettings(onClose)}><Settings2 /> Raise budget</button>}
+          </div>
+          <div className="pb-budget__choice">
+            <b>Keep what is built</b>
+            <span>{isDownloadJob(current) ? 'The build ends here. The theme zip holds the pages built so far.' : 'The build ends here. The pages built so far stay on the draft theme.'}</span>
+            {canFinish
+              ? <button type="button" className="jd-btn jd-btn--outline" disabled={acting} onClick={() => setConfirmFinish(true)}><Flag /> Keep what is built</button>
+              : <span className="pb-budget__note">Nothing to do: what is built is already kept.</span>}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   // What went wrong and what to do — or, once it has finished, how to see the draft theme and where
   // to publish it (in Shopify: there is no publish button here).
   const nextBox = (current: Job) => {
+    // A budget stop has its own box at the top of the panel (budgetBox).
+    if (isBudgetStop(current)) return null;
     if (['failed', 'blocked', 'aborted'].includes(current.status)) {
-      // Stopped at its budget, and the budget has been raised since: say what is left now.
-      const left = current.cost ? current.cost.budgetUsd - current.cost.creditsUsd : 0;
-      const raised = current.status === 'blocked' && /budget/i.test(current.status_detail ?? '') && left >= 0.5;
       return (
         <div className={`rounded-xl border p-4 text-[13.5px] font-semibold leading-6 ${current.status === 'blocked' ? 'border-warning/40 bg-warning/10 text-warning' : 'border-destructive/40 bg-destructive/10 text-destructive'}`}>
-          <p>{plainDetail(current.status_detail) || 'The build stopped.'}</p>
-          <p className="mt-1 font-medium text-muted-foreground">{raised ? `"Budget per build" is now ${money(current.cost!.budgetUsd)}, so ${money(left)} is left for this build. Press Resume to carry on. Everything built so far is kept.` : current.status === 'blocked' ? blockedHint(current.status_detail) : isDownloadJob(current) ? 'Press Retry to try again. Anything already built is kept.' : 'Press Retry to try again. Anything already built on the draft theme is kept.'}</p>
+          <p>{friendlyError(plainDetail(current.status_detail)) || 'The build stopped.'}</p>
+          <p className="mt-1 font-medium text-muted-foreground">{current.status === 'blocked' ? blockedHint(current.status_detail) : isDownloadJob(current) ? 'Press Retry to try again. Anything already built is kept.' : 'Press Retry to try again. Anything already built on the draft theme is kept.'}</p>
         </div>
       );
     }
@@ -523,21 +570,24 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
     return null;
   };
 
-  // Issue count for the tab label — the latest QA iteration's breakdown carries it.
-  const latestQa = data?.iterations
-    ? [...data.iterations].filter((iteration) => iteration.kind === 'qa' && iteration.breakdown).sort((a, b) => b.iteration - a.iteration)[0]
-    : undefined;
-  const issueCount = latestQa ? (latestQa.breakdown as { issues?: number }).issues : undefined;
+  // Tabs appear only when they have something to show (panelModel.visibleTabs).
+  const tabs = job ? visibleTabs({ status: job.status, lastScore: job.last_score, reports: data?.reports ?? [], developer: devMode }) : ['timeline' as PanelTab];
+  const shownTab: PanelTab = tabs.includes(tab) ? tab : 'timeline';
+  const meter = job ? matchMeter(job) : null;
+  // The check / fix card: only once checking means something (not while the first copy runs).
+  const showCheck = job ? !(['draft', 'queued', 'scaffolding', 'cloning'].includes(job.status) && job.last_score == null) : false;
+  const zipReady = zip?.state === 'done' ? zip : null;
 
   return (
-    <Sheet open={Boolean(jobId)} onClose={onClose} wide="full" title={job ? <span className="mm-jd-name">{job.name}</span> : 'Loading…'}>
+    <Sheet open={Boolean(jobId)} onClose={onClose} wide="full" title={job ? <span className="mm-jd-name">{download ? 'Theme zip build' : 'Store build'}</span> : 'Loading…'}>
       {!job ? <Skeleton className="h-40 w-full" /> : (
         <div className="mm-jd flex h-full flex-col gap-5">
-          {/* Header (design 04): website → store, status, draft badge, the match ruler, the actions. */}
+          {/* Header: the project name, where it goes, one status pill; the match only once it has a score. */}
           <header className="mm-jd-head">
             <div className="mm-jd-head__who">
+              <h2 className="pb-name">{job.name}</h2>
               {/* A download build's store_url is a Manasites build store: never shown or linked. */}
-              <h2 className="mm-jd-route"><span>{host(job.react_url)}</span><span className="mm-jd-route__arrow" aria-label="to">→</span><span>{download ? 'theme zip' : host(job.store_url)}</span></h2>
+              <p className="pb-route"><span>{job.referenceLabel ?? host(job.react_url)}</span><span aria-label="to"> → </span><span>{download ? 'theme zip' : host(job.store_url)}</span></p>
               <div className="mm-jd-tags">
                 {meta && <span className={`jd-pill jd-pill--${meta.tone}`}>{job.status === 'paused' ? <Pause /> : job.running ? <CircleDashed className="animate-spin" /> : job.status === 'converged' ? <CheckCircle2 /> : null}{meta.label}{(job.status === 'qa_running' || job.status === 'fixing') && job.iteration > 0 ? ` · round ${job.iteration}` : ''}</span>}
                 {download
@@ -560,7 +610,8 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
                 </button>
               </div>}
             </div>
-            <MatchRuler className="mm-jd-head__match" value={job.last_score} target={job.score_threshold} history={job.score_history.map((entry) => entry.score)} />
+            {/* Hidden until there is a score; then the goal is a labelled marker, not a second number. */}
+            {meter && <MatchRuler className="mm-jd-head__match pb-match" value={meter.value} target={job.score_threshold} caption={meter.caption} history={job.score_history.map((entry) => entry.score)} />}
           <div className="jd-actions">
             {can?.start && <button type="button" disabled={acting} className="jd-btn jd-btn--primary" onClick={() => { setTab('code'); void act('Build started', 'Could not start the build', () => api.start(job.id)); }}><Play /> Start</button>}
             {can?.pause && <button type="button" disabled={acting} className="jd-btn jd-btn--outline" title="Pause the build — you can resume it later" onClick={() => act('Build paused', 'Could not pause the build', () => api.pause(job.id))}><Pause /> Pause</button>}
@@ -580,7 +631,12 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
               triggerClassName="jd-more"
               trigger={<MoreHorizontal className="size-4" />}
               items={[
-                { label: 'Open your website', icon: <Globe />, title: job.react_url, onSelect: () => window.open(job.react_url, '_blank', 'noopener') },
+                // A build from uploaded files has no live address to open (its local one is gone between runs).
+                ...(job.referenceLabel ? [] : [{ label: 'Open your website', icon: <Globe />, title: job.react_url, onSelect: () => window.open(job.react_url, '_blank', 'noopener') }]),
+                // A store build's draft theme, on the customer's own store (never a Manasites build store).
+                ...(!download ? [{ label: 'Preview the draft theme', icon: <Eye />, title: themeId ? 'The unpublished draft theme on your store' : 'Opens your store; the preview link works once the draft theme is found', onSelect: () => window.open(shopifyPreviewUrl(job, themeId), '_blank', 'noopener') }] : []),
+                ...(zipReady ? [{ label: 'Download the theme zip', icon: <Download />, title: `${zipReady.result.files} files, made ${new Date(zipReady.result.exportedAt).toLocaleString()}`, onSelect: () => { const link = document.createElement('a'); link.href = api.themeZipUrl(job.id); link.download = zipReady.result.fileName; document.body.appendChild(link); link.click(); link.remove(); } }] : []),
+                ...(hosted ? [{ label: 'Copy the build link', icon: <Link2 />, title: 'A link that opens this build', onSelect: () => void copyLink() }] : []),
                 ...(isHosted() ? [] : [{ label: 'Open project folder', icon: <FolderOpen />, title: job.workspace_path, onSelect: () => void fetch('/api/workspace/open-folder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: job.workspace_path }) }) }]),
                 ...(devMode ? [
                   { label: 'Compare side by side', icon: <Columns2 />, onSelect: () => { openBrowserCompare({ reactUrl: job.react_url, shopifyUrl: shopifyPreviewUrl(job) }); onNavigate?.('browser'); } },
@@ -591,36 +647,41 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
           </div>
           </header>
 
+          {/* Stopped by the budget: the two choices come first, before anything else. */}
+          {isBudgetStop(job) && !running && budgetBox(job)}
 
           {/* While it builds (or can still be finished) the progress card leads; once it has ended, it
               moves into Overview so the match and the Compare view come first (design 04). */}
           {progressOnTop && progressCard}
 
-          {/* Match + check / fix controls */}
-          <CheckPanel job={job} running={running} busy={acting} onChanged={() => { setTab('timeline'); void refresh(); }} onDraftTheme={setThemeId} />
+          {/* What the build costs, live (credits and the AI engine's own cost). */}
+          {job.cost && <CostMeter job={job} running={running} budgetStopped={isBudgetStop(job) && !running} onLeave={onClose} />}
 
-          {/* What to do now (desktop: here; online: at the top of the first tab, with status and cost). */}
+          {/* Match + check / fix controls */}
+          {showCheck && <CheckPanel job={job} running={running} busy={acting} onChanged={() => { setTab('timeline'); void refresh(); }} onDraftTheme={setThemeId} />}
+
+          {/* What to do now (desktop: here; online: at the top of the first tab, with status). */}
           {!hosted && nextBox(job)}
 
-          <Tabs className="job-tabs job-tabs--line" value={tab} onChange={setTab} tabs={[
+          {tabs.length > 1 && <Tabs className="job-tabs job-tabs--line" value={shownTab} onChange={(id) => setTab(id as PanelTab)} tabs={[
             { id: 'timeline', label: hosted ? <><LayoutDashboard className="size-4" /> Overview</> : <><Activity className="size-4" /> Activity</> },
-            { id: 'compare', label: <><Columns2 className="size-4" /> Compare</> },
-            { id: 'issues', label: <><Bug className="size-4" /> Differences{issueCount != null ? <Badge variant="secondary">{issueCount}</Badge> : null}</> },
+            ...(tabs.includes('compare') ? [{ id: 'compare', label: <><Columns2 className="size-4" /> Compare</> }] : []),
+            ...(tabs.includes('issues') ? [{ id: 'issues', label: <><Bug className="size-4" /> Still different</> }] : []),
             { id: 'code', label: <><Code2 className="size-4" /> Live code{running && <span className="tab-live" title="Building now — watch it live" aria-label="live" />}</> },
-            ...(devMode ? [{ id: 'log', label: <><ScrollText className="size-4" /> Log</> }, { id: 'reports', label: <><FileText className="size-4" /> Reports</> }] : []),
-          ]} />
+            ...(tabs.includes('log') ? [{ id: 'log', label: <><ScrollText className="size-4" /> Log</> }, { id: 'reports', label: <><FileText className="size-4" /> Reports</> }] : []),
+          ]} />}
 
-          {tab === 'code' && <LiveCode jobId={job.id} running={running} />}
-          {tab === 'timeline' && hosted && (
+          {shownTab === 'code' && <LiveCode jobId={job.id} running={running} />}
+          {shownTab === 'timeline' && hosted && (
             <div className="mb-5 flex flex-col gap-3">
               <BuildSummary job={job} />
               {nextBox(job)}
             </div>
           )}
-          {tab === 'timeline' && !progressOnTop && progressCard}
-          {tab === 'timeline' && <LiveActivity jobId={job.id} running={running} />}
+          {shownTab === 'timeline' && !progressOnTop && progressCard}
+          {shownTab === 'timeline' && <LiveActivity jobId={job.id} running={running} />}
 
-          {tab === 'timeline' && (
+          {shownTab === 'timeline' && (
             <div className="stagger flex flex-col">
               {!data!.iterations.length && <p className="text-[14px] font-medium text-muted-foreground">Nothing has happened yet.</p>}
               {data!.iterations.map((raw, index) => {
@@ -638,7 +699,7 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
                     <p className="flex flex-wrap items-center gap-2 text-[15px] font-bold leading-8">
                       {kindMeta[iteration.kind].icon} {kindMeta[iteration.kind].label}
                       {iteration.kind !== 'clone' && <span className="text-[13px] font-semibold text-muted-foreground">round {iteration.iteration}</span>}
-                      {iteration.score != null && <Badge variant={iteration.status === 'regressed' ? 'warning' : 'info'}>{(iteration.score * 100).toFixed(1)}%{iteration.status === 'regressed' ? ' ↓' : ''}</Badge>}
+                      {iteration.score != null && <Badge variant={iteration.status === 'regressed' ? 'warning' : 'info'}>Match {(iteration.score * 100).toFixed(1)}%{iteration.status === 'regressed' ? ' ↓' : ''}</Badge>}
                     </p>
                     <p className="mt-0.5 text-[13px] font-medium text-muted-foreground">
                       {(() => { const text = plainRoundStatus(iteration.status); return text.charAt(0).toUpperCase() + text.slice(1); })()}
@@ -652,10 +713,20 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
             </div>
           )}
 
-          {tab === 'issues' && <IssuesTab jobId={job.id} reports={data!.reports} />}
-          {tab === 'log' && <div className="min-h-0 flex-1"><LiveLog jobId={job.id} iterations={data!.iterations} /></div>}
-          {tab === 'reports' && <Reports jobId={job.id} reports={data!.reports} />}
-          {tab === 'compare' && <CompareView jobId={job.id} reports={data!.reports} threshold={job.score_threshold} reactUrl={job.react_url} />}
+          {shownTab === 'issues' && (
+            <WhatsDifferent
+              jobId={job.id}
+              reports={data!.reports}
+              canFix={!running && job.last_score != null && !['draft', 'queued'].includes(job.status)}
+              fixing={job.status === 'fixing'}
+              onShowMe={(route, issueId) => { setCompareFocus({ route, issueId, nonce: Date.now() }); setTab('compare'); }}
+              onFix={() => { setTab('timeline'); void act('Fixing the differences that are left', 'Could not start fixing', () => api.fix(job.id, 1)); }}
+              developerView={<IssuesTab jobId={job.id} reports={data!.reports} />}
+            />
+          )}
+          {shownTab === 'log' && <div className="min-h-0 flex-1"><LiveLog jobId={job.id} iterations={data!.iterations} /></div>}
+          {shownTab === 'reports' && <Reports jobId={job.id} reports={data!.reports} />}
+          {shownTab === 'compare' && <CompareView jobId={job.id} reports={data!.reports} threshold={job.score_threshold} reactUrl={job.react_url} focus={compareFocus} />}
         </div>
       )}
       <ConfirmDialog

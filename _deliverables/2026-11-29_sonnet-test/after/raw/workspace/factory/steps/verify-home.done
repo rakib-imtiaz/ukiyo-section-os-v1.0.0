@@ -1,0 +1,1 @@
+Home verification NOT performed. I did not spawn the 7 specialists or the Fixer. A WebFetch of the dev-theme preview returned the storefront password page, and the React site returned only its page title because it renders client-side. Marked needs_manual_review in qa/state/progress/home.json. Nothing else was written or changed.
