@@ -85,11 +85,14 @@ describe('status lines in plain words', () => {
     expect(rebuildText({ delivery: 'download' })).not.toMatch(/store/);
     expect(rebuildText({ delivery: 'download' })).toMatch(/theme zip/);
   });
-  it('a theme-zip build waiting for a build store says so plainly', () => {
-    expect(plainDetail('Waiting for a free build slot. It starts by itself.')).toBe('All build slots are busy right now'); // server/factory/build-stores.ts WAITING_DETAIL
-    expect(plainDetail('Waiting for a free build slot…')).toBe('All build slots are busy right now');
-    expect(plainDetail('Waiting for a free build slot (2 builds ahead)')).toBe('All build slots are busy right now (2 builds ahead)');
-    expect(plainDetail('Waiting for a free build slot. 2 builds ahead.')).toBe('All build slots are busy right now (2 builds ahead)');
+  it('a build waiting for a slot or a build store says so plainly, with its place in line', () => {
+    expect(plainDetail('Waiting for a free build slot. It starts by itself.')).toBe('Waiting for a free build slot'); // server/factory/build-stores.ts WAITING_DETAIL
+    expect(plainDetail('Waiting for a free build slot…')).toBe('Waiting for a free build slot');
+    expect(plainDetail('Waiting for a free build slot (2 builds ahead)')).toBe('Waiting for a free build slot (2 builds ahead)');
+    expect(plainDetail('Waiting for a free build slot. 2 builds ahead.')).toBe('Waiting for a free build slot (2 builds ahead)');
+    // server/hosted/build-slots.ts waitText
+    expect(plainDetail('Waiting for a free build slot (2nd in line). It starts by itself.')).toBe('Waiting for a free build slot (2nd in line)');
+    expect(plainDetail('Waiting — your plan runs 1 build at a time. It starts when your other build ends.')).toBe('Waiting — your plan runs 1 build at a time. It starts when your other build ends.');
     expect(plainDetail('Waiting for a free slot')).toBe('Waiting for its turn to start');
   });
 });

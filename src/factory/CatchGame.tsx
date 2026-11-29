@@ -7,7 +7,7 @@ type Kind = 'crate' | 'gold' | 'bug';
 interface Drop { id: number; kind: Kind; x: number; duration: number; spin: number }
 interface Pop { id: number; x: number; y: number; text: string; kind: Kind }
 
-const BEST_KEY = 'themebot-catch-best';
+const BEST_KEY = 'manasites-catch-best';
 const readBest = () => { try { return Number(localStorage.getItem(BEST_KEY)) || 0; } catch { return 0; } };
 
 export function CatchGame({ onExit }: { onExit: () => void }) {

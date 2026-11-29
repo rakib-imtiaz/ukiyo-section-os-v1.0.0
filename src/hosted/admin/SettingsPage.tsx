@@ -1,5 +1,6 @@
 // Admin settings: one place for the desktop app (agency plans) and the web app (cloud).
-// Cards, in order: Desktop app (agencies), Web app (cloud), Plans & payments, Downloads, Email.
+// Cards, in order: Team (who may use the Admin console), Desktop app (agencies), Web app (cloud),
+// Plans & payments, Downloads, Email. Super admin only (admins never load this page).
 // Data: GET/POST /api/hosted/admin/settings (the Cloud: sign-up, credits, markup, minimum version,
 // the Stripe catalog and status as words, mail sender, timings), GET/PUT /api/hosted/admin/app-settings
 // and PUT /api/hosted/admin/limits (this web app server: AI caps, default budget, builds at the same
@@ -8,6 +9,7 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { ExternalLink, Save } from 'lucide-react';
 import { Button, Field, Input } from '../../factory/ui';
 import { adminApi, downloadsOf, planLabel, type AdminSettings, type AppSettings, type CatalogEntry, type Downloads, type SettingsChange, type SignupMode } from './api';
+import { TeamPanel } from './TeamPanel';
 import { Callout, CopyButton, Empty, Facts, LoadError, PageHeader, Panel, Pill, RowsSkeleton, Spin, TableScroll, plural, usdText, useRun, type Tone } from './parts';
 
 const PLATFORMS = [
@@ -51,6 +53,7 @@ export function AdminSettingsPage() {
   return (
     <div className="adm-page">
       <PageHeader title="Settings" sentence="The desktop app for agencies and the web app, in one place. Changes apply to every customer at their next check." />
+      <TeamPanel />
       <DesktopPanel cloud={cloud} />
       <WebPanel cloud={cloud} />
       <PaymentsPanel cloud={cloud} />
@@ -253,7 +256,7 @@ function WebForm({ settings, app, onSaved }: { settings: AdminSettings; app: App
         <div className="flex flex-col gap-1.5">
           <span className="adm-field-label">Builds at the same time</span>
           <p className="adm-facts__value adm-num" style={{ fontSize: 20 }}>{app.concurrency}</p>
-          <p className="adm-muted text-[12.5px]">{app.concurrencyFromEnv ? 'Set on the web app server (FACTORY_CONCURRENCY).' : 'Server default (FACTORY_CONCURRENCY).'} One number for all customers: more builds wait in a queue. Limits per plan come later.</p>
+          <p className="adm-muted text-[12.5px]">For the whole server. More builds wait in a queue. Change it, and the number per plan, on <a className="adm-link" href="#admin/ai-engine">AI engine</a>.</p>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-3">

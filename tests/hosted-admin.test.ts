@@ -14,7 +14,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 const ADMIN_TOKEN = 'tba_admin-token-for-tests-0123456789abcdef';
 const SERVICE = 'svc-admin-test-0123456789abcdef0123456789';
-const ENV_KEYS = ['THEMEBOT_HOSTED', 'THEMEBOT_HOSTED_DEMO', 'THEMEBOT_HOSTED_SERVICE_TOKEN', 'THEMEBOT_CLOUD_URL', 'THEMEBOT_CLOUD_PUBKEY', 'THEMEBOT_CLOUD_ADMIN_TOKEN', 'THEMEBOT_DATA_DIR', 'FACTORY_WORKSPACE_ROOT', 'APP_URL', 'THEMEBOT_ADMIN_EMAILS'];
+const ENV_KEYS = ['MANASITES_HOSTED', 'MANASITES_HOSTED_DEMO', 'MANASITES_HOSTED_SERVICE_TOKEN', 'MANASITES_CLOUD_URL', 'MANASITES_CLOUD_PUBKEY', 'MANASITES_CLOUD_ADMIN_TOKEN', 'MANASITES_DATA_DIR', 'FACTORY_WORKSPACE_ROOT', 'APP_URL', 'MANASITES_ADMIN_EMAILS'];
 const saved: Record<string, string | undefined> = {};
 
 interface Seen { method: string; path: string; query: Record<string, unknown>; headers: Record<string, string | string[] | undefined>; body: unknown }
@@ -43,7 +43,7 @@ function fakeCloud() {
     response.json({ sessionToken: token, expiresAt: new Date(Date.now() + 86_400_000).toISOString(), account: { ...accounts.get(token), plan: 'web', usable: true }, credits });
   });
   app.get('/v1/web/session', (request, response) => {
-    const account = accounts.get(String(request.header('x-themebot-session')));
+    const account = accounts.get(String(request.header('x-manasites-session')));
     if (!account) { response.status(401).json({ code: 'SIGNED_OUT', message: 'Signed out.' }); return; }
     response.json({ account: { ...account, plan: 'web', usable: true }, credits, expiresAt: new Date(Date.now() + 86_400_000).toISOString() });
   });
@@ -96,11 +96,11 @@ beforeAll(async () => {
   tmp = await mkdtemp(path.join(tmpdir(), 'tb-hosted-admin-'));
   cloudServer = await listen(fakeCloud());
   Object.assign(process.env, {
-    THEMEBOT_HOSTED: '1', THEMEBOT_HOSTED_DEMO: '1', THEMEBOT_HOSTED_SERVICE_TOKEN: SERVICE, THEMEBOT_CLOUD_ADMIN_TOKEN: ADMIN_TOKEN,
-    THEMEBOT_CLOUD_URL: `http://127.0.0.1:${(cloudServer.address() as AddressInfo).port}`,
-    THEMEBOT_DATA_DIR: path.join(tmp, 'data'), FACTORY_WORKSPACE_ROOT: path.join(tmp, 'builds'), APP_URL: 'http://localhost:5180', THEMEBOT_ADMIN_EMAILS: 'Owner@Example.com',
+    MANASITES_HOSTED: '1', MANASITES_HOSTED_DEMO: '1', MANASITES_HOSTED_SERVICE_TOKEN: SERVICE, MANASITES_CLOUD_ADMIN_TOKEN: ADMIN_TOKEN,
+    MANASITES_CLOUD_URL: `http://127.0.0.1:${(cloudServer.address() as AddressInfo).port}`,
+    MANASITES_DATA_DIR: path.join(tmp, 'data'), FACTORY_WORKSPACE_ROOT: path.join(tmp, 'builds'), APP_URL: 'http://localhost:5180', MANASITES_ADMIN_EMAILS: 'Owner@Example.com',
   });
-  delete process.env.THEMEBOT_CLOUD_PUBKEY;
+  delete process.env.MANASITES_CLOUD_PUBKEY;
   vi.resetModules();
   const { mountHostedApi } = await import('../server/hosted/mount');
   const app = express();
@@ -121,7 +121,7 @@ afterAll(async () => {
   if (tmp) await rm(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
 });
 
-beforeEach(() => { adminCalls.length = 0; process.env.THEMEBOT_CLOUD_ADMIN_TOKEN = ADMIN_TOKEN; });
+beforeEach(() => { adminCalls.length = 0; process.env.MANASITES_CLOUD_ADMIN_TOKEN = ADMIN_TOKEN; });
 
 describe('admin console: who gets in', () => {
   it('signed out is 401; a customer gets 404 on every admin route, and the Cloud is never called', async () => {
@@ -209,14 +209,14 @@ describe('admin console: the proxy', () => {
   it('turns Cloud errors into plain answers', async () => {
     expect(await call(owner, 'GET', '/api/hosted/admin/customers/missing')).toMatchObject({ status: 404, body: { error: 'No such account.', code: 'NOT_FOUND' } });
     expect(await call(owner, 'GET', '/api/hosted/admin/activity')).toMatchObject({ status: 404, body: { code: 'ADMIN_NOT_READY' } });
-    process.env.THEMEBOT_CLOUD_ADMIN_TOKEN = 'tba_wrong-token-0123456789';
+    process.env.MANASITES_CLOUD_ADMIN_TOKEN = 'tba_wrong-token-0123456789';
     const wrong = await call(owner, 'GET', '/api/hosted/admin/overview');
     expect(wrong).toMatchObject({ status: 503, body: { code: 'ADMIN_TOKEN_WRONG' } });
     expect(wrong.text).not.toContain('tba_wrong');
   });
 
   it('answers a clear 503 when the admin token is not configured', async () => {
-    delete process.env.THEMEBOT_CLOUD_ADMIN_TOKEN;
+    delete process.env.MANASITES_CLOUD_ADMIN_TOKEN;
     const answer = await call(owner, 'GET', '/api/hosted/admin/overview');
     expect(answer).toMatchObject({ status: 503, body: { code: 'ADMIN_NOT_CONFIGURED', error: expect.stringMatching(/admin token not configured/) } });
     expect(adminCalls).toHaveLength(0);

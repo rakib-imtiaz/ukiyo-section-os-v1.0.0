@@ -6,13 +6,14 @@ let hosted = false;
 let demo = false;
 
 export function setHostedMode(on: boolean, isDemo = false) { hosted = on; demo = on && isDemo; }
-/** The web app runs as the multi-customer service (THEMEBOT_HOSTED=1 on the server). */
+/** The web app runs as the multi-customer service (MANASITES_HOSTED=1 on the server). */
 export const isHosted = () => hosted;
 /** The local demo of the service: no Shopify store is contacted, checking after a build is off. */
 export const isHostedDemo = () => demo;
 
 /** The name customers see, online and in the desktop app (renamed from ThemeBot / Vibeport 2026-11-26).
- *  Code names (storage keys, env vars, the Electron appId) keep "themebot". */
+ *  Since 2026-11-29 the code names say Manasites too; only external ids (the Electron appId, the
+ *  Stripe product tag, stored engine ids) keep "themebot" / "vibeport". */
 export const brand = () => 'Manasites';
 
 /** Text that comes from the server or the Cloud (status lines, errors) may still carry the old names
@@ -25,7 +26,7 @@ export const money = (usd: number | null | undefined) => (usd == null || !Number
 // The web app's pages live in the address bar (#builds, #new, …), one browser-history entry each, so
 // Back and Forward move between them. Anything after the page name ("#builds/…") is left to that page.
 export const HOSTED_VIEWS = ['builds', 'new', 'store', 'settings', 'usage', 'admin'] as const;
-/** Pages only the owner accounts see (THEMEBOT_ADMIN_EMAILS); anyone else lands on Builds. */
+/** Pages only the owner accounts see (MANASITES_ADMIN_EMAILS); anyone else lands on Builds. */
 export const OWNER_VIEWS: readonly HostedView[] = ['usage', 'admin'];
 export type HostedView = typeof HOSTED_VIEWS[number];
 

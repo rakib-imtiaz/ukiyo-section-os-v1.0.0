@@ -1,0 +1,44 @@
+# Manasites web app (hosted mode), new server layout (SERVER_LAYOUT=new). Installed by deploy/app/setup-app.sh as
+# /etc/systemd/system/manasites-app.service. Listens on 127.0.0.1:8797 only; Caddy is the front door.
+[Unit]
+Description=Manasites web app (hosted builds)
+After=network-online.target postgresql.service manasites-cloud.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=manasites-app
+Group=manasites-app
+WorkingDirectory=/opt/manasites-app/current
+EnvironmentFile=/etc/manasites-app/app.env
+Environment=NODE_ENV=production
+Environment=MANASITES_HOSTED=1
+# Old name too, so a release from before the rename (reads only THEMEBOT_*) still runs in hosted mode.
+Environment=THEMEBOT_HOSTED=1
+Environment=HOST=127.0.0.1
+Environment=PORT=8797
+ExecStart=/usr/bin/node --import tsx server/index.ts
+Restart=on-failure
+RestartSec=5
+# Builds run AI-written commands and a headless browser: keep them away from the rest of the server.
+NoNewPrivileges=true
+PrivateTmp=true
+
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ReadWritePaths=/var/lib/manasites-app
+ReadOnlyPaths=/opt/manasites-app
+InaccessiblePaths=-/etc/manasites-cloud -/var/lib/manasites-cloud -/var/backups/manasites-cloud -/root
+# Leave room for the Cloud and the database on an 8 GB server.
+MemoryMax=5G
+TasksMax=512
+LimitNOFILE=65536
+KillMode=control-group
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

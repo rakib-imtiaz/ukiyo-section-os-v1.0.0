@@ -12,8 +12,8 @@
 # A deploy:
 #   1. builds build/cloud with scripts/cloud/build.mjs and smoke-tests it on this PC (production mode,
 #      throwaway secrets, 127.0.0.1 only);
-#   2. uploads it as /opt/themebot-cloud/releases/<time>-<commit> (older releases stay on the server);
-#   3. backs up the database, points /opt/themebot-cloud/current at the new release and restarts;
+#   2. uploads it as <code dir>/releases/<time>-<commit> (older releases stay on the server);
+#   3. backs up the database, points <code dir>/current at the new release and restarts;
 #   4. checks http://127.0.0.1:8800/v1/health on the server for up to ~40 s; if it is not healthy it
 #      switches back to the previous release, restarts that, and exits with an error.
 #
@@ -24,9 +24,14 @@
 #   SSH_KEY        path to your SSH private key (default: ssh's own choice, e.g. ~/.ssh/id_ed25519)
 #   KEEP_RELEASES  releases kept on the server (default 5)
 #   SKIP_BUILD=1   upload build/cloud as it is (no build, no smoke test)
-#   THEMEBOT_CLOUD_URL, THEMEBOT_CLOUD_PUBKEY   optional: the values your installers are built with;
-#                  when set, the deploy also checks https://<domain>/v1/health from this PC and that
-#                  the server still serves the same public key.
+#   SERVER_LAYOUT  old (default) | new. Which server layout to deploy to:
+#                    old  service themebot-cloud, /opt|/etc|/var/lib/themebot-cloud (before the move)
+#                    new  service manasites-cloud, /opt|/etc|/var/lib/manasites-cloud (after
+#                         deploy/rename-server-to-manasites.sh; see deploy/RENAME-SERVER.md)
+#   MANASITES_CLOUD_URL, MANASITES_CLOUD_PUBKEY   optional: the values your installers are built with
+#                  (the old names THEMEBOT_CLOUD_URL / THEMEBOT_CLOUD_PUBKEY still work); when set, the
+#                  deploy also checks https://<domain>/v1/health from this PC and that the server
+#                  still serves the same public key.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -35,29 +40,47 @@ HOST="${HOST:-}"
 SSH_USER="${SSH_USER:-root}"
 SSH_PORT="${SSH_PORT:-22}"
 KEEP_RELEASES="${KEEP_RELEASES:-5}"
+SERVER_LAYOUT="${SERVER_LAYOUT:-old}"
+case "$SERVER_LAYOUT" in
+  old) CLOUD_SERVICE=themebot-cloud ;;
+  new) CLOUD_SERVICE=manasites-cloud ;;
+  *) echo "SERVER_LAYOUT must be old or new (got: $SERVER_LAYOUT)"; exit 1 ;;
+esac
+# New setting names first, the old ones as a fallback (a set value wins, even an empty one).
+CLOUD_URL_CHECK="${MANASITES_CLOUD_URL-${THEMEBOT_CLOUD_URL-}}"
+CLOUD_PUBKEY_CHECK="${MANASITES_CLOUD_PUBKEY-${THEMEBOT_CLOUD_PUBKEY-}}"
 
 say() { printf '\033[1m==> %s\033[0m\n' "$*"; }
 die() { printf '\033[31mERROR: %s\033[0m\n' "$*" >&2; exit 1; }
-usage() { sed -n '2,29p' "${BASH_SOURCE[0]}"; exit "${1:-0}"; }
+usage() { sed -n '2,34p' "${BASH_SOURCE[0]}"; exit "${1:-0}"; }
 
 # --- The part that runs on the server (fed to `bash -s` over SSH) ----------------------------------
 # Everything is inside functions and `main` is called on the last line, so bash has read the whole
 # script before any command runs (nothing can swallow the rest of it from stdin).
 IFS= read -r -d '' REMOTE_SCRIPT <<'REMOTE' || true
 set -euo pipefail
-APP_DIR=/opt/themebot-cloud
+# The server layout comes first on the command line (old = themebot-cloud, new = manasites-cloud).
+case "${1:-}" in
+  old) NAME=themebot-cloud ;;
+  new) NAME=manasites-cloud ;;
+  *) echo "    [server] ERROR: unknown server layout ${1:-}" >&2; exit 1 ;;
+esac
+shift
+APP_DIR="/opt/$NAME"
 RELEASES="$APP_DIR/releases"
 CURRENT="$APP_DIR/current"
-ENV_FILE=/etc/themebot-cloud/cloud.env
-DB=/var/lib/themebot-cloud/cloud.sqlite
-SERVICE=themebot-cloud
+ENV_FILE="/etc/$NAME/cloud.env"
+DATA_DIR="/var/lib/$NAME"
+DB="$DATA_DIR/cloud.sqlite"
+SERVICE="$NAME"
+BACKUP_TOOL="/usr/local/sbin/$NAME-backup"
 BASE_URL=http://127.0.0.1:8800
 
 say() { printf '    [server] %s\n' "$*"; }
 fail() { printf '\033[31m    [server] ERROR: %s\033[0m\n' "$*" >&2; exit 1; }
 
 lock() {
-  exec 9>/run/lock/themebot-cloud-deploy.lock
+  exec 9>"/run/lock/$NAME-deploy.lock"
   flock -n 9 || fail "another deploy or rollback is running on this server"
 }
 
@@ -132,11 +155,11 @@ show_key() {
   local key
   key="$(curl -fsS --max-time 3 "$BASE_URL/v1/public-key" 2>/dev/null </dev/null || true)"
   key="$(sed -n 's/.*"publicKey":"\([^"]*\)".*/\1/p' <<<"$key")"
-  say "public key (THEMEBOT_CLOUD_PUBKEY for installer builds): ${key:-unknown}"
+  say "public key (MANASITES_CLOUD_PUBKEY for installer builds): ${key:-unknown}"
 }
 
 cmd_activate() {
-  local rel="$1" keep="$2" tarball="/tmp/themebot-cloud-$1.tar.gz" prev staging recipe_version
+  local rel="$1" keep="$2" tarball="/tmp/$NAME-$1.tar.gz" prev staging recipe_version
   lock
   preflight
   [[ -f "$tarball" ]] || fail "the upload $tarball is missing"
@@ -165,11 +188,11 @@ cmd_activate() {
 
   # The new version may migrate the database at start: keep a copy from just before.
   if [[ -f "$DB" ]]; then
-    if [[ -x /usr/local/sbin/themebot-cloud-backup ]]; then
-      /usr/local/sbin/themebot-cloud-backup backup "pre-deploy-$rel" </dev/null \
+    if [[ -x "$BACKUP_TOOL" ]]; then
+      "$BACKUP_TOOL" backup "pre-deploy-$rel" </dev/null \
         || { rm -rf "${RELEASES:?}/$rel"; fail "the pre-deploy backup failed; nothing was changed"; }
     else
-      say "warning: /usr/local/sbin/themebot-cloud-backup is missing (run setup-server.sh again) — no pre-deploy backup"
+      say "warning: $BACKUP_TOOL is missing (run setup-server.sh again) — no pre-deploy backup"
     fi
   fi
 
@@ -235,9 +258,10 @@ cmd_status() {
   [[ -n "$cur" && -f "$CURRENT/release.json" ]] && sed 's/^/          /' "$CURRENT/release.json"
   echo "service:  $(systemctl is-active "$SERVICE" || true) since $(systemctl show -p ActiveEnterTimestamp --value "$SERVICE")"
   if answers; then echo "health:   ok"; show_key; else echo "health:   NOT answering on $BASE_URL/v1/health"; fi
-  echo "disk:     $(df -h /var/lib/themebot-cloud | awk 'NR == 2 { print $4 " free of " $2 }')"
+  echo "layout:   $NAME"
+  echo "disk:     $(df -h "$DATA_DIR" | awk 'NR == 2 { print $4 " free of " $2 }')"
   echo "backups:"
-  /usr/local/sbin/themebot-cloud-backup list 2>/dev/null </dev/null | head -n 3 | sed 's/^/          /' || true
+  "$BACKUP_TOOL" list 2>/dev/null </dev/null | head -n 3 | sed 's/^/          /' || true
   echo "last log lines:"
   journalctl -u "$SERVICE" -n 15 --no-pager -o cat </dev/null || true
 }
@@ -281,12 +305,12 @@ SUDO=""
 
 # The arguments are expanded here on purpose (a command word and a release name checked above).
 # shellcheck disable=SC2029
-remote() { ssh "${SSH_OPTS[@]}" "$TARGET" "$SUDO bash -s -- $*" <<<"$REMOTE_SCRIPT"; }
+remote() { ssh "${SSH_OPTS[@]}" "$TARGET" "$SUDO bash -s -- $SERVER_LAYOUT $*" <<<"$REMOTE_SCRIPT"; }
 
 case "$MODE" in
   status) remote status; exit ;;
   list) remote list; exit ;;
-  logs) exec ssh -t "${SSH_OPTS[@]}" "$TARGET" "$SUDO journalctl -u themebot-cloud -n 100 -f" ;;
+  logs) exec ssh -t "${SSH_OPTS[@]}" "$TARGET" "$SUDO journalctl -u $CLOUD_SERVICE -n 100 -f" ;;
   rollback)
     say "Rolling back on $HOST${ROLLBACK_TO:+ to $ROLLBACK_TO}"
     remote rollback "$ROLLBACK_TO"
@@ -299,7 +323,7 @@ if [[ "${SKIP_BUILD:-}" == "1" ]]; then
 else
   command -v node >/dev/null 2>&1 || die "Node.js is not installed on this PC"
   node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 24 ? 0 : 1)' || die "Node.js 24 or newer is needed on this PC (node --version: $(node --version))"
-  say "Building and smoke-testing ThemeBot Cloud"
+  say "Building and smoke-testing Manasites Cloud"
   node "$ROOT/scripts/cloud/build.mjs" --smoke --out "$BUILD_DIR"
 fi
 [[ -f "$BUILD_DIR/cloud.mjs" && -f "$BUILD_DIR/recipe/manifest.json" ]] || die "no build in $BUILD_DIR (run without SKIP_BUILD)"
@@ -309,9 +333,9 @@ commit="$(git -C "$ROOT" rev-parse --short=12 HEAD 2>/dev/null || echo nogit)"
 REL="$(date -u +%Y%m%d-%H%M%S)-$commit"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
-TARBALL="$WORK/themebot-cloud-$REL.tar.gz"
+TARBALL="$WORK/$CLOUD_SERVICE-$REL.tar.gz"
 tar -czf "$TARBALL" -C "$BUILD_DIR" .
-say "Release $REL ($(du -h "$TARBALL" | cut -f1) packed)"
+say "Release $REL ($(du -h "$TARBALL" | cut -f1) packed) for the $SERVER_LAYOUT server layout ($CLOUD_SERVICE)"
 
 # 3. Upload + activate (the server rolls back by itself when the new release is not healthy)
 say "Uploading to $TARGET"
@@ -322,21 +346,21 @@ if ! remote activate "$REL" "$KEEP_RELEASES"; then
 fi
 
 # 4. Optional checks from outside, through Caddy and HTTPS
-if [[ -n "${THEMEBOT_CLOUD_URL:-}" ]]; then
-  url="${THEMEBOT_CLOUD_URL%/}"
+if [[ -n "$CLOUD_URL_CHECK" ]]; then
+  url="${CLOUD_URL_CHECK%/}"
   health="$(curl -fsS --max-time 10 "$url/v1/health" 2>/dev/null || true)"
   if [[ "$health" == *'"ok":true'* ]]; then
     say "$url/v1/health answers"
   else
     printf '\033[33m    ! %s/v1/health does not answer from here (DNS, firewall or certificate?) — the server itself is healthy.\033[0m\n' "$url"
   fi
-  if [[ -n "${THEMEBOT_CLOUD_PUBKEY:-}" ]]; then
+  if [[ -n "$CLOUD_PUBKEY_CHECK" ]]; then
     live="$(curl -fsS --max-time 10 "$url/v1/public-key" 2>/dev/null || true)"
     live="$(sed -n 's/.*"publicKey":"\([^"]*\)".*/\1/p' <<<"$live")"
-    if [[ "$live" == "$THEMEBOT_CLOUD_PUBKEY" ]]; then
-      say "public key matches THEMEBOT_CLOUD_PUBKEY"
+    if [[ "$live" == "$CLOUD_PUBKEY_CHECK" ]]; then
+      say "public key matches MANASITES_CLOUD_PUBKEY"
     elif [[ -n "$live" ]]; then
-      printf '\033[31m    ! The server signs with a DIFFERENT key than THEMEBOT_CLOUD_PUBKEY. Installed apps built with\n      the old key cannot sign in. Restore the old CLOUD_SIGNING_KEY in cloud.env, or rebuild the installers.\033[0m\n'
+      printf '\033[31m    ! The server signs with a DIFFERENT key than MANASITES_CLOUD_PUBKEY. Installed apps built with\n      the old key cannot sign in. Restore the old CLOUD_SIGNING_KEY in cloud.env, or rebuild the installers.\033[0m\n'
     fi
   fi
 fi

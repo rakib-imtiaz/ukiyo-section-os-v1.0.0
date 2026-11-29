@@ -156,7 +156,7 @@ extension makes no network requests at all). A unit test fails if any of that cr
   after the first upload copy the item's **public key** (Developer Dashboard → the item → Package →
   "View public key") into `manifest.json` → `key`, run `node extension/scripts/extension-id.mjs`, and
   put the new id in `DEV_EXTENSION_ID` in `src/hosted/extensionConnect.ts`.
-- Or keep the two ids apart and build the web app with `VITE_VIBEPORT_EXTENSION_ID=<web store id>`.
+- Or keep the two ids apart and build the web app with `VITE_MANASITES_EXTENSION_ID=<web store id>`.
   `getExtensionId()` uses that when it's set and valid, and falls back to the dev id otherwise.
 - `npm run extension:zip` strips `key` from the packaged manifest, because the Web Store doesn't accept it.
 
@@ -184,7 +184,7 @@ Use a **development store you own**, never a client store.
 2. In the same Chrome, sign in to <https://dev.shopify.com> with the Shopify account that owns the dev
    store. (Not signing in first is fine too: that tests the "waiting for sign-in" path.)
 3. Start the local demo: `npm run hosted:dev`, open <http://127.0.0.1:5187>, sign in as
-   `owner@themebot.test`. (Once the Store page has the button, `https://app.manasites.com` works the
+   `owner@manasites.test`. (Once the Store page has the button, `https://app.manasites.com` works the
    same way.)
 4. Until the button exists, use the DevTools console on that page:
    ```js
@@ -208,7 +208,7 @@ Use a **development store you own**, never a client store.
 ## Package for the Chrome Web Store
 
 ```bash
-npm run extension:zip   # → extension/dist/vibeport-connect-<version>.zip (git-ignored). Uploads nothing.
+npm run extension:zip   # → extension/dist/manasites-connect-<version>.zip (git-ignored). Uploads nothing.
 ```
 
 The script refuses to package a manifest that breaks the least-privilege rules, includes only runtime

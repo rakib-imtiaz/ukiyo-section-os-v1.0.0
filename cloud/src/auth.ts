@@ -43,9 +43,14 @@ function invalidCode(message: string, details: Record<string, unknown> = {}) {
  * account gets a code only with `allowNew` (web sign-up, src/web.ts), otherwise nothing. With
  * `allowInactive` (a valid invite code, src/invites.ts) an account without access gets a code too.
  * Shared by the desktop /v1/auth/start and the web /v1/web/auth/start.
+ * A domain that can't take mail (src/email-domain.ts: no MX and no A/AAAA, or no such domain) is
+ * refused with 400 BAD_EMAIL_DOMAIN, after the rate limits counted the attempt. A failed or slow
+ * DNS lookup never blocks: the code is sent.
  */
-export function sendSignInCode(ctx: CloudContext, email: string, ip: string | null, options: { allowNew?: boolean; allowInactive?: boolean } = {}) {
+export async function sendSignInCode(ctx: CloudContext, email: string, ip: string | null, options: { allowNew?: boolean; allowInactive?: boolean } = {}) {
   ctx.limiter.enforce(`email:auth-start:${email}`, 5, WINDOW_MS);
+  const domain = email.slice(email.lastIndexOf('@') + 1);
+  if ((await ctx.mailDomain(domain)) === 'none') throw new CloudError(400, 'BAD_EMAIL_DOMAIN', `We can't send email to @${domain}. Check the address for a typo.`, { domain });
   const now = ctx.now();
   const account = ctx.db.accountByEmail(email);
   const known = Boolean(account) || Boolean(options.allowNew);
@@ -58,7 +63,8 @@ export function sendSignInCode(ctx: CloudContext, email: string, ip: string | nu
     ctx.db.transaction(() => {
       ctx.db.sql.prepare('UPDATE login_codes SET used_at = ? WHERE email = ? AND used_at IS NULL').run(now, email); // one live code per email
       ctx.db.sql.prepare('INSERT INTO login_codes (email, code_hash, created_at, expires_at, ip) VALUES (?, ?, ?, ?, ?)').run(email, codeHash(ctx, email, code), now, now + CODE_TTL_MS, ip);
-      ctx.db.audit(now, 'user', 'auth.code_sent', account?.id ?? null, account ? {} : { signup: true });
+      // No account yet: the address it went to, so the super admin's Activity shows typos ("@gmai.com").
+      ctx.db.audit(now, 'user', 'auth.code_sent', account?.id ?? null, account ? {} : { signup: true, email });
     });
     // Not awaited: a slow mail API must not make "has an account" measurable by response time.
     ctx.mailer.send(loginCodeEmail(email, code)).catch((error: unknown) => ctx.log.error('login code email failed', { account: account?.id ?? null, error: error instanceof Error ? error.message : String(error) }));
@@ -108,11 +114,12 @@ function parseDevice(value: unknown) {
 export function authRouter(ctx: CloudContext) {
   const router = Router();
 
-  /** POST /v1/auth/start { email } → { ok: true, expiresInSec } — always, for any well-formed email. */
-  router.post('/start', limitByIp(ctx, 'auth-start', 20, WINDOW_MS), handle((request, response) => {
+  /** POST /v1/auth/start { email } → { ok: true, expiresInSec } — for any well-formed email whose domain
+   *  can take mail (else 400 BAD_EMAIL_DOMAIN). */
+  router.post('/start', limitByIp(ctx, 'auth-start', 20, WINDOW_MS), handle(async (request, response) => {
     const email = normalizeEmail(bodyOf(request).email);
     if (!email) throw new CloudError(400, 'BAD_REQUEST', 'Enter a valid email address.');
-    sendSignInCode(ctx, email, request.ip ?? null);
+    await sendSignInCode(ctx, email, request.ip ?? null);
     response.json({ ok: true, expiresInSec: CODE_TTL_MS / 1000 });
   }));
 

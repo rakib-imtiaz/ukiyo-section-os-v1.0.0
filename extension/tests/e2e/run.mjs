@@ -26,12 +26,12 @@ const withTimeout = (promise, ms, what) => Promise.race([promise, sleep(ms).then
 
 const bundle = await build({
   entryPoints: [path.join(repoRoot, 'src', 'hosted', 'extensionConnect.ts')],
-  bundle: true, format: 'iife', globalName: 'VibeportConnect', write: false, target: 'chrome116', logLevel: 'silent',
+  bundle: true, format: 'iife', globalName: 'ManasitesConnect', write: false, target: 'chrome116', logLevel: 'silent',
 });
 const server = createFakeShopifyServer({ fixturesDir: path.join(here, 'fixtures'), connectJs: bundle.outputFiles[0].text });
 const manifest = JSON.parse(readFileSync(path.join(extDir, 'manifest.json'), 'utf8'));
 
-const userDataDir = mkdtempSync(path.join(os.tmpdir(), 'vibeport-ext-e2e-'));
+const userDataDir = mkdtempSync(path.join(os.tmpdir(), 'manasites-ext-e2e-'));
 const results = [];
 let context = null;
 

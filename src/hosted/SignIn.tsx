@@ -9,15 +9,18 @@
 // Same look as the desktop's start screen (the .ob-* styles).
 import { useEffect, useState, type FormEvent, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { AlertCircle, ArrowLeft, CheckCircle2, Info, Loader, Lock, Mail, RefreshCw, Ticket, UserPlus, XCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Info, Loader, Lock, Mail, RefreshCw, Ticket, UserPlus, XCircle } from 'lucide-react';
 import { HostedError, hostedApi, type InviteCheck, type SignupInfo } from './api';
+import { suggestEmail } from './emailTypo';
 import { inviteCheckText, inviteCodeComplete, inviteCodeFromHash, tidyInviteCode } from './invite';
 import { googleFailureFromHash, googleFailureIsSignup, googleFailureText, googleStartUrl, signupCopy, wantsSignup, type SignInPath } from './signup';
 import { BrandAside, FormBrand } from '../brand/Logo';
 import { motionOff } from '../motion';
 import './signup.css';
 
-const EMAIL_KEY = 'themebot-hosted-email';
+const EMAIL_KEY = 'manasites-hosted-email';
+/** The "Keep me signed in on this device" box: on by default; the last choice on this browser is kept. */
+const REMEMBER_KEY = 'manasites-hosted-remember';
 
 /** Change the step with a short crossfade of the form side (View Transitions; matchmark.css). Browsers
  *  without it, and reduced motion, just change it. */
@@ -52,9 +55,16 @@ export function HostedSignIn({ demo, notice, onSignedIn }: { demo: boolean; noti
   const [step, setStep] = useState<'email' | 'code'>('email');
   const [email, setEmail] = useState(() => { try { return localStorage.getItem(EMAIL_KEY) ?? ''; } catch { return ''; } });
   const [code, setCode] = useState('');
+  // A likely slip in the address ("gmai.com"): a one-tap fix under the field. Never blocks sending.
+  const typo = suggestEmail(email);
+  // The Cloud's "can't send email to this domain", shown under the field while that address is in it.
+  const [domainError, setDomainError] = useState<{ email: string; message: string } | null>(null);
+  const domainProblem = domainError && domainError.email === email.trim() ? domainError.message : null;
+  const [remember, setRemember] = useState(() => { try { return localStorage.getItem(REMEMBER_KEY) !== '0'; } catch { return true; } });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(notice ?? (googleFailure ? googleFailureText(googleFailure) : ''));
   const [sentTo, setSentTo] = useState('');
+  const sentTypo = suggestEmail(sentTo);
   // After the first step change the entrance animation is not replayed; the steps crossfade instead.
   const [swapped, setSwapped] = useState(false);
   const go = (next: 'email' | 'code', extra?: () => void) => crossfade(() => { extra?.(); setSwapped(true); setStep(next); });
@@ -97,17 +107,23 @@ export function HostedSignIn({ demo, notice, onSignedIn }: { demo: boolean; noti
     try { window.history.replaceState(null, '', `${window.location.pathname}${next === 'signup' ? '#signup' : '#signin'}`); } catch { /* fine */ }
   });
 
-  const send = async (event?: FormEvent) => {
+  /** to: send to this address instead of the field's (the "Did you mean …?" fix on the code step). */
+  const send = async (event?: FormEvent, to?: string) => {
     event?.preventDefault();
-    const address = email.trim();
+    const address = (to ?? email).trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) { setError('Enter your email address.'); return; }
     if (inviteRequired && !inviteToSend) { setError(invite.trim() ? 'That invite code can’t be used. Check it, or ask for a new one.' : 'Enter your invite code.'); return; }
     setBusy(true); setError('');
     try {
       await hostedApi.startSignIn(address, inviteToSend);
       try { localStorage.setItem(EMAIL_KEY, address); } catch { /* remembered for this visit only */ }
+      if (to) setEmail(address);
       go('code', () => { setSentTo(address); setCode(''); });
-    } catch (caught) { setError(problem(caught, 'Could not send the code.')); }
+    } catch (caught) {
+      // "We can't send email to @gmai.com" (the Cloud's domain check) goes under the field, next to the fix.
+      if (caught instanceof HostedError && caught.code === 'BAD_EMAIL_DOMAIN') { if (to) go('email', () => setEmail(address)); setDomainError({ email: address, message: caught.message }); }
+      else setError(problem(caught, 'Could not send the code.'));
+    }
     finally { setBusy(false); }
   };
 
@@ -117,7 +133,8 @@ export function HostedSignIn({ demo, notice, onSignedIn }: { demo: boolean; noti
     if (!/^\d{6}$/.test(digits)) { setError('The code is the 6 digits from the email.'); return; }
     setBusy(true); setError('');
     try {
-      await hostedApi.verifySignIn(sentTo, digits, inviteToSend);
+      try { localStorage.setItem(REMEMBER_KEY, remember ? '1' : '0'); } catch { /* this visit only */ }
+      await hostedApi.verifySignIn(sentTo, digits, inviteToSend, remember);
       // The sign-in / sign-up link has done its job: the address shows the app's first page.
       if (/^#\/?sign(?:in|up)/i.test(window.location.hash) || window.location.search) window.history.replaceState(null, '', `${window.location.pathname}#builds`);
       onSignedIn();
@@ -180,8 +197,10 @@ export function HostedSignIn({ demo, notice, onSignedIn }: { demo: boolean; noti
                 </>
               )}
               <label className="ob-field"><span>Email</span>
-                <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@company.com" autoComplete="email" autoFocus />
+                <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@company.com" autoComplete="email" autoFocus aria-describedby={typo ? 'su-typo' : undefined} />
               </label>
+              {domainProblem && <p className="su-field-error" role="alert">{domainProblem}</p>}
+              {typo && <button type="button" id="su-typo" className="su-typo" onClick={() => setEmail(typo)}>Did you mean <b>{typo}</b>?</button>}
               {inviteOpen ? inviteField : (
                 <button type="button" className="ob-linkbtn" onClick={() => setInviteAsked(true)}><Ticket size={14} /> Have an invite code?</button>
               )}
@@ -194,12 +213,19 @@ export function HostedSignIn({ demo, notice, onSignedIn }: { demo: boolean; noti
             <form key="code" className="ob-panel" onSubmit={(event) => void verify(event)} aria-label="Enter your code">
               <h2>Check your email</h2>
               <p>We sent a 6-digit code to <b>{sentTo}</b>. It works for 10 minutes.{inviteToSend ? <> Your invite code <b className="mm-mono">{inviteToSend}</b> applies when you sign in.</> : null}</p>
+              <p className="su-wrong">
+                <button type="button" className="su-wrong__btn" onClick={() => go('email', () => setError(''))} disabled={busy}>Wrong email? Change it</button>
+                {sentTypo && <> · <button type="button" className="su-wrong__btn" onClick={() => void send(undefined, sentTypo)} disabled={busy}>Did you mean <b>{sentTypo}</b>? Send the code there</button></>}
+              </p>
               <label className="ob-field"><span>Code</span>
                 <input value={code} onChange={(event) => setCode(event.target.value.replace(/[^\d\s]/g, '').slice(0, 7))} placeholder="123456" inputMode="numeric" autoComplete="one-time-code" autoFocus aria-label="6-digit code" />
               </label>
+              <label className="su-remember">
+                <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
+                <span><b>Keep me signed in on this device</b><small>{remember ? 'You stay signed in here for months while you use Manasites.' : 'You are signed out when you close the browser.'} Untick it on a shared computer.</small></span>
+              </label>
               <button type="submit" className="ob-btn ob-btn--accent ob-btn--lg" disabled={busy}>{busy ? <Loader className="spin" size={16} /> : <Lock size={16} />} {signingUp ? 'Continue' : 'Sign in'}</button>
               <div className="ob-row su-code-row">
-                <button type="button" className="ob-btn ob-btn--ghost" onClick={() => go('email', () => setError(''))} disabled={busy}><ArrowLeft size={15} /> Different email</button>
                 <button type="button" className="ob-btn ob-btn--ghost" onClick={() => void send()} disabled={busy}><RefreshCw size={14} /> Send a new code</button>
               </div>
             </form>

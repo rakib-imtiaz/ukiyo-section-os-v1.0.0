@@ -27,7 +27,7 @@ beforeEach(() => {
   dir = mkdtempSync(path.join(tmpdir(), 'tb-security-test-'));
   clock = START;
   const config = loadConfig({ NODE_ENV: 'test', CLOUD_DATA_DIR: dir, ADMIN_TOKEN: ADMIN });
-  ctx = { config, db: new CloudDb(':memory:'), now: () => clock, mailer: { async send() {} }, limiter: new RateLimiter(() => clock), log: silent };
+  ctx = { config, db: new CloudDb(':memory:'), now: () => clock, mailer: { async send() {} }, limiter: new RateLimiter(() => clock), log: silent, mailDomain: async () => 'unknown' };
 });
 afterEach(() => {
   ctx.db.close();

@@ -12,6 +12,9 @@ import { parseCatalog, type Catalog } from './billing/catalog';
 
 export interface CloudConfig {
   production: boolean;
+  /** Check an email's domain can take mail before sending a sign-in code (src/email-domain.ts).
+   *  CLOUD_EMAIL_DOMAIN_CHECK=1|0; default on in production only. */
+  emailDomainCheck: boolean;
   host: string;
   port: number;
   dataDir: string;
@@ -46,9 +49,10 @@ export interface CloudConfig {
    * always was) only with a valid invite code. The admin webSignup setting wins (src/signup.ts) and
    * may also be 'closed' (no new accounts at all). signupCreditsUsd: what a new web account starts
    * with (the admin signupCreditsUsd setting wins). markup: engine cost × markup is what a
-   * build charges (the admin creditMarkup setting wins). sessionDays: web session lifetime.
+   * build charges (the admin creditMarkup setting wins). sessionDays: web session lifetime when the web app
+   * doesn't say (older web apps). rememberDays: a remembered ("Keep me signed in") session, renewed while used.
    */
-  hosted: { serviceToken: string; signup: 'open' | 'invite'; signupCreditsUsd: number; markup: number; sessionDays: number };
+  hosted: { serviceToken: string; signup: 'open' | 'invite'; signupCreditsUsd: number; markup: number; sessionDays: number; rememberDays: number };
   /** Empty = admin API off. */
   adminToken: string;
   /** The web app's address (CLOUD_APP_URL): invite links point to its sign-in (src/invites.ts). */
@@ -169,7 +173,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): CloudConfig {
   mkdirSync(dataDir, { recursive: true, mode: 0o700 });
 
   const resendApiKey = value(env, 'RESEND_API_KEY');
-  const from = value(env, 'MAIL_FROM', 'Manasites <login@themebot.local>');
+  const from = value(env, 'MAIL_FROM', 'Manasites <login@manasites.local>');
   if (production && (!resendApiKey || !value(env, 'MAIL_FROM'))) throw new Error('RESEND_API_KEY and MAIL_FROM are required in production (login codes are emailed).');
 
   let adminToken = value(env, 'ADMIN_TOKEN');
@@ -186,8 +190,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): CloudConfig {
   const trustRaw = value(env, 'CLOUD_TRUST_PROXY', 'false');
   const trustProxy = trustRaw === 'true' ? true : trustRaw === 'false' ? false : /^\d+$/.test(trustRaw) ? Number(trustRaw) : trustRaw;
 
+  const domainCheck = value(env, 'CLOUD_EMAIL_DOMAIN_CHECK').toLowerCase();
   return {
     production,
+    emailDomainCheck: domainCheck === '1' || domainCheck === 'true' || (domainCheck === '' && production),
     host: value(env, 'CLOUD_HOST', '127.0.0.1'),
     port: Number(value(env, 'CLOUD_PORT', '8800')),
     dataDir,
@@ -212,6 +218,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): CloudConfig {
       signupCreditsUsd: Math.round(number('CLOUD_SIGNUP_CREDITS_USD', 0, 0, 1000) * 100) / 100,
       markup: number('CLOUD_CREDIT_MARKUP', 2, 1, 20),
       sessionDays: Math.round(number('CLOUD_WEB_SESSION_DAYS', 30, 1, 365)),
+      // "Keep me signed in on this device": a remembered session lasts this long and is renewed
+      // while used (src/web.ts). An unticked box gets a 1-day session.
+      rememberDays: Math.round(number('CLOUD_WEB_REMEMBER_DAYS', 180, 1, 365)),
     },
     adminToken,
     appUrl: value(env, 'CLOUD_APP_URL', 'https://app.manasites.com').replace(/\/+$/, ''),

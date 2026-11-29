@@ -1,22 +1,26 @@
 // Purchases: every money event (Stripe, Lemon Squeezy, recorded by hand). Chips, a date range, the
 // table (When, Customer, What, Amount, How, Status, Stripe link) and a CSV of the same filter.
-// Data: GET /api/hosted/admin/purchases (paged; ?format=csv).
+// Data: GET /api/hosted/admin/purchases (paged; ?format=csv). Both roles (server/hosted/roles.ts); for an
+// admin the customer is plain text and the server leaves out who in the team recorded a payment.
 import { useState } from 'react';
 import { Download, Receipt } from 'lucide-react';
-import { adminApi, csvHref } from './api';
+import { csvHref, staffApi } from './staff-api';
 import { Chips, Empty, LoadError, PageHeader, Pager, Panel, RowsSkeleton, SearchBox, useDebounced, usePaged } from './parts';
-import { PurchaseRows } from './CustomerPage';
+import { PurchaseRows } from './purchase-rows';
+import { useConsole } from './console';
 
 const CHIPS = [{ id: 'all', label: 'All' }, { id: 'new', label: 'New' }, { id: 'renewal', label: 'Renewals' }, { id: 'refund', label: 'Refunds' }, { id: 'manual', label: 'By hand' }];
 
 export function PurchasesPage() {
+  // Recording a payment by hand is on the customer's page: only the super admin has it.
+  const recordHint = useConsole().customerHref ? " Record an invoice or a bank transfer from the customer's page." : '';
   const [q, setQ] = useState('');
   const query = useDebounced(q.trim(), 300);
   const [status, setStatus] = useState('all');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const params = { q: query || undefined, status: status === 'all' ? undefined : status, from: from || undefined, to: to || undefined };
-  const list = usePaged(adminApi.purchases, params);
+  const list = usePaged(staffApi.purchases, params);
   const items = list.items ?? [];
   const filtered = Boolean(query || status !== 'all' || from || to);
   return (
@@ -37,7 +41,7 @@ export function PurchasesPage() {
           : list.items === null ? <RowsSkeleton />
           : items.length === 0 ? (filtered
             ? <Empty title="No purchase matches" why="Try another filter or a wider date range." />
-            : <Empty icon={<Receipt />} title="No purchases yet" why="Stripe payments show here by themselves. Record an invoice or a bank transfer from the customer's page." />)
+            : <Empty icon={<Receipt />} title="No purchases yet" why={`Stripe payments show here by themselves.${recordHint}`} />)
           : <><PurchaseRows rows={items} showCustomer /><Pager page={list.page} pageSize={list.pageSize} total={list.total} onPage={list.goTo} busy={list.busy} /></>}
       </Panel>
     </div>

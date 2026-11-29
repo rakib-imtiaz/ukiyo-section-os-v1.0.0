@@ -1,6 +1,8 @@
 // Credits around builds in hosted mode.
 //
-//   start a run   (new build, Start, Resume/Retry, Rebuild, Fix)  → placeRunHold: the Cloud holds
+//   queue a run   (new build, Start, Resume/Retry, Rebuild, Fix)  → checkRunAllowed: the same
+//                 refusals as below, but nothing is held: a queued build holds no credits.
+//   start a run   (the scheduler launches it: build-slots.ts holdAtLaunch) → placeRunHold: the Cloud holds
 //                 "Budget per build" minus what this build was already charged, but never more than
 //                 the account's free credits (a $10 budget with $5 free holds $5); refused (402) only
 //                 when less than $1 is free. The engine may spend hold ÷ markup.
@@ -11,7 +13,7 @@
 //
 // "Check" runs use no AI and hold nothing.
 //
-// Owner builds (accounts in THEMEBOT_ADMIN_EMAILS, owners.ts) skip the credit check: the run gets a
+// Owner builds (accounts in MANASITES_ADMIN_EMAILS, owners.ts) skip the credit check: the run gets a
 // local hold only (no Cloud hold, nothing charged), so the engine still stops at "Budget per build".
 // The server-wide AI caps still apply. The Usage page labels them "owner build — no credits used".
 import { ledgerTotal } from '../../engine/src/cost';
@@ -60,12 +62,8 @@ export async function precheckCredits(accountId: string): Promise<void> {
   if (effectiveBudget(settings.budgetUsd, credits.availableUsd).usd < MIN_RUN_USD) throw tooLittleCredit(credits.availableUsd, Math.min(settings.budgetUsd, MIN_RUN_USD));
 }
 
-/** Holds the credits for one run of this build (see the file comment). Throws BillingError / HostedCloudError (402 when short). */
-export async function placeRunHold(job: FactoryJobRecord): Promise<RunHold> {
-  if (!job.account_id) throw new BillingError(500, 'NO_ACCOUNT', 'This build does not belong to an account.');
-  await settleRun(job.id, { force: true }); // an earlier run of this build that wasn't settled yet
-  await assertSpendAllowed();
-  if (await isOwnerAccount(job.account_id)) return placeOwnerHold(job);
+/** What one run of this customer build may hold now, or the refusal (BillingError 402). */
+async function customerRun(job: FactoryJobRecord & { account_id: string }) {
   const [{ credits }, settings, spent, charges] = await Promise.all([hostedCloud.credits(job.account_id, 1), hostedSettings(job.account_id), engineSpent(job.id), readCharges()]);
   const charged = charges[job.id]?.totalUsd ?? 0;
   const left = round2(settings.budgetUsd - charged);
@@ -76,12 +74,47 @@ export async function placeRunHold(job: FactoryJobRecord): Promise<RunHold> {
   if (clamped && amount < MIN_RUN_USD) throw tooLittleCredit(credits.availableUsd, Math.min(left, MIN_RUN_USD));
   // A few cents can't pay for one AI step: the run would start and stop again at once.
   if (amount < MIN_RUN_USD) throw new BillingError(402, 'BUDGET_USED', `This build has only $${amount.toFixed(2)} of its budget left, not enough for its next step. Raise "Budget per build" in Settings, then press Resume.`, { budgetUsd: settings.budgetUsd, chargedUsd: charged });
+  return { credits, settings, spent, charges, charged, amount, clamped };
+}
+
+/** What one run of an owner build may spend (no credits are held). */
+async function ownerRun(job: FactoryJobRecord & { account_id: string }) {
+  const [answer, settings, spent] = await Promise.all([hostedCloud.credits(job.account_id, 1).catch(() => null), hostedSettings(job.account_id), engineSpent(job.id)]);
+  const markup = answer?.credits.markup && answer.credits.markup > 0 ? answer.credits.markup : 2;
+  const left = round2(settings.budgetUsd - spent * markup);
+  if (left < MIN_RUN_USD) throw new BillingError(402, 'BUDGET_USED', `This build has used its whole budget ($${settings.budgetUsd.toFixed(2)} of credits). Raise "Budget per build" in Settings, then press Resume.`, { budgetUsd: settings.budgetUsd });
+  return { settings, spent, markup, left };
+}
+
+const withAccount = (job: FactoryJobRecord): FactoryJobRecord & { account_id: string } => {
+  if (!job.account_id) throw new BillingError(500, 'NO_ACCOUNT', 'This build does not belong to an account.');
+  return job as FactoryJobRecord & { account_id: string };
+};
+
+/**
+ * Before a run is queued (Start, Resume/Retry, Rebuild, Fix): would it be allowed now? The same
+ * refusals as placeRunHold, but nothing is held, so a queued build holds no credits. The hold is
+ * placed when the run starts (server/hosted/build-slots.ts holdAtLaunch).
+ */
+export async function checkRunAllowed(job: FactoryJobRecord): Promise<void> {
+  const owned = withAccount(job);
+  await assertSpendAllowed();
+  if (await isOwnerAccount(owned.account_id)) await ownerRun(owned); else await customerRun(owned);
+}
+
+/** Holds the credits for one run of this build, as it starts (see the file comment). Throws BillingError / HostedCloudError (402 when short). */
+export async function placeRunHold(job: FactoryJobRecord): Promise<RunHold> {
+  const owned = withAccount(job);
+  await settleRun(job.id, { force: true }); // an earlier run of this build that wasn't settled yet
+  await assertSpendAllowed();
+  if (await isOwnerAccount(owned.account_id)) return placeOwnerHold(owned);
+  const { credits, settings, spent, charges, charged, amount, clamped } = await customerRun(owned);
   const run = (charges[job.id]?.runs ?? 0) + 1;
   const ref = `job-${job.id}-run-${run}`;
   await addCharge(job.id, 0, run); // the run number is used even if the hold is refused (refs are never reused)
-  const answer = await hostedCloud.hold(job.account_id, ref, amount, job.name.slice(0, 120));
-  rememberCredits(job.account_id, answer.credits);
-  const hold: RunHold = { ref, accountId: job.account_id, jobName: job.name, budgetUsd: clamped ? round2(charged + amount) : settings.budgetUsd, markup: credits.markup, amountUsd: amount, ledgerBefore: spent, at: new Date().toISOString() };
+  const answer = await hostedCloud.hold(owned.account_id, ref, amount, job.name.slice(0, 120));
+  rememberCredits(owned.account_id, answer.credits);
+  const hold: RunHold = { ref, accountId: owned.account_id, jobName: job.name, budgetUsd: clamped ? round2(charged + amount) : settings.budgetUsd, markup: credits.markup, amountUsd: amount, ledgerBefore: spent, at: new Date().toISOString() };
   await writeHold(job.id, hold);
   return hold;
 }
@@ -90,16 +123,12 @@ export async function placeRunHold(job: FactoryJobRecord): Promise<RunHold> {
  * An owner build's run: no Cloud hold. The engine gets "Budget per build" minus what this build
  * already used (at the credit markup), like a customer build, but nothing is held or charged.
  */
-async function placeOwnerHold(job: FactoryJobRecord): Promise<RunHold> {
-  const accountId = job.account_id!;
-  const [answer, settings, spent] = await Promise.all([hostedCloud.credits(accountId, 1).catch(() => null), hostedSettings(accountId), engineSpent(job.id)]);
-  const markup = answer?.credits.markup && answer.credits.markup > 0 ? answer.credits.markup : 2;
-  const left = round2(settings.budgetUsd - spent * markup);
-  if (left < MIN_RUN_USD) throw new BillingError(402, 'BUDGET_USED', `This build has used its whole budget ($${settings.budgetUsd.toFixed(2)} of credits). Raise "Budget per build" in Settings, then press Resume.`, { budgetUsd: settings.budgetUsd });
+async function placeOwnerHold(job: FactoryJobRecord & { account_id: string }): Promise<RunHold> {
+  const { settings, spent, markup, left } = await ownerRun(job);
   const run = ((await readCharges())[job.id]?.runs ?? 0) + 1;
   await addCharge(job.id, 0, run);
   await markOwnerBuild(job.id);
-  const hold: RunHold = { ref: `job-${job.id}-run-${run}`, accountId, jobName: job.name, budgetUsd: settings.budgetUsd, markup, amountUsd: left, ledgerBefore: spent, at: new Date().toISOString(), owner: true };
+  const hold: RunHold = { ref: `job-${job.id}-run-${run}`, accountId: job.account_id, jobName: job.name, budgetUsd: settings.budgetUsd, markup, amountUsd: left, ledgerBefore: spent, at: new Date().toISOString(), owner: true };
   await writeHold(job.id, hold);
   return hold;
 }
@@ -124,7 +153,9 @@ async function settleNow(jobId: string, options: { force?: boolean }) {
   if (!options.force) {
     if (factoryScheduler.isRunning(jobId)) return;
     const job = await db.getFactoryJob(jobId);
-    if (job && (job.status === 'queued' || (ACTIVE_STATUSES as string[]).includes(job.status))) return;
+    // A queued build holds nothing (its hold is placed when it starts): a hold left by a run that a
+    // restart cut off is settled now, and the build holds again when it starts.
+    if (job && (ACTIVE_STATUSES as string[]).includes(job.status)) return;
   }
   // An owner build: nothing was held in the Cloud and nothing is charged.
   if (hold.owner) { await addCharge(jobId, 0); await writeHold(jobId, null); return; }

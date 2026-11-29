@@ -4,19 +4,26 @@
 //
 // Every call carries the service token (Authorization: Bearer HOSTED_SERVICE_TOKEN) — only our
 // web app server can create sessions or move credits. It also forwards the browser's address in
-// X-ThemeBot-Client-IP (rate limits count per browser, not per app server) and, where a signed-in
-// person is needed, their session in X-ThemeBot-Session.
+// X-Manasites-Client-IP (rate limits count per browser, not per app server) and, where a signed-in
+// person is needed, their session in X-Manasites-Session. Older app servers send X-ThemeBot-*;
+// both spellings are read (our-headers.ts).
 //
-//   POST /v1/web/auth/start   { email, inviteCode? }    → { ok, expiresInSec, invite? }   (same answer for any email)
-//   POST /v1/web/auth/verify  { email, code, userAgent?, inviteCode? } → { sessionToken, expiresAt, account, credits, invite? }
+//   POST /v1/web/auth/start   { email, inviteCode? }    → { ok, expiresInSec, invite? }   (same answer for any email;
+//        400 BAD_EMAIL_DOMAIN when the domain can't take mail: src/email-domain.ts)
+//   POST /v1/web/auth/verify  { email, code, userAgent?, inviteCode?, remember? } → { sessionToken, expiresAt, remember, account, credits, invite? }
+//        remember ("Keep me signed in on this device"): true = CLOUD_WEB_REMEMBER_DAYS (180), renewed while
+//        used; false = 1 day; left out (older web apps) = CLOUD_WEB_SESSION_DAYS (30), never renewed
 //        Sign-up mode (src/signup.ts): open = any new email; invite = a new account needs a valid
 //        inviteCode (src/invites.ts); closed = no new accounts, and invite codes are refused at start
 //        (400 INVITE_INVALID { reason: 'signup_closed' }). A bad code → 400 INVITE_INVALID { reason }
-//   POST /v1/web/auth/verified-email { email, provider: 'google', userAgent?, inviteCode? } → same as verify
+//   POST /v1/web/auth/verified-email { email, provider: 'google', userAgent?, inviteCode?, remember? } → same as verify
 //        (the app server has verified the address with Google; same sign-up rules; 403 INVITE_REQUIRED /
 //        SIGNUP_CLOSED for a new address the mode doesn't let in)
 //   GET  /v1/web/signup                                  → { mode, creditsUsd }   (the sign-in page's copy)
-//   GET  /v1/web/session                                 → { account, credits, expiresAt }
+//   GET  /v1/web/session                                 → { account, credits, expiresAt, remember, renewed }
+//        Sliding renewal: a remembered session with less than half its life left gets a new expiry
+//        (now + CLOUD_WEB_REMEMBER_DAYS), at most once a day; renewed: true tells the web app to set
+//        its cookie again. An older web app ignores both fields (its cookie keeps its first expiry).
 //   POST /v1/web/signout                                 → { ok }
 //   GET  /v1/web/accounts/:id/credits                    → { credits, ledger }
 //   POST /v1/web/accounts/:id/credits/hold    { ref, amountUsd, note? } → { hold, credits }  (402 INSUFFICIENT_CREDITS)
@@ -37,13 +44,43 @@ import type { AccountRow } from './db';
 import { alreadyRedeemed, invalidInvite, inviteByCode, normalizeCode, openInvite, redeemInvite, type InviteRow } from './invites';
 import { clientKey, limitByIp } from './rate-limit';
 import { signupCredits, webSignup } from './signup';
+import { ourHeader } from './our-headers';
 
 /** An inviteCode field that is there at all (an empty string counts as none). */
 const hasInviteCode = (value: unknown) => value !== undefined && value !== null && value !== '';
 
 const WINDOW_MS = 15 * 60_000;
 
-interface WebSessionRow { id: string; token_hash: string; account_id: string; created_at: number; expires_at: number; last_seen_at: number; revoked_at: number | null; user_agent: string | null }
+interface WebSessionRow { id: string; token_hash: string; account_id: string; created_at: number; expires_at: number; last_seen_at: number; revoked_at: number | null; user_agent: string | null; remember: number; renewed_at: number | null }
+
+const DAY_MS = 24 * 60 * 60_000;
+
+/** The sign-in body's remember field: true, false, or undefined (an older web app didn't send it). */
+export function rememberOf(value: unknown): boolean | undefined {
+  return value === true ? true : value === false ? false : undefined;
+}
+
+/** How long a new web session lives: remembered, not remembered (1 day), or the old default. */
+export function sessionLifetimeMs(ctx: CloudContext, remember: boolean | undefined): number {
+  if (remember === true) return ctx.config.hosted.rememberDays * DAY_MS;
+  if (remember === false) return DAY_MS;
+  return ctx.config.hosted.sessionDays * DAY_MS;
+}
+
+/**
+ * Sliding renewal of a remembered session that is in use: when less than half of its life is left,
+ * it gets a full life again (now + remember days). At most once a day (or once per half life, if
+ * that is shorter). Returns the new expiry, or null when nothing changed.
+ */
+export function renewSession(ctx: CloudContext, session: WebSessionRow, now: number): number | null {
+  if (!session.remember) return null;
+  const life = ctx.config.hosted.rememberDays * DAY_MS;
+  if (session.expires_at - now >= life / 2) return null;
+  if (now - (session.renewed_at ?? session.created_at) < Math.min(DAY_MS, life / 2)) return null;
+  const expiresAt = now + life;
+  ctx.db.sql.prepare('UPDATE web_sessions SET expires_at = ?, renewed_at = ? WHERE id = ?').run(expiresAt, now, session.id);
+  return expiresAt;
+}
 
 const newSessionToken = () => `tbw_${randomBytes(32).toString('base64url')}`;
 const sessionHash = (ctx: CloudContext, token: string) => hashSecret(ctx.config.pepper, 'web-session', token);
@@ -55,7 +92,7 @@ export function webAccount(account: AccountRow, now: number) {
 
 /** The browser's address the web app forwarded (a valid IP), else the caller's own. */
 function clientIp(request: Request): string {
-  const forwarded = (request.header('x-themebot-client-ip') ?? '').trim();
+  const forwarded = ourHeader(request, 'client-ip');
   return isIP(forwarded) ? forwarded : request.ip ?? 'unknown';
 }
 
@@ -82,9 +119,9 @@ function requireService(ctx: CloudContext) {
 
 const SIGNED_OUT = () => new CloudError(401, 'SIGNED_OUT', 'You are signed out. Sign in again.');
 
-/** The signed-in person behind X-ThemeBot-Session: an unexpired, unrevoked session of a usable account. */
-function requireWebSession(ctx: CloudContext, request: Request): { session: WebSessionRow; account: AccountRow } {
-  const token = (request.header('x-themebot-session') ?? '').trim();
+/** The signed-in person behind X-Manasites-Session: an unexpired, unrevoked session of a usable account. */
+function requireWebSession(ctx: CloudContext, request: Request): { session: WebSessionRow; account: AccountRow; renewed: boolean } {
+  const token = ourHeader(request, 'session');
   if (!/^tbw_[A-Za-z0-9_-]{20,100}$/.test(token)) throw SIGNED_OUT();
   const now = ctx.now();
   const session = ctx.db.sql.prepare('SELECT * FROM web_sessions WHERE token_hash = ?').get(sessionHash(ctx, token)) as WebSessionRow | undefined;
@@ -93,7 +130,8 @@ function requireWebSession(ctx: CloudContext, request: Request): { session: WebS
   if (!account) throw SIGNED_OUT();
   if (!accountUsable(account, now)) throw new CloudError(403, 'ACCOUNT_INACTIVE', 'This Manasites account is not active.');
   if (now - session.last_seen_at > 5 * 60_000) ctx.db.sql.prepare('UPDATE web_sessions SET last_seen_at = ? WHERE id = ?').run(now, session.id);
-  return { session, account };
+  const renewedTo = renewSession(ctx, session, now);
+  return { session: renewedTo == null ? session : { ...session, expires_at: renewedTo, renewed_at: now }, account, renewed: renewedTo != null };
 }
 
 /** Credit routes name the account in the path; it must exist (the service token is the authority). */
@@ -126,7 +164,7 @@ function inviteForSignIn(ctx: CloudContext, email: string, raw: unknown): SignIn
  * the sign-up mode, creates the account (welcome credits, once per person) or redeems the invite,
  * and starts the web session.
  */
-function completeSignIn(ctx: CloudContext, request: Request, email: string, { invite, ignored }: SignInInvite, rawUserAgent: unknown, proof: { method: 'email' | 'google'; loginCodeId: number | null }) {
+function completeSignIn(ctx: CloudContext, request: Request, email: string, { invite, ignored }: SignInInvite, rawUserAgent: unknown, proof: { method: 'email' | 'google'; loginCodeId: number | null }, remember?: boolean) {
   const existing = ctx.db.accountByEmail(email);
   // Checked after the proof (so only the address's owner learns it): a code never switches back on
   // an account an admin revoked on purpose.
@@ -142,7 +180,7 @@ function completeSignIn(ctx: CloudContext, request: Request, email: string, { in
   if (existing && !invite && !accountUsable(existing, now)) throw new CloudError(403, 'ACCOUNT_INACTIVE', 'This Manasites account is not active.');
   const userAgent = typeof rawUserAgent === 'string' ? rawUserAgent.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 200) : null;
   const token = newSessionToken();
-  const expiresAt = now + ctx.config.hosted.sessionDays * 24 * 60 * 60_000;
+  const expiresAt = now + sessionLifetimeMs(ctx, remember);
   let created = false;
   const account = ctx.db.transaction(() => {
     let target = existing;
@@ -157,14 +195,14 @@ function completeSignIn(ctx: CloudContext, request: Request, email: string, { in
       const welcome = signupCredits(ctx).usd;
       if (welcome > 0) addCredits(ctx, target.id, welcome, { kind: 'signup', ref: `signup:${target.id}`, note: 'Welcome credits' });
     }
-    ctx.db.sql.prepare('INSERT INTO web_sessions (id, token_hash, account_id, created_at, expires_at, last_seen_at, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .run(newId('ws'), sessionHash(ctx, token), target.id, now, expiresAt, now, userAgent);
+    ctx.db.sql.prepare('INSERT INTO web_sessions (id, token_hash, account_id, created_at, expires_at, last_seen_at, user_agent, remember) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(newId('ws'), sessionHash(ctx, token), target.id, now, expiresAt, now, userAgent, remember === true ? 1 : 0);
     if (proof.loginCodeId != null) ctx.db.sql.prepare('UPDATE login_codes SET used_at = ? WHERE id = ?').run(now, proof.loginCodeId);
     ctx.db.audit(now, 'user', 'auth.web_signed_in', target.id, { ip: clientIp(request), method: proof.method });
     return target;
   });
   const inviteResult = invite ? { applied: true, plan: account.plan, days: invite.days, accessUntil: iso(account.expires_at) } : ignored ? { applied: false, reason: 'already_redeemed' } : undefined;
-  return { sessionToken: token, expiresAt: iso(expiresAt), account: webAccount(account, now), credits: creditSummary(ctx, account.id), created, ...(inviteResult ? { invite: inviteResult } : {}) };
+  return { sessionToken: token, expiresAt: iso(expiresAt), remember: remember === true, account: webAccount(account, now), credits: creditSummary(ctx, account.id), created, ...(inviteResult ? { invite: inviteResult } : {}) };
 }
 
 export function registerWebRoutes(app: Express, ctx: CloudContext) {
@@ -174,7 +212,7 @@ export function registerWebRoutes(app: Express, ctx: CloudContext) {
   router.use(express.json({ limit: '16kb' }));
   router.use(limitByClient(ctx, 'web', 1200, 5 * 60_000));
 
-  router.post('/auth/start', limitByClient(ctx, 'web-auth-start', 20, WINDOW_MS), handle((request, response) => {
+  router.post('/auth/start', limitByClient(ctx, 'web-auth-start', 20, WINDOW_MS), handle(async (request, response) => {
     const body = bodyOf(request);
     const email = normalizeEmail(body.email);
     if (!email) throw new CloudError(400, 'BAD_REQUEST', 'Enter a valid email address.');
@@ -184,7 +222,7 @@ export function registerWebRoutes(app: Express, ctx: CloudContext) {
     const mode = webSignup(ctx).mode;
     if (hasInviteCode(body.inviteCode) && mode === 'closed') throw invalidInvite('signup_closed');
     const invite = hasInviteCode(body.inviteCode) ? openInvite(ctx, body.inviteCode) : null;
-    sendSignInCode(ctx, email, clientIp(request), invite ? { allowNew: true, allowInactive: true } : { allowNew: mode === 'open' });
+    await sendSignInCode(ctx, email, clientIp(request), invite ? { allowNew: true, allowInactive: true } : { allowNew: mode === 'open' });
     response.json({ ok: true, expiresInSec: CODE_TTL_MS / 1000, ...(invite ? { invite: { plan: invite.plan, days: invite.days } } : {}) });
   }));
 
@@ -197,7 +235,7 @@ export function registerWebRoutes(app: Express, ctx: CloudContext) {
     // The invite code is checked before the sign-in code is spent.
     const invite = inviteForSignIn(ctx, email, body.inviteCode);
     const row = checkSignInCode(ctx, email, code);
-    response.json(completeSignIn(ctx, request, email, invite, body.userAgent, { method: 'email', loginCodeId: row.id }));
+    response.json(completeSignIn(ctx, request, email, invite, body.userAgent, { method: 'email', loginCodeId: row.id }, rememberOf(body.remember)));
   }));
 
   // Sign-in with an address another provider has verified (Google, on the web app server: it checks
@@ -210,7 +248,7 @@ export function registerWebRoutes(app: Express, ctx: CloudContext) {
     if (!email) throw new CloudError(400, 'BAD_REQUEST', 'Enter a valid email address.');
     if (body.provider !== 'google') throw new CloudError(400, 'BAD_REQUEST', 'provider must be google.');
     const invite = inviteForSignIn(ctx, email, body.inviteCode);
-    response.json(completeSignIn(ctx, request, email, invite, body.userAgent, { method: 'google', loginCodeId: null }));
+    response.json(completeSignIn(ctx, request, email, invite, body.userAgent, { method: 'google', loginCodeId: null }, rememberOf(body.remember)));
   }));
 
   // What the sign-in page needs to show the right sign-up path: the mode and the welcome credits.
@@ -219,12 +257,12 @@ export function registerWebRoutes(app: Express, ctx: CloudContext) {
   }));
 
   router.get('/session', handle((request, response) => {
-    const { session, account } = requireWebSession(ctx, request);
-    response.json({ account: webAccount(account, ctx.now()), credits: creditSummary(ctx, account.id), expiresAt: iso(session.expires_at) });
+    const { session, account, renewed } = requireWebSession(ctx, request);
+    response.json({ account: webAccount(account, ctx.now()), credits: creditSummary(ctx, account.id), expiresAt: iso(session.expires_at), remember: Boolean(session.remember), renewed });
   }));
 
   router.post('/signout', handle((request, response) => {
-    const token = (request.header('x-themebot-session') ?? '').trim();
+    const token = ourHeader(request, 'session');
     if (token) {
       const now = ctx.now();
       const session = ctx.db.sql.prepare('SELECT * FROM web_sessions WHERE token_hash = ?').get(sessionHash(ctx, token)) as WebSessionRow | undefined;

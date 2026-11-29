@@ -1,12 +1,15 @@
 # Manasites Cloud — Caddy front door. Installed by setup-server.sh as /etc/caddy/Caddyfile.
 #
-# {$CLOUD_DOMAIN} and {$ACME_EMAIL} come from /etc/caddy/themebot.env, which a systemd drop-in
-# (/etc/systemd/system/caddy.service.d/themebot.conf) hands to the caddy service.
+# {$CLOUD_DOMAIN} and {$ACME_EMAIL} come from /etc/caddy/manasites.env, which a systemd drop-in
+# (/etc/systemd/system/caddy.service.d/manasites.conf) hands to the caddy service. Old server layout
+# (SERVER_LAYOUT=old): /etc/caddy/themebot.env and caddy.service.d/themebot.conf.
 # Caddy gets and renews the HTTPS certificate by itself as soon as the domain's DNS A record points
 # at this server and ports 80 + 443 are open.
 #
 # Check after editing (as the caddy user, so no root-owned files are left behind):
-#   sudo -u caddy bash -c 'set -a; . /etc/caddy/themebot.env; caddy validate --config /etc/caddy/Caddyfile'
+#   sudo -u caddy bash -c 'set -a; . /etc/caddy/manasites.env; set +a; caddy validate --config /etc/caddy/Caddyfile'
+# (old layout: /etc/caddy/themebot.env). Check the exit code of that command BEFORE the reload; never
+# chain the reload after a piped validate (a pipe hides the exit code).
 # Apply:                sudo systemctl reload caddy
 {
 	email {$ACME_EMAIL}
@@ -75,7 +78,7 @@
 	# (Other sites on this server — the Manasites landing page and web app — live in
 	# /etc/caddy/sites/*.caddy, imported at the end of this file.)
 	log {
-		output file /var/log/caddy/themebot-cloud-access.log {
+		output file /var/log/caddy/manasites-cloud-access.log {
 			roll_size 50MiB
 			roll_keep 10
 			roll_keep_for 720h

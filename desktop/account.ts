@@ -320,8 +320,10 @@ export class Account {
 }
 
 /** The Cloud address + pass key baked into the app's package.json at build time (scripts/desktop/build.mjs). */
-export function cloudConfigFrom(pkg: { themebot?: { cloud?: { url?: unknown; publicKey?: unknown } } }): CloudConfig | null {
-  const cloud = pkg.themebot?.cloud;
+type BakedCloud = { cloud?: { url?: unknown; publicKey?: unknown } };
+/** Reads the "manasites" key; builds made before the rename wrote "themebot". */
+export function cloudConfigFrom(pkg: { manasites?: BakedCloud; themebot?: BakedCloud }): CloudConfig | null {
+  const cloud = (pkg.manasites ?? pkg.themebot)?.cloud;
   if (typeof cloud?.url !== 'string' || typeof cloud.publicKey !== 'string' || !cloud.url || !cloud.publicKey) return null;
   return { url: cloud.url.replace(/\/+$/, ''), publicKey: cloud.publicKey };
 }

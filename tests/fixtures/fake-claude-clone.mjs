@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // TEST FIXTURE — a stand-in for the local build session (`claude -p /clone-theme …` and
 // `claude -p <note> --resume <id> …`), used by tests/build-resume.test.ts. It never calls any AI.
-// The runner launches it like the real CLI (THEMEBOT_FAKE_CLAUDE=1 + FACTORY_CLAUDE_PATH=<this file>).
+// The runner launches it like the real CLI (MANASITES_FAKE_CLAUDE=1 + FACTORY_CLAUDE_PATH=<this file>).
 //   fresh run:  prints an init line with a new session id, keeps a transcript like Claude Code does
 //               ($CLAUDE_CONFIG_DIR/projects/<slug>/<id>.jsonl — only when CLAUDE_CONFIG_DIR is set),
 //               then hangs (CLAUDE_FAKE_HANG_FRESH=1, to be interrupted) or writes qa/reports/final.md.

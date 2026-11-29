@@ -14,7 +14,7 @@ function text(data: unknown) { return { content: [{ type: 'text' as const, text:
 function failure(error: unknown) { return { isError: true, content: [{ type: 'text' as const, text: error instanceof Error ? error.message : 'Browser tool failed.' }] }; }
 
 export function createBrowserMcpServer() {
-  const server = new McpServer({ name: 'themebot-browser', version: '1.0.0' });
+  const server = new McpServer({ name: 'manasites-browser', version: '1.0.0' });
 
   server.registerTool('browser_status', {
     title: 'Browser status', description: 'Report the integrated browser engine, viewport, and current page.', inputSchema: {}, annotations: { readOnlyHint: true, openWorldHint: false },

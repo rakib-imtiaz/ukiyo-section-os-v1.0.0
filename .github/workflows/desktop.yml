@@ -2,9 +2,10 @@
 # Produces downloadable workflow artifacts only — nothing is published or released from here.
 #
 # Manasites Cloud: set the repository VARIABLES (Settings → Secrets and variables → Actions →
-# Variables; not secrets, both values are public) THEMEBOT_CLOUD_URL (https://<your cloud domain>)
-# and THEMEBOT_CLOUD_PUBKEY (from https://<your cloud domain>/v1/public-key) to build installers that
+# Variables; not secrets, both values are public) MANASITES_CLOUD_URL (https://<your cloud domain>)
+# and MANASITES_CLOUD_PUBKEY (from https://<your cloud domain>/v1/public-key) to build installers that
 # sign in to that Cloud. Unset = installers that need no account (as before). See deploy/README.md.
+# The old variable names THEMEBOT_CLOUD_URL / THEMEBOT_CLOUD_PUBKEY still work when the new ones are unset.
 name: Desktop installers
 
 # Runs only when started by hand (Actions → Desktop installers → Run workflow): on a private repo
@@ -34,7 +35,7 @@ jobs:
         os: ${{ fromJSON((inputs.platforms == 'all' || startsWith(github.ref_name, 'desktop-all-')) && '["windows-latest","macos-latest","macos-15-intel","ubuntu-22.04"]' || '["macos-latest","macos-15-intel"]') }}
     runs-on: ${{ matrix.os }}
     env:
-      THEMEBOT_EDITION: customer
+      MANASITES_EDITION: customer
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'   # unsigned until the signing certificates exist
     steps:
       - uses: actions/checkout@v4
@@ -71,12 +72,12 @@ jobs:
         # DL_BASE_URL (repo variable, https://manasites.com/dl/<folder>/) gives Windows its update feed;
         # Mac stays manual until the app is signed (Apple only updates signed apps).
         env:
-          THEMEBOT_CLOUD_URL: ${{ vars.THEMEBOT_CLOUD_URL }}
-          THEMEBOT_CLOUD_PUBKEY: ${{ vars.THEMEBOT_CLOUD_PUBKEY }}
-          THEMEBOT_UPDATE_URL: ${{ runner.os == 'Windows' && vars.DL_BASE_URL != '' && format('{0}win/', vars.DL_BASE_URL) || '' }}
+          MANASITES_CLOUD_URL: ${{ vars.MANASITES_CLOUD_URL || vars.THEMEBOT_CLOUD_URL }}
+          MANASITES_CLOUD_PUBKEY: ${{ vars.MANASITES_CLOUD_PUBKEY || vars.THEMEBOT_CLOUD_PUBKEY }}
+          MANASITES_UPDATE_URL: ${{ runner.os == 'Windows' && vars.DL_BASE_URL != '' && format('{0}win/', vars.DL_BASE_URL) || '' }}
         shell: bash
         run: |
-          if [ -n "$THEMEBOT_CLOUD_URL" ]; then echo "Cloud build: sign-in to $THEMEBOT_CLOUD_URL"; else echo "No Cloud: installers need no account"; fi
+          if [ -n "$MANASITES_CLOUD_URL" ]; then echo "Cloud build: sign-in to $MANASITES_CLOUD_URL"; else echo "No Cloud: installers need no account"; fi
           npm run desktop:pack
       - name: Mac check - the app starts on a real Mac and stays up
         # Starts the packed app for 25 s, takes a screenshot of the screen, then quits it. On the
@@ -103,7 +104,7 @@ jobs:
             mac-first-launch.log
       - uses: actions/upload-artifact@v4
         with:
-          name: themebot-${{ matrix.os }}
+          name: manasites-${{ matrix.os }}
           if-no-files-found: error
           path: |
             release/*.exe
@@ -125,7 +126,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: themebot-*
+          pattern: manasites-*
           path: artifacts
       - name: Collect the installers
         shell: bash
@@ -133,8 +134,8 @@ jobs:
           set -euo pipefail
           mkdir -p up/win up/mac
           shopt -s nullglob
-          for f in artifacts/themebot-windows-latest/Manasites-Setup-*-x64.exe artifacts/themebot-windows-latest/Manasites-Setup-*-x64.exe.blockmap artifacts/themebot-windows-latest/latest.yml; do cp "$f" up/win/; done
-          for f in artifacts/themebot-macos-*/Manasites-*-arm64.dmg artifacts/themebot-macos-*/Manasites-*-x64.dmg; do cp "$f" up/mac/; done
+          for f in artifacts/manasites-windows-latest/Manasites-Setup-*-x64.exe artifacts/manasites-windows-latest/Manasites-Setup-*-x64.exe.blockmap artifacts/manasites-windows-latest/latest.yml; do cp "$f" up/win/; done
+          for f in artifacts/manasites-macos-*/Manasites-*-arm64.dmg artifacts/manasites-macos-*/Manasites-*-x64.dmg; do cp "$f" up/mac/; done
           ls -la up/win up/mac
           [ -n "$(ls up/win up/mac)" ] || { echo "no installers found"; exit 1; }
       - name: Upload to manasites.com

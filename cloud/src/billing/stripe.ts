@@ -75,7 +75,10 @@ const idOf = (value: unknown): string | null => {
 const ms = (seconds: unknown): number | null => { const n = Number(seconds); return Number.isFinite(n) && n > 0 ? n * 1000 : null; };
 const items = (value: unknown): StripeObject[] => (value && typeof value === 'object' && Array.isArray((value as StripeObject).data) ? (value as StripeObject).data : []);
 const objectOr = (value: unknown): StripeObject | null => (value && typeof value === 'object' && !Array.isArray(value) ? value as StripeObject : null);
-export const isVibeport = (object: StripeObject | null | undefined) => object?.metadata?.product === 'vibeport';
+/** The metadata.product tag on every Stripe object we create. Kept as "vibeport" after the rename to
+ *  Manasites: sessions, subscriptions and invoices already in Stripe carry it. */
+export const STRIPE_PRODUCT_TAG = 'vibeport';
+export const isOurStripeObject = (object: StripeObject | null | undefined) => object?.metadata?.product === STRIPE_PRODUCT_TAG;
 const maxOf = (...values: Array<number | null | undefined>) => { const known = values.filter((v): v is number => typeof v === 'number'); return known.length ? Math.max(...known) : null; };
 const endOf = (expiresAt: number | null | undefined) => expiresAt ?? Number.POSITIVE_INFINITY;
 
@@ -151,7 +154,7 @@ const ourSubscription = (ctx: CloudContext, subscription: string | null) => Bool
 /** Does this charge belong to a Manasites purchase? (payment intent, customer, or our metadata mark) */
 function ourCharge(ctx: CloudContext, charge: StripeObject): boolean {
   const invoice = objectOr(charge.invoice);
-  return Boolean(checkoutBy(ctx, 'payment_intent_id', idOf(charge.payment_intent))) || ourCustomer(ctx, idOf(charge.customer)) || isVibeport(charge)
+  return Boolean(checkoutBy(ctx, 'payment_intent_id', idOf(charge.payment_intent))) || ourCustomer(ctx, idOf(charge.customer)) || isOurStripeObject(charge)
     || (invoice != null && ourSubscription(ctx, invoiceSubscriptionId(invoice)));
 }
 
@@ -283,7 +286,7 @@ function grantCredits(ctx: CloudContext, session: StripeObject, item: CatalogIte
  * charge expanded) → the grant. Run inside a transaction. Applies a session once.
  */
 export function applyPaidSession(ctx: CloudContext, session: StripeObject, by: 'webhook' | 'confirm', now: number): StripeOutcome {
-  if (!isVibeport(session)) return { action: 'ignored', reason: NOT_OURS };
+  if (!isOurStripeObject(session)) return { action: 'ignored', reason: NOT_OURS };
   if (session.status !== 'complete' || session.payment_status !== 'paid') return { action: 'ignored', reason: `not paid (payment status: ${String(session.payment_status ?? 'unknown')})` };
   const existing = checkoutBy(ctx, 'session_id', String(session.id));
   if (existing) return { action: 'ignored', account: existing.account_id, reason: 'checkout already applied' };
@@ -409,7 +412,7 @@ function applySubscriptionState(ctx: CloudContext, sub: StripeObject, paidInvoic
     return placeSubscription(ctx, account, String(sub.id), { ...grant, stripe_session_id: row.session_id }, now);
   }
   if (row) return { action: 'ignored', account: row.account_id, reason: 'the account no longer follows this subscription' };
-  return { action: 'ignored', reason: isVibeport(sub) ? NOT_LINKED : NOT_OURS };
+  return { action: 'ignored', reason: isOurStripeObject(sub) ? NOT_LINKED : NOT_OURS };
 }
 
 /** A full refund or a dispute of a license: its days are taken back; nothing left ends it. */
@@ -473,27 +476,27 @@ export async function prepareStripeEvent(ctx: CloudContext, client: StripeClient
   switch (type) {
     case 'checkout.session.completed':
     case 'checkout.session.async_payment_succeeded': {
-      if (!isVibeport(object)) return ignore(NOT_OURS);
+      if (!isOurStripeObject(object)) return ignore(NOT_OURS);
       if (!isStripeId(object.id)) return ignore('no session id');
       const session = await fetchSession(client, object.id);
       return (now) => applyPaidSession(ctx, session, 'webhook', now);
     }
     case 'checkout.session.async_payment_failed':
     case 'checkout.session.expired':
-      return ignore(isVibeport(object) ? `checkout ${type.slice('checkout.session.'.length)}: nothing granted` : NOT_OURS);
+      return ignore(isOurStripeObject(object) ? `checkout ${type.slice('checkout.session.'.length)}: nothing granted` : NOT_OURS);
     case 'customer.subscription.created':
     case 'customer.subscription.updated':
     case 'customer.subscription.deleted':
     case 'customer.subscription.paused':
     case 'customer.subscription.resumed': {
       const subId = idOf(object);
-      if (!isStripeId(subId) || !ourSubscription(ctx, subId)) return ignore(isVibeport(object) ? NOT_LINKED : NOT_OURS);
+      if (!isStripeId(subId) || !ourSubscription(ctx, subId)) return ignore(isOurStripeObject(object) ? NOT_LINKED : NOT_OURS);
       const sub = await client.get(`/v1/subscriptions/${subId}`);
       return (now) => applySubscriptionState(ctx, sub, null, now);
     }
     case 'invoice.paid': {
       const subId = invoiceSubscriptionId(object);
-      if (!isStripeId(subId) || !isStripeId(object.id) || !ourSubscription(ctx, subId)) return ignore(isVibeport({ metadata: invoiceMetadata(object) }) ? NOT_LINKED : NOT_OURS);
+      if (!isStripeId(subId) || !isStripeId(object.id) || !ourSubscription(ctx, subId)) return ignore(isOurStripeObject({ metadata: invoiceMetadata(object) }) ? NOT_LINKED : NOT_OURS);
       const invoice = await client.get(`/v1/invoices/${object.id}`);
       const sub = await client.get(`/v1/subscriptions/${subId}`);
       return (now) => {

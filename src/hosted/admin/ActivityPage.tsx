@@ -13,7 +13,7 @@ const CHIPS = [
 ];
 const detailText = (detail: Record<string, unknown> | null | undefined) => {
   if (!detail) return '';
-  return Object.entries(detail).filter(([key, value]) => key !== 'by' && value != null && typeof value !== 'object').slice(0, 4).map(([key, value]) => `${key}: ${String(value)}`).join(' · ');
+  return Object.entries(detail).filter(([key, value]) => key !== 'by' && key !== 'email' && value != null && typeof value !== 'object').slice(0, 4).map(([key, value]) => `${key}: ${String(value)}`).join(' · ');
 };
 
 export function ActivityPage() {
@@ -60,7 +60,7 @@ export function ActivityPage() {
                         <td className="is-nowrap adm-num">{dateTimeText(row.at)}</td>
                         <td className="is-nowrap">{String(row.by ?? row.detail?.by ?? row.actor ?? '—')}</td>
                         <td className="is-name"><b className="font-semibold">{actionWord(row.action)}</b>{detailText(row.detail) && <span className="is-sub">{detailText(row.detail)}</span>}</td>
-                        <td className="is-name">{accountId ? <a className="adm-row-link" href={customerHref(accountId)}>{row.email ?? accountId}</a> : <span className="adm-muted">—</span>}</td>
+                        <td className="is-name">{accountId ? <a className="adm-row-link" href={customerHref(accountId)}>{row.email ?? accountId}</a> : row.email ? <span title="No account with this address">{row.email}</span> : <span className="adm-muted">—</span>}</td>
                       </tr>
                     );
                   })}</tbody>

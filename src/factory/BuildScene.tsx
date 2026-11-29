@@ -17,7 +17,7 @@ const CAPTION: Record<PreviewStageId, string> = {
   capture: 'Taking a picture of the home page',
 };
 
-const bestScore = () => { try { return Number(localStorage.getItem('themebot-catch-best')) || 0; } catch { return 0; } };
+const bestScore = () => { try { return Number(localStorage.getItem('manasites-catch-best')) || 0; } catch { return 0; } };
 const fmt = (sec: number) => (sec < 60 ? `${sec}s` : `${Math.floor(sec / 60)}m ${String(sec % 60).padStart(2, '0')}s`);
 
 export function BuildScene({ stages, elapsedSec, packages }: { stages: PreviewStage[]; elapsedSec: number; packages: number | null }) {

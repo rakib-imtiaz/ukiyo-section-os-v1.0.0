@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { KeyRound, Plus, RotateCw, Save, ShieldCheck, Trash2 } from 'lucide-react';
 import { Button, Field, Input, Select } from '../../factory/ui';
-import { adminApi, type AiEnginePageData, type AiKeyCheck, type AiKeyRow, type AiRolesChange, type Effort, type Tier } from './api';
+import { adminApi, type AiEnginePageData, type AiKeyCheck, type AiKeyRow, type AiRolesChange, type BuildSlots, type Effort, type SlotPlan, type SlotsChange, type Tier } from './api';
 import { Callout, Empty, Facts, LoadError, PageHeader, Panel, Pill, RowsSkeleton, Spin, TableScroll, dateTimeText, useConfirm, useRun } from './parts';
 
 const TIER_NAMES: Record<Tier, string> = { opus: 'Opus slot', sonnet: 'Sonnet slot', haiku: 'Haiku slot' };
@@ -77,6 +77,7 @@ function AiEngineBody({ page, onPage }: { page: AiEnginePageData; onPage: (page:
         <div className="flex flex-col gap-4">{page.keys.map((row) => <KeyCard key={row.provider} row={row} onPage={onPage} />)}</div>
       </Panel>
       <RolesForm page={page} onPage={onPage} />
+      <SlotsForm page={page} onPage={onPage} />
       <MoneyPanel page={page} />
       <Panel title="Changes" sub="Every change to keys and models on this page. Keys are never written here.">
         {page.history.length === 0 ? <Empty title="No changes yet" why="Saving a key or a model choice adds a line here." /> : (
@@ -271,6 +272,87 @@ function RolesForm({ page, onPage }: { page: AiEnginePageData; onPage: (page: Ai
   );
 }
 
+/* ---------- Builds at the same time ---------- */
+
+/** The form's text per field ('' = back to the default). */
+type SlotsForm = { server: string; plans: Record<SlotPlan, string> };
+const slotsFormOf = (slots: BuildSlots): SlotsForm => ({
+  server: slots.server.source === 'admin' ? String(slots.server.value) : '',
+  plans: Object.fromEntries(slots.plans.map((plan) => [plan.id, plan.source === 'admin' ? String(plan.value) : ''])) as Record<SlotPlan, string>,
+});
+const slotNumber = (text: string, max: number): number | null | undefined => {
+  if (!text.trim()) return null;
+  const value = Number(text);
+  return Number.isInteger(value) && value >= 1 && value <= max ? value : undefined;
+};
+/** The PUT /ai/slots body for what changed (null = back to the default). */
+export function slotsChange(saved: SlotsForm, next: SlotsForm, max: number): SlotsChange | null {
+  const change: SlotsChange = {};
+  if (next.server.trim() !== saved.server.trim()) { const value = slotNumber(next.server, max); if (value === undefined) return null; change.server = value; }
+  for (const plan of Object.keys(next.plans) as SlotPlan[]) {
+    if (next.plans[plan].trim() === saved.plans[plan].trim()) continue;
+    const value = slotNumber(next.plans[plan], max);
+    if (value === undefined) return null;
+    change.plans = { ...change.plans, [plan]: value };
+  }
+  return change;
+}
+
+function SlotsForm({ page, onPage }: { page: AiEnginePageData; onPage: (page: AiEnginePageData) => void }) {
+  const { slots } = page;
+  const saved = useMemo(() => slotsFormOf(slots), [slots]);
+  const [form, setForm] = useState<SlotsForm>(saved);
+  useEffect(() => { setForm(saved); }, [saved]);
+  const { busy, run } = useRun();
+  const change = slotsChange(saved, form, slots.max);
+  const dirty = JSON.stringify(form) !== JSON.stringify(saved);
+  const bad = (text: string) => slotNumber(text, slots.max) === undefined;
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!change || !dirty) return;
+    const answer = await run('slots', () => adminApi.saveAiSlots(change), 'Saved. The queue uses it now.');
+    if (answer) onPage(answer.page);
+  };
+  const stores = slots.buildStores;
+  const serverValue = slotNumber(form.server, slots.max) ?? slots.server.defaultValue;
+  return (
+    <form className="contents" onSubmit={(event) => void save(event)}>
+      <Panel title="Builds at the same time" sub="A build starts only when its account is under its number, the server has a free slot, and a build store is free. Other builds wait in the queue, and their card says why. A waiting build holds no credits.">
+        <div className="flex flex-col gap-4">
+          <div className="sm:max-w-[460px]">
+            <Field label="Whole server" help={`Empty = ${slots.server.defaultValue} (${slots.server.source === 'env' ? `server setting ${slots.server.envName}` : 'built-in default'}). From 1 to ${slots.max}.`} error={bad(form.server) ? `A whole number from 1 to ${slots.max}.` : null}>
+              <Input type="number" min={1} max={slots.max} step={1} value={form.server} placeholder={String(slots.server.defaultValue)} onChange={(event) => setForm((current) => ({ ...current, server: event.target.value }))} aria-label="Builds at the same time, whole server" />
+            </Field>
+          </div>
+          {stores && stores.total === 0 && <Callout tone="warn">There are no build stores yet. Theme-download builds wait until you add one on <a className="adm-link" href="#admin/build-stores">Build stores</a>.</Callout>}
+          {stores && stores.total > 0 && serverValue > stores.total && <Callout tone="warn">The server number is {serverValue}, but there {stores.total === 1 ? 'is 1 build store' : `are ${stores.total} build stores`}. Theme-download builds need a free build store, so at most {stores.total} of them run at the same time.</Callout>}
+          <TableScroll>
+            <table className="adm-table">
+              <thead><tr><th>Plan</th><th>Builds at the same time</th><th>Set by</th></tr></thead>
+              <tbody>{slots.plans.map((plan) => (
+                <tr key={plan.id}>
+                  <td className="is-name"><b className="font-semibold">{plan.label}</b>{plan.id === 'owner' && <p className="adm-muted text-[12px]">Accounts in the admin list</p>}{plan.id === 'web' && <p className="adm-muted text-[12px]">Web accounts that pay with credits</p>}</td>
+                  <td className="is-nowrap">
+                    <Input className="w-[110px]" type="number" min={1} max={slots.max} step={1} value={form.plans[plan.id]} placeholder={String(plan.defaultValue)}
+                      onChange={(event) => setForm((current) => ({ ...current, plans: { ...current.plans, [plan.id]: event.target.value } }))} aria-label={`${plan.label}: builds at the same time`} aria-invalid={bad(form.plans[plan.id]) || undefined} />
+                    {bad(form.plans[plan.id]) && <p className="text-[12px] text-destructive">1 to {slots.max}</p>}
+                  </td>
+                  <td className="is-nowrap"><span className="adm-muted">{plan.source === 'admin' ? 'Set here' : `Default (${plan.defaultValue})`}</span></td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </TableScroll>
+          <p className="adm-muted text-[12.5px]">In force now: {slots.server.value} for the whole server{stores ? `, ${stores.free} of ${stores.total} build stores free` : ''}. Running builds keep going when you lower a number; it applies to the next build that starts.</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" disabled={!dirty || !change || busy === 'slots'}>{busy === 'slots' ? <Spin /> : <Save />} Save builds at the same time</Button>
+            {dirty && <span className="adm-muted text-[13px]">Unsaved changes</span>}
+          </div>
+        </div>
+      </Panel>
+    </form>
+  );
+}
+
 /* ---------- Money ---------- */
 
 function MoneyPanel({ page }: { page: AiEnginePageData }) {
@@ -282,7 +364,6 @@ function MoneyPanel({ page }: { page: AiEnginePageData }) {
           { label: 'Budget per build', value: `$${page.money.defaultBudgetUsd.toFixed(2)}`, sub: <>Default for new accounts. Change it in <a className="adm-link" href="#admin/settings">Settings</a>.</> },
           { label: 'Today: Anthropic', value: cost(today.anthropicUsd), sub: 'AI cost since 00:00 UTC' },
           { label: 'Today: OpenRouter', value: cost(today.openRouterUsd), sub: `${today.calls.toLocaleString('en-US')} AI calls in all` },
-          { label: 'Builds at the same time', value: String(page.concurrency.value), sub: page.concurrency.fromEnv ? 'Set on the server (FACTORY_CONCURRENCY)' : 'Server default. More builds wait in a queue.' },
         ]} />
         <TableScroll>
           <table className="adm-table">

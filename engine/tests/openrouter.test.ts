@@ -74,8 +74,8 @@ describe('OpenRouter request translation', () => {
 
   it('reads the host order from the environment', () => {
     expect(providersFromEnv({})).toEqual(['fireworks', 'google-vertex']);
-    expect(providersFromEnv({ THEMEBOT_ENGINE_OPENROUTER_PROVIDERS: 'google-vertex, together' })).toEqual(['google-vertex', 'together']);
-    expect(providersFromEnv({ THEMEBOT_ENGINE_OPENROUTER_PROVIDERS: 'any' })).toEqual([]);
+    expect(providersFromEnv({ MANASITES_ENGINE_OPENROUTER_PROVIDERS: 'google-vertex, together' })).toEqual(['google-vertex', 'together']);
+    expect(providersFromEnv({ MANASITES_ENGINE_OPENROUTER_PROVIDERS: 'any' })).toEqual([]);
   });
 });
 
@@ -164,13 +164,13 @@ describe('routing between Anthropic and OpenRouter', () => {
     await expect(new RoutingModelClient(anthropic, null).send(params(), hooks())).rejects.toThrow(/no OpenRouter API key/);
   });
 
-  it('routes a tier only when THEMEBOT_ENGINE_ROUTE_<TIER> names an OpenRouter model', () => {
+  it('routes a tier only when MANASITES_ENGINE_ROUTE_<TIER> names an OpenRouter model', () => {
     expect(resolveModel('sonnet', {}).id).toBe('claude-sonnet-5-5');
-    const routed = resolveModel('sonnet', { THEMEBOT_ENGINE_ROUTE_SONNET: 'deepseek/deepseek-v4.1-flash-1017' });
+    const routed = resolveModel('sonnet', { MANASITES_ENGINE_ROUTE_SONNET: 'deepseek/deepseek-v4.1-flash-1017' });
     expect(routed).toMatchObject({ tier: 'sonnet', id: 'deepseek/deepseek-v4.1-flash-1017', thinking: 'off', effort: null, fallbacks: null, compaction: false });
     expect(routed.rates.output).toBe(1.2);
-    expect(resolveModel('opus', { THEMEBOT_ENGINE_ROUTE_SONNET: 'deepseek/deepseek-v4.1-flash-1017' }).id).toBe('claude-opus-5-5');
-    expect(resolveModel('haiku', { THEMEBOT_ENGINE_ROUTE_HAIKU: 'claude-opus-5-5' }).id).toBe('claude-haiku-5-5');   // not an OpenRouter id
+    expect(resolveModel('opus', { MANASITES_ENGINE_ROUTE_SONNET: 'deepseek/deepseek-v4.1-flash-1017' }).id).toBe('claude-opus-5-5');
+    expect(resolveModel('haiku', { MANASITES_ENGINE_ROUTE_HAIKU: 'claude-opus-5-5' }).id).toBe('claude-haiku-5-5');   // not an OpenRouter id
     expect(isOpenRouterModel('claude-sonnet-5-5')).toBe(false);
     // An unknown OpenRouter model is billed at the dearest known rates, never under-counted.
     expect(ratesFor('someone/new-model').known).toBe(false);

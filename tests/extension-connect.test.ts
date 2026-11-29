@@ -58,12 +58,12 @@ const setChrome = (runtime: unknown) => { (globalThis as { chrome?: unknown }).c
 afterEach(() => { setChrome(undefined); vi.unstubAllEnvs(); vi.useRealTimers(); });
 
 describe('extension id', () => {
-  it('uses the dev id unless VITE_VIBEPORT_EXTENSION_ID holds a valid id', () => {
+  it('uses the dev id unless VITE_MANASITES_EXTENSION_ID holds a valid id', () => {
     expect(DEV_EXTENSION_ID).toMatch(/^[a-p]{32}$/);
     expect(getExtensionId()).toBe(DEV_EXTENSION_ID);
-    vi.stubEnv('VITE_VIBEPORT_EXTENSION_ID', 'abcdefghijklmnopabcdefghijklmnop');
+    vi.stubEnv('VITE_MANASITES_EXTENSION_ID', 'abcdefghijklmnopabcdefghijklmnop');
     expect(getExtensionId()).toBe('abcdefghijklmnopabcdefghijklmnop');
-    vi.stubEnv('VITE_VIBEPORT_EXTENSION_ID', 'not-an-id');
+    vi.stubEnv('VITE_MANASITES_EXTENSION_ID', 'not-an-id');
     expect(getExtensionId()).toBe(DEV_EXTENSION_ID);
   });
 });

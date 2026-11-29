@@ -111,7 +111,7 @@ export function productAllowlist(ctx: CloudContext): ProductAllowlist {
 }
 
 /** Why a purchase of this product/variant grants nothing, or null for a Manasites product. */
-function notThemeBot(ctx: CloudContext, productId: string | null, variantId: string | null): string | null {
+function notOurProduct(ctx: CloudContext, productId: string | null, variantId: string | null): string | null {
   const list = productAllowlist(ctx);
   if (!list.configured) return ctx.config.production ? NO_ALLOWLIST : null; // dev: every product counts
   if ((variantId && list.variants.includes(variantId)) || (productId && list.products.includes(productId))) return null;
@@ -314,7 +314,7 @@ export function failover(ctx: CloudContext, account: AccountRow, now: number, ac
 // ---- events ---------------------------------------------------------------------------------------
 
 function applySubscription(ctx: CloudContext, subscriptionId: string, a: Attributes, now: number): WebhookOutcome {
-  const blocked = notThemeBot(ctx, text(a.product_id), text(a.variant_id));
+  const blocked = notOurProduct(ctx, text(a.product_id), text(a.variant_id));
   if (blocked) return { action: 'ignored', reason: blocked, replayable: true };
   const purchase = subscriptionPurchase(ctx, subscriptionId, a, now);
   const own = ctx.db.accountBySubscription(subscriptionId);
@@ -332,7 +332,7 @@ function applySubscription(ctx: CloudContext, subscriptionId: string, a: Attribu
 function applyOrder(ctx: CloudContext, orderId: string, a: Attributes, now: number): WebhookOutcome {
   if (a.status !== 'paid') return { action: 'ignored', reason: `order ${String(a.status)}` };
   const item = objectOf(a.first_order_item);
-  const blocked = notThemeBot(ctx, text(item.product_id), text(item.variant_id));
+  const blocked = notOurProduct(ctx, text(item.product_id), text(item.variant_id));
   if (blocked) return { action: 'ignored', reason: blocked, replayable: true };
   const email = normalizeEmail(a.user_email);
   const account = email ? ctx.db.accountByEmail(email) : null;

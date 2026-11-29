@@ -336,7 +336,7 @@ function IssuesTab({ jobId, reports }: { jobId: string; reports: string[] }) {
   );
 }
 
-const LIVE_KEY = 'themebot-live-activity';
+const LIVE_KEY = 'manasites-live-activity';
 /** On/off live feed of what the build is doing (remembered per browser; on by default). */
 function LiveActivity({ jobId, running }: { jobId: string; running: boolean }) {
   const [on, setOn] = useState(() => { try { return localStorage.getItem(LIVE_KEY) !== 'off'; } catch { return true; } });

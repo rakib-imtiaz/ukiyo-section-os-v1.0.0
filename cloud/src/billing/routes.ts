@@ -12,7 +12,7 @@ import { CloudError, bodyOf, handle, iso, normalizeEmail, type CloudContext } fr
 import { toUsd } from '../credits';
 import { clientKey, limitByIp } from '../rate-limit';
 import { publicItem, type CatalogItem } from './catalog';
-import { applyPaidSession, checkoutBy, fetchSession, handleStripeEvent, isVibeport, stripeCatalog, testModeRefused } from './stripe';
+import { applyPaidSession, checkoutBy, fetchSession, handleStripeEvent, isOurStripeObject, STRIPE_PRODUCT_TAG, stripeCatalog, testModeRefused } from './stripe';
 import { StripeApiError, isStripeId, stripeClient, verifyStripeSignature, type FetchLike, type StripeObject } from './stripe-api';
 
 const MINUTE = 60_000;
@@ -58,7 +58,7 @@ const page = (handler: (request: Request, response: Response) => Promise<void>) 
 const maskEmail = (email: string) => { const [name, domain] = email.split('@'); return `${name.slice(0, 1)}•••@${domain}`; };
 
 function checkoutParams(ctx: CloudContext, item: CatalogItem, email: string | null) {
-  const metadata = { product: 'vibeport', catalog_key: item.key };
+  const metadata = { product: STRIPE_PRODUCT_TAG, catalog_key: item.key };
   const subscription = item.kind === 'subscription';
   return {
     mode: subscription ? 'subscription' : 'payment',
@@ -127,7 +127,7 @@ export function billingRouter(ctx: CloudContext, options: BillingOptions = {}) {
       if (error instanceof StripeApiError && error.status === 404) throw notFound();
       stripeFailed(error, 'look up the checkout');
     }
-    if (!isVibeport(session)) throw notFound();
+    if (!isOurStripeObject(session)) throw notFound();
     if (testModeRefused(ctx, session.livemode)) throw new CloudError(409, 'TEST_MODE', 'This was a test payment. This server does not accept test payments.');
     if (session.status === 'expired') { response.json({ status: 'expired', applied: false }); return; }
     if (session.status !== 'complete' || session.payment_status !== 'paid') { response.json({ status: 'pending', applied: false }); return; }

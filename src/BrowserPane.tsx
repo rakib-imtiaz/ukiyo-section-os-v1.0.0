@@ -22,9 +22,9 @@ interface QaReport { ok: boolean; checkedAt: number; pages: QaPage[]; issues: st
 /** Cross-surface handoff: a factory job can request a React-vs-Shopify side-by-side
  * comparison. The request is stashed module-level so it survives until BrowserPane
  * mounts, and also dispatched as a window event so an already mounted pane reacts
- * immediately. Event name: 'themebot:browser-compare'. */
+ * immediately. Event name: 'manasites:browser-compare'. */
 export interface BrowserCompareRequest { reactUrl: string; shopifyUrl: string }
-const BROWSER_COMPARE_EVENT = 'themebot:browser-compare';
+const BROWSER_COMPARE_EVENT = 'manasites:browser-compare';
 let pendingCompareRequest: BrowserCompareRequest | null = null;
 export function openBrowserCompare(request: BrowserCompareRequest) {
   pendingCompareRequest = request;

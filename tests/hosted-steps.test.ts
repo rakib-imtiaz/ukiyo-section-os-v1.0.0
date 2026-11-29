@@ -1,6 +1,6 @@
 // Web (hosted) builds run in steps: one short Manasites Engine session per step, handed out by the
 // local step service (server/factory/step-service.ts) — no Cloud, no network, no Shopify. The engine
-// plays a scripted fake model (THEMEBOT_ENGINE_FAKE_SCRIPT). Every session plays the same script, so
+// plays a scripted fake model (MANASITES_ENGINE_FAKE_SCRIPT). Every session plays the same script, so
 // the script writes every file a step could need, every step's signal included.
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -8,7 +8,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ScriptedTurn } from '../engine/src/client';
 
-const ENV_KEYS = ['THEMEBOT_HOSTED', 'THEMEBOT_HOSTED_DEMO', 'THEMEBOT_HOSTED_STEP_BUILDS', 'THEMEBOT_CLOUD_URL', 'THEMEBOT_CLOUD_PUBKEY', 'FACTORY_WORKSPACE_ROOT', 'THEMEBOT_DATA_DIR', 'THEMEBOT_ENGINE_FAKE_SCRIPT', 'THEMEBOT_BUILD_ENGINE', 'THEMEBOT_ENGINE_USAGE_LOG', 'THEMEBOT_BUILD_MODEL', 'DATABASE_URL'];
+const ENV_KEYS = ['MANASITES_HOSTED', 'MANASITES_HOSTED_DEMO', 'MANASITES_HOSTED_STEP_BUILDS', 'MANASITES_CLOUD_URL', 'MANASITES_CLOUD_PUBKEY', 'FACTORY_WORKSPACE_ROOT', 'MANASITES_DATA_DIR', 'MANASITES_ENGINE_FAKE_SCRIPT', 'MANASITES_BUILD_ENGINE', 'MANASITES_ENGINE_USAGE_LOG', 'MANASITES_BUILD_MODEL', 'DATABASE_URL'];
 const saved: Record<string, string | undefined> = {};
 
 let tmp: string;
@@ -43,7 +43,7 @@ async function script(usage: Record<string, number>) {
   ];
   const file = path.join(tmp, `script-${Math.random().toString(36).slice(2)}.json`);
   await writeFile(file, JSON.stringify(turns));
-  process.env.THEMEBOT_ENGINE_FAKE_SCRIPT = file;
+  process.env.MANASITES_ENGINE_FAKE_SCRIPT = file;
 }
 
 async function newJob(name: string) {
@@ -76,8 +76,8 @@ beforeAll(async () => {
   tmp = await mkdtemp(path.join(tmpdir(), 'tb-hosted-steps-'));
   for (const key of ENV_KEYS) delete process.env[key];
   Object.assign(process.env, {
-    THEMEBOT_HOSTED: '1', THEMEBOT_HOSTED_DEMO: '1', FACTORY_WORKSPACE_ROOT: path.join(tmp, 'builds'), THEMEBOT_DATA_DIR: path.join(tmp, 'data'),
-    THEMEBOT_ENGINE_USAGE_LOG: path.join(tmp, 'ai-usage.jsonl'),
+    MANASITES_HOSTED: '1', MANASITES_HOSTED_DEMO: '1', FACTORY_WORKSPACE_ROOT: path.join(tmp, 'builds'), MANASITES_DATA_DIR: path.join(tmp, 'data'),
+    MANASITES_ENGINE_USAGE_LOG: path.join(tmp, 'ai-usage.jsonl'),
   });
   vi.resetModules();
   dbm = await import('../server/db');
@@ -161,8 +161,8 @@ describe('a web build in steps', () => {
     expect(await convergence.stepSource({ ...started, started_at: null })).toMatchObject({ local: true });
   });
 
-  it('THEMEBOT_HOSTED_STEP_BUILDS=off runs the old single /clone-theme session', async () => {
-    process.env.THEMEBOT_HOSTED_STEP_BUILDS = 'off';
+  it('MANASITES_HOSTED_STEP_BUILDS=off runs the old single /clone-theme session', async () => {
+    process.env.MANASITES_HOSTED_STEP_BUILDS = 'off';
     try {
       expect(convergence.hostedStepBuilds()).toBe(false);
       await script({ input_tokens: 1_000, output_tokens: 100 });
@@ -172,6 +172,6 @@ describe('a web build in steps', () => {
       expect((await dbm.db.getFactoryJob(job.id))!.status).toBe('converged');
       expect(await stepService.readStepState(job.workspace_path)).toBeNull();
       expect((await usageLines(job.id)).every((line) => line.purpose === 'build')).toBe(true);
-    } finally { delete process.env.THEMEBOT_HOSTED_STEP_BUILDS; }
+    } finally { delete process.env.MANASITES_HOSTED_STEP_BUILDS; }
   }, 120_000);
 });

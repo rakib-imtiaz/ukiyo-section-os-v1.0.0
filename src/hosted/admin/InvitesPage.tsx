@@ -2,13 +2,15 @@
 // credits, uses, valid days, private note) → a link card to copy; the table (Code, For, Plan, Days,
 // Uses, State, Created) with Copy link / Revoke, and the sign-ups under each row.
 // Edit (all fields, on/off) and Delete (never-used codes only; a used code gets "Turn off").
-// Data: GET/POST /api/hosted/admin/invites, POST /invites/:id/revoke, PATCH|DELETE /invites/:id.
+// Data: GET/POST /api/hosted/admin/invites, POST /invites/:id/revoke, PATCH|DELETE /invites/:id. Both roles
+// (server/hosted/roles.ts); for an admin, sign-ups are plain text and nothing says who in the team made a code.
 import { useState, type FormEvent } from 'react';
 import { Ban, ChevronDown, Copy, Link2, Pencil, Plus, Power, Ticket, Trash2 } from 'lucide-react';
 import { Button, Field, Input, Select } from '../../factory/ui';
-import { PLANS, adminApi, planLabel, type InviteRow } from './api';
+import { PLANS, planLabel, staffApi as adminApi, type InviteRow } from './staff-api';
 import { Chips, CopyButton, Empty, LoadError, Modal, PageHeader, Pager, Panel, RowsSkeleton, SearchBox, Spin, TableScroll, agoText, copyText, dateText, plural, useConfirm, useDebounced, usePaged, useRun, usdText } from './parts';
-import { CustomerLink, InviteState } from './words';
+import { InviteState } from './staff-words';
+import { CustomerName, useConsole } from './console';
 import { useToast } from '../../factory/ui';
 
 const CHIPS = [{ id: 'open', label: 'Open' }, { id: 'used', label: 'Used' }, { id: 'expired', label: 'Expired' }, { id: 'revoked', label: 'Revoked' }, { id: 'all', label: 'All' }];
@@ -57,8 +59,10 @@ export function InvitesPage() {
   );
 }
 
-function InviteTable({ rows, onChanged }: { rows: InviteRow[]; onChanged: () => void }) {
-  const [open, setOpen] = useState<string | null>(null);
+export function InviteTable({ rows, onChanged, openId = null }: { rows: InviteRow[]; onChanged: () => void; openId?: string | null }) {
+  // Who in the team made a code: the super admin's view only.
+  const showActors = useConsole().role === 'super_admin';
+  const [open, setOpen] = useState<string | null>(openId);
   const [editing, setEditing] = useState<InviteRow | null>(null);
   const confirm = useConfirm();
   const toast = useToast();
@@ -112,12 +116,12 @@ function InviteTable({ rows, onChanged }: { rows: InviteRow[]; onChanged: () => 
                 <tr key={`${row.id}-detail`} className="adm-detail-row">
                   <td colSpan={8}>
                     <div className="flex flex-col gap-2 rounded-lg p-3 text-[13.5px]" style={{ background: 'var(--mm-surface-2)' }}>
-                      <p className="adm-muted">Made {agoText(row.createdAt)}{row.createdBy ? ` by ${row.createdBy}` : ''}. <button type="button" className="adm-link inline-flex items-center gap-1" onClick={() => void copyText(row.code)}><Copy className="size-3.5" /> Copy code</button></p>
+                      <p className="adm-muted">Made {agoText(row.createdAt)}{row.createdBy && showActors ? ` by ${row.createdBy}` : ''}. <button type="button" className="adm-link inline-flex items-center gap-1" onClick={() => void copyText(row.code)}><Copy className="size-3.5" /> Copy code</button></p>
                       {row.note && <p style={{ overflowWrap: 'anywhere' }}>{row.note}</p>}
                       {used.length === 0 ? <p className="adm-muted">No sign-ups yet.</p> : (
                         <ul className="adm-rows m-0 list-none p-0">{used.map((entry) => (
                           <li key={`${entry.email}-${entry.at}`}>
-                            {entry.accountId ? <CustomerLink id={entry.accountId}>{entry.email}</CustomerLink> : <span>{entry.email}</span>}
+                            <CustomerName id={entry.accountId}>{entry.email}</CustomerName>
                             <span className="adm-when">{agoText(entry.at)}</span>
                           </li>
                         ))}</ul>

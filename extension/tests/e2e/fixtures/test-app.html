@@ -6,8 +6,8 @@
   <script src="/connect.js"></script>
   <script>
     window.progressLog = [];
-    window.detect = (extensionId) => VibeportConnect.detectExtension({ extensionId });
-    window.runConnect = (shop, extensionId) => VibeportConnect.connectWithExtension(shop, (p) => window.progressLog.push(p), { extensionId })
+    window.detect = (extensionId) => ManasitesConnect.detectExtension({ extensionId });
+    window.runConnect = (shop, extensionId) => ManasitesConnect.connectWithExtension(shop, (p) => window.progressLog.push(p), { extensionId })
       .then((keys) => ({ ok: true, keys }), (error) => ({ ok: false, code: error.code, message: error.message, step: error.step }));
     window.hasRuntime = () => Boolean(window.chrome && window.chrome.runtime && typeof window.chrome.runtime.connect === 'function');
   </script>

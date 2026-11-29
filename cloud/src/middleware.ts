@@ -13,6 +13,7 @@ import type { AccountRow, DeviceRow } from './db';
 import { verifyPass, type PassPayload } from './passes';
 import { clientKey } from './rate-limit';
 import { findRefreshToken, refreshTokenFrom, revokedForReuse, signOutReusedToken, tokenReuseRefusal, type FoundToken } from './tokens';
+import { ourHeader } from './our-headers';
 
 export function securityHeaders(production: boolean) {
   return (_request: Request, response: Response, next: NextFunction) => {
@@ -63,7 +64,7 @@ export function requireDevice(ctx: CloudContext) {
 export interface PassLocals { pass: PassPayload; account: AccountRow; device: DeviceRow }
 
 /**
- * A pass in "Authorization: Pass <token>" (or X-ThemeBot-Pass). Beyond the signature and expiry,
+ * A pass in "Authorization: Pass <token>" (or X-Manasites-Pass; the old X-ThemeBot-Pass still works). Beyond the signature and expiry,
  * the account must still be usable, the device still signed in AND still holding its seat — so
  * revoking an account, signing a device out or handing its seat back (/v1/devices/release) takes
  * effect at once, not when the pass runs out. Without the seat check, computers could take turns
@@ -74,7 +75,7 @@ export function requirePass(ctx: CloudContext) {
   const publicKey: KeyObject = createPublicKey(ctx.config.signingKey);
   return (request: Request, response: Response, next: NextFunction) => {
     const header = request.header('authorization') ?? '';
-    const token = header.startsWith('Pass ') ? header.slice(5).trim() : (request.header('x-themebot-pass') ?? '').trim();
+    const token = header.startsWith('Pass ') ? header.slice(5).trim() : ourHeader(request, 'pass');
     if (!token) { next(new CloudError(401, 'PASS_REQUIRED', 'Sign in to Manasites to do this.')); return; }
     const now = ctx.now();
     const check = verifyPass(token, publicKey, now);

@@ -140,9 +140,10 @@ export function createGoogleRouter() {
     if (!email) { back(response, 'failed'); return; }
 
     try {
-      const answer = await hostedCloud.verifiedEmailSignIn(email, clientIp(request), String(request.headers['user-agent'] ?? '').slice(0, 200) || null, entry.invite);
+      // Google sign-in has no "Keep me signed in" box: it is remembered (the box's default).
+      const answer = await hostedCloud.verifiedEmailSignIn(email, clientIp(request), String(request.headers['user-agent'] ?? '').slice(0, 200) || null, entry.invite, true);
       forgetSession(sessionToken(request));
-      setSessionCookie(response, answer.sessionToken, answer.expiresAt);
+      setSessionCookie(response, answer.sessionToken, answer.expiresAt, true);
       rememberSession(answer.sessionToken, { id: answer.account.id, email: answer.account.email, plan: answer.account.plan }, answer.credits);
       response.clearCookie(STATE_COOKIE, { httpOnly: true, secure: secureCookies(), sameSite: 'lax', path: '/api/hosted/auth/google' });
       response.redirect(302, '/#builds');

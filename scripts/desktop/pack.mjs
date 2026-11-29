@@ -1,5 +1,5 @@
 // Packages build/ into installers for the current OS with electron-builder (see electron-builder.yml).
-// When THEMEBOT_UPDATE_URL is set, the installers also get update metadata (latest*.yml) pointing
+// When MANASITES_UPDATE_URL is set, the installers also get update metadata (latest*.yml) pointing
 // at that address. Nothing is ever uploaded from here: publishing a release is a separate step.
 // Electron fuses are flipped by electron-builder (electronFuses in the yml); afterwards this script
 // reads them back from the packaged executable and fails if any is not as required.
@@ -9,9 +9,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FuseV1Options, getCurrentFuseWire } from '@electron/fuses';
 import { build, Platform } from 'electron-builder';
+import { envAny } from '../../engine/src/env-names.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const updateUrl = process.env.THEMEBOT_UPDATE_URL?.trim();
+const updateUrl = envAny('MANASITES_UPDATE_URL')?.trim();
 const release = path.join(root, 'release');
 
 await build({
@@ -44,7 +45,7 @@ function packagedExecutables() {
     const dir = path.join(release, entry.name);
     if (/^win.*-unpacked$/.test(entry.name)) found.push(path.join(dir, 'Manasites.exe'));
     else if (/^mac/.test(entry.name)) found.push(...readdirSync(dir).filter((name) => name.endsWith('.app')).map((name) => path.join(dir, name)));
-    else if (/^linux.*-unpacked$/.test(entry.name)) found.push(...readdirSync(dir).filter((name) => /^themebot(-desktop)?$/i.test(name)).map((name) => path.join(dir, name)));
+    else if (/^linux.*-unpacked$/.test(entry.name)) found.push(...readdirSync(dir).filter((name) => /^(themebot(-desktop)?|manasites)$/i.test(name)).map((name) => path.join(dir, name)));
   }
   return found.filter((file) => existsSync(file));
 }

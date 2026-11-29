@@ -4,6 +4,32 @@ Newest entries at the top. No passwords or keys in this file — those live in t
 
 ---
 
+## 2026-11-29: admin role for Patrick, "Keep me signed in", email typo checks (local, not deployed)
+
+- **Decision (owner):** two console roles. **Super admin** = the owner's accounts (`MANASITES_ADMIN_EMAILS`), everything as before. **Admin** = Patrick (added on Admin → Settings → Team): only Purchases, Invite codes and Build stores; the other pages don't exist for him (same 404 as an unknown page, no links, no labels). Admins pay for builds like customers.
+- **Sign-in:** "Keep me signed in on this device" (on by default): 180 days, renewed while used; off = signed out when the browser closes. "Did you mean …@gmail.com?" hint, and the Cloud refuses codes for domains that can't take mail.
+- **To deploy:** the web app and the Cloud (Cloud migration 9 adds two columns to web sessions). Proposed: Caddy 301 from app.getvibeport.com to app.manasites.com (waits for the owner's OK).
+
+## 2026-11-29 (afternoon): roles, remember me, new look, one app address
+
+- **Live:** Patrick is **Admin** (Purchases, Invite codes, Build stores only; the rest doesn't exist for him); the owner is **Super admin**. "Keep me signed in" lasts 180 days and renews itself. The sign-in page catches typos like gmai.com, and the Cloud refuses domains that can't receive mail.
+- **Live:** the colour and motion layer across the whole app (owner: "pale, lifeless"). Build card menus no longer stretch cards.
+- **Live:** `app.getvibeport.com` forwards to `app.manasites.com`, so there is one sign-in.
+- **Fixed:** after the rename the AI key wasn't found (old setting name) and a stopped build kept a build store for 7 hours.
+
+## 2026-11-29: rename + parallel builds live; build stores in USD
+
+- **Live:** web app with the code rename to Manasites and parallel builds (3 at once on the server; Solo 1, Studio 2, Agency 3, web 1, owner 3). Database backed up first.
+- **Incident (about 3 min):** the new web app sent the session header only under its new name; the old Cloud didn't read it, so everyone saw the sign-in page. Fixed by sending both names. No session was lost.
+- **Build stores:** manasites-build-1/2/3 switched from Bangladeshi Taka to US Dollar (the match check counted "Tk" prices as differences).
+- **Waiting on the owner:** the server move script (backup, rename of folders, services and database, rollback) and `apt install bubblewrap` were blocked for Claude by the safety check; the owner runs them.
+
+## 2026-11-29: parallel builds per plan (deployed later the same day)
+
+- **Decision (owner):** up to 3 builds at the same time on the server (3 build stores); per account Solo 1, Studio 2, Agency 3, web credit accounts 1, owner/admin 3. Editable on Admin → AI engine → Builds at the same time.
+- **Change:** a waiting build now holds no credits. Credits are held when the build starts; queueing only checks them. The waiting card says why it waits and its place in line.
+- **To do at deploy:** the server's `FACTORY_CONCURRENCY=1` is now only the default; set 3 on the admin page after deploy.
+
 ## 2026-11-29: first web test builds, AI cost research, short sessions live
 
 - **Build stores:** the 3 build stores are on Admin → Build stores (owner pasted keys). The first web build without a store (Eco Eli) stopped first on a dead Anthropic key (replaced by the owner, `/root/set-ai-key.sh`), then at the $5 AI cap ($10 of credits × markup 2) after $4.72 in 19 min with no page done.

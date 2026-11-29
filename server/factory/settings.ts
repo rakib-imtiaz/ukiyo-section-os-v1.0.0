@@ -2,6 +2,7 @@ import { config } from '../config';
 import { db } from '../db';
 import { adminTiers } from '../hosted/ai-engine';
 import { BOT_MODELS, BUILD_ENGINES, DEFAULT_SCORE_WEIGHTS, type BotModel, type BuildEngine, type FactorySettings } from './types';
+import { envAny } from '../../engine/src/env-names';
 
 const SETTINGS_KEY = 'factory_settings';
 
@@ -11,30 +12,32 @@ const ENV_LOCKED = new Set(
     .filter((name) => Boolean(process.env[name]?.trim())),
 );
 
-/** THEMEBOT_BUILD_ENGINE=themebot|claude-code picks the engine for every build (and locks the setting). */
+/** MANASITES_BUILD_ENGINE=manasites|claude-code picks the engine for every build (and locks the setting).
+ *  The stored engine id stays "themebot" (saved settings and old builds use it); "themebot" still works here. */
 export function envBuildEngine(env: NodeJS.ProcessEnv = process.env): BuildEngine | null {
-  const value = env.THEMEBOT_BUILD_ENGINE?.trim().toLowerCase();
+  const raw = envAny('MANASITES_BUILD_ENGINE', env)?.trim().toLowerCase();
+  const value = raw === 'manasites' ? 'themebot' : raw;
   return BUILD_ENGINES.includes(value as BuildEngine) ? value as BuildEngine : null;
 }
-/** THEMEBOT_ENGINE_BUDGET_USD=<dollars> sets the per-build cap (and locks the setting). */
+/** MANASITES_ENGINE_BUDGET_USD=<dollars> sets the per-build cap (and locks the setting). */
 export function envEngineBudget(env: NodeJS.ProcessEnv = process.env): number | null {
-  const raw = env.THEMEBOT_ENGINE_BUDGET_USD?.trim();
+  const raw = envAny('MANASITES_ENGINE_BUDGET_USD', env)?.trim();
   const value = raw ? Number(raw) : NaN;
   return Number.isFinite(value) && value >= 0 ? Math.min(value, MAX_ENGINE_BUDGET_USD) : null;
 }
 /**
- * THEMEBOT_BUILD_MODEL=opus|sonnet|haiku caps every build step (and locks the setting);
- * THEMEBOT_FIX_MODEL caps the fix rounds (unset: they follow the build model). In hosted mode we pay
+ * MANASITES_BUILD_MODEL=opus|sonnet|haiku caps every build step (and locks the setting);
+ * MANASITES_FIX_MODEL caps the fix rounds (unset: they follow the build model). In hosted mode we pay
  * for the AI, so builds default to Sonnet (helpers on Haiku) and only the fix rounds may use Opus.
  */
 export function envModels(env: NodeJS.ProcessEnv = process.env): { build: BotModel | null; fix: BotModel | null } {
   const pick = (name: string) => {
-    const value = env[name]?.trim().toLowerCase();
+    const value = envAny(name, env)?.trim().toLowerCase();
     return BOT_MODELS.includes(value as BotModel) ? value as BotModel : null;
   };
   return {
-    build: pick('THEMEBOT_BUILD_MODEL') ?? (config.hosted ? 'sonnet' : null),
-    fix: pick('THEMEBOT_FIX_MODEL') ?? (config.hosted ? 'opus' : null),
+    build: pick('MANASITES_BUILD_MODEL') ?? (config.hosted ? 'sonnet' : null),
+    fix: pick('MANASITES_FIX_MODEL') ?? (config.hosted ? 'opus' : null),
   };
 }
 export const DEFAULT_ENGINE_BUDGET_USD = 25;

@@ -13,7 +13,7 @@ afterEach(async () => { await t.close(); });
 
 /** A call as the hosted app server, for a browser at `ip`, optionally signed in. */
 const web = (method: string, route: string, body?: unknown, session?: string, ip = '203.0.113.7') =>
-  t.call(method, `/v1/web${route}`, body, { Authorization: `Bearer ${SERVICE}`, 'X-ThemeBot-Client-IP': ip, ...(session ? { 'X-ThemeBot-Session': session } : {}) });
+  t.call(method, `/v1/web${route}`, body, { Authorization: `Bearer ${SERVICE}`, 'X-Manasites-Client-IP': ip, ...(session ? { 'X-Manasites-Session': session } : {}) });
 
 async function signInWeb(email: string) {
   expect((await web('POST', '/auth/start', { email })).status).toBe(200);
@@ -70,7 +70,7 @@ describe('web sessions', () => {
       const verified = await call('/auth/verify', { email: 'member@example.com', code: closed.lastCode('member@example.com') });
       expect(verified.body.account.id).toBe(account.id);
       await closed.admin('POST', `/accounts/${account.id}/revoke`);
-      const after = await closed.call('GET', '/v1/web/session', undefined, { Authorization: `Bearer ${SERVICE}`, 'X-ThemeBot-Session': verified.body.sessionToken });
+      const after = await closed.call('GET', '/v1/web/session', undefined, { Authorization: `Bearer ${SERVICE}`, 'X-Manasites-Session': verified.body.sessionToken });
       expect(after).toMatchObject({ status: 403, body: { code: 'ACCOUNT_INACTIVE' } });
     } finally { await closed.close(); }
   });

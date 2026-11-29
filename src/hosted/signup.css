@@ -19,6 +19,23 @@
 .ob-panel .su-ask a { color: var(--mm-blue-text); font-weight: 600; }
 .su-code-row { flex-wrap: wrap; }
 
+/* "Did you mean …@gmail.com?" under the email field, and "Wrong email? Change it" on the code step. */
+.ob-panel .su-field-error { margin: -4px 0 0; color: var(--mm-red, #b42318); font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+.su-typo { justify-self: start; margin-top: -4px; padding: 4px 0; border: 0; background: none; color: var(--mm-blue-text); font: 500 13.5px/1.4 var(--mm-body); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.su-typo b { font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.su-typo:focus-visible, .su-wrong__btn:focus-visible { outline: 2px solid var(--mm-blue); outline-offset: 2px; border-radius: 4px; }
+.ob-panel .su-wrong { margin-top: -6px; font-size: 13.5px; overflow-wrap: anywhere; }
+.su-wrong__btn { display: inline; padding: 0; border: 0; background: none; color: var(--mm-blue-text); font: 600 13.5px/1.4 var(--mm-body); text-align: left; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.su-wrong__btn:disabled { opacity: .6; cursor: default; }
+
+/* "Keep me signed in on this device" on the code step. */
+.su-remember { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--mm-line); border-radius: var(--mm-r); background: var(--mm-bg); cursor: pointer; }
+.su-remember input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--mm-blue); cursor: pointer; }
+.su-remember input:focus-visible { outline: 2px solid var(--mm-blue); outline-offset: 2px; }
+.su-remember span { display: grid; gap: 2px; }
+.su-remember b { color: var(--mm-text); font-size: 14px; font-weight: 600; }
+.su-remember small { color: var(--mm-muted); font-size: 12.5px; line-height: 1.45; }
+
 /* The welcome card on Builds. */
 .wc { position: relative; display: grid; gap: 16px; padding: 20px 22px; border: 1px solid var(--mm-line); border-radius: var(--mm-r-l); background: var(--mm-surface); color: var(--mm-text); }
 .wc__close { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: var(--mm-r-s); background: none; color: var(--mm-muted); cursor: pointer; }

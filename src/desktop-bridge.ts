@@ -1,6 +1,6 @@
 // The desktop app (Electron) exposes a few native helpers to the page through its preload script
 // (desktop/preload.ts). In a normal browser this is null and the UI falls back to its web versions.
-export interface ThemebotDesktop {
+export interface ManasitesDesktop {
   isDesktop: true;
   platform: string;
   version(): Promise<string>;
@@ -10,5 +10,5 @@ export interface ThemebotDesktop {
   openPath(target: string): Promise<string>;
 }
 
-export const desktopBridge: ThemebotDesktop | null =
-  typeof window !== 'undefined' ? (window as unknown as { themebotDesktop?: ThemebotDesktop }).themebotDesktop ?? null : null;
+export const desktopBridge: ManasitesDesktop | null =
+  typeof window !== 'undefined' ? (window as unknown as { manasitesDesktop?: ManasitesDesktop }).manasitesDesktop ?? null : null;

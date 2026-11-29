@@ -123,8 +123,8 @@ export default function App() {
   const { state: healthState, cloudOffline } = useHealth();
   const [dark, setDark] = useState(() => localStorage.getItem('factory-theme') === 'dark');
   // Terminal + Browser are operator tools: hidden from the sidebar unless developer mode is on.
-  const [developerMode, setDeveloperMode] = useState(() => localStorage.getItem('themebot-developer-mode') === '1');
-  useEffect(() => { localStorage.setItem('themebot-developer-mode', developerMode ? '1' : '0'); }, [developerMode]);
+  const [developerMode, setDeveloperMode] = useState(() => localStorage.getItem('manasites-developer-mode') === '1');
+  useEffect(() => { localStorage.setItem('manasites-developer-mode', developerMode ? '1' : '0'); }, [developerMode]);
   // Theme is applied (data-app-theme) and persisted ONLY here, on an explicit user toggle —
   // never on mount/boot, so a stray render can never silently flip the stored preference.
   const toggleTheme = () => {
@@ -221,8 +221,8 @@ export default function App() {
     setNotice(response?.ok ? `${project.name} has no Manasites build yet — opened its folder instead.` : `Could not open ${project.name}.`);
   };
   const [wsStatus, setWsStatus] = useState('all');
-  const [wsSort, setWsSort] = useState<'recent' | 'oldest' | 'started' | 'name'>(() => { try { const saved = localStorage.getItem('themebot-projects-sort'); return saved === 'oldest' || saved === 'started' || saved === 'name' ? saved : 'recent'; } catch { return 'recent'; } });
-  const chooseSort = (next: typeof wsSort) => { setWsSort(next); try { localStorage.setItem('themebot-projects-sort', next); } catch { /* remembered for this visit only */ } };
+  const [wsSort, setWsSort] = useState<'recent' | 'oldest' | 'started' | 'name'>(() => { try { const saved = localStorage.getItem('manasites-projects-sort'); return saved === 'oldest' || saved === 'started' || saved === 'name' ? saved : 'recent'; } catch { return 'recent'; } });
+  const chooseSort = (next: typeof wsSort) => { setWsSort(next); try { localStorage.setItem('manasites-projects-sort', next); } catch { /* remembered for this visit only */ } };
   const loadWorkspaceProjects = async () => {
     try { const response = await fetch('/api/workspace/state'); if (!response.ok) return; const data = await response.json(); setWorkspaceProjects(Array.isArray(data.projects) ? (data.projects as WorkspaceProject[]) : []); }
     catch { /* workspace state is optional — the saved-projects list below still renders */ }
@@ -262,7 +262,7 @@ export default function App() {
     );
     return <div className="app-boot"><LoaderCircle className="spin" size={26} /></div>;
   }
-  // The web app (THEMEBOT_HOSTED=1): its own sign-in and shell; none of the operator screens.
+  // The web app (MANASITES_HOSTED=1): its own sign-in and shell; none of the operator screens.
   if (session.hosted) return <HostedApp demo={Boolean(session.demo)} cloudError={session.cloudError ?? null} />;
   const claudeReady = session.claude ? session.claude.connected : true;
   const workspaceReady = session.workspace ? session.workspace.ready : true;
@@ -277,7 +277,7 @@ export default function App() {
   const devEntries = showDevTools ? navItems.filter((item) => item.id === 'terminal' || item.id === 'browser').map((item) => entry(item.id, item.label, item.icon)) : [];
   const connections = entry('settings', 'Connections', KeyRound);
   const preferences = entry('preferences', 'Settings', Settings);
-  const openEngines = () => window.dispatchEvent(new Event('themebot:open-engines'));
+  const openEngines = () => window.dispatchEvent(new Event('manasites:open-engines'));
   const statusText = cloudOffline ? 'Can’t reach Manasites — check your internet' : healthState === 'online' ? 'All systems normal' : healthState === 'offline' ? 'Could not reach Manasites' : 'Checking…';
 
   return (
@@ -384,7 +384,7 @@ export default function App() {
           onDeveloperMode={setDeveloperMode}
           onSwitchWorkspace={() => void switchWorkspace()}
           onLogoutClaude={() => void logoutClaude()}
-          onOpenAccounts={() => { try { localStorage.setItem('themebot-settings-tab', 'accounts'); } catch { /* opens on the last tab instead */ } setView('preferences'); }}
+          onOpenAccounts={() => { try { localStorage.setItem('manasites-settings-tab', 'accounts'); } catch { /* opens on the last tab instead */ } setView('preferences'); }}
           onNewBuild={() => setView('new')}
           confirm={confirm}
         />}

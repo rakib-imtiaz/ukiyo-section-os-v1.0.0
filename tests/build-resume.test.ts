@@ -12,7 +12,7 @@ type Convergence = typeof import('../server/factory/convergence');
 type Runner = typeof import('../server/factory/runner');
 type Security = typeof import('../server/security');
 
-const ENV = ['THEMEBOT_CLOUD_URL', 'THEMEBOT_FAKE_CLAUDE', 'FACTORY_CLAUDE_PATH', 'CLAUDE_CONFIG_DIR', 'CLAUDE_FAKE_LOG', 'CLAUDE_FAKE_HANG_FRESH', 'CLAUDE_FAKE_RESUME_FAIL', 'FACTORY_WORKSPACE_ROOT', 'THEMEBOT_BUILD_ENGINE'];
+const ENV = ['MANASITES_CLOUD_URL', 'MANASITES_FAKE_CLAUDE', 'FACTORY_CLAUDE_PATH', 'CLAUDE_CONFIG_DIR', 'CLAUDE_FAKE_LOG', 'CLAUDE_FAKE_HANG_FRESH', 'CLAUDE_FAKE_RESUME_FAIL', 'FACTORY_WORKSPACE_ROOT', 'MANASITES_BUILD_ENGINE'];
 const saved: Record<string, string | undefined> = {};
 let tmp: string;
 let dbm: Db; let convergence: Convergence; let runner: Runner; let security: Security;
@@ -50,11 +50,11 @@ function control() {
 beforeAll(async () => {
   for (const key of ENV) saved[key] = process.env[key];
   tmp = await mkdtemp(path.join(tmpdir(), 'tb-resume-'));
-  delete process.env.THEMEBOT_CLOUD_URL; // the local /clone-theme path, not Manasites Cloud steps
-  delete process.env.THEMEBOT_BUILD_ENGINE;
+  delete process.env.MANASITES_CLOUD_URL; // the local /clone-theme path, not Manasites Cloud steps
+  delete process.env.MANASITES_BUILD_ENGINE;
   delete process.env.CLAUDE_FAKE_HANG_FRESH;
   delete process.env.CLAUDE_FAKE_RESUME_FAIL;
-  process.env.THEMEBOT_FAKE_CLAUDE = '1';
+  process.env.MANASITES_FAKE_CLAUDE = '1';
   process.env.FACTORY_CLAUDE_PATH = path.resolve('tests/fixtures/fake-claude-clone.mjs');
   process.env.CLAUDE_CONFIG_DIR = path.join(tmp, 'claude-config');
   process.env.CLAUDE_FAKE_LOG = fakeLog();

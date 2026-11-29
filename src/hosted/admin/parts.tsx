@@ -79,7 +79,7 @@ export function LoadError({ what, error, onRetry }: { what: string; error: unkno
     return <Empty icon={<Clock />} title="Not switched on yet" why={`${what} needs the newest account service. Nothing is wrong with your customers.`} />;
   }
   if (error instanceof HostedError && error.code === 'ADMIN_NOT_CONFIGURED') {
-    return <Callout tone="warn" title="The admin console isn't connected yet">The web app server needs the account service's admin token (THEMEBOT_CLOUD_ADMIN_TOKEN). Nothing is wrong with your customers.</Callout>;
+    return <Callout tone="warn" title="The admin console isn't connected yet">The web app server needs the account service's admin token (MANASITES_CLOUD_ADMIN_TOKEN). Nothing is wrong with your customers.</Callout>;
   }
   return (
     <Callout tone="danger" role="alert" title={`${what} didn't load.`}

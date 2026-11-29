@@ -1,0 +1,31 @@
+signin-typo-hint-1440
+signin-code-step-keep-signed-in-1440
+signin-code-step-unticked-1440
+signin-typo-hint-390
+signin-code-step-keep-signed-in-390
+cookie check: 
+owner-settings-team-before-1440
+owner-settings-team-refuses-super-admin-1440
+owner-settings-team-after-1440
+owner-admin-home-1440
+1440: #admin → #admin/purchases
+admin-purchases-1440
+admin-invite-codes-1440
+admin-build-stores-1440
+1440: #admin/ai-engine → #admin/purchases; page has "AI engine": false; has "Super admin": false
+admin-direct-link-ai-engine-lands-on-purchases-1440
+admin-workspace-1440
+390: #admin → #admin/purchases
+admin-purchases-390
+admin-invite-codes-390
+admin-build-stores-390
+390: #admin/ai-engine → #admin/purchases; page has "AI engine": false; has "Super admin": false
+admin-direct-link-ai-engine-lands-on-purchases-390
+admin-phone-more-sheet-390
+admin-workspace-390
+/api/hosted/admin/ai 404 {"error":"Not available."}
+/api/hosted/admin/overview 404 {"error":"Not available."}
+/api/hosted/admin/no-such-page 404 {"error":"Not available."}
+/api/hosted/admin/purchases 200 {"items":[],"total":0,"offset":0,"limit":50,"counts":{"all":
+patrick /me: {"role":"admin","isOwner":false}
+super-admin modules loaded for Patrick: none

@@ -72,8 +72,9 @@ export function hostAllowed(permissions: Permissions, host: string): boolean {
   return permissions.webHosts.some((allowed) => target === allowed || target.endsWith(`.${allowed}`));
 }
 
-/** Env names a command may not set (they change what runs or how the shell starts). */
-const FORBIDDEN_ENV = /^(PATH|PATHEXT|NODE_OPTIONS|NODE_PATH|BASH_ENV|ENV|SHELLOPTS|BASHOPTS|PS4|IFS|PROMPT_COMMAND|COMSPEC|LD_.*|DYLD_.*|ANTHROPIC_.*|THEMEBOT_.*)$/i;
+/** Env names a command may not set (they change what runs or how the shell starts, or set one of
+ *  our own settings: MANASITES_*, and the old THEMEBOT_* / VIBEPORT_* spellings). */
+const FORBIDDEN_ENV = /^(PATH|PATHEXT|NODE_OPTIONS|NODE_PATH|BASH_ENV|ENV|SHELLOPTS|BASHOPTS|PS4|IFS|PROMPT_COMMAND|COMSPEC|LD_.*|DYLD_.*|ANTHROPIC_.*|OPENROUTER_.*|MANASITES_.*|THEMEBOT_.*|VIBEPORT_.*)$/i;
 
 function inside(root: string, target: string): boolean {
   const relative = path.relative(root, target);

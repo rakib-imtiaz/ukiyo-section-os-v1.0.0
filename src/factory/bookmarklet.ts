@@ -13,7 +13,7 @@ const SOURCE = `(function(){
   }
   function finish(g){
     if(!g.id){alert("Grab keys: no Client ID found. Open the app's Settings / API credentials page, then click again.");return;}
-    var p="themebot|"+g.id+"|"+(g.sec||"");
+    var p="manasites|"+g.id+"|"+(g.sec||"");
     if(navigator.clipboard&&navigator.clipboard.writeText){
       navigator.clipboard.writeText(p).then(function(){alert("Grab keys: keys copied"+(g.sec?"":" (Client ID only — click Reveal on the Secret, then run this again)")+". Go back to the app and press Paste keys.");},function(){window.prompt("Grab keys: copy this, then paste it into the app:",p);});
     }else{window.prompt("Grab keys: copy this, then paste it into the app:",p);}
@@ -30,7 +30,7 @@ const SOURCE = `(function(){
 export const BOOKMARKLET_HREF = 'javascript:' + SOURCE.replace(/\n\s*/g, '');
 
 /** Tolerantly pull a Client ID (32-hex) and Secret (shpss_…) out of pasted text — works for the
- *  `themebot|id|secret` payload the bookmarklet writes, and for anything else pasted in. */
+ *  `manasites|id|secret` (old bookmarklets: `themebot|…`) payload the bookmarklet writes, and for anything else pasted in. */
 export function parsePastedKeys(text: string): { clientId: string | null; clientSecret: string | null } {
   const clientId = text.match(/\b[0-9a-f]{32}\b/i)?.[0] ?? null;
   const clientSecret = text.match(/\bshpss_[A-Za-z0-9_-]+\b/)?.[0] ?? null;

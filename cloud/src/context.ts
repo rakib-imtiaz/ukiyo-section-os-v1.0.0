@@ -5,6 +5,7 @@ import type { CloudConfig } from './config';
 import type { CloudDb } from './db';
 import type { Mailer } from './mailer';
 import type { RateLimiter } from './rate-limit';
+import type { MailDomainCheck } from './email-domain';
 
 export interface CloudLog {
   info(message: string, fields?: Record<string, unknown>): void;
@@ -20,6 +21,8 @@ export interface CloudContext {
   mailer: Mailer;
   limiter: RateLimiter;
   log: CloudLog;
+  /** Can this email domain take mail? (src/email-domain.ts; 'unknown' never blocks a sign-in) */
+  mailDomain: MailDomainCheck;
 }
 
 /**

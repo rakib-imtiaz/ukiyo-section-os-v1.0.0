@@ -38,7 +38,7 @@ after a 3-day trial).
 
 - **Test connection** — mints a short-lived token and reports the shop name + granted scopes.
 - **Test push access** — additionally writes and immediately deletes a harmless snippet
-  (`snippets/__themebot_canary.liquid`) on the store's main theme, proving end-to-end push works.
+  (`snippets/__manasites_canary.liquid`) on the store's main theme, proving end-to-end push works.
 
 ## Enter once, reuse forever
 

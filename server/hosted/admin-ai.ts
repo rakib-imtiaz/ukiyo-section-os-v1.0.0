@@ -5,12 +5,15 @@
 //   POST   /keys/:provider/test  live check of the key in use now
 //   DELETE /keys/:provider       back to the server's env key (if any)
 //   PUT    /roles                { orchestrator?, fixes?, tiers?, providers? }  (null = back to the server default)
+//   PUT    /slots                { server?, plans?: { desktop_solo?, desktop_studio?, desktop_agency?, web?, owner? } }
+//                                builds at the same time, 1–10 (null = back to the default; build-slots.ts)
 //
 // A key is never sent back, not even in an error: only its mask ("sk-or-…a1b2").
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { AI_PROVIDERS, aiAudit, aiEngineView, keyProblem, removeKey, rolesProblem, saveKey, saveRoles, testKey, type AiProvider, type RolesChange } from './ai-engine';
 import { defaultBudget } from './accounts';
-import { getFactorySettings, lockedFields } from '../factory/settings';
+import { buildStoreSummary } from '../factory/build-stores';
+import { buildSlotsView, saveSlots, slotsProblem, type SlotsChange } from './build-slots';
 import { readUsageLog } from './usage';
 import { requireOwner } from './routes';
 import { currentAccount, requireHostedAccount, requireSameOrigin } from './session';
@@ -36,13 +39,12 @@ async function spendToday(now = Date.now()) {
 }
 
 async function page() {
-  const [view, history, budget, today, factory] = await Promise.all([aiEngineView(), aiAudit(), defaultBudget(), spendToday(), getFactorySettings()]);
+  const [view, history, budget, today, slots, stores] = await Promise.all([aiEngineView(), aiAudit(), defaultBudget(), spendToday(), buildSlotsView(), buildStoreSummary().catch(() => null)]);
   return {
     ...view, history: history.slice(0, 30),
     money: { defaultBudgetUsd: budget.usd, defaultBudgetSource: budget.source, today },
-    // TODO(plans): plan-based "builds at the same time" (per account or per plan) would be read here
-    // and enforced in the scheduler; today one server-wide number (FACTORY_CONCURRENCY) applies.
-    concurrency: { value: factory.concurrency, fromEnv: lockedFields().concurrency },
+    // Builds at the same time: the server's number and one per plan (enforced by the scheduler).
+    slots: { ...slots, buildStores: stores ? { total: stores.total, free: stores.free } : null },
   };
 }
 
@@ -88,6 +90,17 @@ export function createAdminAiRouter() {
     const problem = rolesProblem(change);
     if (problem) { response.status(422).json({ error: problem, code: 'BAD_REQUEST' }); return; }
     await saveRoles(change, who(response));
+    response.json({ page: await page() });
+  }));
+
+  router.put('/slots', handle(async (request, response) => {
+    const body = (request.body && typeof request.body === 'object' ? request.body : {}) as SlotsChange;
+    const change: SlotsChange = {};
+    if ('server' in body) change.server = body.server ?? null;
+    if ('plans' in body) change.plans = body.plans;
+    const problem = slotsProblem(change);
+    if (problem) { response.status(422).json({ error: problem, code: 'BAD_REQUEST' }); return; }
+    await saveSlots(change, who(response));
     response.json({ page: await page() });
   }));
 

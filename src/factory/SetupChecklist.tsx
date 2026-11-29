@@ -283,7 +283,7 @@ export function ChromeKeysCard({ storeUrl, projectName, keysOnFile, onKeys, onCh
                 <li>Create the app (use the checklist below) and open its <b className="text-foreground">Settings / API credentials</b> page — you're signed in, so no captcha.</li>
                 <li>Click the bookmarklet, then come back and paste:</li>
               </ol>
-              <textarea value={pasted} onChange={(e) => { setPasted(e.target.value); setPasteMsg(null); }} rows={2} spellCheck={false} placeholder="Paste here (themebot|clientId|secret, or the raw values)"
+              <textarea value={pasted} onChange={(e) => { setPasted(e.target.value); setPasteMsg(null); }} rows={2} spellCheck={false} placeholder="Paste here (manasites|clientId|secret, or the raw values)"
                 className="mt-2 w-full rounded-lg border border-input bg-card px-3 py-2 font-mono text-[12.5px] text-foreground shadow-sm focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
               <div className="mt-2 flex items-center gap-2.5">
                 <button type="button" onClick={() => void applyPaste()} disabled={!pasted.trim() || !storeUrl} className="inline-flex items-center gap-2 rounded-lg bg-success px-3.5 py-2 text-[13px] font-bold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"><ClipboardPaste className="size-4" /> Fill the fields</button>

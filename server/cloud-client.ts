@@ -3,24 +3,25 @@
 // The desktop app's main process signs in to Manasites Cloud and heartbeats every 5 minutes. Each
 // heartbeat brings a fresh pass (valid 15 minutes) that main hands to this server over the IPC
 // channel: { type: 'pass', token, account }. The pass is checked against the Cloud's public key,
-// which the app was built with (THEMEBOT_CLOUD_PUBKEY). New builds may only start while the held
+// which the app was built with (MANASITES_CLOUD_PUBKEY). New builds may only start while the held
 // pass is valid — there is no offline grace: offline for 15+ minutes means builds wait.
 //
-// With no Cloud configured (THEMEBOT_CLOUD_URL unset: the web build, dev, the internal edition)
+// With no Cloud configured (MANASITES_CLOUD_URL unset: the web build, dev, the internal edition)
 // nothing here applies and builds start as before.
 import type { KeyObject } from 'node:crypto';
 import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
 import { publicKeyFromRaw, verifyPass, type PassPayload } from '../cloud/src/passes';
 import { hosted } from './runtime-paths';
+import { envAny } from '../engine/src/env-names';
 
 const gzipAsync = promisify(gzip);
 
-const cloudUrl = (process.env.THEMEBOT_CLOUD_URL ?? '').trim().replace(/\/+$/, '');
+const cloudUrl = (envAny('MANASITES_CLOUD_URL') ?? '').trim().replace(/\/+$/, '');
 /** The Cloud's address (hosted mode talks to its /v1/web routes with a service token — server/hosted/cloud.ts). */
 export const cloudBaseUrl = cloudUrl;
 const publicKey: KeyObject | null = (() => {
-  const raw = (process.env.THEMEBOT_CLOUD_PUBKEY ?? '').trim();
+  const raw = (envAny('MANASITES_CLOUD_PUBKEY') ?? '').trim();
   if (!raw) return null;
   try { return publicKeyFromRaw(raw); } catch { return null; }
 })();

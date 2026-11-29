@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { BrandMark } from './brand/Logo';
 import { motionOff } from './motion';
 
-const SEEN_KEY = 'themebot-intro-seen';
+const SEEN_KEY = 'manasites-intro-seen';
 const WORD = 'manasites';
 
 function shouldShow() {

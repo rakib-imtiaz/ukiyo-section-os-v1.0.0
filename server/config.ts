@@ -4,11 +4,12 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { dataRoot, desktop, hosted, readDesktopSettings, resourceRoot } from './runtime-paths';
 import { findClaudePath } from './platform/claude-path';
+import { envAny } from '../engine/src/env-names';
 
 const production = process.env.NODE_ENV === 'production';
 // The customer edition (the desktop app agencies install) leaves out the operator tools: the
 // integrated terminal and browser. The internal edition (this repo, our own builds) keeps them.
-const edition = process.env.THEMEBOT_EDITION === 'customer' ? 'customer' : 'internal';
+const edition = envAny('MANASITES_EDITION') === 'customer' ? 'customer' : 'internal';
 const operatorToolsDefault = production || edition === 'customer' || hosted ? 'false' : 'true';
 
 function value(name: string, fallback = '') {

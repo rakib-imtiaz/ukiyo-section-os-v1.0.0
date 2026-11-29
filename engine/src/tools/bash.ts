@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { killTree, ownProcessGroup } from '../../../server/platform/proc';
 import { checkCommand } from '../permissions';
 import { fail, ok, type ToolDef } from './types';
+import { envAny } from '../env-names';
 
 const DEFAULT_TIMEOUT_MS = 120_000;
 const MAX_TIMEOUT_MS = 600_000;
@@ -18,19 +19,20 @@ const MAX_OUTPUT = 12_000;
 /** bash for the Bash tool: CLAUDE_CODE_GIT_BASH_PATH / Git for Windows on Windows, /bin/bash elsewhere. */
 export function findBash(env: NodeJS.ProcessEnv = process.env): string | null {
   const candidates = process.platform === 'win32'
-    ? [env.THEMEBOT_ENGINE_BASH, env.CLAUDE_CODE_GIT_BASH_PATH,
+    ? [envAny('MANASITES_ENGINE_BASH', env), env.CLAUDE_CODE_GIT_BASH_PATH,
       path.join(env.ProgramFiles ?? 'C:\\Program Files', 'Git', 'bin', 'bash.exe'),
       path.join(env['ProgramFiles(x86)'] ?? 'C:\\Program Files (x86)', 'Git', 'bin', 'bash.exe'),
       env.LOCALAPPDATA ? path.join(env.LOCALAPPDATA, 'Programs', 'Git', 'bin', 'bash.exe') : undefined]
-    : [env.THEMEBOT_ENGINE_BASH, '/bin/bash', '/usr/bin/bash', '/usr/local/bin/bash', '/bin/sh'];
+    : [envAny('MANASITES_ENGINE_BASH', env), '/bin/bash', '/usr/bin/bash', '/usr/local/bin/bash', '/bin/sh'];
   return candidates.find((candidate): candidate is string => Boolean(candidate && existsSync(candidate))) ?? null;
 }
 
-/** The environment commands get: the engine's own minus the key and the engine's settings. */
+/** The environment commands get: the engine's own minus the keys and every Manasites setting
+ *  (MANASITES_*, and the old THEMEBOT_* / VIBEPORT_* spellings). */
 export function commandEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const out: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(env)) {
-    if (value == null || /^(ANTHROPIC_|OPENROUTER_|MANASITES_OPENROUTER|THEMEBOT_ENGINE)/i.test(key)) continue;
+    if (value == null || /^(ANTHROPIC_|OPENROUTER_|MANASITES_|THEMEBOT_|VIBEPORT_)/i.test(key)) continue;
     out[key] = value;
   }
   return out;

@@ -1,5 +1,5 @@
 // The engine as the runner starts it: a real process, the runner's arguments, stream-json out —
-// against a scripted model (THEMEBOT_ENGINE_FAKE_SCRIPT), so no API call is ever made.
+// against a scripted model (MANASITES_ENGINE_FAKE_SCRIPT), so no API call is ever made.
 import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -26,12 +26,12 @@ afterAll(async () => { await rm(tmp, { recursive: true, force: true }); });
 
 async function runEngine(args: string[], options: { script?: ScriptedTurn[] | null; stdin?: string; env?: Record<string, string> } = {}) {
   const env: NodeJS.ProcessEnv = { ...process.env, ...options.env };
-  delete env.THEMEBOT_ENGINE_FAKE_SCRIPT;
+  delete env.MANASITES_ENGINE_FAKE_SCRIPT;
   delete env.ANTHROPIC_API_KEY;
   if (options.script !== null) {
     const file = path.join(tmp, `script-${Math.random().toString(36).slice(2)}.json`);
     await writeFile(file, JSON.stringify(options.script ?? [{ content: [{ type: 'text', text: 'ok' }] }]));
-    env.THEMEBOT_ENGINE_FAKE_SCRIPT = file;
+    env.MANASITES_ENGINE_FAKE_SCRIPT = file;
   }
   Object.assign(env, options.env);
   return new Promise<{ code: number | null; lines: Array<Record<string, any>>; stderr: string }>((resolve) => {

@@ -21,7 +21,7 @@ describe('hostedDetail (the status line online)', () => {
   });
 
   it('never names the AI vendor or its key', () => {
-    for (const raw of ['Manasites Engine needs an Anthropic API key: add one in Settings → AI engines (Anthropic), or set THEMEBOT_ENGINE_API_KEY.', 'Could not launch the Claude CLI — check the path in Settings.']) {
+    for (const raw of ['Manasites Engine needs an Anthropic API key: add one in Settings → AI engines (Anthropic), or set MANASITES_ENGINE_API_KEY.', 'Could not launch the Claude CLI — check the path in Settings.']) {
       const text = hostedDetail(raw)!;
       expect(text).toBe('The AI engine could not start. Press Retry in a few minutes.');
     }

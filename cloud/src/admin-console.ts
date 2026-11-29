@@ -162,7 +162,9 @@ type AuditRow = { id: number; at: number; actor: string; action: string; account
 export function activityView(row: AuditRow) {
   let detail: Record<string, unknown> | null = null;
   try { detail = row.detail ? JSON.parse(row.detail) as Record<string, unknown> : null; } catch { detail = null; }
-  return { id: row.id, at: iso(row.at), actor: row.actor, by: typeof detail?.by === 'string' ? detail.by : row.actor, action: row.action, accountId: row.account_id, email: row.email ?? null, detail };
+  // A sign-in code sent to an address without an account names that address in its detail.
+  const email = row.email ?? (typeof detail?.email === 'string' ? detail.email : null);
+  return { id: row.id, at: iso(row.at), actor: row.actor, by: typeof detail?.by === 'string' ? detail.by : row.actor, action: row.action, accountId: row.account_id, email, detail };
 }
 
 // ---- downloads -------------------------------------------------------------------------------------

@@ -1,5 +1,6 @@
 // /api/hosted/admin/build-stores — the owner's "Build stores" page: the pool of Manasites dev stores
-// that web "download" builds run on (server/factory/build-stores.ts). Owner only (everyone else: 404).
+// that web "download" builds run on (server/factory/build-stores.ts). Super admins and admins (roles.ts);
+// everyone else gets the unknown-route 404. No answer ever holds a store's secret or password.
 //
 //   GET    /             the pool: free / busy / needs attention (no secrets)
 //   POST   /             add or refresh a store { label, storeUrl, clientId, clientSecret, storefrontPassword? }
@@ -12,7 +13,7 @@ import { config } from '../config';
 import { db } from '../db';
 import { encrypt, normalizeShop } from '../security';
 import { buildStoreSummary, resetBuildStore } from '../factory/build-stores';
-import { requireOwner } from './routes';
+import { requireConsole } from './roles';
 import { requireHostedAccount, requireSameOrigin } from './session';
 
 /** What a build needs from a build store's app (pages, menus, products, images, the draft theme). */
@@ -43,7 +44,7 @@ async function testKeys(shop: string, clientId: string, clientSecret: string): P
 
 export function createAdminBuildStoresRouter() {
   const router = Router();
-  router.use(requireHostedAccount, requireOwner, (_request, response, next) => { response.setHeader('Cache-Control', 'no-store'); next(); });
+  router.use(requireHostedAccount, requireConsole, (_request, response, next) => { response.setHeader('Cache-Control', 'no-store'); next(); });
 
   router.get('/', handle(async (_request, response) => { response.json(await buildStoreSummary()); }));
 

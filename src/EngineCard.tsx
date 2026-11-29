@@ -151,7 +151,7 @@ export function EngineCard() {
     window.addEventListener('focus', onFocus);
     return () => { window.clearInterval(timer); window.removeEventListener('focus', onFocus); };
   }, [load]);
-  useEffect(() => { const openPanel = () => { setTab('accounts'); setOpen(true); }; window.addEventListener('themebot:open-engines', openPanel); return () => window.removeEventListener('themebot:open-engines', openPanel); }, []);
+  useEffect(() => { const openPanel = () => { setTab('accounts'); setOpen(true); }; window.addEventListener('manasites:open-engines', openPanel); return () => window.removeEventListener('manasites:open-engines', openPanel); }, []);
   useEffect(() => {
     if (!open) return;
     void load();

@@ -75,7 +75,7 @@ function control() {
 /** Each test its own fake-CLI state folder (the "hang once" markers live there). */
 function freshFakeState(name: string) { process.env.CLAUDE_FAKE_STATE = path.join(tmp, `fake-state-${name}`); }
 
-const ENV = ['THEMEBOT_CLOUD_URL', 'THEMEBOT_CLOUD_PUBKEY', 'THEMEBOT_FAKE_CLAUDE', 'FACTORY_CLAUDE_PATH', 'CLAUDE_CONFIG_DIR', 'CLAUDE_FAKE_LOG', 'CLAUDE_FAKE_STATE', 'CLAUDE_FAKE_DELAY_MS', 'CLAUDE_FAKE_HANG', 'FACTORY_WORKSPACE_ROOT'];
+const ENV = ['MANASITES_CLOUD_URL', 'MANASITES_CLOUD_PUBKEY', 'MANASITES_FAKE_CLAUDE', 'FACTORY_CLAUDE_PATH', 'CLAUDE_CONFIG_DIR', 'CLAUDE_FAKE_LOG', 'CLAUDE_FAKE_STATE', 'CLAUDE_FAKE_DELAY_MS', 'CLAUDE_FAKE_HANG', 'FACTORY_WORKSPACE_ROOT'];
 const savedEnv: Record<string, string | undefined> = {};
 
 beforeAll(async () => {
@@ -108,9 +108,9 @@ beforeAll(async () => {
   await new Promise<void>((resolve) => proxy.listen(0, '127.0.0.1', () => resolve()));
 
   // The server under test reads these once, at import.
-  process.env.THEMEBOT_CLOUD_URL = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}`;
-  process.env.THEMEBOT_CLOUD_PUBKEY = t.publicKey;
-  process.env.THEMEBOT_FAKE_CLAUDE = '1';
+  process.env.MANASITES_CLOUD_URL = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}`;
+  process.env.MANASITES_CLOUD_PUBKEY = t.publicKey;
+  process.env.MANASITES_FAKE_CLAUDE = '1';
   process.env.FACTORY_CLAUDE_PATH = path.resolve('tests/fixtures/fake-claude.mjs');
   process.env.CLAUDE_CONFIG_DIR = path.join(tmp, 'claude-config');
   process.env.CLAUDE_FAKE_LOG = fakeLog();

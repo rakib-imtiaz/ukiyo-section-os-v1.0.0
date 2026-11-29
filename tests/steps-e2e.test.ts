@@ -105,9 +105,9 @@ beforeAll(async () => {
   await writeFile(path.join(reactSource, 'package.json'), '{"name":"e2e-site"}');
   await writeFile(path.join(reactSource, 'src', 'pages', 'HomePage.tsx'), 'export default () => null;');
   // The server under test reads these once, at import.
-  process.env.THEMEBOT_CLOUD_URL = t.base;
-  process.env.THEMEBOT_CLOUD_PUBKEY = t.publicKey;
-  process.env.THEMEBOT_FAKE_CLAUDE = '1';
+  process.env.MANASITES_CLOUD_URL = t.base;
+  process.env.MANASITES_CLOUD_PUBKEY = t.publicKey;
+  process.env.MANASITES_FAKE_CLAUDE = '1';
   process.env.FACTORY_CLAUDE_PATH = path.resolve('tests/fixtures/fake-claude.mjs');
   process.env.CLAUDE_CONFIG_DIR = path.join(tmp, 'claude-config');
   process.env.CLAUDE_FAKE_LOG = fakeLog();
@@ -131,7 +131,7 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
-  for (const name of ['THEMEBOT_CLOUD_URL', 'THEMEBOT_CLOUD_PUBKEY', 'THEMEBOT_FAKE_CLAUDE', 'FACTORY_CLAUDE_PATH', 'CLAUDE_CONFIG_DIR', 'CLAUDE_FAKE_LOG', 'CLAUDE_FAKE_STATE', 'CLAUDE_FAKE_DELAY_MS', 'CLAUDE_FAKE_HANG', 'CLAUDE_FAKE_WAIT', 'FACTORY_WORKSPACE_ROOT']) delete process.env[name];
+  for (const name of ['MANASITES_CLOUD_URL', 'MANASITES_CLOUD_PUBKEY', 'MANASITES_FAKE_CLAUDE', 'FACTORY_CLAUDE_PATH', 'CLAUDE_CONFIG_DIR', 'CLAUDE_FAKE_LOG', 'CLAUDE_FAKE_STATE', 'CLAUDE_FAKE_DELAY_MS', 'CLAUDE_FAKE_HANG', 'CLAUDE_FAKE_WAIT', 'FACTORY_WORKSPACE_ROOT']) delete process.env[name];
   await t?.close();
   if (tmp) await rm(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 });

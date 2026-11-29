@@ -154,7 +154,7 @@ describe('the AI usage log, read incrementally', () => {
 
 const ADMIN_TOKEN = 'tba_admin-token-for-tests-0123456789abcdef';
 const SERVICE = 'svc-insights-test-0123456789abcdef0123456789';
-const ENV_KEYS = ['THEMEBOT_HOSTED', 'THEMEBOT_HOSTED_DEMO', 'THEMEBOT_HOSTED_SERVICE_TOKEN', 'THEMEBOT_CLOUD_URL', 'THEMEBOT_CLOUD_PUBKEY', 'THEMEBOT_CLOUD_ADMIN_TOKEN', 'THEMEBOT_DATA_DIR', 'FACTORY_WORKSPACE_ROOT', 'APP_URL', 'THEMEBOT_ADMIN_EMAILS', 'THEMEBOT_ENGINE_USAGE_LOG'];
+const ENV_KEYS = ['MANASITES_HOSTED', 'MANASITES_HOSTED_DEMO', 'MANASITES_HOSTED_SERVICE_TOKEN', 'MANASITES_CLOUD_URL', 'MANASITES_CLOUD_PUBKEY', 'MANASITES_CLOUD_ADMIN_TOKEN', 'MANASITES_DATA_DIR', 'FACTORY_WORKSPACE_ROOT', 'APP_URL', 'MANASITES_ADMIN_EMAILS', 'MANASITES_ENGINE_USAGE_LOG'];
 
 describe('the routes', () => {
   const saved: Record<string, string | undefined> = {};
@@ -177,7 +177,7 @@ describe('the routes', () => {
       response.json({ sessionToken: token, expiresAt: iso(Date.now() + 86_400_000), account: { ...sessions.get(token), plan: 'web', usable: true }, credits });
     });
     app.get('/v1/web/session', (request, response) => {
-      const found = sessions.get(String(request.header('x-themebot-session')));
+      const found = sessions.get(String(request.header('x-manasites-session')));
       if (!found) { response.status(401).json({ code: 'SIGNED_OUT', message: 'Signed out.' }); return; }
       response.json({ account: { ...found, plan: 'web', usable: true }, credits, expiresAt: iso(Date.now() + 86_400_000) });
     });
@@ -223,11 +223,11 @@ describe('the routes', () => {
     cloudServer = await listen(fakeCloud());
     const usageLog = path.join(tmp, 'ai-usage.jsonl');
     Object.assign(process.env, {
-      THEMEBOT_HOSTED: '1', THEMEBOT_HOSTED_DEMO: '1', THEMEBOT_HOSTED_SERVICE_TOKEN: SERVICE, THEMEBOT_CLOUD_ADMIN_TOKEN: ADMIN_TOKEN,
-      THEMEBOT_CLOUD_URL: `http://127.0.0.1:${(cloudServer.address() as AddressInfo).port}`, THEMEBOT_DATA_DIR: path.join(tmp, 'data'),
-      FACTORY_WORKSPACE_ROOT: path.join(tmp, 'builds'), APP_URL: 'http://localhost:5180', THEMEBOT_ADMIN_EMAILS: 'owner@example.com', THEMEBOT_ENGINE_USAGE_LOG: usageLog,
+      MANASITES_HOSTED: '1', MANASITES_HOSTED_DEMO: '1', MANASITES_HOSTED_SERVICE_TOKEN: SERVICE, MANASITES_CLOUD_ADMIN_TOKEN: ADMIN_TOKEN,
+      MANASITES_CLOUD_URL: `http://127.0.0.1:${(cloudServer.address() as AddressInfo).port}`, MANASITES_DATA_DIR: path.join(tmp, 'data'),
+      FACTORY_WORKSPACE_ROOT: path.join(tmp, 'builds'), APP_URL: 'http://localhost:5180', MANASITES_ADMIN_EMAILS: 'owner@example.com', MANASITES_ENGINE_USAGE_LOG: usageLog,
     });
-    delete process.env.THEMEBOT_CLOUD_PUBKEY;
+    delete process.env.MANASITES_CLOUD_PUBKEY;
     vi.resetModules();
     const { db } = await import('../server/db');
     const make = (name: string, status: string) => db.createFactoryJob({ name, slug: name.toLowerCase().replace(/\W+/g, '-'), workspace_path: path.join(tmp, 'builds', name), react_url: 'https://site.example.com', store_url: 'https://cust-shop.myshopify.com', client_id_cipher: 'cipher-id', client_secret_cipher: 'cipher-secret', storefront_password_cipher: null, prefix: 'cs', dev_theme_name: name, autoswap: false, auto_qa: false, qa_mode: 'both', qa_engine: 'playwright', max_iterations: 3, score_threshold: 0.9, account_id: 'acc_cust' }, status);

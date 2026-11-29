@@ -12,20 +12,22 @@
 //
 // Extension id: DEV_EXTENSION_ID is the id of the unpacked extension, pinned by the "key" in
 // extension/manifest.json. The Chrome Web Store gives the published extension its own id. Either
-// set VITE_VIBEPORT_EXTENSION_ID to that id when building the web app, or (simpler) copy the Web
+// set VITE_MANASITES_EXTENSION_ID to that id when building the web app, or (simpler) copy the Web
 // Store item's public key into manifest.json "key" so unpacked and published share one id, and
 // update DEV_EXTENSION_ID. The extension only answers app.manasites.com (and the old app.getvibeport.com) and the local demo
 // (http://127.0.0.1:5187).
 
 /** Id of the unpacked dev build (derived from the manifest "key"; `node extension/scripts/extension-id.mjs`). */
 export const DEV_EXTENSION_ID = 'hdfobehjbhfbkhdcoocpfohgpecmlbim';
+// Wire id shared with the extension (extension/lib/protocol.js). Kept as it is: a renamed id would
+// break an installed extension or a deployed web app until both are updated at the same time.
 export const PORT_NAME = 'vibeport-connect';
 
 const EXTENSION_ID_RE = /^[a-p]{32}$/;
 
-/** The extension id this build talks to: VITE_VIBEPORT_EXTENSION_ID when set and valid, else the dev id. */
+/** The extension id this build talks to: VITE_MANASITES_EXTENSION_ID when set and valid, else the dev id. */
 export function getExtensionId(): string {
-  const fromEnv = import.meta.env?.VITE_VIBEPORT_EXTENSION_ID;
+  const fromEnv = import.meta.env?.VITE_MANASITES_EXTENSION_ID ?? import.meta.env?.VITE_VIBEPORT_EXTENSION_ID; // old name still works
   const trimmed = typeof fromEnv === 'string' ? fromEnv.trim() : '';
   return EXTENSION_ID_RE.test(trimmed) ? trimmed : DEV_EXTENSION_ID;
 }

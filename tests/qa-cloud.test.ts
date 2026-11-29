@@ -20,21 +20,21 @@ type Client = typeof import('../server/cloud-client');
 let cloud: QaTestCloud;
 let adapter: Adapter;
 let client: Client;
-const saved = { url: process.env.THEMEBOT_CLOUD_URL, key: process.env.THEMEBOT_CLOUD_PUBKEY };
+const saved = { url: process.env.MANASITES_CLOUD_URL, key: process.env.MANASITES_CLOUD_PUBKEY };
 let ws: string;
 
 beforeAll(async () => {
   cloud = await startQaCloud();
-  process.env.THEMEBOT_CLOUD_URL = cloud.base;
-  process.env.THEMEBOT_CLOUD_PUBKEY = cloud.publicKey;
+  process.env.MANASITES_CLOUD_URL = cloud.base;
+  process.env.MANASITES_CLOUD_PUBKEY = cloud.publicKey;
   vi.resetModules();
   client = await import('../server/cloud-client');
   adapter = await import('../server/factory/qa-cloud');
 }, 60_000);
 
 afterAll(async () => {
-  if (saved.url === undefined) delete process.env.THEMEBOT_CLOUD_URL; else process.env.THEMEBOT_CLOUD_URL = saved.url;
-  if (saved.key === undefined) delete process.env.THEMEBOT_CLOUD_PUBKEY; else process.env.THEMEBOT_CLOUD_PUBKEY = saved.key;
+  if (saved.url === undefined) delete process.env.MANASITES_CLOUD_URL; else process.env.MANASITES_CLOUD_URL = saved.url;
+  if (saved.key === undefined) delete process.env.MANASITES_CLOUD_PUBKEY; else process.env.MANASITES_CLOUD_PUBKEY = saved.key;
   await cloud?.close();
 });
 

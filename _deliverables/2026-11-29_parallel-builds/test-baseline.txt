@@ -1,0 +1,19 @@
+Before the change (2026-11-29, clean tree except panel-lab files):
+⎯⎯⎯⎯⎯⎯ Failed Tests 13 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  engine/tests/browser.test.ts > the browser tools (local fixture sites, headless Chromium) > opens nothing until first used, then one browser for every tab
+ FAIL  engine/tests/browser.test.ts > the browser tools (local fixture sites, headless Chromium) > reads the visible text, opens toggles and modals, and presses Escape
+ FAIL  engine/tests/browser.test.ts > the browser tools (local fixture sites, headless Chromium) > never clicks cart / checkout / submit controls and never presses Enter in a form
+ FAIL  engine/tests/browser.test.ts > the browser tools (local fixture sites, headless Chromium) > refuses every other site: typed URLs, links, new tabs and server redirects
+ FAIL  engine/tests/browser.test.ts > the browser tools (local fixture sites, headless Chromium) > passes the store password page with the workspace password, then opens the page that was asked for
+ FAIL  engine/tests/browser.test.ts > the browser tools (local fixture sites, headless Chromium) > collects console errors, uncaught exceptions and failed requests per page
+ FAIL  engine/tests/browser.test.ts > the browser tools (local fixture sites, headless Chromium) > sets the viewport, reports horizontal overflow, and saves screenshots into the project (tall pages in parts)
+ FAIL  engine/tests/browser.test.ts > the browser tools (local fixture sites, headless Chromium) > scrolls and waits for idle, for an element, or for it to go away
+ FAIL  engine/tests/browser.test.ts > the browser tools (local fixture sites, headless Chromium) > gives every agent its own tab: viewport, page and logs stay apart, and closing one leaves the others
+ FAIL  engine/tests/browser.test.ts > the browser tools (local fixture sites, headless Chromium) > says so when there is no browser, and stops for good once the hub is closed
+ FAIL  engine/tests/browser.test.ts > the browser in a session > gives the main agent and its sub-agent a tab each, and closes them as each one finishes
+ FAIL  engine/tests/browser.test.ts > the browser in a session > a stop ends a browser call that is still waiting, and the agent reports it was stopped
+ FAIL  engine/tests/browser.test.ts > the browser in a session > the engine process: --chrome adds the browser tools, and the browser is gone when it exits
+ Test Files  1 failed | 68 passed | 1 skipped (70)
+      Tests  13 failed | 813 passed | 4 skipped (830)
+
+Cause: Playwright's chromium_headless_shell-1228 is not installed on this PC (browserType.launch: Executable doesn't exist).

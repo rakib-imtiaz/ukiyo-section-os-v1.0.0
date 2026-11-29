@@ -1,3 +1,5 @@
+// First: old "themebot-…" storage keys move to "manasites-…" before any screen reads them.
+import './storage-migrate';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
@@ -15,6 +17,11 @@ import '@fontsource/newsreader/400.css';
 import './styles.css';
 // The Manasites brand layer goes last: it maps the brand onto every token above and retires the glass look.
 import './matchmark.css';
+// Colour and motion on top of the brand layer (Settings → Animations off stops the motion).
+import './vivid.css';
+import { startVivid } from './vivid';
+
+startVivid();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

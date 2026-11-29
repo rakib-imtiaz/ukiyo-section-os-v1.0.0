@@ -117,7 +117,7 @@ Two ways to connect for this step:
   managed Shopify client covers pages, blog posts and products only (`write_content`,
   `write_products`); the user imports the theme zip by hand, menus use the theme's fallback links, and
   images keep loading from the build store. Shopify's consent screen names Pipedream, not Manasites.
-  Server needs the Pipedream Connect project ID, client ID and secret in `/etc/vibeport-app/app.env`
+  Server needs the Pipedream Connect project ID, client ID and secret in `/etc/vibeport-app/app.env` (`/etc/manasites-app/app.env` after the server move)
   (owner pastes them; never in chat or the repo). Full one-click (theme upload too) needs our own
   public Shopify app with Shopify's review; then plain Shopify OAuth, no Pipedream.
 

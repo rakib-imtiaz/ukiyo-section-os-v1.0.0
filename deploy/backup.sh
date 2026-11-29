@@ -1,38 +1,51 @@
 #!/usr/bin/env bash
-# Manasites Cloud — database backups. setup-server.sh installs this as /usr/local/sbin/themebot-cloud-backup
-# and runs it nightly through themebot-cloud-backup.timer (as the themebot user).
+# Manasites Cloud — database backups. setup-server.sh installs this as /usr/local/sbin/<name>-backup
+# and runs it nightly through <name>-backup.timer (as the Cloud's user). <name> is manasites-cloud in
+# the new server layout and themebot-cloud in the old one (SERVER_LAYOUT; see deploy/RENAME-SERVER.md).
 #
-#   themebot-cloud-backup [backup [label]]   online backup of cloud.sqlite into $BACKUP_DIR (default)
-#   themebot-cloud-backup list               the backups there, newest first
-#   sudo themebot-cloud-backup restore FILE  put a backup back (stops and restarts the Cloud)
+#   manasites-cloud-backup [backup [label]]   online backup of cloud.sqlite into $BACKUP_DIR (default)
+#   manasites-cloud-backup list               the backups there, newest first
+#   sudo manasites-cloud-backup restore FILE  put a backup back (stops and restarts the Cloud)
 #
 # A backup is an online, consistent copy made by SQLite itself while the Cloud keeps running
 # (sqlite3 ".backup", or node:sqlite backup() when the sqlite3 tool is missing), checked with
 # PRAGMA integrity_check, gzipped, and kept $KEEP_DAYS days (default 14).
 #
-# NOT in a backup: /etc/themebot-cloud/cloud.env (the signing key and the pepper). Keep that file in
+# NOT in a backup: /etc/manasites-cloud/cloud.env (the signing key and the pepper). Keep that file in
 # your password manager — a database backup is useless without the same CLOUD_PEPPER.
 #
-# Cron instead of the systemd timer (one line in /etc/cron.d/themebot-cloud-backup):
-#   17 3 * * * themebot /usr/local/sbin/themebot-cloud-backup backup nightly
+# Cron instead of the systemd timer (one line in /etc/cron.d/manasites-cloud-backup):
+#   17 3 * * * manasites-cloud /usr/local/sbin/manasites-cloud-backup backup nightly
 set -euo pipefail
 
-DATA_DIR="${CLOUD_DATA_DIR:-/var/lib/themebot-cloud}"
+# Server layout: SERVER_LAYOUT=old|new, else taken from the name this copy is installed under
+# (manasites-cloud-backup = new, anything else = old). The settings below override single values.
+if [[ -z "${SERVER_LAYOUT:-}" ]]; then
+  case "$(basename "$0")" in manasites-*) SERVER_LAYOUT=new ;; *) SERVER_LAYOUT=old ;; esac
+fi
+case "$SERVER_LAYOUT" in
+  new) LAYOUT_NAME=manasites-cloud; LAYOUT_USER=manasites-cloud ;;
+  old) LAYOUT_NAME=themebot-cloud; LAYOUT_USER=themebot ;;
+  *) echo "SERVER_LAYOUT must be old or new (got: $SERVER_LAYOUT)" >&2; exit 1 ;;
+esac
+
+DATA_DIR="${CLOUD_DATA_DIR:-/var/lib/$LAYOUT_NAME}"
 DB="${CLOUD_DB_FILE:-$DATA_DIR/cloud.sqlite}"
-BACKUP_DIR="${BACKUP_DIR:-/var/backups/themebot-cloud}"
+BACKUP_DIR="${BACKUP_DIR:-/var/backups/$LAYOUT_NAME}"
 KEEP_DAYS="${KEEP_DAYS:-14}"
-SERVICE="${SERVICE:-themebot-cloud}"
-SERVICE_USER="${SERVICE_USER:-themebot}"
+SERVICE="${SERVICE:-$LAYOUT_NAME}"
+SERVICE_USER="${SERVICE_USER:-$LAYOUT_USER}"
 HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:8800/v1/health}"
 
 # --- Optional offsite copy ----------------------------------------------------------------------
 # A backup on the same server does not survive losing the server. To also copy each new backup
-# elsewhere: install rclone (https://rclone.org/install/), run `sudo -u themebot rclone config` to
+# elsewhere: install rclone (https://rclone.org/install/), run `sudo -u manasites-cloud rclone config` to
 # add a remote (Backblaze B2, S3, Google Drive, ...; use an encrypted "crypt" remote — the database
-# holds customer emails), then in /etc/systemd/system/themebot-cloud-backup.service add
-#   Environment=OFFSITE_REMOTE=mycrypt:themebot-cloud
-# and delete the ProtectHome=yes line there (rclone keeps its config in the themebot user's home),
-# then: sudo systemctl daemon-reload && sudo systemctl start themebot-cloud-backup
+# holds customer emails), then in /etc/systemd/system/manasites-cloud-backup.service add
+#   Environment=OFFSITE_REMOTE=mycrypt:manasites-cloud
+# and delete the ProtectHome=yes line there (rclone keeps its config in the Cloud user's home),
+# then: sudo systemctl daemon-reload && sudo systemctl start manasites-cloud-backup
+# (Old layout: user themebot, unit themebot-cloud-backup.service.)
 OFFSITE_REMOTE="${OFFSITE_REMOTE:-}"
 
 SELF="$(readlink -f "$0")"
@@ -105,7 +118,7 @@ do_backup() {
 }
 
 # Started as root (deploy.sh's pre-deploy backup, a manual sudo run): run as the service user, so
-# SQLite never leaves root-owned files beside the live database and the backup belongs to themebot.
+# SQLite never leaves root-owned files beside the live database and the backup belongs to the Cloud's user.
 backup_command() {
   local label="${1:-nightly}"
   if [[ "$(id -u)" -eq 0 ]] && id "$SERVICE_USER" >/dev/null 2>&1; then
@@ -113,11 +126,11 @@ backup_command() {
       # Start from / : the caller's folder (e.g. /root during a deploy) is not readable by the
       # service user, and `find` (the old-backup cleanup) fails when it can't return to it.
       cd /
-      exec runuser -u "$SERVICE_USER" -- env CLOUD_DATA_DIR="$DATA_DIR" CLOUD_DB_FILE="$DB" \
+      exec runuser -u "$SERVICE_USER" -- env SERVER_LAYOUT="$SERVER_LAYOUT" CLOUD_DATA_DIR="$DATA_DIR" CLOUD_DB_FILE="$DB" \
         BACKUP_DIR="$BACKUP_DIR" KEEP_DAYS="$KEEP_DAYS" OFFSITE_REMOTE="$OFFSITE_REMOTE" \
         bash "$SELF" backup "$label"
     fi
-    die "$SELF is not readable by $SERVICE_USER; run the installed copy: sudo themebot-cloud-backup backup $label"
+    die "$SELF is not readable by $SERVICE_USER; run the installed copy: sudo $LAYOUT_NAME-backup backup $label"
   fi
   do_backup "$label"
 }
@@ -130,8 +143,8 @@ do_list() {
 
 do_restore() {
   local file="${1:-}"
-  [[ -n "$file" ]] || die "usage: sudo themebot-cloud-backup restore /var/backups/themebot-cloud/cloud-<time>-<label>.sqlite.gz"
-  [[ "$(id -u)" -eq 0 ]] || die "restore needs root: sudo themebot-cloud-backup restore $file"
+  [[ -n "$file" ]] || die "usage: sudo $LAYOUT_NAME-backup restore $BACKUP_DIR/cloud-<time>-<label>.sqlite.gz"
+  [[ "$(id -u)" -eq 0 ]] || die "restore needs root: sudo $LAYOUT_NAME-backup restore $file"
   [[ -f "$file" ]] || die "$file not found"
 
   local stamp work restored check aside
@@ -182,6 +195,6 @@ case "$command" in
   backup) backup_command "${2:-nightly}" ;;
   list) do_list ;;
   restore) do_restore "${2:-}" ;;
-  -h|--help|help) sed -n '2,17p' "$SELF" ;;
+  -h|--help|help) sed -n '2,18p' "$SELF" ;;
   *) die "unknown command '$command' (backup [label] | list | restore FILE)" ;;
 esac

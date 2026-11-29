@@ -1,10 +1,11 @@
 // The owner's Admin console: calls to /api/hosted/admin/* (server/hosted/admin.ts), which passes
 // them to the Cloud's /v1/admin/* (contract: docs/ADMIN-CONSOLE.md). Shapes follow that contract;
 // fields the Cloud may not send yet are optional, and the screens show "—" for them.
-import { HostedError } from '../api';
+// The calls admins use too (Purchases, Invite codes) live in staff-api.ts; this file adds the rest.
+import { csvHref, field, id, planLabel, PLANS, query, request, send, staffApi, type InviteRow, type ListParams, type Paged, type Purchase } from './staff-api';
 
-export interface Paged<T> { items: T[]; total: number; offset: number; limit: number; counts?: Record<string, number> }
-export interface ListParams { q?: string; status?: string; limit?: number; offset?: number; sort?: string; from?: string; to?: string; account?: string; action?: string }
+export { csvHref, field, planLabel, PLANS, staffApi };
+export type { InviteRow, ListParams, Paged, Purchase };
 
 export interface AuditRow { id: number | string; at: string | null; actor?: string | null; by?: string | null; action: string; account?: string | null; accountId?: string | null; email?: string | null; detail?: Record<string, unknown> | null }
 export interface NeedsYou { kind: string; accountId?: string | null; email?: string | null; text: string }
@@ -21,14 +22,6 @@ export interface CustomerRow {
   totalPaidCents?: number | null; creditsUsd?: number | null; tags?: string | string[] | null;
 }
 export interface Device { id: string; name: string | null; platform: string | null; appVersion: string | null; active: boolean; signedOut?: boolean; lastSeen: string | null; createdAt: string | null }
-export interface Purchase {
-  id: string; accountId?: string; email?: string | null; at: string | number | null; source: string; kind: string; item: string | null; plan?: string | null; seats?: number | null;
-  amountCents: number | null; currency: string | null; method: string | null; status: string; livemode?: boolean | number | null;
-  stripeSessionId?: string | null; stripeInvoiceId?: string | null; stripePaymentIntentId?: string | null; stripeSubscriptionId?: string | null; stripeCustomerId?: string | null;
-  note?: string | null; by?: string | null;
-  stripe?: { sessionId?: string | null; invoiceId?: string | null; paymentIntentId?: string | null; subscriptionId?: string | null; customerId?: string | null };
-  stripeUrl?: string | null;
-}
 export interface LedgerRow { id: number | string; amountUsd: number; kind: string; note: string | null; at: string | null }
 export interface Note { id: string; body: string; by: string | null; at: string | null }
 export interface CustomerDetail {
@@ -43,13 +36,6 @@ export interface CustomerDetail {
   notes: Note[];
   invite?: { id?: string; code: string; label?: string | null; plan?: string; days?: number; redeemedAt?: string | null } | null;
   audit: AuditRow[];
-}
-export interface InviteRow {
-  id: string; code: string; label: string; note?: string | null; plan: string; seats: number; days: number; creditsUsd?: number | null;
-  maxUses: number; uses: number; expiresAt: string | null; createdBy?: string | null; createdAt: string | null; revokedAt?: string | null; revokedBy?: string | null;
-  state: 'open' | 'used' | 'expired' | 'revoked' | string;
-  redemptions?: Array<{ accountId?: string; email: string; at: string | null }>;
-  link?: string;
 }
 export interface DownloadLink { url: string; version: string }
 export interface Downloads { windows: DownloadLink; macArm: DownloadLink; macIntel: DownloadLink; note: string }
@@ -96,8 +82,17 @@ export interface AiEnginePageData {
   warnings: string[];
   history: Array<{ at: string; by: string | null; action: string; detail: string }>;
   money: { defaultBudgetUsd: number; defaultBudgetSource: SettingSource; today: { anthropicUsd: number; openRouterUsd: number; calls: number } };
-  concurrency: { value: number; fromEnv: boolean };
+  slots: BuildSlots;
 }
+/** Builds at the same time (server/hosted/build-slots.ts): the server's number and one per plan. */
+export type SlotPlan = 'desktop_solo' | 'desktop_studio' | 'desktop_agency' | 'web' | 'owner';
+export interface BuildSlots {
+  server: { value: number; defaultValue: number; source: 'admin' | 'env' | 'default'; envName: string };
+  plans: Array<{ id: SlotPlan; label: string; value: number; defaultValue: number; source: 'admin' | 'default' }>;
+  max: number;
+  buildStores: { total: number; free: number } | null;
+}
+export interface SlotsChange { server?: number | null; plans?: Partial<Record<SlotPlan, number | null>> }
 export interface AiRolesChange {
   orchestrator?: Tier | null; fixes?: Tier | null;
   tiers?: Partial<Record<Tier, { model: string; effort?: Effort | null } | null>>;
@@ -119,35 +114,18 @@ export interface SecurityFlags {
   }>;
 }
 
-export const PLANS = [
-  { id: 'desktop_solo', label: 'Solo' },
-  { id: 'desktop_studio', label: 'Studio' },
-  { id: 'desktop_agency', label: 'Agency' },
-  { id: 'web', label: 'Web' },
-] as const;
-export const planLabel = (plan: string | null | undefined) => (plan ? PLANS.find((entry) => entry.id === plan)?.label ?? plan.replace(/_/g, ' ') : '—');
 
-const query = (params: ListParams = {}) => {
-  const search = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) if (value !== undefined && value !== '' && value !== null) search.set(key, String(value));
-  const text = search.toString();
-  return text ? `?${text}` : '';
-};
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`/api/hosted/admin${path}`, { headers: init?.body ? { 'Content-Type': 'application/json' } : undefined, ...init });
-  if (response.status === 204) return undefined as T;
-  const body = await response.json().catch(() => ({})) as { error?: string; code?: string };
-  if (!response.ok) throw new HostedError(body.error ?? `HTTP ${response.status}`, response.status, body.code ?? null);
-  return body as T;
+/** GET /team (server/hosted/admin-team.ts): super admins, admins and the change history. */
+export interface TeamView {
+  superAdmins: Array<{ email: string }>;
+  admins: Array<{ email: string; addedAt: string | null; addedBy: string | null; source: 'team' | 'env'; alsoOnServer: boolean }>;
+  history: Array<{ at: string; by: string | null; action: 'added' | 'removed'; email: string }>;
+  pages: string[];
 }
-const send = <T>(method: string, path: string, body?: unknown) => request<T>(path, { method, body: JSON.stringify(body ?? {}) });
-const id = (value: string) => encodeURIComponent(value);
-
-/** A link the browser downloads (the server answers text/csv with Content-Disposition). */
-export const csvHref = (path: string, params: ListParams = {}) => `/api/hosted/admin${path}${query({ ...params, limit: undefined, offset: undefined, format: 'csv' } as ListParams)}`;
 
 export const adminApi = {
+  ...staffApi,
   overview: () => request<Overview>('/overview'),
   customers: (params: ListParams) => request<Paged<CustomerRow>>(`/customers${query(params)}`),
   customer: (accountId: string) => request<CustomerDetail>(`/customers/${id(accountId)}`),
@@ -162,15 +140,7 @@ export const adminApi = {
   releaseDevice: (deviceId: string) => send<unknown>('POST', `/devices/${id(deviceId)}/release`),
   addNote: (accountId: string, body: string) => send<unknown>('POST', `/customers/${id(accountId)}/notes`, { body }),
   deleteNote: (noteId: string) => request<unknown>(`/notes/${id(noteId)}`, { method: 'DELETE' }),
-  purchases: (params: ListParams) => request<Paged<Purchase>>(`/purchases${query(params)}`),
   recordPayment: (body: { accountId: string; item: string; amountUsd: number; currency?: string; method: string; at?: string; note?: string }) => send<unknown>('POST', '/purchases', body),
-  invites: (params: ListParams) => request<Paged<InviteRow>>(`/invites${query(params)}`),
-  createInvite: (body: { label: string; note?: string; plan: string; seats: number; days: number; creditsUsd?: number; maxUses: number; validDays: number }) =>
-    send<InviteRow & { invite?: InviteRow; link?: string }>('POST', '/invites', body),
-  revokeInvite: (inviteId: string) => send<unknown>('POST', `/invites/${id(inviteId)}/revoke`),
-  updateInvite: (inviteId: string, body: Partial<{ label: string; note: string; plan: string; seats: number; days: number; creditsUsd: number; maxUses: number; expiresAt: string; active: boolean }>) =>
-    send<{ invite: InviteRow }>('PATCH', `/invites/${id(inviteId)}`, body),
-  deleteInvite: (inviteId: string) => request<unknown>(`/invites/${id(inviteId)}`, { method: 'DELETE' }),
   downloads: () => request<Downloads | { downloads: Downloads }>('/downloads'),
   saveDownloads: (body: Downloads) => send<unknown>('PUT', '/downloads', body),
   activity: (params: ListParams) => request<Paged<AuditRow>>(`/activity${query(params)}`),
@@ -185,9 +155,13 @@ export const adminApi = {
   testAiKey: (provider: AiProvider) => send<{ check: AiKeyCheck; page: AiEnginePageData }>('POST', `/ai/keys/${provider}/test`),
   removeAiKey: (provider: AiProvider) => request<{ page: AiEnginePageData }>(`/ai/keys/${provider}`, { method: 'DELETE' }),
   saveAiRoles: (change: AiRolesChange) => send<{ page: AiEnginePageData }>('PUT', '/ai/roles', change),
+  saveAiSlots: (change: SlotsChange) => send<{ page: AiEnginePageData }>('PUT', '/ai/slots', change),
   creditRequests: (status: 'open' | 'all') => request<{ requests: AdminCreditRequest[]; openCount: number }>(`/credit-requests?status=${status}`),
   approveCreditRequest: (requestId: string, amountUsd: number, note: string) => send<{ request: AdminCreditRequest; openCount: number }>('POST', `/credit-requests/${id(requestId)}/approve`, { amountUsd, note }),
   declineCreditRequest: (requestId: string, note: string) => send<{ request: AdminCreditRequest; openCount: number }>('POST', `/credit-requests/${id(requestId)}/decline`, { note }),
+  team: () => request<TeamView>('/team'),
+  addTeamAdmin: (email: string) => send<TeamView>('POST', '/team', { email }),
+  removeTeamAdmin: (email: string) => request<TeamView>(`/team/${id(email)}`, { method: 'DELETE' }),
   securityFlags: (hours = 24) => request<SecurityFlags>(`/security/flags?hours=${hours}`),
 };
 
@@ -198,9 +172,3 @@ export function downloadsOf(answer: unknown): Downloads {
   return { windows: link(raw?.windows), macArm: link(raw?.macArm), macIntel: link(raw?.macIntel), note: raw?.note ?? '' };
 }
 
-/** A Cloud reply field in camelCase, or the database's snake_case if that is what came. */
-export function field<T = unknown>(row: object, camel: string): T | undefined {
-  const record = row as Record<string, unknown>;
-  if (record[camel] !== undefined) return record[camel] as T;
-  return record[camel.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)] as T | undefined;
-}

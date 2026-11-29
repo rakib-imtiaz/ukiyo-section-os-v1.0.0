@@ -291,3 +291,20 @@ Every deploy still needs the owner's explicit "deploy".
   - Admin → AI engine (keys, roles, routing, money), Credit requests, owner builds without credits, Back to workspace, credit holds explained.
   - Builds without a live link (plain HTML zips; JS projects refused on the web until `bwrap` exists); engine accepts `env NAME=value cmd`.
 - **Checked:** full test suite 813 pass (only the 13 known browser tests fail, no local Playwright browser); the combined build loaded in the local demo (AI engine, Credit requests, credits popover, build panel); after the deploy app.manasites.com, manasites.com, app.manahouse.us and app.getvibeport.com → 200, `vibeport-app` active, the new files on the server; the new panel and the live check stages seen on the live site.
+
+## Update 2026-11-29 (15): rename (code) + parallel builds (standing permission)
+
+- Database backed up first: `/root/db-backups/vibeport-20261129-040936-before-rename-code.dump` (checked with `pg_restore -l`).
+- Web app `20261129-040946-57e6067` with `SERVER_LAYOUT=old`: code rename to Manasites (`MANASITES_*` settings with old names as fallback, `X-Manasites-*` headers, storage keys moved on load) and parallel builds per plan.
+- **Problem found at once:** the new web app sent only `X-Manasites-Session`, and the Cloud still runs the old code, which reads only `X-ThemeBot-Session`. Every page showed the sign-in screen (sessions were not lost). Fix: the web app sends both spellings (`server/hosted/cloud.ts`). Redeployed as `20261129-041224-57e6067`; sign-in checked in the owner's Chrome.
+- Admin → AI engine → Builds at the same time: whole server set to **3** (in force now: 3; build stores 2 of 3 free at that moment).
+- Not done here: the Cloud deploy (needs the owner's OK) and the server move (`deploy/rename-server-to-manasites.sh`; dry run on the server was clean, the owner runs `--apply`).
+
+## Update 2026-11-29 (16): roles, remember me, redesign, redirect (owner approved Cloud + Caddy)
+
+- Backups first: `/root/db-backups/vibeport-20261129-055409-before-roles.dump`, Cloud `cloud-20261129T055410Z-nightly.sqlite.gz` (plus the deploy's own pre-deploy backup).
+- Cloud `20261129-055416-57e60671a307` (`SERVER_LAYOUT=old`): migration 9 (web session remember / renewal columns), "Keep me signed in" (180 days, sliding), mail-domain check before a sign-in code, Activity shows the address a code went to.
+- Web app `20261129-055437-57e6067`: Super admin / Admin roles (admins see only Purchases, Invite codes, Build stores; everything else answers like a missing route), Team section, email typo hint, colour + motion layer (`src/vivid.css`, `src/vivid.ts`), build card menu fix, stuck build store sweep, AI key old-name fallback.
+- Caddy: `app.getvibeport.com` now 301-redirects to `app.manasites.com` (path and query kept). Backup `/root/caddy-backup-20261129-055628/`. Validated with `/etc/caddy/themebot.env` loaded, then reloaded as its own step. `api.getvibeport.com` unchanged. Template `deploy/app/sites.caddy` updated the same way; `deploy-app.sh` now checks `https://app.manasites.com/` (`CHECK_URL`).
+- Checked: app./api.manasites.com, api.getvibeport.com, manasites.com, app.manahouse.us all 200; the redirect keeps `/some/path?x=1`.
+- Team: `sales.automateiq@gmail.com` added as Admin by the owner's account.

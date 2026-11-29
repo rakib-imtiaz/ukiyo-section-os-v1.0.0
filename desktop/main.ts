@@ -11,6 +11,7 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, screen, sessio
 import { ServerHost } from './server-host';
 import { Account, cloudConfigFrom, friendlyMessage, isTransient, type CloudAccount, type CloudFailure, type HeartbeatResult } from './account';
 import { checkForUpdatesNow, startAutoUpdates } from './updater';
+import { deleteEnvAll, envAny } from '../engine/src/env-names';
 
 const PREFERRED_PORT = 8797; // not 8787: that's the repo dev server's port
 const isDev = !app.isPackaged;
@@ -37,16 +38,20 @@ function writeHostSettings(patch: HostSettings) {
 }
 
 // ---- build-time settings (written into the app's package.json by scripts/desktop/build.mjs) ------
-interface AppPackage { themebot?: { edition?: string; updateUrl?: string; cloud?: { url?: string; publicKey?: string } } }
+type BakedSettings = { edition?: string; updateUrl?: string; cloud?: { url?: string; publicKey?: string } };
+/** Build-time settings: the "manasites" key; builds made before the rename wrote "themebot". */
+interface AppPackage { manasites?: BakedSettings; themebot?: BakedSettings }
 const appPkg: AppPackage = (() => {
   try { return JSON.parse(readFileSync(path.join(app.getAppPath(), 'package.json'), 'utf8')) as AppPackage; } catch { return {}; }
 })();
+const baked: BakedSettings = appPkg.manasites ?? appPkg.themebot ?? {};
 
 // ---- where the server and its runtime live --------------------------------------------------------
 function edition(): 'customer' | 'internal' {
-  if (process.env.THEMEBOT_EDITION === 'customer' || process.env.THEMEBOT_EDITION === 'internal') return process.env.THEMEBOT_EDITION;
+  const fromEnv = envAny('MANASITES_EDITION');
+  if (fromEnv === 'customer' || fromEnv === 'internal') return fromEnv;
   if (isDev) return 'internal';
-  return appPkg.themebot?.edition === 'internal' ? 'internal' : 'customer';
+  return baked.edition === 'internal' ? 'internal' : 'customer';
 }
 
 // Builds made with a Manasites Cloud address require signing in (see account.ts); others don't.
@@ -57,7 +62,7 @@ function serverLaunch() {
   if (isDev) {
     // build/desktop-app → repo root. Runs the TypeScript server straight from the repo.
     const repo = path.resolve(app.getAppPath(), '../..');
-    return { command: process.env.THEMEBOT_DEV_NODE || 'node', args: ['--import', 'tsx', path.join(repo, 'server/index.ts')], resources: repo, runtimeBin: null as string | null, cwd: repo };
+    return { command: envAny('MANASITES_DEV_NODE') || 'node', args: ['--import', 'tsx', path.join(repo, 'server/index.ts')], resources: repo, runtimeBin: null as string | null, cwd: repo };
   }
   const resources = process.resourcesPath;
   const runtime = path.join(resources, 'runtime');
@@ -84,7 +89,8 @@ function serverEnv(resources: string, runtimeBin: string | null): NodeJS.Process
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.NODE_ENV; // desktop mode, not production
   delete env.NODE_OPTIONS; // a user's own Node flags must not change how the bundled server runs
-  delete env.THEMEBOT_CLOUD_URL; delete env.THEMEBOT_CLOUD_PUBKEY; // only the build's own Cloud settings count
+  // Only the build's own Cloud settings count (every spelling: MANASITES_, THEMEBOT_, VIBEPORT_).
+  deleteEnvAll(env, 'MANASITES_CLOUD_URL'); deleteEnvAll(env, 'MANASITES_CLOUD_PUBKEY');
   const shellPath = loginShellPath();
   const basePath = shellPath || env.PATH || env.Path || '';
   const homeBin = path.join(app.getPath('home'), '.local', 'bin'); // where Claude Code's installer puts `claude`
@@ -94,13 +100,13 @@ function serverEnv(resources: string, runtimeBin: string | null): NodeJS.Process
   const area = screen.getPrimaryDisplay().workArea;
   return {
     ...env,
-    THEMEBOT_DESKTOP: '1',
-    THEMEBOT_EDITION: edition(),
-    THEMEBOT_RESOURCES: resources,
-    THEMEBOT_DATA_DIR: userData,
-    THEMEBOT_SCREEN_WORKAREA: JSON.stringify(area),
+    MANASITES_DESKTOP: '1',
+    MANASITES_EDITION: edition(),
+    MANASITES_RESOURCES: resources,
+    MANASITES_DATA_DIR: userData,
+    MANASITES_SCREEN_WORKAREA: JSON.stringify(area),
     // The server verifies the passes it's handed with the Cloud's public key (server/cloud-client.ts).
-    ...(cloud ? { THEMEBOT_CLOUD_URL: cloud.url, THEMEBOT_CLOUD_PUBKEY: cloud.publicKey } : {}),
+    ...(cloud ? { MANASITES_CLOUD_URL: cloud.url, MANASITES_CLOUD_PUBKEY: cloud.publicKey } : {}),
   };
 }
 
@@ -328,8 +334,8 @@ async function onServerCrash(code: number | null) {
 }
 
 // ---- native bridges -------------------------------------------------------------------------------
-ipcMain.handle('themebot:version', () => app.getVersion());
-ipcMain.handle('themebot:pick-folder', async (_event, defaultPath?: unknown) => {
+ipcMain.handle('manasites:version', () => app.getVersion());
+ipcMain.handle('manasites:pick-folder', async (_event, defaultPath?: unknown) => {
   const options = { properties: ['openDirectory', 'createDirectory'] as Array<'openDirectory' | 'createDirectory'>, defaultPath: typeof defaultPath === 'string' ? defaultPath : undefined };
   const result = mainWindow ? await dialog.showOpenDialog(mainWindow, options) : await dialog.showOpenDialog(options);
   return result.canceled || !result.filePaths[0] ? null : result.filePaths[0];
@@ -337,11 +343,11 @@ ipcMain.handle('themebot:pick-folder', async (_event, defaultPath?: unknown) => 
 // Sign-in screen bridges. Only our own window may call them.
 const fromOurWindow = (event: IpcMainInvokeEvent) => Boolean(mainWindow && event.sender === mainWindow.webContents);
 const notOurs = { ok: false as const, code: 'BAD_REQUEST', message: 'Not available here.' };
-ipcMain.handle('themebot:signin-start', async (event, email: unknown) => {
+ipcMain.handle('manasites:signin-start', async (event, email: unknown) => {
   if (!fromOurWindow(event) || !account.required) return notOurs;
   return account.start(typeof email === 'string' ? email : '');
 });
-ipcMain.handle('themebot:signin-verify', async (event, email: unknown, code: unknown) => {
+ipcMain.handle('manasites:signin-verify', async (event, email: unknown, code: unknown) => {
   if (!fromOurWindow(event) || !account.required) return notOurs;
   const result = await account.verify(typeof email === 'string' ? email : '', typeof code === 'string' ? code : '');
   if (!result.ok) { if (result.code === 'UPDATE_REQUIRED') showUpdateRequired(result); return result; }
@@ -349,9 +355,9 @@ ipcMain.handle('themebot:signin-verify', async (event, email: unknown, code: unk
   void openApp();
   return { ok: true };
 });
-ipcMain.handle('themebot:signin-retry', (event) => { if (fromOurWindow(event)) void openApp(); });
-ipcMain.handle('themebot:check-updates', (event) => fromOurWindow(event) && checkForUpdatesNow());
-ipcMain.handle('themebot:open-path', async (_event, target: unknown) => {
+ipcMain.handle('manasites:signin-retry', (event) => { if (fromOurWindow(event)) void openApp(); });
+ipcMain.handle('manasites:check-updates', (event) => fromOurWindow(event) && checkForUpdatesNow());
+ipcMain.handle('manasites:open-path', async (_event, target: unknown) => {
   if (typeof target !== 'string' || !path.isAbsolute(target) || !existsSync(target)) return 'That folder does not exist.';
   return shell.openPath(target);
 });
@@ -402,7 +408,7 @@ if (isPrimaryInstance) app.whenReady().then(async () => {
   Menu.setApplicationMenu(buildMenu());
   mainWindow = createWindow();
   // Updates first: an "Update required" answer at startup can then start the download at once.
-  startAutoUpdates(appPkg.themebot?.updateUrl, () => mainWindow, (line) => {
+  startAutoUpdates(baked.updateUrl, () => mainWindow, (line) => {
     try { mkdirSync(logDir, { recursive: true }); writeFileSync(path.join(logDir, 'updates.log'), `${new Date().toISOString()} ${line}\n`, { flag: 'a' }); } catch { /* not critical */ }
   });
   await openApp();

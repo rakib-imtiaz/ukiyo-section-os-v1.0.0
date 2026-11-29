@@ -1,11 +1,11 @@
 import { rename } from 'node:fs/promises';
 import path from 'node:path';
-import { db } from '../db';
+import { db, type FactoryJobRecord } from '../db';
 import { buildsBlockedReason } from '../cloud-client';
 import { driveJob, finishBuildNow, type DriveControl, type RunMode } from './convergence';
 import { getFactorySettings } from './settings';
-import { ACTIVE_STATUSES } from './types';
-import { bindBuildStore, finishDownloadBuild, isDownloadJob } from './build-stores';
+import { ACTIVE_STATUSES, type FactorySettings } from './types';
+import { bindBuildStore, finishDownloadBuild, isDownloadJob, releaseOrphanLeases } from './build-stores';
 import { prepareForRun, stopLocalReference } from './local-reference';
 
 type Driver = (jobId: string, control: DriveControl) => Promise<void>;
@@ -13,6 +13,33 @@ type Driver = (jobId: string, control: DriveControl) => Promise<void>;
 interface ReferenceHooks { prepare: (jobId: string, signal: AbortSignal) => Promise<boolean>; stop: (jobId: string) => Promise<unknown> }
 
 interface RunningSlot { abort: AbortController; kill: ((reason?: string) => void | Promise<void>) | null; mode?: RunMode; done?: Promise<void>; }
+
+/** Why a queued build has not started: its account is at its number, or every slot / build store is busy. */
+export type WaitReason = { kind: 'account'; limit: number; owner: boolean } | { kind: 'slot'; position: number };
+/** beforeLaunch's answer: start; refused (the policy moved the build out of the queue and said why);
+ *  later (keep it queued and try again in a minute). */
+export type LaunchAnswer = 'go' | 'refused' | 'later';
+/**
+ * Who may start when. The desktop app uses one server-wide number (Factory settings); hosted mode
+ * (server/hosted/build-slots.ts) adds a number per account and holds the run's credits at launch.
+ */
+export interface LaunchPolicy {
+  /** Builds the whole server runs at the same time. */
+  serverSlots(settings: FactorySettings): Promise<number>;
+  /** Builds this job's account may run at the same time (null = no limit). */
+  accountLimit(job: FactoryJobRecord): Promise<{ limit: number; owner: boolean } | null>;
+  /** Right before a run starts (its slot is already claimed, so the billing sweep leaves it alone). */
+  beforeLaunch(job: FactoryJobRecord, mode: RunMode | undefined): Promise<LaunchAnswer>;
+  /** Write why each queued build waits on its status line. */
+  describeWaits?: boolean;
+  waitText?(wait: WaitReason): string;
+}
+export const desktopLaunchPolicy: LaunchPolicy = {
+  serverSlots: async (settings) => settings.concurrency,
+  accountLimit: async () => null,
+  beforeLaunch: async () => 'go',
+};
+const RETRY_LATER_MS = 60_000;
 
 /**
  * In-process slot manager: fills free slots FIFO from queued jobs, staggers launches,
@@ -32,7 +59,12 @@ export class FactoryScheduler {
   private modes = new Map<string, RunMode>();
   private async saveModes() { await db.setSetting('factory_run_modes', JSON.stringify(Object.fromEntries(this.modes))).catch(() => {}); }
 
-  constructor(private driver: Driver = driveJob, private reference: ReferenceHooks = { prepare: prepareForRun, stop: stopLocalReference }) {}
+  constructor(private driver: Driver = driveJob, private reference: ReferenceHooks = { prepare: prepareForRun, stop: stopLocalReference }, private policy: LaunchPolicy = desktopLaunchPolicy) {}
+
+  /** Hosted mode installs its rules (server/hosted/mount.ts) before the scheduler boots. */
+  setPolicy(policy: LaunchPolicy) { this.policy = policy; }
+  /** Builds whose start was put off (the account service could not be reached): job → not before. */
+  private deferred = new Map<string, number>();
 
   /** Told when a job stops running (its run ended, or it was stopped before it started) — hosted
    *  mode settles the run's credits then (server/hosted/billing.ts). */
@@ -81,40 +113,73 @@ export class FactoryScheduler {
     void this.tick();
   }
 
+  /**
+   * Starts queued builds, first come first served. A build starts only when its account runs fewer
+   * builds than its number, the server has a free slot, and (download builds) a build store is free.
+   * Each waiting build gets its reason (policy.describeWaits): its account's number, or its place in
+   * line for a slot.
+   */
   async tick() {
     if (this.ticking || this.closing) return;
     this.ticking = true;
     try {
+      // Build stores held by builds that ended without freeing them (at most once a minute).
+      await releaseOrphanLeases((jobId) => this.running.has(jobId)).catch(() => {});
       if (this.queuePaused) return;
       // Desktop builds need a valid Manasites pass to start; queued builds wait for the next one
       // (server/index.ts ticks again when a pass arrives).
       if (buildsBlockedReason()) return;
       const settings = await getFactorySettings();
-      while (this.running.size < settings.concurrency) {
+      const serverSlots = Math.max(1, await this.policy.serverSlots(settings));
+      for (;;) {
         // String()-wrap created_at: Postgres returns it as a Date, so .localeCompare would throw.
         const jobs = await db.listFactoryJobs();
         const queued = jobs.filter((job) => job.status === 'queued' && !this.running.has(job.id)).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
         if (!queued.length) return;
-        const wait = this.lastLaunchAt + settings.launchStaggerSec * 1000 - Date.now();
-        if (wait > 0 && this.running.size > 0) { this.scheduleTick(wait); return; }
-        // First come, first served. A download build (web) also needs a free Manasites build store,
-        // and one account runs one download build at a time, so one customer cannot fill the pool.
+        const perAccount = new Map<string, number>();
+        for (const job of jobs) if (job.account_id && this.running.has(job.id)) perAccount.set(job.account_id, (perAccount.get(job.account_id) ?? 0) + 1);
+        const stagger = this.lastLaunchAt + settings.launchStaggerSec * 1000 - Date.now();
+        const staggered = stagger > 0 && this.running.size > 0;
+        let canLaunch = this.running.size < serverSlots && !staggered;
         let next: string | null = null;
-        let waiting = false;
+        let storeWait = false;
+        let deferredWait = Infinity;
+        const waits: Array<[FactoryJobRecord, WaitReason]> = [];
         for (const candidate of queued) {
-          if (isDownloadJob(candidate)) {
-            const accountBusy = Boolean(candidate.account_id) && jobs.some((job) => job.id !== candidate.id && job.account_id === candidate.account_id && isDownloadJob(job) && this.running.has(job.id));
-            if (accountBusy || !(await bindBuildStore(candidate))) { waiting = true; continue; }
-          }
-          next = candidate.id;
-          break;
+          const account = candidate.account_id ? await this.policy.accountLimit(candidate) : null;
+          if (account && (perAccount.get(candidate.account_id!) ?? 0) >= account.limit) { waits.push([candidate, { kind: 'account', limit: account.limit, owner: account.owner }]); continue; }
+          const notBefore = this.deferred.get(candidate.id) ?? 0;
+          if (notBefore > Date.now()) { deferredWait = Math.min(deferredWait, notBefore - Date.now()); continue; }
+          // Only the build that starts now leases a build store (bindBuildStore).
+          if (canLaunch && !(await bindBuildStore(candidate))) { storeWait = true; waits.push([candidate, { kind: 'slot', position: 0 }]); continue; }
+          if (canLaunch) { next = candidate.id; canLaunch = false; continue; }
+          waits.push([candidate, { kind: 'slot', position: 0 }]);
         }
-        // Builds waiting for a build store: look again in a minute (a freed store also ticks).
-        if (!next) { if (waiting) this.scheduleTick(60_000); return; }
+        await this.describeWaits(waits);
+        if (!next) {
+          // Look again after the launch stagger, when a put-off start is due, and every minute while
+          // builds wait for a build store (a freed store also ticks).
+          const again = Math.min(staggered ? stagger : Infinity, deferredWait, storeWait ? 60_000 : Infinity);
+          if (Number.isFinite(again)) this.scheduleTick(Math.max(again, 50));
+          return;
+        }
         this.launch(next);
       }
     } finally {
       this.ticking = false;
+    }
+  }
+
+  /** Puts each waiting build's reason on its status line (only when it changed). */
+  private async describeWaits(waits: Array<[FactoryJobRecord, WaitReason]>) {
+    if (!this.policy.describeWaits || !this.policy.waitText) return;
+    let position = 0;
+    for (const [job, wait] of waits) {
+      const reason: WaitReason = wait.kind === 'slot' ? { kind: 'slot', position: ++position } : wait;
+      const text = this.policy.waitText(reason);
+      if (job.status_detail === text) continue;
+      const updated = await db.updateFactoryJob(job.id, { status_detail: text }).catch(() => null);
+      if (updated) await db.syncCloneProjectFromJob(updated).catch(() => {});
     }
   }
 
@@ -140,9 +205,19 @@ export class FactoryScheduler {
     // (Bounded: a run stuck in a long uninterruptible stage doesn't hold the slot forever.)
     // Claim the job BEFORE the driver runs: a job must never look 'queued' while (or after)
     // its driver executes, or a tick could relaunch it.
+    // started: the run got past beforeLaunch (hosted mode: its credits are held now, not while queued).
+    let started = false;
     slot.done = this.afterWindDown(jobId, 30_000)
       .then(async () => {
         if (abort.signal.aborted) return; // stopped again before it got going
+        const job = await db.getFactoryJob(jobId);
+        if (!job) return;
+        const answer = await this.policy.beforeLaunch(job, mode).catch((): LaunchAnswer => 'later');
+        if (answer === 'later') { this.deferred.set(jobId, Date.now() + RETRY_LATER_MS); return; }
+        this.deferred.delete(jobId);
+        // Refused (not enough credits): the build left the queue; give its build store back unused.
+        if (answer === 'refused') { if (isDownloadJob(job)) await db.releaseBuildStore(jobId).catch(() => {}); return; }
+        started = true;
         await db.updateFactoryJob(jobId, { status: 'scaffolding', status_detail: 'Starting' });
         // A build without a website link: serve its own files first (local-reference.ts). On
         // failure the job is already marked failed with a plain message.
@@ -155,7 +230,7 @@ export class FactoryScheduler {
       // A download build gives its build store back once its run ends (zip saved first when finished).
       // (A Stop removes the slot before the run ends: then no other run of this job may hold it. A
       // server shutdown re-queues the build instead, so it keeps its store.)
-      .then(async () => { const ended = await db.getFactoryJob(jobId); const ours = this.running.get(jobId) === slot || !this.running.has(jobId); if (ended && isDownloadJob(ended) && ours && !this.closing) void finishDownloadBuild(ended).then(() => this.tick()).catch(() => {}); })
+      .then(async () => { if (!started) return; const ended = await db.getFactoryJob(jobId); const ours = this.running.get(jobId) === slot || !this.running.has(jobId); if (ended && isDownloadJob(ended) && ours && !this.closing) void finishDownloadBuild(ended).then(() => this.tick()).catch(() => {}); })
       .finally(() => { if (this.running.get(jobId) === slot) this.running.delete(jobId); if (!this.running.has(jobId)) void this.reference.stop(jobId).catch(() => {}); if (this.modes.get(jobId) === mode) { this.modes.delete(jobId); void this.saveModes(); } if (!this.closing) this.notifyIdle(jobId); void this.tick(); });
   }
 

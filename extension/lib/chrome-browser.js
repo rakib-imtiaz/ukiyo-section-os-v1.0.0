@@ -13,7 +13,7 @@ const isNoTab = (error) => /no tab with id|tab.*(closed|removed)|cannot find tab
 
 /** The function chrome.scripting runs in the page; must be self-contained. */
 function callDriver(op, args, selectors) {
-  const driver = globalThis.__vibeportDriver;
+  const driver = globalThis.__manasitesDriver;
   return driver ? driver.run(op, args, selectors) : { __error: 'no-driver' };
 }
 

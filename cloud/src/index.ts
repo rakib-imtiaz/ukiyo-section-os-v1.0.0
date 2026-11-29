@@ -12,7 +12,7 @@ const { log } = cloud.ctx;
 
 const server: Server = cloud.app.listen(config.port, config.host, () => {
   log.info(`Manasites Cloud listening on http://${config.host}:${config.port}`, { production: config.production });
-  log.info('pass signing public key (build the app with THEMEBOT_CLOUD_PUBKEY set to this)', { publicKey: cloud.publicKey });
+  log.info('pass signing public key (build the app with MANASITES_CLOUD_PUBKEY set to this)', { publicKey: cloud.publicKey });
   if (!config.production) {
     log.info(`data folder: ${config.dataDir}`);
     log.info(`admin token: ${config.adminToken} (dev only — set ADMIN_TOKEN in production)`);

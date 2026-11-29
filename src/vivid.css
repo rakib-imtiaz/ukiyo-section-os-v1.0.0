@@ -1,0 +1,301 @@
+/* Matchmark, alive (2026-11-29, owner: "pale, lifeless, no animation"). A layer over matchmark.css:
+   1. Colour: a calibration grid with soft ultramarine + signal-yellow light behind the app, a glass
+      side panel and top bar, tinted stat chips, gradient primary buttons, cards that lift and glow.
+   2. Motion: pages rise in, nav and links react, icons redraw like a pen on hover, the logo point
+      pings now and then, headings get a calibration mark that draws in.
+   Every motion sits under :root:not([data-motion='off']), so Settings → Animations off and the
+   system's reduced-motion setting stop all of it. Colours stay either way. */
+
+:root {
+  --v-blue: 64, 85, 232;
+  --v-yellow: 217, 240, 91;
+  --v-glow-a: rgba(var(--v-blue), .22);
+  --v-glow-b: rgba(var(--v-yellow), .48);
+  --v-glow-c: rgba(var(--v-blue), .10);
+  --v-grid: rgba(64, 85, 232, .07);
+  --v-glass: rgba(255, 255, 255, .62);
+  --v-glass-line: rgba(25, 27, 36, .08);
+  --v-card-shadow: 0 1px 2px rgba(25, 27, 36, .04), 0 10px 28px -18px rgba(var(--v-blue), .35);
+  --v-card-shadow-up: 0 2px 4px rgba(25, 27, 36, .05), 0 18px 40px -18px rgba(var(--v-blue), .45);
+  --v-tick: rgb(var(--v-blue));
+  --v-spot: rgba(var(--v-blue), .07);
+}
+:root[data-app-theme='dark'] {
+  --v-glow-a: rgba(var(--v-blue), .26);
+  --v-glow-b: rgba(var(--v-yellow), .10);
+  --v-glow-c: rgba(var(--v-blue), .12);
+  --v-grid: rgba(255, 255, 255, .035);
+  --v-glass: rgba(31, 34, 44, .62);
+  --v-glass-line: rgba(255, 255, 255, .07);
+  --v-card-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 30px -18px rgba(0, 0, 0, .8);
+  --v-card-shadow-up: 0 2px 4px rgba(0, 0, 0, .35), 0 20px 44px -18px rgba(var(--v-blue), .45);
+  --v-tick: rgb(var(--v-yellow));
+  --v-spot: rgba(var(--v-blue), .14);
+}
+
+/* ---------- 1. The backdrop: calibration grid + soft light ---------- */
+.glass-window { position: relative; isolation: isolate; }
+.glass-window::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(900px 520px at 88% -8%, var(--v-glow-a), transparent 62%),
+    radial-gradient(760px 480px at 8% 108%, var(--v-glow-b), transparent 60%),
+    radial-gradient(600px 420px at 55% 55%, var(--v-glow-c), transparent 70%),
+    var(--mm-bg);
+  background-size: 140% 140%, 140% 140%, 100% 100%, auto;
+}
+.glass-window::after {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    linear-gradient(var(--v-grid) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(90deg, var(--v-grid) 1px, transparent 1px) 0 0 / 32px 32px;
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 70% 20%, #000 20%, transparent 75%);
+  mask-image: radial-gradient(ellipse 80% 70% at 70% 20%, #000 20%, transparent 75%);
+}
+.glass-window .glass-main,
+:root[data-app-theme='dark'] .glass-window { background: transparent; }
+:root[data-app-theme='dark'] .glass-window .glass-main { background: transparent; }
+
+/* glass side panel and top bar */
+.glass-window > .mm-side {
+  background: var(--v-glass); border-right-color: var(--v-glass-line);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3);
+}
+.glass-window .glass-topbar {
+  background: color-mix(in srgb, var(--mm-bg) 55%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3);
+  border-bottom: 1px solid var(--v-glass-line);
+}
+
+/* ---------- 2. Side panel ---------- */
+.mm-side__label { display: flex; align-items: center; gap: 8px; }
+.mm-side__label::before { content: ''; width: 6px; height: 6px; border-radius: 2px; background: var(--v-tick); box-shadow: 0 0 0 3px rgba(var(--v-blue), .12); }
+.mm-nav__item { position: relative; }
+.mm-nav__item::before {
+  content: ''; position: absolute; left: -16px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0;
+  background: linear-gradient(180deg, rgb(var(--v-blue)), rgb(var(--v-yellow)));
+  transform: scaleY(0); transform-origin: center; transition: transform var(--t-state) var(--ease-snap);
+}
+.mm-nav__item.is-active::before { transform: scaleY(1); }
+.mm-nav__item.is-active {
+  background: linear-gradient(90deg, rgba(var(--v-blue), .16), rgba(var(--v-blue), .05));
+  box-shadow: inset 0 0 0 1px rgba(var(--v-blue), .14);
+}
+.mm-nav__item:not(.is-active):hover { background: rgba(var(--v-blue), .07); color: var(--mm-blue-text); }
+.mm-nav__item:not(.is-active):hover svg { color: var(--mm-blue); }
+
+/* ---------- 3. Headings: a calibration mark under the page title ---------- */
+.v-title::after {
+  content: ''; display: block; width: 44px; height: 4px; margin-top: 10px; border-radius: 4px;
+  background: linear-gradient(90deg, rgb(var(--v-blue)) 0 60%, rgb(var(--v-yellow)) 60% 100%);
+  transform-origin: left;
+}
+
+/* ---------- 4. Cards ---------- */
+.glass-main :is(.adm-panel, .spotlight-card, .settings-card, .project-card) {
+  box-shadow: var(--v-card-shadow);
+  transition: transform var(--t-place) var(--ease-snap), box-shadow var(--t-place) var(--ease-snap), border-color var(--t-hover) ease;
+}
+.glass-main :is(.spotlight-card, .project-card):not(.stat-tile):hover {
+  border-color: rgba(var(--v-blue), .38); box-shadow: var(--v-card-shadow-up);
+}
+/* a soft light that follows the pointer (vivid.ts sets --mx / --my) */
+.glass-window .glass-main :is(.spotlight-card, .adm-panel):hover {
+  background-image: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), var(--v-spot), transparent 45%) !important;
+}
+
+/* stat tiles: a coloured chip per tile (building, waiting, finished, stopped) */
+.glass-main .stat-tile { box-shadow: inset 0 3px 0 var(--v-accent, rgb(var(--v-blue))), var(--v-card-shadow); }
+.stat-tile:nth-child(4n+1) { --v-accent: rgb(var(--v-blue)); --v-chip: rgba(var(--v-blue), .12); --v-chip-ink: rgb(var(--v-blue)); }
+.stat-tile:nth-child(4n+2) { --v-accent: #E0A526; --v-chip: rgba(224, 165, 38, .16); --v-chip-ink: #A16C00; }
+.stat-tile:nth-child(4n+3) { --v-accent: #2FA36B; --v-chip: rgba(47, 163, 107, .14); --v-chip-ink: #1E7A4F; }
+.stat-tile:nth-child(4n+4) { --v-accent: #8B90A0; --v-chip: rgba(139, 144, 160, .16); --v-chip-ink: #5C6270; }
+:root[data-app-theme='dark'] .stat-tile:nth-child(4n+2) { --v-chip-ink: #F2C14E; }
+:root[data-app-theme='dark'] .stat-tile:nth-child(4n+3) { --v-chip-ink: #6FD3A0; }
+:root[data-app-theme='dark'] .stat-tile:nth-child(4n+4) { --v-chip-ink: #A3A9B6; }
+.stat-tile > :last-child { background: var(--v-chip) !important; color: var(--v-chip-ink) !important; border-color: transparent !important; }
+.glass-main .stat-tile.is-active { box-shadow: inset 0 3px 0 var(--v-accent), inset 0 0 0 1px var(--v-accent), var(--v-card-shadow-up); }
+.glass-main .stat-tile:hover { box-shadow: inset 0 3px 0 var(--v-accent, rgb(var(--v-blue))), var(--v-card-shadow-up); }
+
+/* admin key numbers: the same coloured top line per cell */
+.adm-facts__cell { position: relative; }
+.adm-facts__cell::before { content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--v-accent, rgb(var(--v-blue))); }
+.adm-facts__cell:nth-child(4n+2) { --v-accent: #2FA36B; }
+.adm-facts__cell:nth-child(4n+3) { --v-accent: rgb(var(--v-yellow)); }
+.adm-facts__cell:nth-child(4n+4) { --v-accent: #8B90A0; }
+.adm-facts__value { letter-spacing: -.02em; }
+
+/* build previews that have no picture yet: a blueprint, not a blank */
+.proj-thumb:not(.is-ready) {
+  background:
+    linear-gradient(rgba(var(--v-blue), .06) 1px, transparent 1px) 0 0 / 20px 20px,
+    linear-gradient(90deg, rgba(var(--v-blue), .06) 1px, transparent 1px) 0 0 / 20px 20px,
+    radial-gradient(120% 90% at 100% 0%, rgba(var(--v-yellow), .35), transparent 55%),
+    linear-gradient(160deg, rgba(var(--v-blue), .10), rgba(var(--v-blue), .02)) !important;
+}
+.proj-thumb.is-failed:not(.is-ready) { background-color: transparent; }
+
+/* rows: a blue wash slides in on hover */
+.adm-rows > * {
+  background-image: linear-gradient(90deg, rgba(var(--v-blue), .06), rgba(var(--v-blue), 0));
+  background-repeat: no-repeat; background-size: 0% 100%;
+  transition: background-size var(--t-place) var(--ease-snap);
+}
+.adm-rows > *:hover { background-size: 100% 100%; }
+
+/* ---------- 5. Buttons and links ---------- */
+.glass-shell .factory-root .bg-primary, .gbtn.gbtn--primary, .jd-btn--primary, .glass-main .button--accent, .ob-btn--accent,
+.glass-main button.bg-primary, .glass-main a.bg-primary {
+  position: relative; overflow: hidden;
+  background-image: linear-gradient(135deg, rgb(var(--v-blue)) 0%, #5C6DFF 55%, rgb(var(--v-blue)) 100%);
+  background-size: 200% 100%; background-position: 0% 0;
+  box-shadow: 0 1px 2px rgba(25, 27, 36, .12), 0 8px 18px -10px rgba(var(--v-blue), .75);
+  transition: background-position 600ms var(--ease-snap), box-shadow var(--t-hover) ease, transform var(--t-press) ease;
+}
+:is(.glass-shell .factory-root .bg-primary, .gbtn.gbtn--primary, .jd-btn--primary, .glass-main .button--accent, .ob-btn--accent, .glass-main button.bg-primary, .glass-main a.bg-primary):hover {
+  background-position: 100% 0; box-shadow: 0 2px 4px rgba(25, 27, 36, .14), 0 12px 26px -10px rgba(var(--v-blue), .85);
+}
+.adm-link, .glass-main a.text-primary {
+  background-image: linear-gradient(currentColor, currentColor); background-repeat: no-repeat;
+  background-size: 0% 1.5px; background-position: 0 100%;
+  transition: background-size var(--t-place) var(--ease-snap);
+  text-decoration: none;
+}
+.adm-link:hover, .glass-main a.text-primary:hover { background-size: 100% 1.5px; }
+
+/* ---------- 6. Motion (all of it stops with Animations off / reduced motion) ---------- */
+@keyframes v-drift { 0% { background-position: 0% 0%, 100% 100%, 50% 50%, 0 0; } 100% { background-position: 30% 20%, 70% 80%, 50% 50%, 0 0; } }
+@keyframes v-rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes v-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes v-mark { from { transform: scaleX(0); } }
+@keyframes v-ping { 0% { box-shadow: 0 0 0 0 rgba(var(--v-blue), .55); } 18%, 100% { box-shadow: 0 0 0 10px rgba(var(--v-blue), 0); } }
+@keyframes v-bounce { 0%, 100% { transform: translateY(0); } 30% { transform: translateY(-5px) scale(1.15); } 55% { transform: translateY(0) scale(.92); } 75% { transform: scale(1.04); } }
+@keyframes v-shine { from { transform: translateX(-120%) skewX(-18deg); } to { transform: translateX(260%) skewX(-18deg); } }
+@keyframes v-nudge { 0%, 100% { transform: none; } 40% { transform: translateX(2px) rotate(-6deg); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='off']) .glass-window::before { animation: v-drift 28s ease-in-out infinite alternate; }
+
+  /* pages rise in, a step apart (vivid.ts adds .v-enter on every page change) */
+  :root:not([data-motion='off']) .glass-main.v-enter :is(.adm-page, .glass-page, .page-pad, .factory-root) > * {
+    animation: v-rise 520ms var(--ease-snap) both;
+  }
+  :root:not([data-motion='off']) .glass-main.v-enter :is(.adm-page, .glass-page, .page-pad, .factory-root) > :nth-child(2) { animation-delay: 60ms; }
+  :root:not([data-motion='off']) .glass-main.v-enter :is(.adm-page, .glass-page, .page-pad, .factory-root) > :nth-child(3) { animation-delay: 120ms; }
+  :root:not([data-motion='off']) .glass-main.v-enter :is(.adm-page, .glass-page, .page-pad, .factory-root) > :nth-child(4) { animation-delay: 180ms; }
+  :root:not([data-motion='off']) .glass-main.v-enter :is(.adm-page, .glass-page, .page-pad, .factory-root) > :nth-child(n+5) { animation-delay: 240ms; }
+  :root:not([data-motion='off']) .glass-main.v-enter .adm-rows > * { animation: v-rise 420ms var(--ease-snap) both; animation-delay: calc(200ms + var(--v-row, 0) * 35ms); }
+  :root:not([data-motion='off']) .glass-main.v-enter .v-title::after { animation: v-mark 700ms var(--ease-snap) 250ms both; }
+
+  /* cards lift */
+  :root:not([data-motion='off']) .glass-main :is(.spotlight-card, .project-card):hover { transform: translateY(-3px); }
+  :root:not([data-motion='off']) .glass-main .stat-tile:hover { transform: translateY(-2px); }
+  :root:not([data-motion='off']) .glass-main .stat-tile:hover > :last-child svg { animation: v-nudge 520ms var(--ease-snap); }
+
+  /* nav: the label slides a little, the icon redraws */
+  :root:not([data-motion='off']) .mm-nav__item > span, :root:not([data-motion='off']) .mm-nav__item { transition: background-color var(--t-hover) ease, color var(--t-hover) ease, padding-left var(--t-state) var(--ease-snap); }
+  :root:not([data-motion='off']) .mm-nav__item:not(.is-active):hover { padding-left: 14px; }
+
+  /* icons redraw like a pen on hover / keyboard focus (vivid.ts sets pathLength=1 on lucide shapes) */
+  :root:not([data-motion='off']) :is(.mm-nav__item, .stat-tile, .adm-link, .glass-main button, .glass-topbar button, .glass-topbar a):is(:hover, :focus-visible)
+    svg.lucide :is(path, line, polyline, polygon, circle, rect, ellipse)[pathLength] {
+    stroke-dasharray: 1; animation: v-draw 620ms var(--ease-snap) backwards; animation-delay: calc(var(--v-i, 0) * 70ms);
+  }
+
+  /* the logo point: bounces on hover, pings now and then */
+  :root:not([data-motion='off']) .mm-lockup .mm-lockup__pt { animation: v-ping 9s var(--ease-snap) 2.5s infinite; }
+  :root:not([data-motion='off']) .mm-lockup:hover .mm-lockup__pt { animation: v-bounce 700ms var(--ease-snap); }
+
+  /* primary buttons: one light sweep on hover */
+  :root:not([data-motion='off']) :is(.glass-shell .factory-root .bg-primary, .gbtn.gbtn--primary, .jd-btn--primary, .glass-main button.bg-primary, .glass-main a.bg-primary)::after {
+    content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .35), transparent);
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  :root:not([data-motion='off']) :is(.glass-shell .factory-root .bg-primary, .gbtn.gbtn--primary, .jd-btn--primary, .glass-main button.bg-primary, .glass-main a.bg-primary):hover::after {
+    animation: v-shine 750ms var(--ease-snap);
+  }
+}
+
+/* ---------- 7. Tab bars (shared Tabs from factory/ui) ----------
+   An underline bar across the full width, the selected tab marked by a sliding blue-to-yellow line
+   (the existing indicator span, restyled). No scrollbar: it scrolls by swipe or wheel when narrow. */
+.glass-main [role='tablist'] {
+  display: flex; width: 100%; height: auto; min-height: 46px; gap: 4px; padding: 0 2px;
+  border-radius: 0; background: transparent; border-bottom: 1px solid var(--mm-line);
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+}
+.glass-main [role='tablist']::-webkit-scrollbar { display: none; }
+.glass-main [role='tablist'] > span[aria-hidden] {
+  top: auto !important; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; box-shadow: none;
+  background: linear-gradient(90deg, rgb(var(--v-blue)) 0 70%, rgb(var(--v-yellow)) 70% 100%);
+}
+.glass-main [role='tablist'] > [role='tab'] {
+  padding: 12px 14px; border-radius: 8px 8px 0 0; font-size: 14.5px;
+  transition: color var(--t-hover) ease, background-color var(--t-hover) ease;
+}
+.glass-main [role='tablist'] > [role='tab']:hover { background: rgba(var(--v-blue), .06); }
+.glass-main [role='tablist'] > [role='tab'][aria-selected='true'] { color: var(--mm-blue-text); }
+
+/* ---------- 8. Admin pages ---------- */
+/* panel titles get the same small tick as the side panel labels */
+.adm-h2 { display: flex; align-items: center; gap: 9px; }
+.adm-h2::before { content: ''; width: 4px; height: 16px; border-radius: 2px; background: linear-gradient(180deg, rgb(var(--v-blue)), rgb(var(--v-yellow))); }
+/* the page head sits on a soft blueprint band */
+.adm-head {
+  position: relative; padding: 22px 24px; border-radius: 16px; border: 1px solid rgba(var(--v-blue), .14);
+  background:
+    linear-gradient(rgba(var(--v-blue), .05) 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(90deg, rgba(var(--v-blue), .05) 1px, transparent 1px) 0 0 / 22px 22px,
+    radial-gradient(90% 140% at 100% 0%, rgba(var(--v-yellow), .32), transparent 60%),
+    linear-gradient(120deg, rgba(var(--v-blue), .10), rgba(var(--v-blue), .02) 60%),
+    var(--mm-surface);
+  box-shadow: var(--v-card-shadow);
+}
+.adm-head .adm-h1 { font-size: clamp(24px, 3vw, 32px); }
+/* key numbers: six accents in turn, values a little bigger */
+.adm-facts { box-shadow: var(--v-card-shadow); }
+.adm-facts__cell:nth-child(6n+5) { --v-accent: #E0A526; }
+.adm-facts__cell:nth-child(6n+6) { --v-accent: rgb(var(--v-blue)); }
+.adm-facts__value { font-size: 22px; }
+.adm-facts__cell { transition: background-color var(--t-hover) ease; }
+.adm-facts__cell:hover { background: rgba(var(--v-blue), .04); }
+/* inputs: a blue focus glow */
+.glass-main :is(input, select, textarea):focus-visible { box-shadow: 0 0 0 4px rgba(var(--v-blue), .16) !important; border-color: rgb(var(--v-blue)) !important; }
+/* tables: a tinted head row */
+.glass-main table thead tr, .adm-table thead tr { background: linear-gradient(90deg, rgba(var(--v-blue), .07), rgba(var(--v-blue), .02)); }
+.glass-main table tbody tr { transition: background-color var(--t-hover) ease; }
+.glass-main table tbody tr:hover { background: rgba(var(--v-blue), .04); }
+:root[data-app-theme='dark'] .adm-head { background:
+    linear-gradient(rgba(255, 255, 255, .03) 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(90deg, rgba(255, 255, 255, .03) 1px, transparent 1px) 0 0 / 22px 22px,
+    radial-gradient(90% 140% at 100% 0%, rgba(var(--v-yellow), .10), transparent 60%),
+    linear-gradient(120deg, rgba(var(--v-blue), .22), rgba(var(--v-blue), .04) 60%), var(--mm-surface); }
+
+/* ---------- 9. Usage / AI usage tables (owner 2026-11-29: "wtf") ----------
+   Dates and names on one line, statuses as coloured badges (the cell's title holds the raw status),
+   cost chips in a tidy wrap, numbers aligned, rows with air and a hover. */
+.usage-page .u-table-wrap { border: 1px solid var(--mm-line); border-radius: 12px; overflow-x: auto; scrollbar-width: thin; }
+.usage-page .u-table-wrap table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.usage-page .u-table-wrap th { position: sticky; top: 0; padding: 11px 10px; white-space: nowrap; font: 600 11px/1.2 var(--mm-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--mm-muted); background: linear-gradient(90deg, rgba(var(--v-blue), .08), rgba(var(--v-blue), .03)); border-bottom: 1px solid var(--mm-line); text-align: left; }
+.usage-page .u-table-wrap td { padding: 12px 10px; vertical-align: middle; border-bottom: 1px solid var(--mm-line); font-size: 14px; }
+.usage-page .u-table-wrap tbody tr:last-child td { border-bottom: 0; }
+.usage-page .u-table-wrap tbody tr { transition: background-color var(--t-hover) ease; }
+.usage-page .u-table-wrap tbody tr:hover td { background: rgba(var(--v-blue), .04); }
+.usage-page .u-table-wrap td:first-child { white-space: nowrap; color: var(--mm-muted); font: 500 12.5px/1.3 var(--mm-mono); }
+.usage-page .u-table-wrap td.font-semibold { white-space: nowrap; }
+.usage-page .u-table-wrap :is(td, th).num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.usage-page .u-table-wrap td.num.font-semibold { color: var(--mm-blue-text); }
+/* status badge */
+.usage-page .u-table-wrap td[title] { white-space: nowrap; }
+.usage-page .u-table-wrap td[title]::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--v-dot, #8B90A0); vertical-align: 1px; }
+.usage-page .u-table-wrap td:is([title='converged'], [title='checked'], [title='exhausted']) { --v-dot: #2FA36B; color: var(--mm-green); font-weight: 600; }
+.usage-page .u-table-wrap td:is([title='failed']) { --v-dot: #D9473C; color: var(--mm-red); font-weight: 600; }
+.usage-page .u-table-wrap td:is([title='blocked'], [title='paused']) { --v-dot: #E0A526; color: var(--mm-amber); font-weight: 600; }
+.usage-page .u-table-wrap td:is([title='running'], [title='qa_running'], [title='fixing'], [title='queued']) { --v-dot: rgb(var(--v-blue)); color: var(--mm-blue-text); font-weight: 600; }
+.usage-page .u-table-wrap td:is([title='canceled'], [title='draft']) { color: var(--mm-muted); }
+/* cost chips: a tidy wrap, at most about 2 lines wide */
+.usage-page .u-table-wrap td:has(> .u-chip) { min-width: 240px; max-width: 420px; line-height: 1.9; }
+.usage-page .u-table-wrap td:not(.num):not(.font-semibold):not([title]):not(:first-child):not(:has(> .u-chip)) { overflow-wrap: anywhere; min-width: 130px; }
+.usage-page .u-chip { margin: 0 4px 0 0; padding: 2px 8px; border: 1px solid rgba(var(--v-blue), .16); background: rgba(var(--v-blue), .06); color: var(--mm-text); font-weight: 600; }
+.usage-page .u-chip:first-child { background: rgb(var(--v-blue)); border-color: transparent; color: #fff; }

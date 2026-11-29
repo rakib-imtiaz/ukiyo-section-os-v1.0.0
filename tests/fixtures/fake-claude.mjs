@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // TEST FIXTURE — a stand-in for the Claude Code CLI, used by tests/steps-e2e.test.ts. It never calls
-// any AI. The runner launches it (THEMEBOT_FAKE_CLAUDE=1 + FACTORY_CLAUDE_PATH=<this file>) exactly
+// any AI. The runner launches it (MANASITES_FAKE_CLAUDE=1 + FACTORY_CLAUDE_PATH=<this file>) exactly
 // like `claude -p --model <m> --no-session-persistence --output-format stream-json --verbose`, with
 // the step prompt on stdin. It:
 //   - reads the prompt from stdin (and records whether one arrived there, never its text),

@@ -22,7 +22,7 @@ const outDir = path.join(root, 'site', 'img');
 const logFile = path.join(root, '.hosted-dev', 'dev.log');
 const APP = process.env.HOSTED_UI_URL || 'http://127.0.0.1:5187';
 const SITE = process.env.HOSTED_SITE_URL || 'http://127.0.0.1:5197/';
-const EMAIL = process.env.CAPTURE_EMAIL || 'site-capture@themebot.test';
+const EMAIL = process.env.CAPTURE_EMAIL || 'site-capture@manasites.test';
 const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const PORT = 9351;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -38,7 +38,7 @@ const SWAPS = [
 ];
 
 mkdirSync(outDir, { recursive: true });
-const profile = path.join(os.tmpdir(), `themebot-site-capture-${Date.now()}`);
+const profile = path.join(os.tmpdir(), `manasites-site-capture-${Date.now()}`);
 const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
 
 try {
@@ -60,7 +60,7 @@ try {
   const until = async (expression, label, timeoutMs = 20_000) => {
     const start = Date.now();
     while (Date.now() - start < timeoutMs) { if (await js(expression)) return; await sleep(250); }
-    const debug = path.join(os.tmpdir(), 'themebot-site-capture-timeout.png');
+    const debug = path.join(os.tmpdir(), 'manasites-site-capture-timeout.png');
     const picture = await send('Page.captureScreenshot', { format: 'png' });
     writeFileSync(debug, Buffer.from(picture.result.data, 'base64'));
     throw new Error(`timed out waiting for ${label} (page: ${await js('location.href')}; screenshot: ${debug})`);

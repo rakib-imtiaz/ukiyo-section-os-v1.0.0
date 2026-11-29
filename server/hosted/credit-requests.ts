@@ -103,7 +103,7 @@ export function createCreditRequestsRouter() {
 /** Adds credits through the Cloud's admin API (POST /v1/admin/accounts/:id/credits), with a ledger note. */
 async function grantCredits(accountId: string, amountUsd: number, note: string, ownerEmail: string | null): Promise<{ credits?: CloudCredits }> {
   const token = hostedConfig.adminToken;
-  if (!token || !hostedConfig.cloudUrl) throw Object.assign(new Error('Credits can’t be added from here yet: the admin token is not set on this server (THEMEBOT_CLOUD_ADMIN_TOKEN).'), { status: 503, code: 'ADMIN_NOT_CONFIGURED' });
+  if (!token || !hostedConfig.cloudUrl) throw Object.assign(new Error('Credits can’t be added from here yet: the admin token is not set on this server (MANASITES_CLOUD_ADMIN_TOKEN).'), { status: 503, code: 'ADMIN_NOT_CONFIGURED' });
   let upstream: globalThis.Response;
   try {
     upstream = await fetch(`${hostedConfig.cloudUrl}/v1/admin/accounts/${encodeURIComponent(accountId)}/credits`, {
@@ -114,7 +114,7 @@ async function grantCredits(accountId: string, amountUsd: number, note: string, 
     });
   } catch { throw Object.assign(new Error('Manasites can’t reach its account service right now. The request is still waiting; try again.'), { status: 503, code: 'OFFLINE' }); }
   const data = await upstream.json().catch(() => null) as { message?: string; credits?: CloudCredits } | null;
-  if (!upstream.ok) throw Object.assign(new Error(upstream.status === 401 ? 'The admin token is wrong: THEMEBOT_CLOUD_ADMIN_TOKEN must match the Cloud’s ADMIN_TOKEN.' : data?.message ?? `The account service answered ${upstream.status}.`), { status: upstream.status === 401 ? 503 : upstream.status, code: 'GRANT_FAILED' });
+  if (!upstream.ok) throw Object.assign(new Error(upstream.status === 401 ? 'The admin token is wrong: MANASITES_CLOUD_ADMIN_TOKEN must match the Cloud’s ADMIN_TOKEN.' : data?.message ?? `The account service answered ${upstream.status}.`), { status: upstream.status === 401 ? 503 : upstream.status, code: 'GRANT_FAILED' });
   return data ?? {};
 }
 

@@ -77,7 +77,7 @@ describe('factory stores routes + canary write-test', () => {
       if (url.includes('/admin/oauth/access_token')) return jsonResponse({ access_token: 'shpat_mock', scope: 'write_themes,read_themes' });
       if (url.includes('/shop.json')) return jsonResponse({ shop: { name: 'Route Store' } });
       if (url.includes('/themes.json')) return jsonResponse({ themes: [{ id: 42, name: 'Dawn', role: 'main' }] });
-      if (url.includes('/themes/42/assets.json')) return jsonResponse({ asset: { key: 'snippets/__themebot_canary.liquid' } });
+      if (url.includes('/themes/42/assets.json')) return jsonResponse({ asset: { key: 'snippets/__manasites_canary.liquid' } });
       return jsonResponse({}, 404);
     });
     try {
@@ -92,7 +92,7 @@ describe('factory stores routes + canary write-test', () => {
       expect(result.push?.detail).toContain('Dawn');
       // Canary wrote AND deleted the snippet on the main theme.
       expect(shopifyCalls.some((call) => call.startsWith('PUT ') && call.includes('/themes/42/assets.json'))).toBe(true);
-      expect(shopifyCalls.some((call) => call.startsWith('DELETE ') && call.includes(encodeURIComponent('snippets/__themebot_canary.liquid')))).toBe(true);
+      expect(shopifyCalls.some((call) => call.startsWith('DELETE ') && call.includes(encodeURIComponent('snippets/__manasites_canary.liquid')))).toBe(true);
     } finally {
       vi.unstubAllGlobals();
     }

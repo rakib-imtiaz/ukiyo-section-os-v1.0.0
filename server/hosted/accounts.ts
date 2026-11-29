@@ -19,9 +19,11 @@ export function isInside(root: string, target: string): boolean {
   return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
 }
 
-/** True when `target` (after following links) sits inside `root`. A path that does not exist is false. */
+/** True when `target` (after following links) sits inside `root` (never `root` itself). A path that
+ *  does not exist is false. Only the real paths count: builds stored before the server move
+ *  (2026-11-29) keep /var/lib/vibeport-app/… paths, a link to /var/lib/manasites-app/…, and they
+ *  must still match the new root. A link that points out of `root` still fails. */
 export async function realInside(root: string, target: string): Promise<boolean> {
-  if (!isInside(root, target)) return false;
   try { return isInside(await realpath(root), await realpath(target)); } catch { return false; }
 }
 
@@ -38,7 +40,7 @@ const cleanBudget = (value: unknown, fallback: number) => {
 
 /**
  * The "Budget per build" of an account that never changed its own: the owner's admin Settings
- * (stored here), else THEMEBOT_HOSTED_BUDGET_USD (10).
+ * (stored here), else MANASITES_HOSTED_BUDGET_USD (10).
  */
 const DEFAULT_BUDGET_KEY = 'hosted_default_budget';
 export async function defaultBudget(): Promise<{ usd: number; source: 'env' | 'admin' }> {
@@ -48,7 +50,7 @@ export async function defaultBudget(): Promise<{ usd: number; source: 'env' | 'a
     ? { usd: Math.round(amount * 100) / 100, source: 'admin' }
     : { usd: hostedConfig.defaultBudgetUsd, source: 'env' };
 }
-/** null = back to THEMEBOT_HOSTED_BUDGET_USD. The caller checks the range (1 to MAX_BUDGET_USD). */
+/** null = back to MANASITES_HOSTED_BUDGET_USD. The caller checks the range (1 to MAX_BUDGET_USD). */
 export async function saveDefaultBudget(usd: number | null) {
   await db.setSetting(DEFAULT_BUDGET_KEY, { usd: usd == null ? null : Math.round(usd * 100) / 100 });
   return defaultBudget();

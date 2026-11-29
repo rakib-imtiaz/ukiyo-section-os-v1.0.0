@@ -27,7 +27,7 @@ const admin = (method: string, route: string, body?: unknown, headers: Record<st
   t.call(method, `/v1/admin${route}`, body, { Authorization: `Bearer ${ADMIN}`, ...headers });
 /** A call as the hosted web app server, for a browser at `ip`. */
 const web = (route: string, body: unknown, ip = '203.0.113.7') =>
-  t.call('POST', `/v1/web${route}`, body, { Authorization: `Bearer ${SERVICE}`, 'X-ThemeBot-Client-IP': ip });
+  t.call('POST', `/v1/web${route}`, body, { Authorization: `Bearer ${SERVICE}`, 'X-Manasites-Client-IP': ip });
 const csv = async (route: string) => {
   const response = await fetch(`${t.base}/v1/admin${route}`, { headers: { Authorization: `Bearer ${ADMIN}` } });
   return { status: response.status, type: response.headers.get('content-type'), text: await response.text() };
@@ -76,7 +76,7 @@ describe('migration 7', () => {
 
       const db = new CloudDb(file);
       // 7, then 8 (welcome credits once per person, src/signup.ts) on top.
-      expect(Number((db.sql.prepare('PRAGMA user_version').get() as { user_version: number }).user_version)).toBe(8);
+      expect(Number((db.sql.prepare('PRAGMA user_version').get() as { user_version: number }).user_version)).toBe(9); // 9: remembered web sessions
       const columns = (db.sql.prepare('PRAGMA table_info(accounts)').all() as Array<{ name: string }>).map((column) => column.name);
       expect(columns).toEqual(expect.arrayContaining(['name', 'company', 'tags']));
       const rows = db.sql.prepare('SELECT * FROM purchases ORDER BY at').all() as Obj[];
@@ -418,8 +418,8 @@ describe('invite codes', () => {
     // server's forwarded browser address counts on its own.
     for (let i = 0; i < 28; i += 1) expect((await check(invite.code)).status).toBe(200);
     expect((await check(invite.code)).status).toBe(429);
-    expect((await check(invite.code, { Authorization: `Bearer ${SERVICE}`, 'X-ThemeBot-Client-IP': '198.51.100.20' })).status).toBe(200);
-    expect((await check(invite.code, { Authorization: 'Bearer not-the-service', 'X-ThemeBot-Client-IP': '198.51.100.21' })).status).toBe(429);
+    expect((await check(invite.code, { Authorization: `Bearer ${SERVICE}`, 'X-Manasites-Client-IP': '198.51.100.20' })).status).toBe(200);
+    expect((await check(invite.code, { Authorization: 'Bearer not-the-service', 'X-Manasites-Client-IP': '198.51.100.21' })).status).toBe(429);
   });
 
   it('sign-up closed + a valid code: the account is created with the plan, seats, end date and credits; a comp purchase and audit entry are written', async () => {

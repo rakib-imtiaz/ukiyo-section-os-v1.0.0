@@ -11,6 +11,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { BetaMessage, BetaMessageParam, BetaMessageStreamParams } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { fakeMessage, type ModelClient, type SendHooks, type ScriptedTurn } from './client';
+import { envAny } from './env-names';
 
 export const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 /** Hosts tried first, in order (OpenRouter slugs). Both keep no data and serve DeepSeek V4.1 Flash. */
@@ -316,9 +317,9 @@ function backoff(attempt: number): number {
   return Math.min(30_000, 1000 * 2 ** attempt) + Math.floor(Math.random() * 500);
 }
 
-/** THEMEBOT_ENGINE_OPENROUTER_PROVIDERS="fireworks,google-vertex" → host order; unset → the default. */
+/** MANASITES_ENGINE_OPENROUTER_PROVIDERS="fireworks,google-vertex" → host order; unset → the default. */
 export function providersFromEnv(env: NodeJS.ProcessEnv = process.env): string[] {
-  const raw = env.THEMEBOT_ENGINE_OPENROUTER_PROVIDERS?.trim();
+  const raw = envAny('MANASITES_ENGINE_OPENROUTER_PROVIDERS', env)?.trim();
   if (!raw) return DEFAULT_PROVIDERS;
   if (raw.toLowerCase() === 'any') return [];
   return raw.split(',').map((slug) => slug.trim()).filter(Boolean);

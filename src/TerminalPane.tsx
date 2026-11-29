@@ -14,9 +14,9 @@ type Status = 'connecting' | 'connected' | 'closed';
 /** Cross-surface handoff: another view (e.g. a factory job) can request a terminal
  * opened in a specific directory. The request is stashed module-level so it survives
  * until TerminalPane mounts, and also dispatched as a window event so an already
- * mounted pane reacts immediately. Event name: 'themebot:open-terminal'. */
+ * mounted pane reacts immediately. Event name: 'manasites:open-terminal'. */
 export interface TerminalOpenRequest { cwd: string; label?: string }
-const OPEN_TERMINAL_EVENT = 'themebot:open-terminal';
+const OPEN_TERMINAL_EVENT = 'manasites:open-terminal';
 let pendingOpenRequest: TerminalOpenRequest | null = null;
 export function openTerminalSession(request: TerminalOpenRequest) {
   pendingOpenRequest = request;
@@ -122,7 +122,7 @@ export default function TerminalPane({ onActivity }: { onActivity?: () => void }
   }, []);
 
   // Honor "open terminal here" requests from other surfaces (factory jobs): a pending
-  // request stashed before this pane mounted, plus live 'themebot:open-terminal' events.
+  // request stashed before this pane mounted, plus live 'manasites:open-terminal' events.
   useEffect(() => {
     if (pendingOpenRequest) {
       const request = pendingOpenRequest;

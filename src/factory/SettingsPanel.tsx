@@ -173,7 +173,7 @@ type BrowserPage = 'shopify' | 'shopify-accounts' | 'google-add' | 'google-manag
 
 /** The Manasites browser: its own Chrome profile the setup script signs in with. Lets the user
  *  open it on the account pages to add or remove Google / Shopify accounts, or sign out of all. */
-function ThemeBotBrowser() {
+function ManasitesBrowser() {
   const toast = useToast();
   const [profile, setProfile] = useState<{ exists: boolean; path: string; inUse: boolean } | null>(null);
   const [opening, setOpening] = useState<BrowserPage | null>(null);
@@ -246,7 +246,7 @@ function ThemeBotBrowser() {
 }
 
 type SettingsTab = 'accounts' | 'building' | 'quality' | 'advanced';
-const TAB_KEY = 'themebot-settings-tab';
+const TAB_KEY = 'manasites-settings-tab';
 const SETTINGS_TABS: { id: SettingsTab; label: string; icon: ReactNode; intro: string }[] = [
   { id: 'accounts', label: 'Accounts', icon: <UserRound />, intro: 'The Google and Shopify accounts Manasites signs in with to set up your stores.' },
   { id: 'building', label: 'Speed', icon: <Gauge />, intro: 'Which AI builds your themes and how many stores are built at once.' },
@@ -299,7 +299,7 @@ export function SettingsPanel({ jobs, refreshFleet }: { jobs: Job[]; refreshFlee
       </div>
 
       <div key={tab} className="stagger flex flex-col gap-5">
-      {tab === 'accounts' && <ThemeBotBrowser />}
+      {tab === 'accounts' && <ManasitesBrowser />}
 
       {tab === 'building' && (<>
       <AnimationsCard />
@@ -334,7 +334,7 @@ export function SettingsPanel({ jobs, refreshFleet }: { jobs: Job[]; refreshFlee
               </button>
             ))}
           </div>
-          {locked.buildEngine && <p className="text-[12.5px] font-medium text-muted-foreground">Locked: set by THEMEBOT_BUILD_ENGINE.</p>}
+          {locked.buildEngine && <p className="text-[12.5px] font-medium text-muted-foreground">Locked: set by MANASITES_BUILD_ENGINE.</p>}
           <Field icon={<Gauge />} label="Budget per build" help={lockNote('engineBudgetUsd') ?? (draft.buildEngine === 'themebot' ? 'The most one build may spend on the Claude API, across all its sessions. When it is reached the build stops (nothing is lost) — raise it and press Resume.' : 'Used when the engine is Manasites Engine.')}>
             <Slider value={draft.engineBudgetUsd ?? 25} onValueChange={(value) => set('engineBudgetUsd', value)} min={1} max={200} step={1} format={(value) => `$${value}`} disabled={locked.engineBudgetUsd} />
           </Field>

@@ -249,11 +249,12 @@ export function plainDetail(detail: string | null | undefined): string {
     .replace(/^(?:CLI|Fix session) stalled:\s*wall-clock cap (\d+)m exceeded/i, 'Paused: this step ran longer than $1 minutes')
     .replace(/Headless \/clone-theme run in progress/i, 'Building the theme…')
     .replace(/^Building with (?:ThemeBot|Manasites) Cloud/, 'Building the theme')
-    // Download builds wait for a Manasites build store (server: "Waiting for a free build slot…").
+    // Waiting for a server slot or a build store (server: "Waiting for a free build slot (2nd in line).
+    // It starts by itself.", server/hosted/build-slots.ts waitText) — the owner's words, kept.
     .replace(/^Waiting for a free build slot\b[.…]*\s*(.*)$/is, (_all, rest: string) => {
       // "It starts by itself" is already said on the "What to do" line.
-      const extra = rest.replace(/\bIt starts by itself\b[.…]?/i, '').trim().replace(/^\((.*)\)$/s, '$1').replace(/[.…]+$/, '');
-      return `All build slots are busy right now${extra ? ` (${extra})` : ''}`;
+      const extra = rest.replace(/\bIt starts by itself\b[.…]?/i, '').trim().replace(/^\((.*)\)$/s, '$1').replace(/[.…]+$/, '').replace(/^\((.*)\)$/s, '$1');
+      return `Waiting for a free build slot${extra ? ` (${extra})` : ''}`;
     })
     .replace(/Waiting for a free slot/i, 'Waiting for its turn to start')
     .replace(/^Re-queued$/, 'Waiting for its turn to start')
@@ -312,7 +313,7 @@ export function plainRoundStatus(status: string): string {
 }
 
 /** Developer mode (Connections page) reveals terminal/browser/log tools. Never online (hosted mode). */
-export const isDeveloperMode = () => { if (isHosted()) return false; try { return localStorage.getItem('themebot-developer-mode') === '1'; } catch { return false; } };
+export const isDeveloperMode = () => { if (isHosted()) return false; try { return localStorage.getItem('manasites-developer-mode') === '1'; } catch { return false; } };
 
 /** "Check in a real browser" needs the one-time Claude-in-Chrome setup only on Claude Code: Manasites
  *  Engine (and so every hosted build) brings its own headless browser. */

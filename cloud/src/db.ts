@@ -446,6 +446,14 @@ const MIGRATIONS: Migration[] = [
     const insert = sql.prepare('INSERT OR IGNORE INTO signup_grants (email_key, account_id, at) VALUES (?, ?, ?)');
     for (const row of rows) insert.run(emailKey(row.email), row.id, row.at);
   },
+  // 9 — "Keep me signed in on this device" (src/web.ts): remember = 1 marks a long web session that
+  // is renewed while it is used (sliding renewal, at most once a day: renewed_at). Old sessions
+  // stay 0 (their fixed 30 days). Additive and idempotent.
+  (sql) => {
+    const columns = new Set((sql.prepare('PRAGMA table_info(web_sessions)').all() as Array<{ name: string }>).map((column) => column.name));
+    if (!columns.has('remember')) sql.exec('ALTER TABLE web_sessions ADD COLUMN remember INTEGER NOT NULL DEFAULT 0');
+    if (!columns.has('renewed_at')) sql.exec('ALTER TABLE web_sessions ADD COLUMN renewed_at INTEGER');
+  },
 ];
 
 /** Columns an account update may touch (everything else is fixed or managed here). */

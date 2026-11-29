@@ -3,7 +3,7 @@
 // sign in → connect a store → build → watch progress and cost → sign out.
 //
 //   Manasites Cloud   http://127.0.0.1:8810   accounts, sign-in codes (printed here), credits
-//   App server       http://127.0.0.1:8797   THEMEBOT_HOSTED=1, local demo (no store is ever contacted)
+//   App server       http://127.0.0.1:8797   MANASITES_HOSTED=1, local demo (no store is ever contacted)
 //   Web app (Vite)   http://127.0.0.1:5187   ← open this
 //   Demo website     http://127.0.0.1:5197   a small site to build from
 //
@@ -18,6 +18,7 @@ import { createServer } from 'node:http';
 import { createServer as createTcpServer } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { envAny } from '../../engine/src/env-names.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const dataDir = path.resolve(process.env.HOSTED_DEV_DIR || path.join(root, '.hosted-dev'));
@@ -30,7 +31,7 @@ const tokenFile = path.join(dataDir, 'service-token');
 if (!existsSync(tokenFile)) writeFileSync(tokenFile, `svc_${randomBytes(32).toString('base64url')}\n`, { mode: 0o600 });
 const serviceToken = readFileSync(tokenFile, 'utf8').trim();
 // The Cloud's ADMIN_TOKEN, in the file the Cloud itself keeps it in (dev), handed to the app too: the
-// owner's Admin console (#admin) calls the Cloud's admin API with it (THEMEBOT_CLOUD_ADMIN_TOKEN).
+// owner's Admin console (#admin) calls the Cloud's admin API with it (MANASITES_CLOUD_ADMIN_TOKEN).
 const adminTokenFile = path.join(dataDir, 'cloud', 'admin-token');
 mkdirSync(path.dirname(adminTokenFile), { recursive: true });
 if (!existsSync(adminTokenFile) || !readFileSync(adminTokenFile, 'utf8').trim()) writeFileSync(adminTokenFile, `tba_${randomBytes(24).toString('base64url')}\n`, { mode: 0o600 });
@@ -107,18 +108,18 @@ try {
 
   run('app', ['--import', 'tsx', 'server/index.ts'], {
     NODE_ENV: 'development', PORT: String(ports.api), HOST: '127.0.0.1', APP_URL: urls.ui,
-    THEMEBOT_HOSTED: '1', THEMEBOT_HOSTED_DEMO: '1', THEMEBOT_HOSTED_ALLOW_PRIVATE_URLS: '1',
-    // The owner's Usage page: these demo accounts see it (THEMEBOT_ADMIN_EMAILS to change).
-    THEMEBOT_ADMIN_EMAILS: process.env.THEMEBOT_ADMIN_EMAILS || 'owner@themebot.test,site-capture@themebot.test',
-    THEMEBOT_CLOUD_URL: urls.cloud, THEMEBOT_HOSTED_SERVICE_TOKEN: serviceToken, THEMEBOT_CLOUD_ADMIN_TOKEN: adminToken, THEMEBOT_CLOUD_PUBKEY: '',
-    THEMEBOT_DATA_DIR: path.join(dataDir, 'app'), FACTORY_WORKSPACE_ROOT: path.join(dataDir, 'builds'),
+    MANASITES_HOSTED: '1', MANASITES_HOSTED_DEMO: '1', MANASITES_HOSTED_ALLOW_PRIVATE_URLS: '1',
+    // The owner's Usage page: these demo accounts see it (MANASITES_ADMIN_EMAILS to change).
+    MANASITES_ADMIN_EMAILS: envAny('MANASITES_ADMIN_EMAILS') || 'owner@manasites.test,site-capture@manasites.test',
+    MANASITES_CLOUD_URL: urls.cloud, MANASITES_HOSTED_SERVICE_TOKEN: serviceToken, MANASITES_CLOUD_ADMIN_TOKEN: adminToken, MANASITES_CLOUD_PUBKEY: '',
+    MANASITES_DATA_DIR: path.join(dataDir, 'app'), FACTORY_WORKSPACE_ROOT: path.join(dataDir, 'builds'),
     // The scripted stand-in for the AI: no API key, no API call.
-    THEMEBOT_ENGINE_FAKE_SCRIPT: path.join(root, 'scripts', 'hosted', 'demo-model.json'), THEMEBOT_ENGINE_API_KEY: '',
-    FACTORY_LAUNCH_STAGGER_SEC: '0', DATABASE_URL: '', THEMEBOT_DESKTOP: '', THEMEBOT_BUILD_ENGINE: '',
+    MANASITES_ENGINE_FAKE_SCRIPT: path.join(root, 'scripts', 'hosted', 'demo-model.json'), MANASITES_ENGINE_API_KEY: '',
+    FACTORY_LAUNCH_STAGGER_SEC: '0', DATABASE_URL: '', MANASITES_DESKTOP: '', MANASITES_BUILD_ENGINE: '',
   });
   await waitFor(`${urls.api}/api/health`, 'the app server');
 
-  run('web', [path.join(root, 'node_modules', 'vite', 'bin', 'vite.js'), '--port', String(ports.ui), '--strictPort', '--host', '127.0.0.1'], { THEMEBOT_API_TARGET: urls.api });
+  run('web', [path.join(root, 'node_modules', 'vite', 'bin', 'vite.js'), '--port', String(ports.ui), '--strictPort', '--host', '127.0.0.1'], { MANASITES_API_TARGET: urls.api });
   await waitFor(urls.ui, 'the web app');
 
   process.stdout.write([
@@ -126,7 +127,7 @@ try {
     '────────────────────────────────────────────────────────────────────────',
     ` Manasites hosted mode (local demo) is running — open ${urls.ui}`,
     ` Sign in with any email: the 6-digit code is printed above/below as "[cloud] … sign-in code".`,
-    ` Owner's Usage page and Admin console (#usage, #admin): sign in as owner@themebot.test.`,
+    ` Owner's Usage page and Admin console (#usage, #admin): sign in as owner@manasites.test.`,
     ' New accounts get $15 of demo credits. Builds use a scripted fake AI and never contact Shopify.',
     ` Demo website to build from: ${urls.site}`,
     ` Add credits (admin):  curl -H "Authorization: Bearer ${adminToken}" -H "Content-Type: application/json" \\`,

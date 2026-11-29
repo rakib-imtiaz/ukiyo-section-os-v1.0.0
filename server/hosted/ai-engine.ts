@@ -3,16 +3,16 @@
 //
 // Keys (Anthropic, OpenRouter) are stored encrypted with APP_ENCRYPTION_KEY (security.ts encrypt) and
 // shown only masked ("sk-or-…a1b2"). The engine uses the admin-saved key first and the server's env
-// key as the fallback (THEMEBOT_ENGINE_API_KEY, MANASITES_OPENROUTER_API_KEY). Every change adds a
+// key as the fallback (MANASITES_ENGINE_API_KEY, MANASITES_OPENROUTER_API_KEY). Every change adds a
 // line to the audit list (never the key, not even its last characters).
 //
 // Who does what maps onto the knobs the engine already reads, so a change takes effect at the next
 // session that starts (normally the next build):
-//   Orchestrator tier  → cloneModel  (was THEMEBOT_BUILD_MODEL)      server/factory/settings.ts
-//   Fix rounds tier    → fixModel    (was THEMEBOT_FIX_MODEL)        server/factory/settings.ts
-//   Model per tier     → THEMEBOT_ENGINE_ROUTE_<TIER> (an OpenRouter model) or the tier's Claude model
-//   Effort per tier    → THEMEBOT_ENGINE_EFFORT_<TIER>               engine/src/models.ts resolveModel
-//   OpenRouter hosts   → THEMEBOT_ENGINE_OPENROUTER_PROVIDERS        engine/src/openrouter.ts
+//   Orchestrator tier  → cloneModel  (was MANASITES_BUILD_MODEL)      server/factory/settings.ts
+//   Fix rounds tier    → fixModel    (was MANASITES_FIX_MODEL)        server/factory/settings.ts
+//   Model per tier     → MANASITES_ENGINE_ROUTE_<TIER> (an OpenRouter model) or the tier's Claude model
+//   Effort per tier    → MANASITES_ENGINE_EFFORT_<TIER>               engine/src/models.ts resolveModel
+//   OpenRouter hosts   → MANASITES_ENGINE_OPENROUTER_PROVIDERS        engine/src/openrouter.ts
 // Admin values win over the env; the env (then the built-in default) applies to anything not set here.
 import { config } from '../config';
 import { db } from '../db';
@@ -20,6 +20,7 @@ import { decrypt, encrypt } from '../security';
 import { MODELS, OPENROUTER_MODELS, TIERS, type Effort, type Tier } from '../../engine/src/models';
 import { DEFAULT_PROVIDERS } from '../../engine/src/openrouter';
 import { BOT_MODELS, type BotModel } from '../factory/types';
+import { envAny } from '../../engine/src/env-names';
 
 export type AiProvider = 'anthropic' | 'openrouter';
 export const AI_PROVIDERS: readonly AiProvider[] = ['anthropic', 'openrouter'];
@@ -28,7 +29,7 @@ const EFFORTS: readonly Effort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
 export const ZDR_HOSTS: readonly string[] = DEFAULT_PROVIDERS;
 
 const PROVIDER = {
-  anthropic: { name: 'Anthropic', prefix: 'sk-ant-', env: 'THEMEBOT_ENGINE_API_KEY' },
+  anthropic: { name: 'Anthropic', prefix: 'sk-ant-', env: 'MANASITES_ENGINE_API_KEY' },
   openrouter: { name: 'OpenRouter', prefix: 'sk-or-', env: 'MANASITES_OPENROUTER_API_KEY' },
 } as const;
 
@@ -88,7 +89,7 @@ export function maskKey(key: string): string {
   return `${prefix}…${key.slice(-4)}`;
 }
 
-const envKey = (provider: AiProvider) => process.env[PROVIDER[provider].env]?.trim() || null;
+const envKey = (provider: AiProvider) => envAny(PROVIDER[provider].env)?.trim() || null;
 
 async function adminKey(provider: AiProvider): Promise<string | null> {
   const stored = (await readStored()).keys[provider];
@@ -113,7 +114,7 @@ export interface KeyCheck { ok: boolean | null; message: string; limitUsd?: numb
 
 // Tests and local demos point the checks at a stand-in; production always calls the real hosts.
 const checkUrl = (provider: AiProvider) => {
-  const override = !config.production ? process.env[provider === 'anthropic' ? 'THEMEBOT_AI_CHECK_ANTHROPIC_URL' : 'THEMEBOT_AI_CHECK_OPENROUTER_URL']?.trim() : '';
+  const override = !config.production ? process.env[provider === 'anthropic' ? 'MANASITES_AI_CHECK_ANTHROPIC_URL' : 'MANASITES_AI_CHECK_OPENROUTER_URL']?.trim() : '';
   return override || (provider === 'anthropic' ? 'https://api.anthropic.com/v1/models' : 'https://openrouter.ai/api/v1/key');
 };
 
@@ -177,8 +178,8 @@ export async function adminTiers(): Promise<{ build: BotModel | null; fix: BotMo
   return { build: stored?.orchestrator ?? null, fix: stored?.fixes ?? null };
 }
 
-const routeEnv = (tier: Tier) => process.env[`THEMEBOT_ENGINE_ROUTE_${tier.toUpperCase()}`]?.trim().toLowerCase() || '';
-const effortEnv = (tier: Tier) => process.env[`THEMEBOT_ENGINE_EFFORT_${tier.toUpperCase()}`]?.trim().toLowerCase() || '';
+const routeEnv = (tier: Tier) => envAny(`MANASITES_ENGINE_ROUTE_${tier.toUpperCase()}`)?.trim().toLowerCase() || '';
+const effortEnv = (tier: Tier) => envAny(`MANASITES_ENGINE_EFFORT_${tier.toUpperCase()}`)?.trim().toLowerCase() || '';
 
 /** What each tier runs on now: model id ("claude" = the tier's own Claude model), effort, and where that comes from. */
 function effectiveTier(tier: Tier, stored: Stored) {
@@ -196,14 +197,14 @@ function effectiveTier(tier: Tier, stored: Stored) {
 
 const effectiveProviders = (stored: Stored) => {
   if (stored.providers) return { list: stored.providers, source: 'admin' as const };
-  const raw = process.env.THEMEBOT_ENGINE_OPENROUTER_PROVIDERS?.trim();
+  const raw = envAny('MANASITES_ENGINE_OPENROUTER_PROVIDERS')?.trim();
   if (!raw) return { list: [...DEFAULT_PROVIDERS], source: 'default' as const };
   return { list: raw.toLowerCase() === 'any' ? [] : raw.split(',').map((slug) => slug.trim().toLowerCase()).filter(Boolean), source: 'env' as const };
 };
 
 /**
  * What the runner adds to a Manasites Engine session's env in hosted mode (runner.ts): the admin's
- * tier routes, efforts and host order (they override the server's THEMEBOT_ENGINE_* values), and the
+ * tier routes, efforts and host order (they override the server's MANASITES_ENGINE_* values), and the
  * OpenRouter key when any tier runs on OpenRouter.
  */
 export async function hostedEngineSpawn(): Promise<{ env: Record<string, string>; openRouterKey: string | null }> {
@@ -213,11 +214,11 @@ export async function hostedEngineSpawn(): Promise<{ env: Record<string, string>
     const saved = stored.tiers[tier];
     if (!saved) continue;
     const name = tier.toUpperCase();
-    env[`THEMEBOT_ENGINE_ROUTE_${name}`] = saved.model === 'claude' ? '' : saved.model;
+    env[`MANASITES_ENGINE_ROUTE_${name}`] = saved.model === 'claude' ? '' : saved.model;
     // '' = the model's own default effort (an env effort no longer applies to a slot set here).
-    env[`THEMEBOT_ENGINE_EFFORT_${name}`] = saved.model === 'claude' ? saved.effort ?? '' : '';
+    env[`MANASITES_ENGINE_EFFORT_${name}`] = saved.model === 'claude' ? saved.effort ?? '' : '';
   }
-  if (stored.providers) env.THEMEBOT_ENGINE_OPENROUTER_PROVIDERS = stored.providers.length ? stored.providers.join(',') : 'any';
+  if (stored.providers) env.MANASITES_ENGINE_OPENROUTER_PROVIDERS = stored.providers.length ? stored.providers.join(',') : 'any';
   const routed = TIERS.some((tier) => effectiveTier(tier, stored).model !== 'claude');
   return { env, openRouterKey: routed ? await hostedEngineKey('openrouter') : null };
 }
@@ -264,8 +265,8 @@ export async function saveRoles(change: RolesChange, by: string | null): Promise
 
 // ---- the page -------------------------------------------------------------------------------------
 
-const BUILD_ENV = 'THEMEBOT_BUILD_MODEL';
-const FIX_ENV = 'THEMEBOT_FIX_MODEL';
+const BUILD_ENV = 'MANASITES_BUILD_MODEL';
+const FIX_ENV = 'MANASITES_FIX_MODEL';
 
 /** Everything Admin → AI engine shows. Keys only masked. */
 export async function aiEngineView() {
@@ -283,8 +284,8 @@ export async function aiEngineView() {
     };
   }));
   const tiers = Object.fromEntries(TIERS.map((tier) => [tier, effectiveTier(tier, stored)])) as Record<Tier, ReturnType<typeof effectiveTier>>;
-  const buildEnv = pickTier(process.env[BUILD_ENV]);
-  const fixEnv = pickTier(process.env[FIX_ENV]);
+  const buildEnv = pickTier(envAny(BUILD_ENV));
+  const fixEnv = pickTier(envAny(FIX_ENV));
   const build = stored.orchestrator ?? buildEnv ?? 'sonnet';
   const fix = stored.fixes ?? fixEnv ?? 'opus';
   const source = (admin: unknown, env: unknown) => (admin ? 'admin' as const : env ? 'env' as const : 'default' as const);
@@ -314,7 +315,7 @@ export async function aiEngineView() {
       openRouter: Object.entries(OPENROUTER_MODELS).map(([id, spec]) => ({ id, name: spec.name, rates: spec.rates })),
       efforts: EFFORTS,
     },
-    routing: { providers: providers.list, source: providers.source, defaults: [...DEFAULT_PROVIDERS], zdrHosts: [...ZDR_HOSTS], envName: 'THEMEBOT_ENGINE_OPENROUTER_PROVIDERS' },
+    routing: { providers: providers.list, source: providers.source, defaults: [...DEFAULT_PROVIDERS], zdrHosts: [...ZDR_HOSTS], envName: 'MANASITES_ENGINE_OPENROUTER_PROVIDERS' },
     warnings,
   };
 }

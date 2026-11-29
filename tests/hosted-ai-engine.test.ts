@@ -17,8 +17,8 @@ const GOOD_ANTHROPIC = 'sk-ant-api03-GOODKEYgoodkeyGOODKEYgoodkey0123WXYZ';
 const BAD_ANTHROPIC = 'sk-ant-api03-BADKEYbadkeyBADKEYbadkeyBADK9999';
 const GOOD_OPENROUTER = 'sk-or-v1-goodopenrouterkey0123456789abcdefLMNO';
 const ENV_ANTHROPIC = 'sk-ant-api03-ENVKEYenvkeyENVKEYenvkeyENV0000';
-const ENV_KEYS = ['THEMEBOT_HOSTED', 'THEMEBOT_HOSTED_DEMO', 'THEMEBOT_HOSTED_SERVICE_TOKEN', 'THEMEBOT_CLOUD_URL', 'THEMEBOT_CLOUD_PUBKEY', 'THEMEBOT_CLOUD_ADMIN_TOKEN', 'THEMEBOT_DATA_DIR', 'FACTORY_WORKSPACE_ROOT', 'APP_URL', 'THEMEBOT_ADMIN_EMAILS',
-  'THEMEBOT_AI_CHECK_ANTHROPIC_URL', 'THEMEBOT_AI_CHECK_OPENROUTER_URL', 'THEMEBOT_ENGINE_API_KEY', 'MANASITES_OPENROUTER_API_KEY', 'THEMEBOT_BUILD_MODEL', 'THEMEBOT_FIX_MODEL', 'THEMEBOT_ENGINE_ROUTE_HAIKU', 'THEMEBOT_ENGINE_EFFORT_OPUS', 'THEMEBOT_ENGINE_OPENROUTER_PROVIDERS', 'DATABASE_URL'];
+const ENV_KEYS = ['MANASITES_HOSTED', 'MANASITES_HOSTED_DEMO', 'MANASITES_HOSTED_SERVICE_TOKEN', 'MANASITES_CLOUD_URL', 'MANASITES_CLOUD_PUBKEY', 'MANASITES_CLOUD_ADMIN_TOKEN', 'MANASITES_DATA_DIR', 'FACTORY_WORKSPACE_ROOT', 'APP_URL', 'MANASITES_ADMIN_EMAILS',
+  'MANASITES_AI_CHECK_ANTHROPIC_URL', 'MANASITES_AI_CHECK_OPENROUTER_URL', 'MANASITES_ENGINE_API_KEY', 'MANASITES_OPENROUTER_API_KEY', 'MANASITES_BUILD_MODEL', 'MANASITES_FIX_MODEL', 'MANASITES_ENGINE_ROUTE_HAIKU', 'MANASITES_ENGINE_EFFORT_OPUS', 'MANASITES_ENGINE_OPENROUTER_PROVIDERS', 'DATABASE_URL'];
 const saved: Record<string, string | undefined> = {};
 
 const webCalls: Array<{ method: string; path: string; body: unknown }> = [];
@@ -45,7 +45,7 @@ function fakeCloud() {
     response.json({ sessionToken: token, expiresAt: new Date(Date.now() + 86_400_000).toISOString(), account: { ...accounts.get(token), plan: 'web', usable: true }, credits });
   });
   app.get('/v1/web/session', (request, response) => {
-    const account = accounts.get(String(request.header('x-themebot-session')));
+    const account = accounts.get(String(request.header('x-manasites-session')));
     if (!account) { response.status(401).json({ code: 'SIGNED_OUT', message: 'Signed out.' }); return; }
     response.json({ account: { ...account, plan: 'web', usable: true }, credits, expiresAt: new Date(Date.now() + 86_400_000).toISOString() });
   });
@@ -95,12 +95,12 @@ beforeAll(async () => {
   tmp = await mkdtemp(path.join(tmpdir(), 'tb-hosted-ai-'));
   cloudServer = await listen(fakeCloud());
   cloudBase = `http://127.0.0.1:${(cloudServer.address() as AddressInfo).port}`;
-  for (const key of ['THEMEBOT_ENGINE_ROUTE_HAIKU', 'THEMEBOT_ENGINE_EFFORT_OPUS', 'THEMEBOT_ENGINE_OPENROUTER_PROVIDERS', 'THEMEBOT_BUILD_MODEL', 'THEMEBOT_FIX_MODEL', 'MANASITES_OPENROUTER_API_KEY', 'THEMEBOT_CLOUD_PUBKEY', 'DATABASE_URL']) delete process.env[key];
+  for (const key of ['MANASITES_ENGINE_ROUTE_HAIKU', 'MANASITES_ENGINE_EFFORT_OPUS', 'MANASITES_ENGINE_OPENROUTER_PROVIDERS', 'MANASITES_BUILD_MODEL', 'MANASITES_FIX_MODEL', 'MANASITES_OPENROUTER_API_KEY', 'MANASITES_CLOUD_PUBKEY', 'DATABASE_URL']) delete process.env[key];
   Object.assign(process.env, {
-    THEMEBOT_HOSTED: '1', THEMEBOT_HOSTED_DEMO: '1', THEMEBOT_HOSTED_SERVICE_TOKEN: SERVICE, THEMEBOT_CLOUD_ADMIN_TOKEN: ADMIN_TOKEN, THEMEBOT_CLOUD_URL: cloudBase,
-    THEMEBOT_DATA_DIR: path.join(tmp, 'data'), FACTORY_WORKSPACE_ROOT: path.join(tmp, 'builds'), APP_URL: 'http://localhost:5180', THEMEBOT_ADMIN_EMAILS: 'owner@example.com',
-    THEMEBOT_AI_CHECK_ANTHROPIC_URL: `${cloudBase}/fake-anthropic/v1/models`, THEMEBOT_AI_CHECK_OPENROUTER_URL: `${cloudBase}/fake-openrouter/key`,
-    THEMEBOT_ENGINE_API_KEY: ENV_ANTHROPIC,
+    MANASITES_HOSTED: '1', MANASITES_HOSTED_DEMO: '1', MANASITES_HOSTED_SERVICE_TOKEN: SERVICE, MANASITES_CLOUD_ADMIN_TOKEN: ADMIN_TOKEN, MANASITES_CLOUD_URL: cloudBase,
+    MANASITES_DATA_DIR: path.join(tmp, 'data'), FACTORY_WORKSPACE_ROOT: path.join(tmp, 'builds'), APP_URL: 'http://localhost:5180', MANASITES_ADMIN_EMAILS: 'owner@example.com',
+    MANASITES_AI_CHECK_ANTHROPIC_URL: `${cloudBase}/fake-anthropic/v1/models`, MANASITES_AI_CHECK_OPENROUTER_URL: `${cloudBase}/fake-openrouter/key`,
+    MANASITES_ENGINE_API_KEY: ENV_ANTHROPIC,
   });
   vi.resetModules();
   const { mountHostedApi } = await import('../server/hosted/mount');
@@ -216,7 +216,7 @@ describe('Admin → AI engine: who does what', () => {
     const settings = await getFactorySettings();
     expect(settings).toMatchObject({ cloneModel: 'opus', fixModel: 'sonnet' });
     const spawn = await engine.hostedEngineSpawn();
-    expect(spawn.env).toMatchObject({ THEMEBOT_ENGINE_ROUTE_HAIKU: 'deepseek/deepseek-v4.1-flash-1017', THEMEBOT_ENGINE_ROUTE_OPUS: '', THEMEBOT_ENGINE_EFFORT_OPUS: 'xhigh', THEMEBOT_ENGINE_OPENROUTER_PROVIDERS: 'fireworks,somehost' });
+    expect(spawn.env).toMatchObject({ MANASITES_ENGINE_ROUTE_HAIKU: 'deepseek/deepseek-v4.1-flash-1017', MANASITES_ENGINE_ROUTE_OPUS: '', MANASITES_ENGINE_EFFORT_OPUS: 'xhigh', MANASITES_ENGINE_OPENROUTER_PROVIDERS: 'fireworks,somehost' });
     expect(spawn.openRouterKey).toBe(GOOD_OPENROUTER);
 
     // The engine reads them the way it reads the env.
@@ -237,7 +237,8 @@ describe('Admin → AI engine: who does what', () => {
     expect(page.money).toMatchObject({ defaultBudgetUsd: 10, today: { anthropicUsd: 0, openRouterUsd: 0 } });
     expect(page.models.claude.map((entry: any) => entry.tier)).toEqual(['opus', 'sonnet', 'haiku']);
     expect(page.models.openRouter.length).toBeGreaterThan(0);
-    expect(page.concurrency.value).toBeGreaterThan(0);
+    expect(page.slots.server.value).toBeGreaterThan(0);
+    expect(page.slots.plans.map((plan: any) => [plan.id, plan.value])).toEqual([['desktop_solo', 1], ['desktop_studio', 2], ['desktop_agency', 3], ['web', 1], ['owner', 3]]);
   });
 });
 
@@ -280,11 +281,11 @@ describe('credit requests', () => {
 
   it('without the admin token, approving fails clearly and the request keeps waiting', async () => {
     const created = await call(customer, 'POST', '/api/hosted/credit-requests', { amountUsd: 10 }, ORIGIN);
-    delete process.env.THEMEBOT_CLOUD_ADMIN_TOKEN;
+    delete process.env.MANASITES_CLOUD_ADMIN_TOKEN;
     try {
       const answer = await call(owner, 'POST', `/api/hosted/admin/credit-requests/${created.body.request.id}/approve`, {}, ORIGIN);
       expect(answer).toMatchObject({ status: 503, body: { code: 'ADMIN_NOT_CONFIGURED' } });
-    } finally { process.env.THEMEBOT_CLOUD_ADMIN_TOKEN = ADMIN_TOKEN; }
+    } finally { process.env.MANASITES_CLOUD_ADMIN_TOKEN = ADMIN_TOKEN; }
     expect((await call(customer, 'GET', '/api/hosted/credit-requests')).body.open).toBe(true);
   });
 });

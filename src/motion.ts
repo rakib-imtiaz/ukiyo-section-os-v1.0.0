@@ -2,7 +2,7 @@
 // machines. Stored per browser; also off when the computer asks for reduced motion. The choice is
 // stamped on <html data-motion="off"> so CSS can freeze everything, and JS animations check
 // motionOff() before starting.
-const KEY = 'themebot-animations';
+const KEY = 'manasites-animations';
 
 export function systemReducedMotion(): boolean {
   return typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
@@ -31,5 +31,5 @@ export function setAnimationsEnabled(on: boolean) {
   try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* this visit only */ }
   cached = !on || systemReducedMotion();
   applyMotionSetting();
-  window.dispatchEvent(new Event('themebot:motion'));
+  window.dispatchEvent(new Event('manasites:motion'));
 }

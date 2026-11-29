@@ -3,7 +3,7 @@
 // New versions are downloaded quietly in the background and installed on the next restart; the
 // user can restart right away from a prompt. Running builds are paused by the normal quit flow
 // and carry on after the restart. Only active when the build was given an update address
-// (THEMEBOT_UPDATE_URL at build time) — dev runs and unconfigured builds never check.
+// (MANASITES_UPDATE_URL at build time) — dev runs and unconfigured builds never check.
 import { app, dialog, type BrowserWindow } from 'electron';
 import { autoUpdater } from 'electron-updater';
 

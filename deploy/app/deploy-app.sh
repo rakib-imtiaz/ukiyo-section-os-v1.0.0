@@ -13,10 +13,21 @@
 #
 # DOMAIN defaults to getvibeport.com. Nothing is pushed anywhere else; the server keeps the last 3
 # versions of each and switches with a symlink.
+#
+# SERVER_LAYOUT=old (default) | new picks the names on the server (deploy/RENAME-SERVER.md):
+#   old  service vibeport-app, /opt/vibeport-app, /opt/vibeport-site, Cloud service themebot-cloud
+#   new  service manasites-app, /opt/manasites-app, /opt/manasites-site, Cloud service manasites-cloud
+# Use new only after deploy/rename-server-to-manasites.sh has run on the server.
 set -euo pipefail
 
 HOST="${HOST:-}"; SSH_KEY="${SSH_KEY:-}"; DOMAIN="${DOMAIN:-getvibeport.com}"
 [[ -n "$HOST" ]] || { echo "set HOST (the server's IP address)"; exit 1; }
+SERVER_LAYOUT="${SERVER_LAYOUT:-old}"
+case "$SERVER_LAYOUT" in
+  old) APP_NAME=vibeport-app; SITE_NAME=vibeport-site; CLOUD_NAME=themebot-cloud ;;
+  new) APP_NAME=manasites-app; SITE_NAME=manasites-site; CLOUD_NAME=manasites-cloud ;;
+  *) echo "SERVER_LAYOUT must be old or new (got: $SERVER_LAYOUT)"; exit 1 ;;
+esac
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=30)
 [[ -n "$SSH_KEY" ]] && SSH_OPTS+=(-i "${SSH_KEY/#\~/$HOME}")
@@ -25,15 +36,16 @@ upload() { scp -q "${SSH_OPTS[@]}" "$1" "root@$HOST:$2"; }
 STAMP="$(date -u +%Y%m%d-%H%M%S)-$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo nogit)"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 say() { echo "== $*"; }
+say "server layout: $SERVER_LAYOUT ($APP_NAME, /opt/$SITE_NAME, $CLOUD_NAME)"
 
 do_setup() {
   say "uploading the server kit"
   mkdir -p "$TMP/kit/app"
   cp "$ROOT/deploy/Caddyfile" "$TMP/kit/"
-  cp "$ROOT/deploy/app/setup-app.sh" "$ROOT/deploy/app/vibeport-app.service" "$ROOT/deploy/app/sites.caddy" "$TMP/kit/app/"
+  cp "$ROOT/deploy/app/setup-app.sh" "$ROOT/deploy/app/vibeport-app.service" "$ROOT/deploy/app/manasites-app.service" "$ROOT/deploy/app/sites.caddy" "$TMP/kit/app/"
   tar -C "$TMP/kit" -czf "$TMP/kit.tgz" .
-  upload "$TMP/kit.tgz" /tmp/vibeport-kit.tgz
-  remote "rm -rf /root/vibeport-kit && mkdir -p /root/vibeport-kit && tar -xzf /tmp/vibeport-kit.tgz -C /root/vibeport-kit && rm /tmp/vibeport-kit.tgz && DOMAIN='$DOMAIN' OWNER_EMAILS='${OWNER_EMAILS:-}' bash /root/vibeport-kit/app/setup-app.sh"
+  upload "$TMP/kit.tgz" /tmp/manasites-kit.tgz
+  remote "rm -rf /root/manasites-kit && mkdir -p /root/manasites-kit && tar -xzf /tmp/manasites-kit.tgz -C /root/manasites-kit && rm /tmp/manasites-kit.tgz && DOMAIN='$DOMAIN' OWNER_EMAILS='${OWNER_EMAILS:-}' SERVER_LAYOUT='$SERVER_LAYOUT' bash /root/manasites-kit/app/setup-app.sh"
 }
 
 do_site() {
@@ -49,14 +61,23 @@ do_site() {
   find "$TMP/site" -maxdepth 1 \( -name '*.html' -o -name '*.js' \) -exec sed -i "s/?v=dev/?v=$STAMP/g" {} +
   if grep -q '?v=dev' "$TMP/site"/*.html "$TMP/site"/*.js; then echo "  ✗ a ?v=dev tag is left in the pages"; exit 1; fi
   tar -C "$TMP/site" -czf "$TMP/site.tgz" .
-  upload "$TMP/site.tgz" "/tmp/vibeport-site-$STAMP.tgz"
-  remote bash -s -- "$STAMP" <<'REMOTE'
+  upload "$TMP/site.tgz" "/tmp/$SITE_NAME-$STAMP.tgz"
+  remote bash -s -- "$STAMP" "$SITE_NAME" <<'REMOTE'
 set -euo pipefail
-stamp="$1"; base=/opt/vibeport-site; rel="$base/releases/$stamp"
-mkdir -p "$rel" && tar -xzf "/tmp/vibeport-site-$stamp.tgz" -C "$rel" && rm "/tmp/vibeport-site-$stamp.tgz"
+stamp="$1"; name="$2"; base="/opt/$name"; rel="$base/releases/$stamp"
+[[ "$name" =~ ^(vibeport|manasites)-site$ && -d "$base/releases" ]] || { echo "  ✗ $base/releases is missing (wrong SERVER_LAYOUT?)"; exit 1; }
+mkdir -p "$rel" && tar -xzf "/tmp/$name-$stamp.tgz" -C "$rel" && rm "/tmp/$name-$stamp.tgz"
 chown -R root:root "$rel"; find "$rel" -type d -exec chmod 0755 {} +; find "$rel" -type f -exec chmod 0644 {} +
 ln -sfn "$rel" "$base/current.new" && mv -Tf "$base/current.new" "$base/current"
-ls -1dt "$base"/releases/* | tail -n +4 | xargs -r rm -rf
+# Keep the newest 3 releases. The glob goes into a checked array first (never straight into ls/rm):
+# only folders inside $base/releases, never the one `current` points at.
+keep=(); for f in "$base"/releases/*; do [[ -d "$f" && ! -L "$f" && "$f" == "$base/releases/"?* ]] && keep+=("$f"); done
+live="$(readlink -f "$base/current")"
+if (( ${#keep[@]} > 3 )); then
+  ls -1dt -- "${keep[@]}" | tail -n +4 | while IFS= read -r f; do
+    if [[ -n "$f" && "$f" == "$base/releases/"?* && "$(readlink -f "$f")" != "$live" ]]; then rm -rf -- "$f"; fi
+  done
+fi
 echo "  ✓ landing page $stamp is live"
 REMOTE
   code="$(curl -s -o /dev/null -w '%{http_code}' "https://$DOMAIN/" || true)"
@@ -78,20 +99,22 @@ do_app() {
     --exclude='node_modules' --exclude='*.test.ts' --exclude='cloud/tests' --exclude='engine/tests' \
     package.json package-lock.json tsconfig.json server engine cloud src dist migrations templates ${extra[@]+"${extra[@]}"}
   echo "  $(du -h "$TMP/app.tgz" | cut -f1) package"
-  upload "$TMP/app.tgz" "/tmp/vibeport-app-$STAMP.tgz"
-  remote bash -s -- "$STAMP" <<'REMOTE'
+  upload "$TMP/app.tgz" "/tmp/$APP_NAME-$STAMP.tgz"
+  remote bash -s -- "$STAMP" "$APP_NAME" <<'REMOTE'
 set -euo pipefail
-stamp="$1"; base=/opt/vibeport-app; rel="$base/releases/$stamp"
+stamp="$1"; name="$2"; base="/opt/$name"; rel="$base/releases/$stamp"
+[[ "$name" =~ ^(vibeport|manasites)-app$ && -d "$base/releases" ]] || { echo "  ✗ $base/releases is missing (wrong SERVER_LAYOUT?)"; exit 1; }
+systemctl cat "$name" >/dev/null 2>&1 || { echo "  ✗ $name.service is not installed (wrong SERVER_LAYOUT?)"; exit 1; }
 prev="$(readlink -f "$base/current" 2>/dev/null || true)"
-mkdir -p "$rel" && tar -xzf "/tmp/vibeport-app-$stamp.tgz" -C "$rel" && rm "/tmp/vibeport-app-$stamp.tgz"
+mkdir -p "$rel" && tar -xzf "/tmp/$name-$stamp.tgz" -C "$rel" && rm "/tmp/$name-$stamp.tgz"
 cd "$rel"
 echo "  installing packages (first time takes a few minutes)"
-npm ci --omit=dev --no-audit --no-fund --loglevel=error >/tmp/vibeport-npm.log 2>&1 || { tail -30 /tmp/vibeport-npm.log; exit 1; }
+npm ci --omit=dev --no-audit --no-fund --loglevel=error >"/tmp/$name-npm.log" 2>&1 || { tail -30 "/tmp/$name-npm.log"; exit 1; }
 echo "  browser for page checks"
-PLAYWRIGHT_BROWSERS_PATH=/opt/vibeport-app/browsers npx --yes playwright install --with-deps chromium >/tmp/vibeport-pw.log 2>&1 || { tail -30 /tmp/vibeport-pw.log; exit 1; }
-chown -R root:root "$rel"; chmod -R a+rX "$rel" /opt/vibeport-app/browsers
+PLAYWRIGHT_BROWSERS_PATH="$base/browsers" npx --yes playwright install --with-deps chromium >"/tmp/$name-pw.log" 2>&1 || { tail -30 "/tmp/$name-pw.log"; exit 1; }
+chown -R root:root "$rel"; chmod -R a+rX "$rel" "$base/browsers"
 ln -sfn "$rel" "$base/current.new" && mv -Tf "$base/current.new" "$base/current"
-systemctl restart vibeport-app
+systemctl restart "$name"
 ok=""
 for i in $(seq 1 45); do
   code="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8797/api/hosted/me || true)"
@@ -99,15 +122,25 @@ for i in $(seq 1 45); do
   sleep 2
 done
 if [[ -z "$ok" ]]; then
-  echo "  ✗ the new version did not answer; last log lines:"; journalctl -u vibeport-app -n 40 --no-pager || true
-  if [[ -n "$prev" && -d "$prev" ]]; then ln -sfn "$prev" "$base/current.new" && mv -Tf "$base/current.new" "$base/current"; systemctl restart vibeport-app; echo "  rolled back to $(basename "$prev")"; fi
+  echo "  ✗ the new version did not answer; last log lines:"; journalctl -u "$name" -n 40 --no-pager || true
+  if [[ -n "$prev" && -d "$prev" ]]; then ln -sfn "$prev" "$base/current.new" && mv -Tf "$base/current.new" "$base/current"; systemctl restart "$name"; echo "  rolled back to $(basename "$prev")"; fi
   exit 1
 fi
-ls -1dt "$base"/releases/* | tail -n +4 | xargs -r rm -rf
+# Keep the newest 3 releases. The glob goes into a checked array first (never straight into ls/rm):
+# only folders inside $base/releases, never the one `current` points at.
+keep=(); for f in "$base"/releases/*; do [[ -d "$f" && ! -L "$f" && "$f" == "$base/releases/"?* ]] && keep+=("$f"); done
+live="$(readlink -f "$base/current")"
+if (( ${#keep[@]} > 3 )); then
+  ls -1dt -- "${keep[@]}" | tail -n +4 | while IFS= read -r f; do
+    if [[ -n "$f" && "$f" == "$base/releases/"?* && "$(readlink -f "$f")" != "$live" ]]; then rm -rf -- "$f"; fi
+  done
+fi
 echo "  ✓ web app $stamp is live"
 REMOTE
-  code="$(curl -s -o /dev/null -w '%{http_code}' "https://app.$DOMAIN/" || true)"
-  echo "  https://app.$DOMAIN/ → $code"
+  # The public address (app.getvibeport.com only redirects there since 2026-11-29).
+  local check_url="${CHECK_URL:-https://app.manasites.com/}"
+  code="$(curl -s -o /dev/null -w '%{http_code}' "$check_url" || true)"
+  echo "  $check_url → $code"
 }
 
 case "${1:-all}" in
@@ -115,7 +148,7 @@ case "${1:-all}" in
   --site) do_site ;;
   --app) do_app ;;
   all|"") do_site; do_app ;;
-  --status) remote "systemctl --no-pager --lines=0 status vibeport-app themebot-cloud caddy postgresql | grep -E '●|Active:'; echo; echo site: \$(readlink -f /opt/vibeport-site/current); echo app: \$(readlink -f /opt/vibeport-app/current)" ;;
-  --logs) remote "journalctl -u vibeport-app -n 100 --no-pager" ;;
+  --status) remote "systemctl --no-pager --lines=0 status $APP_NAME $CLOUD_NAME caddy postgresql | grep -E '●|Active:'; echo; echo site: \$(readlink -f /opt/$SITE_NAME/current); echo app: \$(readlink -f /opt/$APP_NAME/current)" ;;
+  --logs) remote "journalctl -u $APP_NAME -n 100 --no-pager" ;;
   *) echo "unknown option $1"; exit 1 ;;
 esac

@@ -15,10 +15,13 @@ Browser (owner)  ──►  web app  /api/hosted/admin/*        (session + owner
                     Cloud  /v1/admin/*                      (ADMIN_TOKEN; SQLite)
 ```
 
-- The browser never sees ADMIN_TOKEN. The web app server reads it from env `THEMEBOT_CLOUD_ADMIN_TOKEN`
+- The browser never sees ADMIN_TOKEN. The web app server reads it from env `MANASITES_CLOUD_ADMIN_TOKEN`
   (same value as the Cloud's `ADMIN_TOKEN`; on the server it is copied from `/etc/themebot-cloud/cloud.env`
-  into `/etc/vibeport-app/app.env` by a command, never shown).
-- Owner gate: `requireOwner` (`server/hosted/routes.ts`), i.e. `THEMEBOT_ADMIN_EMAILS`. Non-owners get 404.
+  into `/etc/vibeport-app/app.env` by a command, never shown; after the server move the files are
+  `/etc/manasites-cloud/cloud.env` and `/etc/manasites-app/app.env`).
+- Role gate (since 2026-11-29, `server/hosted/roles.ts`): **super admin** = `MANASITES_ADMIN_EMAILS` (the whole
+  console); **admin** = the Team list + `MANASITES_STAFF_EMAILS` (only Purchases, Invite codes, Build stores).
+  Anyone else, and an admin on any other route, gets the unknown-route 404. See "Roles — as built" below.
 - Every admin write sends `X-Admin-Email`; the Cloud stores it as the actor in `audit.detail.by`.
 - Local dev (`npm run hosted:dev`): the dev script sets both tokens so the console works on 127.0.0.1.
 
@@ -79,7 +82,7 @@ counts: { <chip>: n } }`, limit max 200.
 
 - Public: `GET /v1/invites/:code/check` (rate-limited 30/h/IP) → `{ ok, plan, days, seats, creditsUsd }` or
   `{ ok:false, reason: used|expired|revoked|unknown }`. Never leaks who it's for (no label). When the web app
-  server proxies it, send `Authorization: Bearer HOSTED_SERVICE_TOKEN` + `X-ThemeBot-Client-IP`, so the limit
+  server proxies it, send `Authorization: Bearer HOSTED_SERVICE_TOKEN` + `X-Manasites-Client-IP`, so the limit
   counts per browser, not per app server.
 - Web sign-in: `POST /v1/web/auth/start` and `/verify` accept an optional `inviteCode`. On verify with a
   valid code: create the account if new (even when `CLOUD_WEB_SIGNUP=closed`), apply plan/seats,
@@ -187,6 +190,45 @@ Details the sections above leave open. The UI should follow these.
 - Look: Matchmark tokens; Manahouse patterns — PageHeader (H1 + count pill + one sentence + ≤1 primary
   action), dense 40 px table rows with hairlines and tabular numbers, status = dot + word, left-aligned empty
   states (title, why, one action), confirm dialogs for destructive actions (typed email for revoke), toasts.
+
+## Roles — as built (2026-11-29)
+
+Owner decision 2026-11-29: Patrick (the client) gets an **Admin** role. He must not even know the other
+pages exist.
+
+| | Super admin (owner) | Admin (Patrick) |
+|---|---|---|
+| Set by | `MANASITES_ADMIN_EMAILS` on the server | Settings → **Team**, or `MANASITES_STAFF_EMAILS` |
+| Pages | all | Purchases, Invite codes, Build stores |
+| Header pill | "Super admin" | "Admin" |
+| Builds | owner builds (no credits) | like a customer (credits, plan build slots) |
+
+**Server allow list** (`ADMIN_ROUTES` in `roles.ts`, deny by default; paths under `/api/hosted/admin`):
+
+| Route | Admin |
+|---|---|
+| `GET /purchases` (also `?format=csv`) | yes |
+| `GET /invites`, `POST /invites`, `POST /invites/:id/revoke`, `PATCH /invites/:id`, `DELETE /invites/:id` | yes |
+| `GET /build-stores`, `POST /build-stores`, `PATCH /build-stores/:id`, `POST /build-stores/:id/reset`, `DELETE /build-stores/:id` | yes |
+| everything else: `/overview`, `/customers*`, `/accounts/*`, `/devices/*`, `/notes/*`, `POST /purchases`, `/downloads`, `/activity`, `/settings`, `/security/*`, `/usage*`, `/limits`, `/app-settings`, `/insights/*`, `/ai/*`, `/credit-requests/*`, `/team*`, and any new route | no: 404 `{ "error": "Not available." }`, byte for byte the answer of a route that doesn't exist |
+
+- `adminGate` runs in front of every admin router (`mount.ts`); `requireConsole` guards the two shared
+  routers (the Cloud proxy `admin.ts` and `admin-build-stores.ts`); `requireOwner` guards the rest.
+- What an admin does not see on the three pages: the customer link (names are plain text), "made by"
+  on invite codes, the actor fields and the CSV `by` column (taken out on the server), the "record a
+  payment on the customer's page" hint, the open credit requests count, and the Usage link. His own
+  actions still reach the Cloud audit with his email (`X-Admin-Email`), so the super admin sees them on
+  Activity.
+- Browser: `AdminApp.tsx` (lazy chunk) holds only the three pages for an admin; `SuperAdminApp.tsx` and
+  `superNav.tsx` (the super admin's pages, menu labels and "Super admin" label) are separate chunks that
+  only a super admin loads. Any other `#admin/…` address takes an admin to `#admin/purchases` with no
+  message. The shared API client for the three pages is `staff-api.ts`; `api.ts` adds the rest.
+- **Team** (Settings, first card): the super admins (from the server, not removable), the admins (Team
+  list: Remove; env: "Set on the server"), an "Add an admin" field (valid email, no duplicates, not a
+  super admin) and the change history. Stored in app settings `hosted_staff_emails` and
+  `hosted_staff_history`; routes `GET/POST /api/hosted/admin/team`, `DELETE /api/hosted/admin/team/:email`.
+- Tests: `tests/hosted-roles.test.ts` (roles, allow list, actor fields, Team, billing, cookie),
+  `tests/admin-roles-ui.test.ts` (rendered menu and pages as an admin).
 
 ## Settings page — as built (2026-11-28)
 

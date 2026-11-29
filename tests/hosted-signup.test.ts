@@ -16,9 +16,9 @@ import { ADMIN, startTestCloud, type TestCloud } from '../cloud/tests/helpers';
 const SERVICE = 'svc-signup-test-0123456789abcdef0123456789';
 const CLIENT_ID = 'test-client.apps.googleusercontent.com';
 const CLIENT_SECRET = 'test-google-secret';
-const ENV_KEYS = ['THEMEBOT_HOSTED', 'THEMEBOT_HOSTED_DEMO', 'THEMEBOT_HOSTED_ALLOW_PRIVATE_URLS', 'THEMEBOT_HOSTED_SERVICE_TOKEN', 'THEMEBOT_CLOUD_URL', 'THEMEBOT_CLOUD_PUBKEY',
-  'FACTORY_WORKSPACE_ROOT', 'THEMEBOT_DATA_DIR', 'FACTORY_LAUNCH_STAGGER_SEC', 'THEMEBOT_HOSTED_BUDGET_USD', 'APP_URL', 'THEMEBOT_ADMIN_EMAILS', 'THEMEBOT_CLOUD_ADMIN_TOKEN',
-  'THEMEBOT_SUPPORT_EMAIL', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_OAUTH_AUTH_URL', 'GOOGLE_OAUTH_TOKEN_URL', 'THEMEBOT_AI_DAILY_CAP_USD', 'THEMEBOT_AI_MONTHLY_CAP_USD'];
+const ENV_KEYS = ['MANASITES_HOSTED', 'MANASITES_HOSTED_DEMO', 'MANASITES_HOSTED_ALLOW_PRIVATE_URLS', 'MANASITES_HOSTED_SERVICE_TOKEN', 'MANASITES_CLOUD_URL', 'MANASITES_CLOUD_PUBKEY',
+  'FACTORY_WORKSPACE_ROOT', 'MANASITES_DATA_DIR', 'FACTORY_LAUNCH_STAGGER_SEC', 'MANASITES_HOSTED_BUDGET_USD', 'APP_URL', 'MANASITES_ADMIN_EMAILS', 'MANASITES_CLOUD_ADMIN_TOKEN',
+  'MANASITES_SUPPORT_EMAIL', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_OAUTH_AUTH_URL', 'GOOGLE_OAUTH_TOKEN_URL', 'MANASITES_AI_DAILY_CAP_USD', 'MANASITES_AI_MONTHLY_CAP_USD'];
 const saved: Record<string, string | undefined> = {};
 
 let tmp: string;
@@ -106,13 +106,13 @@ beforeAll(async () => {
   googleBase = `http://127.0.0.1:${(google.address() as AddressInfo).port}`;
 
   Object.assign(process.env, {
-    THEMEBOT_HOSTED: '1', THEMEBOT_HOSTED_DEMO: '1', THEMEBOT_HOSTED_ALLOW_PRIVATE_URLS: '1', THEMEBOT_HOSTED_SERVICE_TOKEN: SERVICE,
-    THEMEBOT_CLOUD_URL: cloud.base, FACTORY_WORKSPACE_ROOT: path.join(tmp, 'builds'), THEMEBOT_DATA_DIR: path.join(tmp, 'data'),
-    FACTORY_LAUNCH_STAGGER_SEC: '0', APP_URL: 'http://localhost:5180', THEMEBOT_ADMIN_EMAILS: 'boss@example.com', THEMEBOT_CLOUD_ADMIN_TOKEN: ADMIN,
-    THEMEBOT_SUPPORT_EMAIL: 'help@example.com',
+    MANASITES_HOSTED: '1', MANASITES_HOSTED_DEMO: '1', MANASITES_HOSTED_ALLOW_PRIVATE_URLS: '1', MANASITES_HOSTED_SERVICE_TOKEN: SERVICE,
+    MANASITES_CLOUD_URL: cloud.base, FACTORY_WORKSPACE_ROOT: path.join(tmp, 'builds'), MANASITES_DATA_DIR: path.join(tmp, 'data'),
+    FACTORY_LAUNCH_STAGGER_SEC: '0', APP_URL: 'http://localhost:5180', MANASITES_ADMIN_EMAILS: 'boss@example.com', MANASITES_CLOUD_ADMIN_TOKEN: ADMIN,
+    MANASITES_SUPPORT_EMAIL: 'help@example.com',
     GOOGLE_CLIENT_ID: CLIENT_ID, GOOGLE_CLIENT_SECRET: CLIENT_SECRET, GOOGLE_OAUTH_AUTH_URL: `${googleBase}/authorize`, GOOGLE_OAUTH_TOKEN_URL: `${googleBase}/token`,
   });
-  for (const key of ['THEMEBOT_CLOUD_PUBKEY', 'THEMEBOT_HOSTED_BUDGET_USD', 'THEMEBOT_AI_DAILY_CAP_USD', 'THEMEBOT_AI_MONTHLY_CAP_USD']) delete process.env[key];
+  for (const key of ['MANASITES_CLOUD_PUBKEY', 'MANASITES_HOSTED_BUDGET_USD', 'MANASITES_AI_DAILY_CAP_USD', 'MANASITES_AI_MONTHLY_CAP_USD']) delete process.env[key];
   vi.resetModules();
   scheduler = (await import('../server/factory/scheduler')).factoryScheduler;
   forgetSignupInfo = (await import('../server/hosted/cloud')).forgetSignupInfo;
@@ -158,18 +158,19 @@ describe('a new account', () => {
     const newbie = await signIn('newbie@example.com');
     expect((await call(newbie.cookie, 'GET', '/api/hosted/welcome')).body).toEqual({ show: true, welcomeCreditsUsd: 5, availableUsd: 5, supportEmail: 'help@example.com' });
     expect((await call(null, 'GET', '/api/hosted/welcome')).status).toBe(401);
-    // Default budget $10, $5 free: one build may use $5, and the build starts with a $5 hold.
+    // Default budget $10, $5 free: one build may use $5. It holds the $5 when it starts, not while queued.
     expect((await call(newbie.cookie, 'GET', '/api/hosted/settings')).body).toMatchObject({ budgetUsd: 10, availableUsd: 5, buildBudgetUsd: 5, budgetLimitedByCredits: true, minRunUsd: 1 });
     const created = await call(newbie.cookie, 'POST', '/api/factory/jobs', { name: 'First Try', reactUrl: 'http://127.0.0.1:9/site', storeUrl: 'newbie-demo.myshopify.com', clientId: 'b'.repeat(32), clientSecret: 'shpss_nnnnnnnnnnnnnnnn', rightsConfirmed: true });
     expect(created.status, JSON.stringify(created.body)).toBe(201);
-    expect((await call(newbie.cookie, 'GET', '/api/hosted/credits')).body.credits).toMatchObject({ balanceUsd: 5, heldUsd: 5, availableUsd: 0 });
-    const listed = (await call(newbie.cookie, 'GET', '/api/factory/jobs')).body.jobs[0];
-    expect(listed.cost).toMatchObject({ budgetUsd: 5 });
-    // Nothing is free while the hold is on: the next build is refused before anything is created.
-    const refused = await call(newbie.cookie, 'POST', '/api/factory/jobs', { name: 'Second Try', reactUrl: 'http://127.0.0.1:9/site', storeUrl: 'newbie-two.myshopify.com', clientId: 'c'.repeat(32), clientSecret: 'shpss_mmmmmmmmmmmmmmmm', rightsConfirmed: true });
-    expect(refused).toMatchObject({ status: 402, body: { code: 'INSUFFICIENT_CREDITS', availableUsd: 0 } });
-    expect(refused.body.error).toContain('Request credits');
+    // Queued (the queue is paused in these tests): nothing is held yet.
+    expect((await call(newbie.cookie, 'GET', '/api/hosted/credits')).body.credits).toMatchObject({ balanceUsd: 5, heldUsd: 0, availableUsd: 5 });
+    // A second build may queue too; it holds nothing while it waits (the web plan runs one build at a
+    // time, and each one holds its credits only when it starts: tests/build-slots.test.ts).
+    const second = await call(newbie.cookie, 'POST', '/api/factory/jobs', { name: 'Second Try', reactUrl: 'http://127.0.0.1:9/site', storeUrl: 'newbie-two.myshopify.com', clientId: 'c'.repeat(32), clientSecret: 'shpss_mmmmmmmmmmmmmmmm', rightsConfirmed: true });
+    expect(second.status, JSON.stringify(second.body)).toBe(201);
+    expect((await call(newbie.cookie, 'GET', '/api/hosted/credits')).body.credits).toMatchObject({ heldUsd: 0, availableUsd: 5 });
     await call(newbie.cookie, 'POST', `/api/factory/jobs/${created.body.job.id}/cancel`, {});
+    await call(newbie.cookie, 'POST', `/api/factory/jobs/${second.body.job.id}/cancel`, {});
   }, 60_000);
 
   it("the owner raises and lowers a web account's credits from the admin console; under $1 free no build starts", async () => {

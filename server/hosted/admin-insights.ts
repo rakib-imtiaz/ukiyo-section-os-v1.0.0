@@ -10,7 +10,7 @@
 //   GET /accounts/:id   → { web: { stores, builds }, desktop: { total, stores, builds } | null, cloudNote }
 //   GET /queue          → { items: [...queued and running builds, web and desktop], generatedAt, cloudNote }
 //
-// Owner only (THEMEBOT_ADMIN_EMAILS, like every admin route: anyone else gets 404, signed out 401).
+// Owner only (MANASITES_ADMIN_EMAILS, like every admin route: anyone else gets 404, signed out 401).
 // Where the numbers come from:
 //   web builds and stores   this server's database (factory_jobs, factory_stores with account_id)
 //   web AI tokens and cost  the AI usage log (ai-usage.jsonl), read incrementally: only the bytes added
@@ -109,7 +109,7 @@ export interface CloudAccountInsight {
 class CloudAdminError extends Error { constructor(readonly status: number, message: string) { super(message); } }
 
 async function cloudAdmin<T>(route: string): Promise<T> {
-  if (!hostedConfig.adminToken) throw new CloudAdminError(503, 'The admin token is not configured (THEMEBOT_CLOUD_ADMIN_TOKEN).');
+  if (!hostedConfig.adminToken) throw new CloudAdminError(503, 'The admin token is not configured (MANASITES_CLOUD_ADMIN_TOKEN).');
   if (!hostedConfig.cloudUrl) throw new CloudAdminError(503, 'The account service address is not configured.');
   let response: globalThis.Response;
   try { response = await fetch(`${hostedConfig.cloudUrl}/v1/admin${route}`, { headers: { Authorization: `Bearer ${hostedConfig.adminToken}`, Accept: 'application/json' }, signal: AbortSignal.timeout(15_000) }); }

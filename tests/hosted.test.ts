@@ -1,9 +1,9 @@
-// Hosted mode (THEMEBOT_HOSTED=1) end to end on one machine: a real Manasites Cloud (test harness),
+// Hosted mode (MANASITES_HOSTED=1) end to end on one machine: a real Manasites Cloud (test harness),
 // the hosted API mounted on its own Express app, two customers. Proves that every build, store,
 // preview and setting belongs to one account (another account gets 404 and sees nothing), that the
 // operator surfaces don't exist, and that credits are held before a build and charged after it
 // (engine cost × markup). The engine plays a scripted fake model — no API call, no Shopify store
-// (THEMEBOT_HOSTED_DEMO=1 keeps every store-contacting route from going out).
+// (MANASITES_HOSTED_DEMO=1 keeps every store-contacting route from going out).
 import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -15,7 +15,7 @@ import type { ScriptedTurn } from '../engine/src/client';
 import { startTestCloud, type TestCloud } from '../cloud/tests/helpers';
 
 const SERVICE = 'svc-hosted-test-0123456789abcdef0123456789';
-const ENV_KEYS = ['THEMEBOT_HOSTED', 'THEMEBOT_HOSTED_DEMO', 'THEMEBOT_HOSTED_ALLOW_PRIVATE_URLS', 'THEMEBOT_HOSTED_SERVICE_TOKEN', 'THEMEBOT_CLOUD_URL', 'THEMEBOT_CLOUD_PUBKEY', 'FACTORY_WORKSPACE_ROOT', 'THEMEBOT_DATA_DIR', 'THEMEBOT_ENGINE_FAKE_SCRIPT', 'THEMEBOT_BUILD_ENGINE', 'FACTORY_LAUNCH_STAGGER_SEC', 'THEMEBOT_HOSTED_BUDGET_USD', 'APP_URL', 'THEMEBOT_ADMIN_EMAILS', 'THEMEBOT_ENGINE_USAGE_LOG', 'THEMEBOT_AI_DAILY_CAP_USD', 'THEMEBOT_AI_MONTHLY_CAP_USD', 'THEMEBOT_BUILD_MODEL', 'THEMEBOT_HOSTED_STEP_BUILDS'];
+const ENV_KEYS = ['MANASITES_HOSTED', 'MANASITES_HOSTED_DEMO', 'MANASITES_HOSTED_ALLOW_PRIVATE_URLS', 'MANASITES_HOSTED_SERVICE_TOKEN', 'MANASITES_CLOUD_URL', 'MANASITES_CLOUD_PUBKEY', 'FACTORY_WORKSPACE_ROOT', 'MANASITES_DATA_DIR', 'MANASITES_ENGINE_FAKE_SCRIPT', 'MANASITES_BUILD_ENGINE', 'FACTORY_LAUNCH_STAGGER_SEC', 'MANASITES_HOSTED_BUDGET_USD', 'APP_URL', 'MANASITES_ADMIN_EMAILS', 'MANASITES_ENGINE_USAGE_LOG', 'MANASITES_AI_DAILY_CAP_USD', 'MANASITES_AI_MONTHLY_CAP_USD', 'MANASITES_BUILD_MODEL', 'MANASITES_HOSTED_STEP_BUILDS'];
 const saved: Record<string, string | undefined> = {};
 
 let tmp: string;
@@ -68,17 +68,17 @@ beforeAll(async () => {
   // fixed date's month was over).
   cloud.advance(Date.now() - cloud.now());
   Object.assign(process.env, {
-    THEMEBOT_HOSTED: '1', THEMEBOT_HOSTED_DEMO: '1', THEMEBOT_HOSTED_ALLOW_PRIVATE_URLS: '1', THEMEBOT_HOSTED_SERVICE_TOKEN: SERVICE,
-    THEMEBOT_CLOUD_URL: cloud.base, FACTORY_WORKSPACE_ROOT: path.join(tmp, 'builds'), THEMEBOT_DATA_DIR: path.join(tmp, 'data'),
-    FACTORY_LAUNCH_STAGGER_SEC: '0', APP_URL: 'http://localhost:5180', THEMEBOT_ADMIN_EMAILS: 'Owner@Example.com',
+    MANASITES_HOSTED: '1', MANASITES_HOSTED_DEMO: '1', MANASITES_HOSTED_ALLOW_PRIVATE_URLS: '1', MANASITES_HOSTED_SERVICE_TOKEN: SERVICE,
+    MANASITES_CLOUD_URL: cloud.base, FACTORY_WORKSPACE_ROOT: path.join(tmp, 'builds'), MANASITES_DATA_DIR: path.join(tmp, 'data'),
+    FACTORY_LAUNCH_STAGGER_SEC: '0', APP_URL: 'http://localhost:5180', MANASITES_ADMIN_EMAILS: 'Owner@Example.com',
     // The credit sums below are worked out at Opus prices (hosted builds default to Sonnet otherwise).
-    THEMEBOT_BUILD_MODEL: 'opus',
+    MANASITES_BUILD_MODEL: 'opus',
     // The billing sums below are for one /clone-theme session. Step builds (the default online) are
     // covered by tests/hosted-steps.test.ts.
-    THEMEBOT_HOSTED_STEP_BUILDS: 'off',
+    MANASITES_HOSTED_STEP_BUILDS: 'off',
   });
-  for (const key of ['THEMEBOT_ENGINE_USAGE_LOG', 'THEMEBOT_AI_DAILY_CAP_USD', 'THEMEBOT_AI_MONTHLY_CAP_USD']) delete process.env[key];
-  for (const key of ['THEMEBOT_CLOUD_PUBKEY', 'THEMEBOT_ENGINE_FAKE_SCRIPT', 'THEMEBOT_BUILD_ENGINE', 'THEMEBOT_HOSTED_BUDGET_USD']) delete process.env[key];
+  for (const key of ['MANASITES_ENGINE_USAGE_LOG', 'MANASITES_AI_DAILY_CAP_USD', 'MANASITES_AI_MONTHLY_CAP_USD']) delete process.env[key];
+  for (const key of ['MANASITES_CLOUD_PUBKEY', 'MANASITES_ENGINE_FAKE_SCRIPT', 'MANASITES_BUILD_ENGINE', 'MANASITES_HOSTED_BUDGET_USD']) delete process.env[key];
   vi.resetModules();
   dbm = await import('../server/db');
   scheduler = (await import('../server/factory/scheduler')).factoryScheduler;
@@ -258,12 +258,13 @@ describe('credits around a build', () => {
       { content: [{ type: 'text', text: 'Done.' }] },
     ];
     await writeFile(script, JSON.stringify(turns));
-    process.env.THEMEBOT_ENGINE_FAKE_SCRIPT = script;
+    process.env.MANASITES_ENGINE_FAKE_SCRIPT = script;
     await call(c.cookie, 'PUT', '/api/hosted/settings', { budgetUsd: 5 });
     const created = await call(c.cookie, 'POST', '/api/factory/jobs', jobBody('Paid Build', { storeUrl: 'demo-c.myshopify.com' }));
     expect(created.status, JSON.stringify(created.body)).toBe(201);
     const id = created.body.job.id as string;
-    expect((await call(c.cookie, 'GET', '/api/hosted/credits')).body.credits).toMatchObject({ balanceUsd: 20, heldUsd: 5, availableUsd: 15 });
+    // Queued (the queue is paused here): it holds nothing yet. The hold is placed when it starts.
+    expect((await call(c.cookie, 'GET', '/api/hosted/credits')).body.credits).toMatchObject({ balanceUsd: 20, heldUsd: 0, availableUsd: 20 });
 
     scheduler.setQueuePaused(false);
     try {
@@ -278,9 +279,10 @@ describe('credits around a build', () => {
     const progress = await call(c.cookie, 'GET', `/api/factory/jobs/${id}/progress`);
     expect(progress.body.cost).toMatchObject({ kind: 'credits', usd: 1.2, budgetUsd: 5 });
 
-    // Another run of the same build holds what is left of its budget ($5 − $1.20).
+    // Another run of the same build is checked against what is left of its budget ($5 − $1.20) and,
+    // while it waits in the queue, holds nothing.
     expect((await call(c.cookie, 'POST', `/api/factory/jobs/${id}/rebuild`, {})).status).toBe(200);
-    expect((await call(c.cookie, 'GET', '/api/hosted/credits')).body.credits).toMatchObject({ heldUsd: 3.8 });
+    expect((await call(c.cookie, 'GET', '/api/hosted/credits')).body.credits).toMatchObject({ heldUsd: 0 });
     await call(c.cookie, 'POST', `/api/factory/jobs/${id}/cancel`, {});
     await waitFor(async () => (await call(c.cookie, 'GET', '/api/hosted/credits')).body.credits.heldUsd === 0);
     expect((await call(c.cookie, 'GET', '/api/hosted/credits')).body.credits.balanceUsd).toBe(18.8);
@@ -301,7 +303,8 @@ describe('owner usage page', () => {
     expect(usage.status, JSON.stringify(usage.body)).toBe(200);
     const build = usage.body.builds.find((row: { name: string }) => row.name === 'Paid Build');
     // One Opus turn of 100k in / 10k out = $0.60 of AI, charged ×2 = $1.20 → $0.60 margin.
-    expect(build).toMatchObject({ aiUsd: 0.6, chargedUsd: 1.2, marginUsd: 0.6, runs: 2, account: 'builder-c@example.com', byModel: { 'claude-opus-5-5': 0.6 } });
+    // runs: 1 — the rebuild above was cancelled while queued, so it never started (and held nothing).
+    expect(build).toMatchObject({ aiUsd: 0.6, chargedUsd: 1.2, marginUsd: 0.6, runs: 1, account: 'builder-c@example.com', byModel: { 'claude-opus-5-5': 0.6 } });
     expect(usage.body.totals.today.aiUsd).toBeGreaterThanOrEqual(0.6);
     expect(usage.body.totals.builds.aiUsd).toBeGreaterThanOrEqual(0.6);
     expect(usage.body.byModel[0]).toMatchObject({ model: 'claude-opus-5-5', input: 100_000, output: 10_000 });
@@ -329,7 +332,7 @@ describe('link guard', () => {
     const { privateAddress } = await import('../server/hosted/urls');
     for (const address of ['127.0.0.1', '10.1.2.3', '172.20.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1']) expect(privateAddress(address), address).toBe(true);
     for (const address of ['8.8.8.8', '151.101.1.1', '2606:4700::1111']) expect(privateAddress(address), address).toBe(false);
-    delete process.env.THEMEBOT_HOSTED_ALLOW_PRIVATE_URLS;
+    delete process.env.MANASITES_HOSTED_ALLOW_PRIVATE_URLS;
     vi.resetModules();
     const strict = await import('../server/hosted/urls');
     expect(await strict.publicUrlProblem('http://127.0.0.1:8800/v1/admin/accounts')).toMatch(/online/);
@@ -337,7 +340,7 @@ describe('link guard', () => {
     expect(await strict.publicUrlProblem('http://[::1]/')).toMatch(/online/);
     expect(await strict.publicUrlProblem('ftp://8.8.8.8/')).toMatch(/http/);
     expect(await strict.publicUrlProblem('https://8.8.8.8/')).toBeNull();
-    process.env.THEMEBOT_HOSTED_ALLOW_PRIVATE_URLS = '1';
+    process.env.MANASITES_HOSTED_ALLOW_PRIVATE_URLS = '1';
   });
 });
 

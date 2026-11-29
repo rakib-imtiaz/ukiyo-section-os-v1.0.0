@@ -27,6 +27,8 @@
 }
 .hosted-email { color: var(--g-ink-2); font-weight: 500; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 .hosted-demo { color: var(--g-blue); }
+/* The console role ("Admin" / "Super admin"), next to the email; it stays on phones. */
+.hosted-role { color: var(--g-blue); font-weight: 600; white-space: nowrap; }
 .hosted-offline { color: var(--g-amber); border-color: var(--g-amber-line); }
 .hosted-signout { height: 34px; }
 @media (max-width: 720px) {

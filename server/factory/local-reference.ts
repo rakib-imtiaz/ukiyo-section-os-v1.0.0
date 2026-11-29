@@ -12,14 +12,14 @@
 // folder, no app secrets), 5 minutes for the install and 5 for the build, a Node heap cap and (Linux,
 // macOS) a CPU-time cap, `nice`. On Linux, when bubblewrap (`bwrap`) works for the app's user, the
 // build also runs with no network, its own process list, and the app's secrets and the other builds
-// hidden. It runs as the app's own user (on the server: vibeport-app under its systemd sandbox).
+// hidden. It runs as the app's own user (on the server: manasites-app, or vibeport-app before the server move, under its systemd sandbox).
 //
 // Lifecycle (scheduler.ts): prepareForRun() before each run starts (build once, cached in
 // <workspace>/.reference/, then serve on a free port and write that address into the job), and
 // stopLocalReference() when the run ends or the build is deleted. After a server restart the next
 // run serves it again (the same port when it is free).
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { createReadStream, existsSync } from 'node:fs';
+import { createReadStream, existsSync, realpathSync } from 'node:fs';
 import { access, appendFile, cp, lstat, mkdir, readFile, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -28,6 +28,7 @@ import path from 'node:path';
 import { config } from '../config';
 import { db, type FactoryJobRecord } from '../db';
 import { killTree, ownProcessGroup } from '../platform/proc';
+import { envAny } from '../../engine/src/env-names';
 
 /** react_url of a build without a link, until its reference first runs (never opened). */
 export const LOCAL_REFERENCE_PENDING_URL = 'http://local-reference.invalid';
@@ -282,10 +283,20 @@ function bubblewrapAvailable(): boolean {
 
 /** bubblewrap arguments: the whole system read-only, the build folder writable, no network, its own
  *  process list (so /proc/<server>/environ is out of reach), the app's secrets and other builds hidden. */
-function bwrapArgs(workDir: string, cwd: string): string[] {
+export function bwrapArgs(givenWorkDir: string, givenCwd: string): string[] {
+  // Real paths only. After the server move the old folders (/etc/vibeport-app, /var/lib/vibeport-app …)
+  // are links to the new ones, and a build stored before it keeps an old path: binding that path
+  // after its real parent was hidden would show an empty folder, and two names for one folder would
+  // hide it twice.
+  const real = (dir: string) => { try { return realpathSync(dir); } catch { return dir; } };
+  const workDir = real(givenWorkDir);
+  const cwd = real(givenCwd);
   // Hidden behind an empty folder (the build folder itself is mounted back in after).
-  const hidden = ['/etc/vibeport-app', '/etc/themebot-cloud', homedir(), config.factory.workspaceRoot, process.env.THEMEBOT_DATA_DIR ?? '']
-    .filter((dir) => dir && dir !== '/' && !inside(workDir, dir) && existsSync(dir));
+  // Server secrets in both layouts: after the server move (manasites-*) and before it (vibeport-app,
+  // themebot-cloud), so a build never sees them whichever layout the server has.
+  const hidden = [...new Set(['/etc/manasites-app', '/etc/manasites-cloud', '/etc/vibeport-app', '/etc/themebot-cloud', homedir(), config.factory.workspaceRoot, envAny('MANASITES_DATA_DIR') ?? '']
+    .filter((dir) => dir && existsSync(dir)).map(real))]
+    .filter((dir) => dir !== '/' && !inside(workDir, dir));
   const args = ['--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', '--tmpfs', '/tmp'];
   for (const dir of hidden) args.push('--tmpfs', dir);
   args.push('--bind', workDir, workDir, '--unshare-all', '--die-with-parent', '--new-session', '--chdir', cwd);
@@ -295,12 +306,12 @@ function bwrapArgs(workDir: string, cwd: string): string[] {
 /**
  * May a JS project be built here? Desktop: yes (the user's own computer). Web version: only inside
  * bubblewrap — without it a customer's build script could read the app's secrets — unless
- * THEMEBOT_HOSTED_UNSANDBOXED_BUILDS=1 (unsafe, local testing only; ignored in production).
+ * MANASITES_HOSTED_UNSANDBOXED_BUILDS=1 (unsafe, local testing only; ignored in production).
  */
 export function projectBuildsAllowed(): boolean {
   if (!config.hosted) return true;
   if (bubblewrapAvailable()) return true;
-  return !config.production && process.env.THEMEBOT_HOSTED_UNSANDBOXED_BUILDS === '1';
+  return !config.production && envAny('MANASITES_HOSTED_UNSANDBOXED_BUILDS') === '1';
 }
 
 /** Job intake / upload: null when these files can be the build's website, else the plain reason. */

@@ -472,7 +472,7 @@ describe.runIf(Boolean(playwright))('the browser in a session', () => {
     const engine = async (args: string[], script: ScriptedTurn[]) => {
       const file = path.join(tmp, `script-${Math.random().toString(36).slice(2)}.json`);
       await writeFile(file, JSON.stringify(script));
-      const env: NodeJS.ProcessEnv = { ...process.env, THEMEBOT_ENGINE_FAKE_SCRIPT: file };
+      const env: NodeJS.ProcessEnv = { ...process.env, MANASITES_ENGINE_FAKE_SCRIPT: file };
       delete env.ANTHROPIC_API_KEY;
       return new Promise<{ code: number | null; lines: Array<Record<string, any>> }>((resolve) => {
         const child = spawn(process.execPath, ['--import', LOADER, CLI, ...args], { cwd: workspace, env, windowsHide: true });

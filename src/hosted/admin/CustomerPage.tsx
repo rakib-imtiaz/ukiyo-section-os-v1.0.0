@@ -9,8 +9,11 @@ import { HostedError } from '../api';
 import { PLANS, adminApi, downloadsOf, field, planLabel, type CustomerDetail, type Downloads, type Purchase } from './api';
 import { Callout, CopyButton, Empty, Facts, LoadError, Modal, PageHeader, Panel, RowsSkeleton, Spin, TableScroll, agoText, centsText, dateText, dateTimeText, plural, useConfirm, useRun, usdText } from './parts';
 import { CUSTOMER_TABS, adminHash, type CustomerTab } from './route';
-import { CustomerState, KIND_WORD, METHOD_WORD, PurchaseStatus, SOURCE_WORD, actionWord, customerHref, tagsOf } from './words';
+import { CustomerState, METHOD_WORD, SOURCE_WORD, actionWord, tagsOf } from './words';
 import { AccountBuilds } from './AccountBuilds';
+import { PurchaseRows } from './purchase-rows';
+
+export { PurchaseRows };
 
 /** "2026-11-28" in the owner's own time zone (what a date field shows and means). */
 const localDay = (value: string | Date) => {
@@ -238,33 +241,6 @@ function ComputersTab({ detail, onChanged }: { detail: CustomerDetail; onChanged
 
 /* ---------- Purchases ---------- */
 
-export function PurchaseRows({ rows, showCustomer }: { rows: Purchase[]; showCustomer?: boolean }) {
-  return (
-    <TableScroll>
-      <table className="adm-table">
-        <thead><tr><th>When</th>{showCustomer && <th>Customer</th>}<th>What</th><th className="is-num">Amount</th><th>How</th><th>Status</th><th>Stripe</th></tr></thead>
-        <tbody>{rows.map((row) => {
-          const session = row.stripe?.sessionId ?? field<string>(row, 'stripeSessionId'); const invoice = row.stripe?.invoiceId ?? field<string>(row, 'stripeInvoiceId'); const intent = row.stripe?.paymentIntentId ?? field<string>(row, 'stripePaymentIntentId');
-          const live = Boolean(field(row, 'livemode'));
-          const stripeHref = row.stripeUrl ? row.stripeUrl : intent ? `https://dashboard.stripe.com/${live ? '' : 'test/'}payments/${intent}` : invoice ? `https://dashboard.stripe.com/${live ? '' : 'test/'}invoices/${invoice}` : session ? `https://dashboard.stripe.com/${live ? '' : 'test/'}checkout/sessions/${session}` : null;
-          const accountId = field<string>(row, 'accountId');
-          const amount = field<number>(row, 'amountCents') ?? null;
-          return (
-            <tr key={row.id}>
-              <td className="is-nowrap adm-num" title={String(row.at ?? '')}>{dateTimeText(row.at)}</td>
-              {showCustomer && <td className="is-name">{accountId ? <a className="adm-row-link" href={customerHref(accountId)}>{row.email || accountId}</a> : row.email ?? '—'}</td>}
-              <td className="is-name">{row.item || planLabel(row.plan)}<span className="is-sub">{KIND_WORD[row.kind] ?? row.kind}{row.note ? ` · ${row.note}` : ''}</span></td>
-              <td className="is-num" style={amount != null && amount < 0 ? { color: 'var(--mm-red)' } : undefined}>{centsText(amount, row.currency ?? 'usd')}</td>
-              <td className="is-nowrap">{METHOD_WORD[row.method ?? ''] ?? row.method ?? '—'}<span className="is-sub">{SOURCE_WORD[row.source] ?? row.source}</span></td>
-              <td><PurchaseStatus status={row.status} /></td>
-              <td className="is-nowrap">{stripeHref ? <a className="adm-link" href={stripeHref} target="_blank" rel="noreferrer">Open</a> : <span className="adm-muted">—</span>}</td>
-            </tr>
-          );
-        })}</tbody>
-      </table>
-    </TableScroll>
-  );
-}
 
 /** "Record a payment": money that didn't come through Stripe (an invoice, a bank transfer, cash). */
 export function RecordPaymentDialog({ open, onClose, accountId, email, onDone }: { open: boolean; onClose: () => void; accountId: string; email: string; onDone: () => void }) {

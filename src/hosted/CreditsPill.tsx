@@ -9,12 +9,12 @@ import { money } from './mode';
 
 const plural = (count: number, one: string) => `${count} ${count === 1 ? one : `${one}s`}`;
 
-/** "$40.00 held by 1 running build — returned minus what it uses." (null when nothing is held). */
+/** "$40.00 held by 1 running build — you get back what it doesn't use." (null when nothing is held). */
 export function holdText(holds: { count: number; usd: number } | null | undefined, heldUsd?: number | null): string | null {
   const usd = holds && holds.usd > 0 ? holds.usd : heldUsd ?? 0;
   if (!(usd > 0)) return null;
   const count = holds?.count ?? 0;
-  return `${money(usd)} held by ${count > 0 ? plural(count, 'running build') : 'running builds'} — returned minus what ${count === 1 ? 'it uses' : 'they use'}.`;
+  return `${money(usd)} held by ${count > 0 ? plural(count, 'running build') : 'running builds'} — you get back what ${count === 1 ? 'it doesn’t' : 'they don’t'} use.`;
 }
 
 /** "$40.00 of credits = up to $20.00 of AI work" (null when the markup is unknown). */
@@ -100,7 +100,7 @@ export function CreditsPill({ credits, holds, request, dark, onOpenSettings, onC
             <button type="button" className="hosted-credits-pop__close" onClick={() => setOpen(false)} aria-label="Close"><X size={16} /></button>
           </div>
           {held && <p className="hosted-credits-pop__line">{held}</p>}
-          <p className="hosted-credits-pop__hint">A build holds its whole budget while it runs. When it ends, you pay only what it used and the rest is free again.</p>
+          <p className="hosted-credits-pop__hint">A build holds its whole budget while it runs. When it ends, you pay only what it used and the rest is free again. A build that waits in the queue holds nothing until it starts.</p>
           {recent && <p className="hosted-credits-pop__line" data-status={recent.status}>{requestText(recent)}</p>}
           {asking
             ? <RequestCreditsForm compact onSent={() => { setAsking(false); onChanged(); }} />

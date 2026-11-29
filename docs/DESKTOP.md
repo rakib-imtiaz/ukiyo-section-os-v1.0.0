@@ -3,7 +3,7 @@
 The same Manasites UI and engine, packaged as an installable app for Windows, macOS and Linux
 (Electron — the same approach as the Claude, ChatGPT and Codex desktop apps).
 
-> **Hosted mode** — the same web app run as a multi-customer service (`THEMEBOT_HOSTED=1`, sign-in
+> **Hosted mode** — the same web app run as a multi-customer service (`MANASITES_HOSTED=1`, sign-in
 > with accounts in Manasites Cloud, per-account builds and stores, credits, Manasites Engine only) —
 > is described in [docs/HOSTED.md](HOSTED.md). Try it locally with `npm run hosted:dev`.
 
@@ -16,7 +16,7 @@ Manasites.exe / Manasites.app / themebot   (Electron main: desktop/main.ts)
                └─ Claude Code, QA scripts, npm … (the customer's own Claude Code + Chrome)
 ```
 
-- The server is the same code as `npm run dev`, started in **desktop mode** (`THEMEBOT_DESKTOP=1`):
+- The server is the same code as `npm run dev`, started in **desktop mode** (`MANASITES_DESKTOP=1`):
   it serves the built UI, keeps its data in the app's data folder, and saves builds in the folder the
   user picks during setup.
 - Node.js + npm ship inside the app (`resources/runtime`), so customers never install Node.
@@ -49,15 +49,15 @@ doesn't spend the private repo's Actions minutes on every push.
 
 | Variable | Effect |
 |---|---|
-| `THEMEBOT_EDITION=internal` | Keeps the operator tools (Terminal, Browser, developer mode). Default: `customer` (hidden) |
-| `THEMEBOT_CLOUD_URL` | Manasites Cloud address (`https://…`; `http://` only for 127.0.0.1/localhost). Set = the app requires signing in to a Manasites account. Unset = no account needed (dev, internal builds) |
-| `THEMEBOT_CLOUD_PUBKEY` | The Cloud's pass-signing public key (base64 Ed25519, from `GET <cloud>/v1/public-key`). Required with `THEMEBOT_CLOUD_URL`; pinned into the app |
-| `THEMEBOT_UPDATE_URL` | Turns on automatic updates from that address (generic feed: `latest.yml` + installers) |
-| `THEMEBOT_NODE_VERSION` | Node.js version to bundle (default: the version building it) |
+| `MANASITES_EDITION=internal` | Keeps the operator tools (Terminal, Browser, developer mode). Default: `customer` (hidden) |
+| `MANASITES_CLOUD_URL` | Manasites Cloud address (`https://…`; `http://` only for 127.0.0.1/localhost). Set = the app requires signing in to a Manasites account. Unset = no account needed (dev, internal builds) |
+| `MANASITES_CLOUD_PUBKEY` | The Cloud's pass-signing public key (base64 Ed25519, from `GET <cloud>/v1/public-key`). Required with `MANASITES_CLOUD_URL`; pinned into the app |
+| `MANASITES_UPDATE_URL` | Turns on automatic updates from that address (generic feed: `latest.yml` + installers) |
+| `MANASITES_NODE_VERSION` | Node.js version to bundle (default: the version building it) |
 
 ## Manasites account (desktop/account.ts, signed in to Manasites Cloud)
 
-Builds made with `THEMEBOT_CLOUD_URL` require a Manasites account; there is no licence key to copy.
+Builds made with `MANASITES_CLOUD_URL` require a Manasites account; there is no licence key to copy.
 
 ```
 signin.html ──email──▶ Cloud /v1/auth/start ──6-digit code by email──▶ signin.html ──▶ /v1/auth/verify
@@ -102,8 +102,8 @@ main.ts ──every 5 min──▶ /v1/devices/heartbeat ──▶ pass (Ed25519
   your internet", heartbeats retry (30 s → 5 min), and new builds wait until the next pass.
 - **Refusals** close the engine (builds pause and resume after the next sign-in) and show the
   sign-in screen with the reason: signed out, plan not active, seats full. **Update required**
-  shows an update screen and starts the download when the build has `THEMEBOT_UPDATE_URL`.
-- With no Cloud in the build (dev, `THEMEBOT_EDITION=internal` builds without the variable) the app
+  shows an update screen and starts the download when the build has `MANASITES_UPDATE_URL`.
+- With no Cloud in the build (dev, `MANASITES_EDITION=internal` builds without the variable) the app
   runs without an account, as before.
 
 ## Manasites Cloud (cloud/)
@@ -123,8 +123,8 @@ the public key and the admin token. Without `RESEND_API_KEY`, sign-in codes are 
 console instead of emailed. Then build the app against it:
 
 ```bash
-THEMEBOT_CLOUD_URL=http://127.0.0.1:8800 \
-THEMEBOT_CLOUD_PUBKEY=$(curl -s http://127.0.0.1:8800/v1/public-key | node -pe "JSON.parse(require('fs').readFileSync(0)).publicKey") \
+MANASITES_CLOUD_URL=http://127.0.0.1:8800 \
+MANASITES_CLOUD_PUBKEY=$(curl -s http://127.0.0.1:8800/v1/public-key | node -pe "JSON.parse(require('fs').readFileSync(0)).publicKey") \
 node scripts/desktop/build.mjs --skip-runtime && npx electron build/desktop-app
 ```
 
@@ -148,7 +148,7 @@ node scripts/desktop/build.mjs --skip-runtime && npx electron build/desktop-app
 | `CLOUD_TRUST_PROXY` | Express `trust proxy` (`false`); set to `1` behind a load balancer so rate limits see client IPs |
 | `HOSTED_SERVICE_TOKEN` | Hosted mode: the secret the hosted app server presents on `/v1/web/*` (32+ characters in production; unset = those routes answer 503) |
 | `CLOUD_WEB_SIGNUP` | Hosted mode: `open` (default — a new email gets an account at its first web sign-in) or `invite` (`closed` reads as `invite`: a new account needs an invite code). The admin Settings page overrides it and can also choose closed. |
-| `CLOUD_SIGNUP_CREDITS_USD`, `CLOUD_CREDIT_MARKUP`, `CLOUD_WEB_SESSION_DAYS` | Credits a new web account starts with (0); engine cost × markup charged per build (2; the admin `creditMarkup` setting wins); web session lifetime (30 days) |
+| `CLOUD_SIGNUP_CREDITS_USD`, `CLOUD_CREDIT_MARKUP`, `CLOUD_WEB_SESSION_DAYS`, `CLOUD_WEB_REMEMBER_DAYS` | Credits a new web account starts with (0); engine cost × markup charged per build (2; the admin `creditMarkup` setting wins); web session lifetime when the web app doesn't say (30 days); a "Keep me signed in" session, renewed while used (180 days, max 365; unticked = 1 day) |
 | `LEMONSQUEEZY_VARIANT_CREDITS` | Credit packs: `variantId:usd,…` — a paid order adds that many dollars of credits (also the admin `variantCredits` setting) |
 | `STRIPE_SECRET_KEY` | Stripe secret key (`sk_test_…` / `sk_live_…`; unset = card checkout off). Card payments replace Lemon Squeezy: docs/launch-setup/08-stripe.md |
 | `STRIPE_WEBHOOK_SECRET` | Signing secret(s) of the Stripe webhook endpoint (`whsec_…`, comma-separated during a roll; unset = `/v1/webhooks/stripe` answers 503) |
@@ -177,7 +177,7 @@ node scripts/desktop/build.mjs --skip-runtime && npx electron build/desktop-app
 | `GET /v1/billing/checkout/:key[?email=]` | — (30 / 10 min per IP) | Creates a Stripe Checkout Session → 303 to Stripe; unknown key 404 |
 | `POST /v1/billing/confirm {sessionId}` | — (CORS; 60 / 10 min per IP) | The thanks page: reads the session back from Stripe and applies it once (shared with the webhook) → `{status: paid/pending/expired, applied, held, kind, …}` |
 | `/v1/admin/*` | `Authorization: Bearer $ADMIN_TOKEN` | Below (security: `/v1/admin/security/*`, see SECURITY.md) |
-| `/v1/web/*` | `Authorization: Bearer $HOSTED_SERVICE_TOKEN` (+ `X-ThemeBot-Session`) | Hosted mode: web sign-in (`auth/start`, `auth/verify`), `session`, `signout`, and per-account credits (`accounts/:id/credits`, `…/hold`, `…/settle`, `…/release`) — docs/HOSTED.md |
+| `/v1/web/*` | `Authorization: Bearer $HOSTED_SERVICE_TOKEN` (+ `X-Manasites-Session`; the old `X-ThemeBot-Session` also works) | Hosted mode: web sign-in (`auth/start`, `auth/verify`), `session`, `signout`, and per-account credits (`accounts/:id/credits`, `…/hold`, `…/settle`, `…/release`) — docs/HOSTED.md |
 
 Body limits: the app-wide JSON parser takes 16 kB; the QA routes (8 MB, after the pass check) and
 `/v1/admin/security/*` (1 MB, after the admin check) parse their own bodies and are mounted before
@@ -282,13 +282,13 @@ prompt). The app keeps its step requests under 8 kB of lists (late results, rebu
 16 kB parser never refuses them.
 
 **Cloud mode vs local mode on the desktop.** `server/cloud-client.ts` `cloudRequired` is true when
-the server was started with `THEMEBOT_CLOUD_URL` (customer desktop builds). Then the build runs on
+the server was started with `MANASITES_CLOUD_URL` (customer desktop builds). Then the build runs on
 Cloud steps (`runStepBuild` in `server/factory/convergence.ts`), fix prompts come from `/fix`, QA is
 captured locally and scored by the Cloud (`checkAgainstSite` → `runQaViaCloud`), the QA self-test
 is scored by the Cloud, and the scaffolder writes no recipe into the workspace (no
 `.claude/commands/clone-theme.md`, no `seed/CONVENTIONS.md`, no `qa/factory/*.mjs`;
 `factory/steps/` holds only ids, titles and states). `scripts/desktop/build.mjs` leaves the recipe
-and scoring templates out of such builds and fails if any shipped. Without `THEMEBOT_CLOUD_URL`
+and scoring templates out of such builds and fails if any shipped. Without `MANASITES_CLOUD_URL`
 (dev `npm run dev`, internal builds) everything runs from the local templates exactly as before
 (`/clone-theme`, `fix-session.md`, the `qa/factory` scripts, `calibrate.mjs`).
 
@@ -327,7 +327,7 @@ the website or store could not be loaded).
 ## Releasing an update (only when told to deploy)
 
 1. Bump `version` in `package.json`.
-2. `THEMEBOT_UPDATE_URL=<feed url> npm run desktop:pack` on each OS (or run the CI workflow).
+2. `MANASITES_UPDATE_URL=<feed url> npm run desktop:pack` on each OS (or run the CI workflow).
 3. Upload the new installers **and** `latest*.yml` + `.blockmap` files to the feed address.
    Installed apps download it in the background and install on the next restart.
 
@@ -340,7 +340,7 @@ Publishing a release is deploying: it happens only on an explicit go-ahead.
 - Test the macOS and Linux builds on real machines (Finder launch, Keychain sign-in, Chrome profile,
   AppImage/deb).
 - Host Manasites Cloud (HTTPS, persistent volume for `CLOUD_DATA_DIR`, backups of `cloud.sqlite`),
-  then build installers with its `THEMEBOT_CLOUD_URL` / `THEMEBOT_CLOUD_PUBKEY`.
+  then build installers with its `MANASITES_CLOUD_URL` / `MANASITES_CLOUD_PUBKEY`.
 - A real-build quality-parity run on a test store (Cloud steps vs the local `/clone-theme` session).
 - Production secrets for the hosted Cloud (Resend, the Lemon Squeezy webhook secret,
   `CLOUD_SIGNING_KEY`, `ADMIN_TOKEN`); back up `cloud.sqlite` — it holds the watermark log.

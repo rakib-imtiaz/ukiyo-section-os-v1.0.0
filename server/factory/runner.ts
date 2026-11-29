@@ -18,6 +18,7 @@ import { hostedEngineCap } from '../hosted/holds';
 import { hostedEngineKey, hostedEngineSpawn } from '../hosted/ai-engine';
 import { openLiveSession } from './live-status';
 import { sessionUsage } from './session-usage';
+import { envAny, isSettingName, settingSuffix } from '../../engine/src/env-names';
 
 const SECRET_PATTERNS = [/shpat_[a-zA-Z0-9]+/g, /shpss_[a-zA-Z0-9]+/g, /shpca_[a-zA-Z0-9]+/g, /vso_live_[a-zA-Z0-9]+/g, /sk-ant-[\w-]+/g];
 // Narrowly scoped so ordinary prose like "respects rate limits" does not false-positive:
@@ -132,18 +133,18 @@ interface RunSpec {
 }
 
 // TEST HOOK — only for the automated tests' fake Claude CLI (tests/fixtures/fake-claude.mjs).
-// Windows can't spawn a .mjs (or a .cmd shim) with shell:false, so when THEMEBOT_FAKE_CLAUDE=1 is
+// Windows can't spawn a .mjs (or a .cmd shim) with shell:false, so when MANASITES_FAKE_CLAUDE=1 is
 // set AND the configured Claude path is a .mjs file, that script runs on this Node instead.
 // Nothing sets this variable outside the test suite.
 function claudeLaunch(args: string[]): { command: string; args: string[] } {
   const command = engineCommand('claude');
-  if (process.env.THEMEBOT_FAKE_CLAUDE === '1' && /\.mjs$/i.test(command)) return { command: process.execPath, args: [command, ...args] };
+  if (envAny('MANASITES_FAKE_CLAUDE') === '1' && /\.mjs$/i.test(command)) return { command: process.execPath, args: [command, ...args] };
   return { command, args };
 }
 
 // --- Manasites Engine -----------------------------------------------------------------------------
 // Opt-in replacement for the Claude Code CLI (factory setting `buildEngine: 'themebot'`, or
-// THEMEBOT_BUILD_ENGINE=themebot): our own agent on the Claude API (engine/), paid with Manasites' key.
+// MANASITES_BUILD_ENGINE=themebot): our own agent on the Claude API (engine/), paid with Manasites' key.
 // It takes the same arguments, prints the same stream-json and ends on the same signal files, so
 // everything below treats both engines alike. On top: the build's budget cap (--max-budget-usd, shared
 // by every session of the build through its ledger) and the 'budget' outcome when it is reached.
@@ -168,9 +169,9 @@ export function engineLedgerPath(jobId: string): string {
 
 /** The server-wide AI usage log: every priced AI response of every Manasites Engine session (builds,
  *  fix rounds, store setup, anything else), tagged with what it was for. Read by the usage dashboard
- *  and the spend limits (server/hosted/usage.ts). THEMEBOT_ENGINE_USAGE_LOG moves it. */
+ *  and the spend limits (server/hosted/usage.ts). MANASITES_ENGINE_USAGE_LOG moves it. */
 export function aiUsageLogPath(): string {
-  return process.env.THEMEBOT_ENGINE_USAGE_LOG?.trim() || path.join(config.factory.workspaceRoot, '.factory', 'ai-usage.jsonl');
+  return envAny('MANASITES_ENGINE_USAGE_LOG')?.trim() || path.join(config.factory.workspaceRoot, '.factory', 'ai-usage.jsonl');
 }
 
 /** How to start Manasites Engine: the bundled engine.mjs in the desktop app, else its source via tsx. */
@@ -182,24 +183,30 @@ export function engineLaunch(args: string[]): { command: string; args: string[] 
   return { command: process.execPath, args: ['--import', loader, resourcePath('engine', 'src', 'cli.ts'), ...args] };
 }
 
-/** The Anthropic key the engine bills to: THEMEBOT_ENGINE_API_KEY, else the Anthropic key saved in
+/** The Anthropic key the engine bills to: MANASITES_ENGINE_API_KEY, else the Anthropic key saved in
  *  Settings → AI engines, else the API key connected for Claude. */
 async function engineApiKey(): Promise<string | null> {
   // Hosted mode bills Manasites' own key only: the one the owner saved in Admin → AI engine, else
-  // THEMEBOT_ENGINE_API_KEY. Never a key saved in the desktop's operator screens.
-  if (config.hosted) return hostedEngineKey('anthropic').catch(() => process.env.THEMEBOT_ENGINE_API_KEY?.trim() || null);
-  const fromEnv = process.env.THEMEBOT_ENGINE_API_KEY?.trim();
+  // MANASITES_ENGINE_API_KEY. Never a key saved in the desktop's operator screens.
+  if (config.hosted) return hostedEngineKey('anthropic').catch(() => envAny('MANASITES_ENGINE_API_KEY')?.trim() || null);
+  const fromEnv = envAny('MANASITES_ENGINE_API_KEY')?.trim();
   if (fromEnv) return fromEnv;
   const saved = await providerKey('anthropic').catch(() => null);
   if (saved) return saved;
   return (await claudeEnv().catch(() => ({} as Record<string, string>))).ANTHROPIC_API_KEY ?? null;
 }
 
-/** Engine tuning knobs from the server's env (THEMEBOT_ENGINE_EFFORT_*, _BETAS, _BASH) — never the key. */
+/** Engine tuning knobs from the server's env (MANASITES_ENGINE_EFFORT_*, _BETAS, _BASH) — never the key. */
 function engineEnv(): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
-    if (value != null && /^THEMEBOT_ENGINE_/i.test(key) && !/API_KEY/i.test(key)) out[key] = value;
+    // Any spelling (MANASITES_/THEMEBOT_/VIBEPORT_ENGINE_*) goes to the engine under the new name,
+    // with the value envAny picks (the new name wins).
+    const suffix = value == null ? null : settingSuffix(key);
+    if (!suffix || !/^ENGINE_/i.test(suffix) || /API_KEY/i.test(suffix)) continue;
+    const name = `MANASITES_${suffix.toUpperCase()}`;
+    const effective = envAny(name);
+    if (effective != null) out[name] = effective;
   }
   return out;
 }
@@ -396,15 +403,15 @@ function run(spec: RunSpec): RunHandle {
         const spent = await ledgerTotal(ledger);
         if (spent >= selection.budgetUsd) return stopBeforeStart('budget', budgetText(spent, selection.budgetUsd));
         // TEST HOOK: a scripted fake model (engine/src/cli.ts) needs no key.
-        const scripted = Boolean(process.env.THEMEBOT_ENGINE_FAKE_SCRIPT);
+        const scripted = Boolean(envAny('MANASITES_ENGINE_FAKE_SCRIPT'));
         const key = scripted ? null : await engineApiKey();
-        if (!scripted && !key) return stopBeforeStart('spawn_error', 'Manasites Engine needs an Anthropic API key: add one in Settings → AI engines (Anthropic), or set THEMEBOT_ENGINE_API_KEY.');
+        if (!scripted && !key) return stopBeforeStart('spawn_error', 'Manasites Engine needs an Anthropic API key: add one in Settings → AI engines (Anthropic), or set MANASITES_ENGINE_API_KEY.');
         const tags = spec.usageTag ? { job: spec.usageTag.jobId, jobName: spec.usageTag.jobName.slice(0, 120), purpose: spec.usageTag.kind } : { purpose: 'internal' };
-        // OpenRouter (non-Claude models): only when a tier is routed there (THEMEBOT_ENGINE_ROUTE_<TIER>).
+        // OpenRouter (non-Claude models): only when a tier is routed there (MANASITES_ENGINE_ROUTE_<TIER>).
         // Hosted mode: Admin → AI engine's routes, efforts, host order and key win over the env.
         const hostedAi = config.hosted ? await hostedEngineSpawn().catch(() => null) : null;
-        const openRouterKey = scripted ? undefined : hostedAi ? hostedAi.openRouterKey ?? undefined : Object.keys(process.env).some((name) => /^THEMEBOT_ENGINE_ROUTE_/i.test(name)) ? process.env.MANASITES_OPENROUTER_API_KEY?.trim() : undefined;
-        env = buildSpawnEnv({ ...engineEnv(), ...(hostedAi?.env ?? {}), ...(key ?{ ANTHROPIC_API_KEY: key } : {}), ...(openRouterKey ? { OPENROUTER_API_KEY: openRouterKey } : {}), CLAUDE_FACTORY_JOB: '1', THEMEBOT_ENGINE_USAGE_LOG: aiUsageLogPath(), THEMEBOT_ENGINE_USAGE_TAGS: JSON.stringify(tags) });
+        const openRouterKey = scripted ? undefined : hostedAi ? hostedAi.openRouterKey ?? undefined : Object.keys(process.env).some((name) => isSettingName(name, 'ENGINE_ROUTE_')) ? envAny("MANASITES_OPENROUTER_API_KEY")?.trim() : undefined;
+        env = buildSpawnEnv({ ...engineEnv(), ...(hostedAi?.env ?? {}), ...(key ?{ ANTHROPIC_API_KEY: key } : {}), ...(openRouterKey ? { OPENROUTER_API_KEY: openRouterKey } : {}), CLAUDE_FACTORY_JOB: '1', MANASITES_ENGINE_USAGE_LOG: aiUsageLogPath(), MANASITES_ENGINE_USAGE_TAGS: JSON.stringify(tags) });
         // Sessions of one build running side by side (web step builds run 2 pages at once) each hold
         // back a reserve for the others, so together they pass the cap by one request at most.
         sessionSlot = spec.usageTag ? holdSessionSlot(spec.usageTag.jobId) : null;

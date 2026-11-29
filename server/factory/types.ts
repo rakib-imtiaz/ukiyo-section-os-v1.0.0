@@ -59,7 +59,7 @@ export type CollectionMethod = 'llm' | 'managed' | 'scripted' | 'bookmarklet' | 
 export const COLLECTION_METHODS: readonly CollectionMethod[] = ['manual', 'bookmarklet', 'scripted', 'llm', 'managed', 'partnerapi'];
 
 /** What runs build/fix sessions: the Claude Code CLI (default), or Manasites Engine (our own agent on
- *  the Claude API, paid with Manasites' key — engine/). Opt-in; THEMEBOT_BUILD_ENGINE overrides it. */
+ *  the Claude API, paid with Manasites' key — engine/). Opt-in; MANASITES_BUILD_ENGINE overrides it. */
 export type BuildEngine = 'claude-code' | 'themebot';
 export const BUILD_ENGINES: readonly BuildEngine[] = ['claude-code', 'themebot'];
 
@@ -70,7 +70,7 @@ export interface FactorySettings {
   engineBudgetUsd: number;
   /** Model for clone + fix sessions (the heavy theme work). */
   cloneModel: BotModel;
-  /** Cap for fix rounds when it differs from cloneModel (THEMEBOT_FIX_MODEL; hosted mode: opus). */
+  /** Cap for fix rounds when it differs from cloneModel (MANASITES_FIX_MODEL; hosted mode: opus). */
   fixModel?: BotModel;
   /** Model for the key-collector Chrome bot. Opus recommended — smaller models tend to refuse the mission. */
   collectorModel: BotModel;

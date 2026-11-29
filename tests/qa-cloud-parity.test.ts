@@ -50,12 +50,12 @@ describe.skipIf(!E2E)('QA parity: local scripts vs capture + Manasites Cloud', (
     cloud = await startQaCloud();
     oldWs = workspace('tb-qa-old-');
     newWs = workspace('tb-qa-new-');
-    env.url = process.env.THEMEBOT_CLOUD_URL; env.key = process.env.THEMEBOT_CLOUD_PUBKEY;
+    env.url = process.env.MANASITES_CLOUD_URL; env.key = process.env.MANASITES_CLOUD_PUBKEY;
   }, 60_000);
 
   afterAll(async () => {
-    if (env.url === undefined) delete process.env.THEMEBOT_CLOUD_URL; else process.env.THEMEBOT_CLOUD_URL = env.url;
-    if (env.key === undefined) delete process.env.THEMEBOT_CLOUD_PUBKEY; else process.env.THEMEBOT_CLOUD_PUBKEY = env.key;
+    if (env.url === undefined) delete process.env.MANASITES_CLOUD_URL; else process.env.MANASITES_CLOUD_URL = env.url;
+    if (env.key === undefined) delete process.env.MANASITES_CLOUD_PUBKEY; else process.env.MANASITES_CLOUD_PUBKEY = env.key;
     await cloud?.close();
     await sites?.close();
     for (const dir of [oldWs, newWs]) if (dir) rmSync(dir, { recursive: true, force: true });
@@ -74,8 +74,8 @@ describe.skipIf(!E2E)('QA parity: local scripts vs capture + Manasites Cloud', (
     const oldScore = compositeScore(oldSubscores);
 
     // NEW: capture on "the PC", scoring in the Cloud, through the real pass-carrying cloudFetch.
-    process.env.THEMEBOT_CLOUD_URL = cloud.base;
-    process.env.THEMEBOT_CLOUD_PUBKEY = cloud.publicKey;
+    process.env.MANASITES_CLOUD_URL = cloud.base;
+    process.env.MANASITES_CLOUD_PUBKEY = cloud.publicKey;
     vi.resetModules();
     const client = await import('../server/cloud-client');
     const { runQaCloudPipeline } = await import('../server/factory/qa-cloud');

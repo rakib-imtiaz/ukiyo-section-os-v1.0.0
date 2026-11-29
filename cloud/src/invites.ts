@@ -21,7 +21,8 @@ import { newId, secureEqual } from './crypto';
 import type { AccountRow } from './db';
 import { recordPurchase } from './purchases';
 import { clientKey } from './rate-limit';
-import { signupCredits } from './signup';
+import { signupCredits } from './signup';
+import { ourHeader } from './our-headers';
 
 export const INVITE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const INVITE_PLANS = ['desktop_solo', 'desktop_studio', 'desktop_agency', 'web'] as const;
@@ -220,14 +221,14 @@ export function redeemInvite(ctx: CloudContext, invite: InviteRow, email: string
 }
 
 /**
- * The address a check counts against: the browser's (X-ThemeBot-Client-IP) when our web app server
+ * The address a check counts against: the browser's (X-Manasites-Client-IP) when our web app server
  * forwards it with its service token, else the caller's own.
  */
 function checkClient(ctx: CloudContext, request: Request): string {
   const expected = ctx.config.hosted.serviceToken;
   const header = request.header('authorization') ?? '';
   const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
-  const forwarded = (request.header('x-themebot-client-ip') ?? '').trim();
+  const forwarded = ourHeader(request, 'client-ip');
   if (expected && token && secureEqual(token, expected) && isIP(forwarded)) return forwarded;
   return request.ip ?? 'unknown';
 }

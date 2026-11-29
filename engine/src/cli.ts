@@ -19,6 +19,7 @@ import { loadPermissions } from './permissions';
 import { expandSlashCommand } from './prompt';
 import { commandEnv, findBash } from './tools/bash';
 import { BrowserHub } from './tools/browser-session';
+import { envAny } from './env-names';
 
 async function readStdin(): Promise<string> {
   if (process.stdin.isTTY) return '';
@@ -45,17 +46,17 @@ async function main(): Promise<number> {
   if (!raw.trim()) return fail('Manasites Engine: no task was given (pass it after -p or on stdin).');
   const task = await expandSlashCommand(raw, workspace);
 
-  // TEST HOOK — the automated tests (and nothing else) set THEMEBOT_ENGINE_FAKE_SCRIPT to a JSON list of
+  // TEST HOOK — the automated tests (and nothing else) set MANASITES_ENGINE_FAKE_SCRIPT to a JSON list of
   // scripted model turns: the engine then plays those back and never calls the API.
   let client: ModelClient;
-  const script = process.env.THEMEBOT_ENGINE_FAKE_SCRIPT;
+  const script = envAny('MANASITES_ENGINE_FAKE_SCRIPT');
   if (script) {
     client = new ScriptedModelClient(JSON.parse(readFileSync(script, 'utf8')) as ScriptedTurn[]);
   } else {
     const key = process.env.ANTHROPIC_API_KEY?.trim();
     const openRouterKey = process.env.OPENROUTER_API_KEY?.trim();
     if (!key && !openRouterKey) return fail('authentication_error: Manasites Engine has no Anthropic API key (ANTHROPIC_API_KEY is not set).');
-    // Claude models go to Anthropic, "maker/model" ids (THEMEBOT_ENGINE_ROUTE_<TIER>) to OpenRouter.
+    // Claude models go to Anthropic, "maker/model" ids (MANASITES_ENGINE_ROUTE_<TIER>) to OpenRouter.
     client = new RoutingModelClient(key ? createAnthropicClient(key) : null, openRouterKey ? createOpenRouterClient(openRouterKey) : null);
   }
   delete process.env.ANTHROPIC_API_KEY;
@@ -79,7 +80,7 @@ async function main(): Promise<number> {
   }
 
   const permissions = await loadPermissions(workspace);
-  const meter = new CostMeter({ capUsd: args.budgetUsd, ledgerPath: args.ledger, sessionId, usageLogPath: process.env.THEMEBOT_ENGINE_USAGE_LOG?.trim() || null, tags: usageTags(process.env.THEMEBOT_ENGINE_USAGE_TAGS) });
+  const meter = new CostMeter({ capUsd: args.budgetUsd, ledgerPath: args.ledger, sessionId, usageLogPath: envAny('MANASITES_ENGINE_USAGE_LOG')?.trim() || null, tags: usageTags(envAny('MANASITES_ENGINE_USAGE_TAGS')) });
   const bashPath = findBash();
   const session = new Session({
     client, workspace, tier: args.tier, meter, emitter, permissions, bashPath, commandEnv: commandEnv(process.env), signal: abort.signal,
@@ -128,7 +129,7 @@ main().then(
   },
 );
 
-/** THEMEBOT_ENGINE_USAGE_TAGS: a JSON object of short strings the server adds to every usage-log line. */
+/** MANASITES_ENGINE_USAGE_TAGS: a JSON object of short strings the server adds to every usage-log line. */
 function usageTags(raw: string | undefined): Record<string, string> {
   if (!raw) return {};
   try {

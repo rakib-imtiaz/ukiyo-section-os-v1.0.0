@@ -13,10 +13,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { fetchNodeRuntime } from './fetch-node-runtime.mjs';
+import { envAny } from '../../engine/src/env-names.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-// THEMEBOT_BUILD_DIR: stage somewhere else (a dry run that must not touch build/). pack.mjs reads build/.
-const out = path.resolve(process.env.THEMEBOT_BUILD_DIR?.trim() || path.join(root, 'build'));
+// MANASITES_BUILD_DIR: stage somewhere else (a dry run that must not touch build/). pack.mjs reads build/.
+const out = path.resolve(envAny('MANASITES_BUILD_DIR')?.trim() || path.join(root, 'build'));
 const args = new Set(process.argv.slice(2));
 const step = (message) => console.log(`\n▸ ${message}`);
 const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
@@ -25,15 +26,15 @@ const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
 // with a valid pass. The pass-signing public key is pinned here (the Cloud prints it at startup and
 // serves it at /v1/public-key). Unset = no account needed (dev, internal builds). Checked first, so
 // a bad value fails before anything is built.
-const cloudUrl = (process.env.THEMEBOT_CLOUD_URL || '').trim().replace(/\/+$/, '');
-const cloudKey = (process.env.THEMEBOT_CLOUD_PUBKEY || '').trim();
+const cloudUrl = (envAny('MANASITES_CLOUD_URL') || '').trim().replace(/\/+$/, '');
+const cloudKey = (envAny('MANASITES_CLOUD_PUBKEY') || '').trim();
 if (cloudUrl) {
   const { protocol, hostname } = new URL(cloudUrl);
   const local = hostname === '127.0.0.1' || hostname === 'localhost';
-  if (protocol !== 'https:' && !(protocol === 'http:' && local)) throw new Error('THEMEBOT_CLOUD_URL must use https:// (http:// only for 127.0.0.1/localhost).');
-  if (Buffer.from(cloudKey, 'base64').length !== 32) throw new Error('THEMEBOT_CLOUD_PUBKEY must be the Cloud\'s Ed25519 public key (base64, 32 bytes) — see GET <cloud>/v1/public-key.');
+  if (protocol !== 'https:' && !(protocol === 'http:' && local)) throw new Error('MANASITES_CLOUD_URL must use https:// (http:// only for 127.0.0.1/localhost).');
+  if (Buffer.from(cloudKey, 'base64').length !== 32) throw new Error('MANASITES_CLOUD_PUBKEY must be the Cloud\'s Ed25519 public key (base64, 32 bytes) — see GET <cloud>/v1/public-key.');
 } else if (cloudKey) {
-  throw new Error('THEMEBOT_CLOUD_PUBKEY is set without THEMEBOT_CLOUD_URL.');
+  throw new Error('MANASITES_CLOUD_PUBKEY is set without MANASITES_CLOUD_URL.');
 }
 
 // 1. UI ----------------------------------------------------------------------------------------
@@ -129,23 +130,24 @@ await build({ ...electronCommon, entryPoints: [path.join(root, 'desktop/preload.
 await cp(path.join(root, 'desktop/loading.html'), path.join(appDir, 'loading.html'));
 await cp(path.join(root, 'desktop/signin.html'), path.join(appDir, 'signin.html'));
 await writeFile(path.join(appDir, 'package.json'), JSON.stringify({
+  // Kept: the updater's cache folder and existing installs are keyed on this package name.
   name: 'themebot-desktop',
   productName: 'Manasites',
   version: pkg.version,
   description: 'Manasites — websites to Shopify themes',
   author: pkg.author || 'Manasites',
   main: 'main.cjs',
-  themebot: {
-    edition: process.env.THEMEBOT_EDITION === 'internal' ? 'internal' : 'customer',
+  manasites: {
+    edition: envAny('MANASITES_EDITION') === 'internal' ? 'internal' : 'customer',
     ...(cloudUrl ? { cloud: { url: cloudUrl, publicKey: cloudKey } } : {}),
-    ...(process.env.THEMEBOT_UPDATE_URL ? { updateUrl: process.env.THEMEBOT_UPDATE_URL.trim() } : {}),
+    ...(envAny('MANASITES_UPDATE_URL') ? { updateUrl: envAny('MANASITES_UPDATE_URL')?.trim() } : {}),
   },
 }, null, 2));
 
 // 5. Node.js runtime ------------------------------------------------------------------------------
 if (!args.has('--skip-runtime')) {
   step('Fetching the Node.js runtime');
-  await fetchNodeRuntime({ root, version: process.env.THEMEBOT_NODE_VERSION || process.versions.node });
+  await fetchNodeRuntime({ root, version: envAny('MANASITES_NODE_VERSION') || process.versions.node });
 }
 
 // 6. Cloud builds: prove the recipe stayed out (template files, and nothing of cloud/recipe or the

@@ -1,12 +1,15 @@
 // /api/hosted — sign-in, account, credits and settings for the hosted web app.
 //
 //   GET  /me              { signedIn, account, credits, settings, demo, holds: { count, usd }, creditRequest,
-//                         openCreditRequests (owner only) }   (signedIn: false, never 401)
+//                         isOwner (super admin), role ('super_admin' | 'admin', only for console users),
+//                         openCreditRequests (super admin only) }   (signedIn: false, never 401)
 //   GET  /signup-info     { mode, creditsUsd, google, supportEmail }  public: the sign-in page's "Create account"
 //                         copy (mode/creditsUsd null when the account service doesn't say)
 //   GET  /welcome         { show, welcomeCreditsUsd, availableUsd, supportEmail }  the new-user card on Builds
 //   POST /auth/start      { email, inviteCode? }        → a 6-digit code is emailed (dev: printed by the Cloud)
-//   POST /auth/verify     { email, code, inviteCode? }  → sets the session cookie; { account, credits, settings }
+//   POST /auth/verify     { email, code, inviteCode?, remember? }  → sets the session cookie; { account, credits, settings }
+//                         remember (the "Keep me signed in on this device" box): true = long session + lasting
+//                         cookie; false = 1-day session + browser-session cookie; left out = the Cloud's default
 //   GET  /invites/:code/check              → { ok, plan, days } or { ok: false, reason } (the Cloud's public check)
 //   POST /auth/signout                     → ends the session (Cloud + cookie)
 //   GET  /credits                          → { credits, ledger }
@@ -18,12 +21,13 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import { MAX_BUDGET_USD, hostedConfig } from './config';
 import { HostedCloudError, hostedCloud } from './cloud';
 import { MIN_RUN_USD, defaultBudget, effectiveBudget, hostedSettings, saveDefaultBudget, saveHostedSettings } from './accounts';
-import { getFactorySettings, lockedFields } from '../factory/settings';
-import { clearSessionCookie, clientIp, currentAccount, forgetSession, rememberCredits, rememberSession, requireHostedAccount, resolveSession, sessionToken, setSessionCookie } from './session';
+import { buildSlotsView } from './build-slots';
+import { clearSessionCookie, clientIp, currentAccount, forgetSession, rememberCredits, rememberOf, rememberSession, requireHostedAccount, resolveSession, sessionToken, setSessionCookie } from './session';
 import type { CloudCredits } from './cloud';
 import { customerView, latestRequest, openRequestCount } from './credit-requests';
 import { readHolds } from './holds';
-import { isAdminEmail, saveSpendLimits, spendLimitsView, usageCsv, usageDashboard, usageWindow } from './usage';
+import { saveSpendLimits, spendLimitsView, usageCsv, usageDashboard, usageWindow } from './usage';
+import { isSuperAdminEmail, notAvailable, roleOf } from './roles';
 
 type AsyncHandler = (request: Request, response: Response, next: NextFunction) => Promise<unknown>;
 const handle = (handler: AsyncHandler) => (request: Request, response: Response, next: NextFunction) => handler(request, response, next).catch(next);
@@ -38,10 +42,10 @@ function cloudAnswer(response: Response, error: unknown) {
   response.status(500).json({ error: error instanceof Error ? error.message : 'Something went wrong.' });
 }
 
-/** The owner's pages (THEMEBOT_ADMIN_EMAILS only): anyone else gets 404, as if they didn't exist.
- *  Goes after requireHostedAccount. */
+/** Super admin pages (MANASITES_ADMIN_EMAILS only): anyone else, admins too, gets the unknown-route
+ *  answer, as if the page didn't exist (roles.ts). Goes after requireHostedAccount. */
 export function requireOwner(_request: Request, response: Response, next: NextFunction) {
-  if (!isAdminEmail(currentAccount(response)?.email)) { response.status(404).json({ error: 'Not found.' }); return; }
+  if (!isSuperAdminEmail(currentAccount(response)?.email)) { notAvailable(response); return; }
   next();
 }
 
@@ -73,17 +77,18 @@ export function createHostedRouter() {
 
   router.get('/me', handle(async (request, response) => {
     let session;
-    try { session = await resolveSession(request, request.query.fresh === '1'); }
+    try { session = await resolveSession(request, request.query.fresh === '1', response); }
     // cloudError = "the account service didn't answer", not "signed out": the app keeps a signed-in user in.
     catch (error) { response.json({ signedIn: false, demo: hostedConfig.demo, cloudError: error instanceof Error ? error.message : 'Manasites can’t reach its account service.' }); return; }
     if (!session) { response.json({ signedIn: false, demo: hostedConfig.demo }); return; }
-    const isOwner = isAdminEmail(session.account.email);
+    const role = await roleOf(session.account.email);
+    const isOwner = role === 'super_admin';
     const [settings, holds, latest, openRequests] = await Promise.all([
       settingsView(session.account.id, session.credits), holdsOf(session.account.id), latestRequest(session.account.id).catch(() => null),
       isOwner ? openRequestCount().catch(() => 0) : Promise.resolve(undefined),
     ]);
     response.json({
-      signedIn: true, demo: hostedConfig.demo, account: session.account, credits: session.credits, settings, isOwner,
+      signedIn: true, demo: hostedConfig.demo, account: session.account, credits: session.credits, settings, isOwner, ...(role ? { role } : {}),
       // The credits button: what running builds hold now, and the answer to the newest credit request.
       holds, creditRequest: latest ? customerView(latest) : null, ...(openRequests !== undefined ? { openCreditRequests: openRequests } : {}),
     });
@@ -110,9 +115,10 @@ export function createHostedRouter() {
     const code = String(request.body?.code ?? '').replace(/\s+/g, '');
     if (!/^\d{6}$/.test(code)) { response.status(400).json({ error: 'The code is the 6 digits from the email.', code: 'INVALID_CODE' }); return; }
     try {
-      const answer = await hostedCloud.verifySignIn(email, code, clientIp(request), String(request.headers['user-agent'] ?? '').slice(0, 200) || null, inviteCodeOf(request.body?.inviteCode));
+      const remember = rememberOf(request.body?.remember);
+      const answer = await hostedCloud.verifySignIn(email, code, clientIp(request), String(request.headers['user-agent'] ?? '').slice(0, 200) || null, inviteCodeOf(request.body?.inviteCode), remember);
       forgetSession(sessionToken(request)); // signing in as someone else replaces the old session here
-      setSessionCookie(response, answer.sessionToken, answer.expiresAt);
+      setSessionCookie(response, answer.sessionToken, answer.expiresAt, remember !== false);
       const account = { id: answer.account.id, email: answer.account.email, plan: answer.account.plan };
       rememberSession(answer.sessionToken, account, answer.credits);
       response.json({ account, credits: answer.credits, settings: await settingsView(account.id, answer.credits) });
@@ -174,7 +180,7 @@ export function createHostedRouter() {
     response.json(await settingsView(account.id, response.locals.credits as CloudCredits | undefined));
   }));
 
-  // ---- the owner's Usage page (THEMEBOT_ADMIN_EMAILS only) -------------------------------------
+  // ---- the owner's Usage page (MANASITES_ADMIN_EMAILS only) -------------------------------------
   //   GET /admin/usage?from=&to=   everything the page shows (usage.ts usageDashboard)
   //   GET /admin/usage.csv         every AI call in the window, one row per priced response
   //   PUT /admin/limits            { dailyUsd, monthlyUsd } (null = no limit)
@@ -195,16 +201,17 @@ export function createHostedRouter() {
     response.json({ limits: await saveSpendLimits({ dailyUsd: request.body?.dailyUsd, monthlyUsd: request.body?.monthlyUsd }) });
   }));
 
-  // ---- the admin Settings page, web-app part (THEMEBOT_ADMIN_EMAILS only) ----------------------
+  // ---- the admin Settings page, web-app part (MANASITES_ADMIN_EMAILS only) ----------------------
   //   GET /admin/app-settings → { limits: { dailyUsd, monthlyUsd, source, env }, defaultBudgetUsd,
   //       defaultBudgetSource, envDefaultBudgetUsd, maxBudgetUsd, concurrency, concurrencyFromEnv }
-  //   PUT /admin/app-settings { defaultBudgetUsd: 1-500 | null }   null = back to THEMEBOT_HOSTED_BUDGET_USD
-  // The AI caps are saved with PUT /admin/limits. Builds at the same time (FACTORY_CONCURRENCY) is read-only here.
+  //       (concurrency: builds the server runs at the same time, set on Admin → AI engine; build-slots.ts)
+  //   PUT /admin/app-settings { defaultBudgetUsd: 1-500 | null }   null = back to MANASITES_HOSTED_BUDGET_USD
+  // The AI caps are saved with PUT /admin/limits. Builds at the same time is read-only here (Admin → AI engine sets it).
   const appSettings = async () => {
-    const [limits, budget, factory] = await Promise.all([spendLimitsView(), defaultBudget(), getFactorySettings()]);
+    const [limits, budget, slots] = await Promise.all([spendLimitsView(), defaultBudget(), buildSlotsView()]);
     return {
       limits, defaultBudgetUsd: budget.usd, defaultBudgetSource: budget.source, envDefaultBudgetUsd: hostedConfig.defaultBudgetUsd, maxBudgetUsd: MAX_BUDGET_USD,
-      concurrency: factory.concurrency, concurrencyFromEnv: lockedFields().concurrency,
+      concurrency: slots.server.value, concurrencyFromEnv: slots.server.source === 'env',
     };
   };
   router.get('/admin/app-settings', requireHostedAccount, requireOwner, handle(async (_request, response) => {

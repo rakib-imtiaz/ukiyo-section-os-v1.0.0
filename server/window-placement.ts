@@ -3,6 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { envAny } from '../engine/src/env-names';
 
 let area: { x: number; y: number; width: number; height: number } | null | undefined;
 
@@ -11,7 +12,7 @@ function workArea() {
   area = null;
   // The desktop app passes the primary screen's work area (Electron knows it on every OS).
   try {
-    const fromHost = JSON.parse(process.env.THEMEBOT_SCREEN_WORKAREA || 'null') as { x: number; y: number; width: number; height: number } | null;
+    const fromHost = JSON.parse(envAny('MANASITES_SCREEN_WORKAREA') || 'null') as { x: number; y: number; width: number; height: number } | null;
     if (fromHost && fromHost.width > 0 && fromHost.height > 0) { area = fromHost; return area; }
   } catch { /* fall through */ }
   if (process.platform !== 'win32') return area;

@@ -1,8 +1,10 @@
 # Manasites landing page + web app. setup-app.sh writes this to /etc/caddy/sites/vibeport.caddy with
-# @DOMAIN@ replaced (e.g. getvibeport.com); the main Caddyfile imports /etc/caddy/sites/*.caddy.
+# @DOMAIN@ replaced (e.g. getvibeport.com) and @SITE_DIR@ replaced by the landing page folder
+# (/opt/manasites-site in the new server layout, /opt/vibeport-site in the old one; SERVER_LAYOUT).
+# The main Caddyfile imports /etc/caddy/sites/*.caddy.
 # The Cloud (api.@DOMAIN@) is the {$CLOUD_DOMAIN} block in the main Caddyfile.
 
-(vibeport_headers) {
+(site_headers) {
 	header {
 		Strict-Transport-Security "max-age=63072000"
 		X-Content-Type-Options "nosniff"
@@ -16,9 +18,9 @@
 
 # Landing page (static files; a new version is a new folder + the `current` link moved).
 @DOMAIN@ {
-	import vibeport_headers
+	import site_headers
 	header X-Frame-Options "DENY"
-	root * /opt/vibeport-site/current
+	root * @SITE_DIR@/current
 	encode zstd gzip
 	@assets path /img/* /fonts/*
 	header @assets Cache-Control "public, max-age=604800"
@@ -44,33 +46,10 @@ www.@DOMAIN@ {
 	redir https://@DOMAIN@{uri} permanent
 }
 
-# Web app: the UI and its API, served by the Node app on 127.0.0.1:8797.
+# Old web-app address (2026-11-29, owner approved): it only redirects to app.manasites.com (manasites.caddy
+# serves the app). One address, one cookie, one sign-in. Google sign-in (APP_URL) still returns here and is
+# carried over with its path and query.
 app.@DOMAIN@ {
 	import vibeport_headers
-	encode zstd gzip
-	# The app accepts site uploads up to 200 MB (it enforces the exact limit itself).
-	request_body {
-		max_size 210MiB
-	}
-	reverse_proxy 127.0.0.1:8797 {
-		# Live build progress streams: pass data through as it arrives.
-		flush_interval -1
-		transport http {
-			dial_timeout 5s
-			response_header_timeout 300s
-		}
-	}
-	log {
-		output file /var/log/caddy/vibeport-app-access.log {
-			roll_size 50MiB
-			roll_keep 10
-		}
-		format filter {
-			wrap json
-			fields {
-				request>headers delete
-				resp_headers delete
-			}
-		}
-	}
+	redir https://app.manasites.com{uri} permanent
 }

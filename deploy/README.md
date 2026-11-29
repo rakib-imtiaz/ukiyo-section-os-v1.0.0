@@ -4,36 +4,54 @@ This folder holds everything needed to run Manasites Cloud (accounts, seats, pas
 and QA scoring) on one small Linux server. Nothing here runs by itself. Every step below is one you
 start yourself.
 
+## Server layout: `SERVER_LAYOUT` (default `old`)
+
+The server names changed from ThemeBot/Vibeport to Manasites. Every deploy and setup script picks
+the names with ONE setting, **`SERVER_LAYOUT`**:
+
+| `SERVER_LAYOUT` | When | Cloud | Web app | Landing page | Database | Caddy env file |
+|---|---|---|---|---|---|---|
+| `old` (default) | until `rename-server-to-manasites.sh` has run | service + paths `themebot-cloud`, user `themebot` | `vibeport-app` | `/opt/vibeport-site` | `vibeport` | `/etc/caddy/themebot.env` |
+| `new` | after the move (and on a fresh server) | `manasites-cloud` | `manasites-app` | `/opt/manasites-site` | `manasites` | `/etc/caddy/manasites.env` |
+
+Use it with every script: `SERVER_LAYOUT=new HOST=… ./deploy/deploy.sh`,
+`SERVER_LAYOUT=new HOST=… ./deploy/app/deploy-app.sh --app`, `SERVER_LAYOUT=new bash setup-server.sh`.
+`backup.sh` takes the layout from the name it is installed under. The move itself, its downtime
+and the way back: [RENAME-SERVER.md](RENAME-SERVER.md). The rest of this page uses the **new**
+names; with `SERVER_LAYOUT=old`, read `themebot-cloud` (user `themebot`) for `manasites-cloud`.
+After the move, every old folder path is a link to its new folder, so old paths in notes still work.
+
 ```
 customer's Manasites app ──HTTPS──▶ Caddy (ports 80/443, automatic certificate)
                                      │
                                      ▼ 127.0.0.1:8800 (not reachable from outside)
-                                   Manasites Cloud (Node 24, user "themebot")
+                                   Manasites Cloud (Node 24, user "manasites-cloud")
                                      │
                                      ▼
-                                   /var/lib/themebot-cloud/cloud.sqlite  ──nightly──▶ /var/backups/themebot-cloud
+                                   /var/lib/manasites-cloud/cloud.sqlite  ──nightly──▶ /var/backups/manasites-cloud
 ```
 
 | File | What it is |
 |---|---|
 | `setup-server.sh` | First-time server setup. Run once on the server; it is safe to run again later. |
 | `deploy.sh` | Run on your PC. Builds, tests, uploads and switches to a new version, and rolls back on failure. Also does `--rollback`, `--status`, `--list` and `--logs`. |
-| `cloud.env.example` | Every setting, with comments. Becomes `/etc/themebot-cloud/cloud.env` on the server. |
+| `cloud.env.example` | Every setting, with comments. Becomes `/etc/manasites-cloud/cloud.env` on the server. |
 | `gen-secrets.mjs` | Makes the signing key, pepper and admin token. Also prints the public key and rotates the admin token. |
-| `themebot-cloud.service` | The systemd service, locked down. It listens on 127.0.0.1:8800 only. |
+| `manasites-cloud.service` (`themebot-cloud.service` for the old layout) | The systemd service, locked down. It listens on 127.0.0.1:8800 only. |
 | `Caddyfile` | The HTTPS front door: certificates, body size limits, security headers and the access log. |
-| `backup.sh`, `themebot-cloud-backup.service/.timer` | Nightly database backup kept for 14 days, plus `list` and `restore`. |
+| `backup.sh`, `manasites-cloud-backup.service/.timer` (old layout: `themebot-cloud-backup.*`) | Nightly database backup kept for 14 days, plus `list` and `restore`. |
+| `rename-server-to-manasites.sh`, `RENAME-SERVER.md` | The one-time move of the server from the old names to the new names (dry run by default, with a full backup and a way back). |
 
 On the server, files end up here:
 
 | Path | Contents | Who can read it |
 |---|---|---|
-| `/opt/themebot-cloud/releases/<time>-<commit>/` | One folder per version: `cloud.mjs`, `recipe/`, `release.json` | everyone (read-only) |
-| `/opt/themebot-cloud/current` | Points at the release that is running | |
-| `/etc/themebot-cloud/cloud.env` | Settings and secrets | root only |
-| `/var/lib/themebot-cloud/` | The database | themebot only |
-| `/var/backups/themebot-cloud/` | Database backups | themebot only |
-| `/var/log/caddy/themebot-cloud-access.log` | Access log (no tokens or headers) | caddy |
+| `/opt/manasites-cloud/releases/<time>-<commit>/` | One folder per version: `cloud.mjs`, `recipe/`, `release.json` | everyone (read-only) |
+| `/opt/manasites-cloud/current` | Points at the release that is running | |
+| `/etc/manasites-cloud/cloud.env` | Settings and secrets | root only |
+| `/var/lib/manasites-cloud/` | The database | the Cloud user only |
+| `/var/backups/manasites-cloud/` | Database backups | the Cloud user only |
+| `/var/log/caddy/manasites-cloud-access.log` | Access log (no tokens or headers). Until `setup-server.sh` runs again, the live server still writes `themebot-cloud-access.log` | caddy |
 
 ---
 
@@ -99,27 +117,27 @@ TCP 22, 80 and 443 there. The server sets up its own firewall as well.
 **c. Copy this folder to the server.** In Git Bash, from the repository folder:
 
 ```bash
-scp -r deploy root@YOUR_SERVER_IP:/root/themebot-deploy
+scp -r deploy root@YOUR_SERVER_IP:/root/manasites-deploy
 ```
 
 **d. Run the setup on the server.** It takes about 3–5 minutes:
 
 ```bash
 ssh root@YOUR_SERVER_IP
-cd /root/themebot-deploy
+cd /root/manasites-deploy
 CLOUD_DOMAIN=cloud.yourdomain.com ACME_EMAIL=you@yourdomain.com bash setup-server.sh
 ```
 
 The script installs updates, Node.js 24, Caddy, SQLite and the firewall (it leaves only SSH, 80 and
-443 open). It also turns on daily automatic security updates, creates the `themebot` user and the
+443 open). It also turns on daily automatic security updates, creates the `manasites-cloud` user and the
 folders, installs the services, and **generates the three secrets** (signing key, pepper and admin
-token) into `/etc/themebot-cloud/cloud.env`. At the end it prints what is still missing and the
+token) into `/etc/manasites-cloud/cloud.env`. At the end it prints what is still missing and the
 **public key**.
 
 **e. Fill in the rest of the settings** while still on the server:
 
 ```bash
-nano /etc/themebot-cloud/cloud.env
+nano /etc/manasites-cloud/cloud.env
 ```
 
 Fill in `RESEND_API_KEY=` and `MAIL_FROM="Manasites <login@mail.yourdomain.com>"` (keep the quotes).
@@ -129,7 +147,7 @@ then **Enter**, then **Ctrl+X**.
 **f. Save a copy of the settings file in your password manager.** This step matters:
 
 ```bash
-cat /etc/themebot-cloud/cloud.env
+cat /etc/manasites-cloud/cloud.env
 ```
 
 Copy the whole output into the password manager entry. If the server is ever lost, this file and a
@@ -171,25 +189,26 @@ and neither value is secret.
 **On your PC (Git Bash).** Run this on each operating system you build for:
 
 ```bash
-export THEMEBOT_CLOUD_URL=https://cloud.yourdomain.com
-export THEMEBOT_CLOUD_PUBKEY=$(curl -s $THEMEBOT_CLOUD_URL/v1/public-key | node -pe "JSON.parse(require('fs').readFileSync(0)).publicKey")
-echo $THEMEBOT_CLOUD_PUBKEY      # 44 characters ending in "="
+export MANASITES_CLOUD_URL=https://cloud.yourdomain.com
+export MANASITES_CLOUD_PUBKEY=$(curl -s $MANASITES_CLOUD_URL/v1/public-key | node -pe "JSON.parse(require('fs').readFileSync(0)).publicKey")
+echo $MANASITES_CLOUD_PUBKEY      # 44 characters ending in "="
 npm run desktop:pack             # installers land in release/
 ```
 
 The same in PowerShell:
 
 ```powershell
-$env:THEMEBOT_CLOUD_URL = 'https://cloud.yourdomain.com'
-$env:THEMEBOT_CLOUD_PUBKEY = (Invoke-RestMethod "$env:THEMEBOT_CLOUD_URL/v1/public-key").publicKey
+$env:MANASITES_CLOUD_URL = 'https://cloud.yourdomain.com'
+$env:MANASITES_CLOUD_PUBKEY = (Invoke-RestMethod "$env:MANASITES_CLOUD_URL/v1/public-key").publicKey
 npm run desktop:pack
 ```
 
 You can also print the public key without the server running. On the server, run
-`node /usr/local/lib/themebot-cloud/gen-secrets.mjs --pubkey /etc/themebot-cloud/cloud.env`.
+`node /usr/local/lib/manasites-cloud/gen-secrets.mjs --pubkey /etc/manasites-cloud/cloud.env`.
 
 **On GitHub Actions** (`.github/workflows/desktop.yml`), go to Settings → Secrets and variables →
-Actions → **Variables** and add `THEMEBOT_CLOUD_URL` and `THEMEBOT_CLOUD_PUBKEY`. Every run then
+Actions → **Variables** and add `MANASITES_CLOUD_URL` and `MANASITES_CLOUD_PUBKEY`. (The old names
+`THEMEBOT_CLOUD_URL` / `THEMEBOT_CLOUD_PUBKEY` still work when the new ones are not set.) Every run then
 builds Cloud installers for Windows, macOS and Linux as downloadable artifacts. The workflow never
 publishes anything.
 
@@ -245,32 +264,32 @@ older version normally runs fine on a newer database. If a bad version damaged d
 
 **Automatic.** Every night at about 03:17 server time (UTC on Hostinger), the server takes a
 consistent copy of the live database. It checks the copy (`integrity_check`), compresses it, and
-stores it in `/var/backups/themebot-cloud/`. Copies are kept for 14 days. Every deploy also takes
+stores it in `/var/backups/manasites-cloud/`. Copies are kept for 14 days. Every deploy also takes
 one first.
 
 On the server:
 
 ```bash
-themebot-cloud-backup list                         # newest first
-sudo themebot-cloud-backup backup manual           # take one now
-systemctl list-timers themebot-cloud-backup        # when the next one runs
-journalctl -u themebot-cloud-backup -n 20          # how the last ones went
+manasites-cloud-backup list                         # newest first
+sudo manasites-cloud-backup backup manual           # take one now
+systemctl list-timers manasites-cloud-backup        # when the next one runs
+journalctl -u manasites-cloud-backup -n 20          # how the last ones went
 ```
 
 **Copy one to your PC** (Git Bash):
 
 ```bash
-scp root@YOUR_SERVER_IP:/var/backups/themebot-cloud/cloud-20261004T031700Z-nightly.sqlite.gz .
+scp root@YOUR_SERVER_IP:/var/backups/manasites-cloud/cloud-20261004T031700Z-nightly.sqlite.gz .
 ```
 
 **Restore.** The script checks the backup, takes a safety copy of the current database, stops the
 Cloud, puts the backup in place and starts the Cloud again:
 
 ```bash
-sudo themebot-cloud-backup restore /var/backups/themebot-cloud/cloud-20261004T031700Z-nightly.sqlite.gz
+sudo manasites-cloud-backup restore /var/backups/manasites-cloud/cloud-20261004T031700Z-nightly.sqlite.gz
 ```
 
-The replaced database is kept in `/var/lib/themebot-cloud/replaced-<time>/`. Delete it once you are
+The replaced database is kept in `/var/lib/manasites-cloud/replaced-<time>/`. Delete it once you are
 happy with the restore. Everything since the backup is lost, including sign-ins, new accounts and
 webhook events. Lemon Squeezy events can be re-sent from its dashboard.
 
@@ -279,17 +298,17 @@ the server. `backup.sh` has commented instructions for copying each backup to Ba
 Google Drive with rclone (use an encrypted remote). Hostinger's own VPS backups and snapshots in
 hPanel are a useful extra layer.
 
-**What a backup does not contain** is `/etc/themebot-cloud/cloud.env`. That file lives in your
+**What a backup does not contain** is `/etc/manasites-cloud/cloud.env`. That file lives in your
 password manager (step 3f). The database cannot be used without the same `CLOUD_PEPPER`.
 
 **Moving to a new server (disaster recovery):**
 
 1. Set up the new server with parts 3a–3d.
-2. **Replace** the freshly generated `/etc/themebot-cloud/cloud.env` with the copy from your password
+2. **Replace** the freshly generated `/etc/manasites-cloud/cloud.env` with the copy from your password
    manager (`nano`, paste, save). The new server made new secrets that installed apps do not know.
 3. Copy your newest backup to the server with
    `scp cloud-….sqlite.gz root@NEW_IP:/root/`. Then run `HOST=NEW_IP ./deploy/deploy.sh`, followed by
-   `sudo themebot-cloud-backup restore /root/cloud-….sqlite.gz`.
+   `sudo manasites-cloud-backup restore /root/cloud-….sqlite.gz`.
 4. Point the DNS `A` record at the new IP (part 2). Installed apps reconnect by themselves.
 
 ## 8. Rotate ADMIN_TOKEN
@@ -299,8 +318,8 @@ customers are not affected:
 
 ```bash
 ssh root@YOUR_SERVER_IP
-node /usr/local/lib/themebot-cloud/gen-secrets.mjs --rotate-admin-token /etc/themebot-cloud/cloud.env
-systemctl restart themebot-cloud
+node /usr/local/lib/manasites-cloud/gen-secrets.mjs --rotate-admin-token /etc/manasites-cloud/cloud.env
+systemctl restart manasites-cloud
 ```
 
 Put the new token (printed by the first command) in your password manager.
@@ -308,7 +327,7 @@ Put the new token (printed by the first command) in your password manager.
 ## 9. CLOUD_SIGNING_KEY and CLOUD_PEPPER: never change them casually
 
 - **`CLOUD_SIGNING_KEY`** signs every pass. Its public half is **built into every installer**
-  (`THEMEBOT_CLOUD_PUBKEY`). If you change it, **every installed app stops working** until the
+  (`MANASITES_CLOUD_PUBKEY`). If you change it, **every installed app stops working** until the
   customer installs a new build made with the new public key, and the Cloud cannot accept the old
   key and the new key at the same time. Only rotate it if it has leaked, and plan it like a release:
   1. Make a new key with `node gen-secrets.mjs`.
@@ -316,7 +335,7 @@ Put the new token (printed by the first command) in your password manager.
   3. Get them to customers.
   4. Swap the key in `cloud.env` and restart.
 
-  `deploy.sh` warns you if the live key ever stops matching your `THEMEBOT_CLOUD_PUBKEY`.
+  `deploy.sh` warns you if the live key ever stops matching your `MANASITES_CLOUD_PUBKEY`.
 - **`CLOUD_PEPPER`** is mixed into every stored token and hash and into the prompt watermarks.
   Changing it **signs every customer out** and breaks leak tracing for prompts already sent. Never
   rotate it.
@@ -336,13 +355,13 @@ curl https://cloud.yourdomain.com/v1/health
 On the server:
 
 ```bash
-systemctl status themebot-cloud                    # running? since when?
-journalctl -u themebot-cloud -n 100                # app log (one JSON line per event)
-journalctl -u themebot-cloud --since "1 hour ago" | grep '"level":"error"'
+systemctl status manasites-cloud                    # running? since when?
+journalctl -u manasites-cloud -n 100                # app log (one JSON line per event)
+journalctl -u manasites-cloud --since "1 hour ago" | grep '"level":"error"'
 journalctl -u caddy -n 50                          # certificates, proxy errors
-tail -f /var/log/caddy/themebot-cloud-access.log   # every request (no tokens or headers)
+tail -f /var/log/caddy/manasites-cloud-access.log   # every request (older Caddyfile: themebot-cloud-access.log)
 df -h /                                            # disk space
-cat /opt/themebot-cloud/current/release.json       # which version, recipe and commit is live
+cat /opt/manasites-cloud/current/release.json       # which version, recipe and commit is live
 ```
 
 ## 11. Maintenance (about once a month)
@@ -353,7 +372,7 @@ hand:
 ```bash
 ssh root@YOUR_SERVER_IP
 apt update && apt upgrade -y
-systemctl restart themebot-cloud                   # picks up a new Node.js, if one came in
+systemctl restart manasites-cloud                   # picks up a new Node.js, if one came in
 ls /var/run/reboot-required 2>/dev/null && reboot  # only if an update asks for it (about 1 minute offline)
 ```
 
@@ -369,14 +388,14 @@ folder's `Caddyfile`, or the next `setup-server.sh` run will undo it.
 
 | Symptom | What to do |
 |---|---|
-| `deploy.sh` says "fill in … in /etc/themebot-cloud/cloud.env" | Step 3e. The Cloud refuses to start without the signing key, pepper, Resend key and sender. |
+| `deploy.sh` says "fill in … in /etc/manasites-cloud/cloud.env" | Step 3e. The Cloud refuses to start without the signing key, pepper, Resend key and sender. |
 | HTTPS does not work, but `--status` says healthy | DNS is not pointing at the server yet, or ports 80/443 are closed in Hostinger's firewall (step 3b). Check with `journalctl -u caddy -n 50`. |
-| Sign-in emails do not arrive | Check `journalctl -u themebot-cloud \| grep "mail send failed"`. Usually the Resend domain is not verified or `MAIL_FROM` uses another domain. |
+| Sign-in emails do not arrive | Check `journalctl -u manasites-cloud \| grep "mail send failed"`. Usually the Resend domain is not verified or `MAIL_FROM` uses another domain. |
 | Purchases do not create accounts | `LEMONSQUEEZY_WEBHOOK_SECRET` must match the webhook's signing secret exactly. Lemon Squeezy shows each delivery and its answer: `not a Manasites product` or `no Manasites product allowlist` means the variant/product ids are missing from `LEMONSQUEEZY_VARIANT_SEATS` / `LEMONSQUEEZY_PRODUCT_IDS`; `test mode` means a test purchase on the live Cloud. Fix the setting, restart, then resend the delivery from Lemon Squeezy. |
 | A purchase did not change an existing account | Another purchase under an email that already has access is held, not applied. See `billingConflicts` with `GET /v1/admin/billing-conflicts`, then adopt or dismiss it (docs/DESKTOP.md, "Admin calls"). |
 | Customers see "update required" | `MIN_APP_VERSION`, or the admin setting `minAppVersion`, is newer than their app. |
-| The service will not start and the log says "Operation not permitted" | A locked-down system call blocked something. In `/etc/systemd/system/themebot-cloud.service`, put `#` in front of the `SystemCallFilter=` lines, then run `systemctl daemon-reload && systemctl restart themebot-cloud`, and tell your developer. |
-| `$'\r': command not found` | The scripts were saved with Windows line endings. On the server, run `sed -i 's/\r$//' /root/themebot-deploy/*.sh` and try again. |
+| The service will not start and the log says "Operation not permitted" | A locked-down system call blocked something. In `/etc/systemd/system/manasites-cloud.service`, put `#` in front of the `SystemCallFilter=` lines, then run `systemctl daemon-reload && systemctl restart manasites-cloud`, and tell your developer. |
+| `$'\r': command not found` | The scripts were saved with Windows line endings. On the server, run `sed -i 's/\r$//' /root/manasites-deploy/*.sh` and try again. |
 | `deploy.sh` asks for a sudo password | Deploy as `root` (the default), or give that user passwordless sudo. |
 | "another deploy or rollback is running" | Wait for the other one to finish. The lock frees itself when it ends. |
 
@@ -395,5 +414,5 @@ None of this has been run on a server. The following was checked locally on Wind
   limits and headers were tested through a local Caddy.
 - The shell scripts pass `bash -n` and `shellcheck`.
 - The systemd units have not been verified with `systemd-analyze verify`, which is not available on
-  Windows. After setup, run `systemd-analyze verify /etc/systemd/system/themebot-cloud*.service` on
+  Windows. After setup, run `systemd-analyze verify /etc/systemd/system/manasites-cloud*.service` on
   the server.

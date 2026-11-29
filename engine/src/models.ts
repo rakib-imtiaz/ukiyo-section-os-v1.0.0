@@ -22,6 +22,8 @@
 // Tier aliases are what the recipe and the runner pass (`--model opus|sonnet|haiku`, and the Agent
 // tool's `model` field). Re-check this file against the skill whenever a model id changes.
 
+import { envAny } from './env-names';
+
 export type Tier = 'opus' | 'sonnet' | 'haiku';
 export const TIERS: readonly Tier[] = ['opus', 'sonnet', 'haiku'];
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
@@ -62,7 +64,7 @@ export const MODELS: Record<Tier, ModelSpec> = {
     rates: { input: 4, output: 20, cacheRead: 0.2, cacheWrite5m: 5, cacheWrite1h: 8 },
     contextWindow: 1_000_000, maxOutput: 128_000, requestMaxTokens: 64_000,
     // Opus is the tier for the hardest judgment work (complex pages, the fixer); the skill's floor for
-    // intelligence-sensitive work is `high`. Tune with THEMEBOT_ENGINE_EFFORT_OPUS.
+    // intelligence-sensitive work is `high`. Tune with MANASITES_ENGINE_EFFORT_OPUS.
     thinking: 'adaptive', effort: 'high',
     fallbacks: 'default', progressUpdates: true, compaction: true, compactionTrigger: 150_000, minCacheTokens: 512,
     longPrompt: null,
@@ -81,7 +83,7 @@ export const MODELS: Record<Tier, ModelSpec> = {
     rates: { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite5m: 0.125, cacheWrite1h: 0.2 },
     contextWindow: 1_000_000, maxOutput: 128_000, requestMaxTokens: 64_000,
     // Haiku runs the mechanical helpers (HTTP calls, diffs, page summaries); `medium` is its API default.
-    // Thinking counts toward max_tokens, so requests leave room for it. Tune with THEMEBOT_ENGINE_EFFORT_HAIKU.
+    // Thinking counts toward max_tokens, so requests leave room for it. Tune with MANASITES_ENGINE_EFFORT_HAIKU.
     // No progress notes (display "updates" is not offered on Haiku) and no refusal fallback exists for it.
     thinking: 'adaptive', effort: 'medium',
     // Compact before the 100K long-prompt card: above it every Haiku token costs 5x.
@@ -99,7 +101,7 @@ export const MODELS: Record<Tier, ModelSpec> = {
  *   openai/gpt-6.1-terra               $1 / $5, cached $0.05, write $1.25
  *   google/gemini-4-hydrogen           $1.50 / $7.50, cached $0.075
  *   google/gemini-4-neon               $3 / $15, cached $0.15
- * Route a tier to one with THEMEBOT_ENGINE_ROUTE_<TIER>=<id> (resolveModel).
+ * Route a tier to one with MANASITES_ENGINE_ROUTE_<TIER>=<id> (resolveModel).
  */
 export const OPENROUTER_MODELS: Record<string, { name: string; rates: Rates; contextWindow: number; requestMaxTokens: number }> = {
   'deepseek/deepseek-v4.1-flash-1017': { name: 'DeepSeek V4.1 Flash', rates: { input: 0.3, output: 1.2, cacheRead: 0.006, cacheWrite5m: 0.3, cacheWrite1h: 0.3 }, contextWindow: 1_048_576, requestMaxTokens: 32_000 },
@@ -195,18 +197,18 @@ export function capTier(wanted: Tier, ceiling: Tier): Tier {
 
 /**
  * The spec a session or sub-agent runs with, after operator overrides:
- *   THEMEBOT_ENGINE_EFFORT_<TIER>=low|medium|high|xhigh|max   per-tier effort (models that take one)
- *   THEMEBOT_ENGINE_BETAS=off                                 no fallbacks, progress notes or compaction
- *   THEMEBOT_ENGINE_ROUTE_<TIER>=<maker/model>                run this tier on an OpenRouter model
+ *   MANASITES_ENGINE_EFFORT_<TIER>=low|medium|high|xhigh|max   per-tier effort (models that take one)
+ *   MANASITES_ENGINE_BETAS=off                                 no fallbacks, progress notes or compaction
+ *   MANASITES_ENGINE_ROUTE_<TIER>=<maker/model>                run this tier on an OpenRouter model
  */
 export function resolveModel(tier: Tier, env: NodeJS.ProcessEnv = process.env): ModelSpec {
-  const route = env[`THEMEBOT_ENGINE_ROUTE_${tier.toUpperCase()}`]?.trim().toLowerCase();
+  const route = envAny(`MANASITES_ENGINE_ROUTE_${tier.toUpperCase()}`, env)?.trim().toLowerCase();
   if (route && isOpenRouterModel(route)) return openRouterSpec(tier, route);
   const base = MODELS[tier];
   const spec: ModelSpec = { ...base, rates: { ...base.rates } };
-  const effort = env[`THEMEBOT_ENGINE_EFFORT_${tier.toUpperCase()}`]?.trim().toLowerCase();
+  const effort = envAny(`MANASITES_ENGINE_EFFORT_${tier.toUpperCase()}`, env)?.trim().toLowerCase();
   if (spec.effort && effort && (EFFORTS as readonly string[]).includes(effort)) spec.effort = effort as Effort;
-  if (env.THEMEBOT_ENGINE_BETAS?.trim().toLowerCase() === 'off') {
+  if (envAny('MANASITES_ENGINE_BETAS', env)?.trim().toLowerCase() === 'off') {
     spec.fallbacks = null; spec.progressUpdates = false; spec.compaction = false;
   }
   return spec;

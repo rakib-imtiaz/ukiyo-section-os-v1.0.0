@@ -18,7 +18,7 @@ beforeEach(async () => { t = await startTestCloud({ HOSTED_SERVICE_TOKEN: SERVIC
 afterEach(async () => { await t.close(); });
 
 const web = (method: string, route: string, body?: unknown, ip = '203.0.113.9') =>
-  t.call(method, `/v1/web${route}`, body, { Authorization: `Bearer ${SERVICE}`, 'X-ThemeBot-Client-IP': ip });
+  t.call(method, `/v1/web${route}`, body, { Authorization: `Bearer ${SERVICE}`, 'X-Manasites-Client-IP': ip });
 
 async function signUp(email: string, extra: Record<string, unknown> = {}) {
   expect((await web('POST', '/auth/start', { email, ...extra })).status).toBe(200);

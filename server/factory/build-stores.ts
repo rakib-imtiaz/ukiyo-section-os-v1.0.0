@@ -101,7 +101,8 @@ export async function bindBuildStore(job: FactoryJobRecord): Promise<boolean> {
   if (!isDownloadJob(job)) return true;
   const store = await db.leaseBuildStore(job.id);
   if (!store) {
-    if (job.status_detail !== WAITING_DETAIL) await db.updateFactoryJob(job.id, { status_detail: WAITING_DETAIL });
+    // (A line that already says so, maybe with its place in line from the scheduler, stays.)
+    if (!job.status_detail?.startsWith('Waiting for a free build slot')) await db.updateFactoryJob(job.id, { status_detail: WAITING_DETAIL });
     return false;
   }
   try {
@@ -149,6 +150,33 @@ export async function finishDownloadBuild(job: FactoryJobRecord, exportZip: (job
   }
   await db.releaseBuildStore(job.id);
 }
+
+/**
+ * Frees build stores still held by a build that no longer runs (2026-11-29: a build stopped by its
+ * owner during its check kept manasites-build-2 for 7 hours, so only 2 of 3 stores could be used).
+ * Runs at most once a minute from the scheduler's tick. A store leased in the last 2 minutes is left
+ * alone (its build may be starting), and so is a queued build's. Freeing goes through
+ * finishDownloadBuild, so the build also gets its "what was built so far" zip.
+ */
+let lastOrphanSweep = 0;
+export async function releaseOrphanLeases(isRunning: (jobId: string) => boolean, now = Date.now()): Promise<number> {
+  if (now - lastOrphanSweep < 60_000) return 0;
+  lastOrphanSweep = now;
+  let freed = 0;
+  for (const store of await db.listBuildStores()) {
+    const jobId = store.leased_job_id;
+    if (!jobId || isRunning(jobId)) continue;
+    if (store.leased_at && now - Date.parse(store.leased_at) < 120_000) continue;
+    const job = await db.getFactoryJob(jobId);
+    if (job?.status === 'queued') continue;
+    if (job) await finishDownloadBuild(job); else await db.releaseBuildStore(jobId);
+    freed++;
+  }
+  return freed;
+}
+
+/** Test hook: lets the next sweep run at once. */
+export function resetOrphanSweepClock() { lastOrphanSweep = 0; }
 
 /** A download build was deleted: free its store and clear the link (its data goes at the next reset). */
 export async function forgetDownloadBuild(jobId: string) {

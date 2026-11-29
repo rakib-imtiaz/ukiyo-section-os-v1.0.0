@@ -139,7 +139,7 @@ const leaked = Object.keys(process.env).filter((key) => /SECRET|TOKEN|DATABASE|A
 writeFileSync('dist/index.html', '<!doctype html><div id="root">Built by fake vite</div><script src="/assets/app.js"></script><!--env:' + leaked.join(',') + '-->');
 writeFileSync('dist/assets/app.js', 'console.log(1)');
 `);
-    process.env.THEMEBOT_TEST_SECRET_KEY = 'must-not-leak';
+    process.env.MANASITES_TEST_SECRET_KEY = 'must-not-leak';
     try {
       expect((await planReference(dir)).kind).toBe('build');
       const built = await buildReference(await planReference(dir), path.join(tmp, 'work-vite'), { log });
@@ -154,7 +154,7 @@ writeFileSync('dist/assets/app.js', 'console.log(1)');
       // The build ran in a copy (the upload stays as it was), and npm's pre-script did not run.
       expect(await readFile(path.join(dir, 'dist', 'index.html'), 'utf8').catch(() => null)).toBeNull();
       expect(await readFile(path.join(tmp, 'work-vite', 'build', 'PREBUILD_RAN'), 'utf8').catch(() => null)).toBeNull();
-    } finally { delete process.env.THEMEBOT_TEST_SECRET_KEY; }
+    } finally { delete process.env.MANASITES_TEST_SECRET_KEY; }
   }, 60_000);
 
   it('skips the install when node_modules is already installed (desktop)', async () => {
@@ -228,7 +228,7 @@ describe('the web version fails closed without the build sandbox', () => {
   ]);
   const htmlZip = () => makeZip([{ name: 'index.html', data: '<h1>Plain site</h1>' }]);
   beforeAll(() => { hostedConfig.hosted = true; });
-  afterAll(() => { hostedConfig.hosted = false; setBubblewrapProbeForTests(null); delete process.env.THEMEBOT_HOSTED_UNSANDBOXED_BUILDS; });
+  afterAll(() => { hostedConfig.hosted = false; setBubblewrapProbeForTests(null); delete process.env.MANASITES_HOSTED_UNSANDBOXED_BUILDS; });
 
   it('no bwrap: a JS zip without a link is refused with the plain message; a plain HTML zip is accepted', async () => {
     setBubblewrapProbeForTests(false);
@@ -255,7 +255,7 @@ describe('the web version fails closed without the build sandbox', () => {
     expect(await referenceProblem(js.reactFilesPath)).toBeNull();
     // (The probe is mocked, so the build itself runs plainly here: no bwrap on this test machine.)
     setBubblewrapProbeForTests(false);
-    process.env.THEMEBOT_HOSTED_UNSANDBOXED_BUILDS = '1';     // the unsafe local-testing override
+    process.env.MANASITES_HOSTED_UNSANDBOXED_BUILDS = '1';     // the unsafe local-testing override
     const built = await buildReference(await planReference(js.reactFilesPath), path.join(tmp, 'hosted-work-sandboxed'));
     expect(path.basename(built.serveDir)).toBe('dist');
   }, 60_000);

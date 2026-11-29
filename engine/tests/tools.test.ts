@@ -19,7 +19,7 @@ const bash = findBash();
 function context(overrides: Partial<ToolContext> = {}): ToolContext {
   return {
     workspace, permissions: permissionsFrom([...DEFAULT_ALLOW, 'WebFetch(domain:react.example.com)'], DEFAULT_DENY), readState: new Map(),
-    signal: new AbortController().signal, commandEnv: commandEnv({ ...process.env, ANTHROPIC_API_KEY: 'sk-ant-secret', THEMEBOT_ENGINE_FAKE_SCRIPT: 'x' }),
+    signal: new AbortController().signal, commandEnv: commandEnv({ ...process.env, ANTHROPIC_API_KEY: 'sk-ant-secret', MANASITES_ENGINE_FAKE_SCRIPT: 'x' }),
     bashPath: bash, todos: [], ...overrides,
   };
 }
@@ -109,7 +109,7 @@ describe('file tools', () => {
 
 describe.runIf(Boolean(bash))('the Bash tool', () => {
   it('runs allowed commands in the project folder, without the API key in their environment', async () => {
-    const result = await run('Bash', { command: 'node -e "console.log(process.env.ANTHROPIC_API_KEY ?? \'no key\', process.env.THEMEBOT_ENGINE_FAKE_SCRIPT ?? \'no hook\', process.cwd().endsWith(\'ws\'))"' });
+    const result = await run('Bash', { command: 'node -e "console.log(process.env.ANTHROPIC_API_KEY ?? \'no key\', process.env.MANASITES_ENGINE_FAKE_SCRIPT ?? \'no hook\', process.cwd().endsWith(\'ws\'))"' });
     expect(result).toMatchObject({ content: 'no key no hook true' });
   });
 

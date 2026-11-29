@@ -123,7 +123,7 @@ describe('brand', () => {
   it('shows server and Cloud text under the new name', () => {
     expect(brandText('Sign in to Vibeport again, then press Resume')).toBe('Sign in to Manasites again, then press Resume');
     expect(brandText('Could not reach ThemeBot Cloud')).toBe('Could not reach Manasites Cloud');
-    expect(brandText('ThemeBotBrowser stays')).toBe('ThemeBotBrowser stays');
+    expect(brandText('ManasitesBrowser stays')).toBe('ManasitesBrowser stays');
   });
 });
 
@@ -252,10 +252,10 @@ describe('the Stores page', () => {
 describe('credits words (the credits button and Settings)', async () => {
   const { budgetWorthText, holdText, requestText } = await import('../src/hosted/CreditsPill');
   it('explains a hold: how much, by how many builds, and that the rest comes back', () => {
-    expect(holdText({ count: 1, usd: 40 })).toBe('$40.00 held by 1 running build — returned minus what it uses.');
-    expect(holdText({ count: 2, usd: 15 })).toBe('$15.00 held by 2 running builds — returned minus what they use.');
+    expect(holdText({ count: 1, usd: 40 })).toBe('$40.00 held by 1 running build — you get back what it doesn’t use.');
+    expect(holdText({ count: 2, usd: 15 })).toBe('$15.00 held by 2 running builds — you get back what they don’t use.');
     expect(holdText({ count: 0, usd: 0 }, 0)).toBeNull();
-    expect(holdText(null, 12)).toBe('$12.00 held by running builds — returned minus what they use.');
+    expect(holdText(null, 12)).toBe('$12.00 held by running builds — you get back what they don’t use.');
   });
   it('says plainly what a budget buys', () => {
     expect(budgetWorthText(40, 2)).toBe('$40.00 of credits = up to $20.00 of AI work');

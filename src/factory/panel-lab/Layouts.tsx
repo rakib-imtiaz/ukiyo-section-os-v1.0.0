@@ -5,12 +5,12 @@
 import { Check, ChevronDown, ChevronRight, Coins, Download, Eye, FileCode2, Folder, FolderOpen, MoreHorizontal, Pause, Settings2, Square, ThumbsUp, Wand2 } from 'lucide-react';
 import { STEP_NAMES, type LabData } from './fixtures';
 
-const money = (usd: number) => `$${usd.toFixed(2)}`;
-const SHOT = '/_deliverables/2026-11-29_sonnet-test/before/screens/2026-11-29T0352-check-react-about.png';
+export const money = (usd: number) => `$${usd.toFixed(2)}`;
+export const SHOT = '/_deliverables/2026-11-29_sonnet-test/before/screens/2026-11-29T0352-check-react-about.png';
 
 // ---------- shared pieces ----------
 
-function Header({ d, compact = false }: { d: LabData; compact?: boolean }) {
+export function Header({ d, compact = false }: { d: LabData; compact?: boolean }) {
   const running = ['copying', 'checking', 'fixing'].includes(d.state);
   return (
     <header className={`lab-head${compact ? ' is-compact' : ''}`}>
@@ -28,7 +28,7 @@ function Header({ d, compact = false }: { d: LabData; compact?: boolean }) {
   );
 }
 
-function Steps({ d, vertical = false }: { d: LabData; vertical?: boolean }) {
+export function Steps({ d, vertical = false }: { d: LabData; vertical?: boolean }) {
   const stopped = d.state === 'stopped';
   return (
     <ol className={`lab-steps${vertical ? ' is-vertical' : ''}`}>
@@ -45,16 +45,16 @@ function Steps({ d, vertical = false }: { d: LabData; vertical?: boolean }) {
   );
 }
 
-function TimeLine({ d }: { d: LabData }) {
+export function TimeLine({ d }: { d: LabData }) {
   if (d.leftMin == null) return <p className="lab-time"><b>{d.soFarMin} min</b> in total</p>;
   return <p className="lab-time"><b>About {d.leftMin} min left</b><span>{d.soFarMin} min so far</span></p>;
 }
 
-function Bar({ value, warn = false }: { value: number; warn?: boolean }) {
+export function Bar({ value, warn = false }: { value: number; warn?: boolean }) {
   return <div className={`lab-bar${warn ? ' is-warn' : ''}`}><i style={{ width: `${Math.round(Math.min(1, value) * 100)}%` }} /></div>;
 }
 
-function MoneyCard({ d, flat = false }: { d: LabData; flat?: boolean }) {
+export function MoneyCard({ d, flat = false }: { d: LabData; flat?: boolean }) {
   const share = d.credits / d.budget;
   return (
     <section className={`lab-card lab-money${flat ? ' is-flat' : ''}${share >= 0.8 ? ' is-warn' : ''}`}>
@@ -69,7 +69,7 @@ function MoneyCard({ d, flat = false }: { d: LabData; flat?: boolean }) {
   );
 }
 
-function Match({ d }: { d: LabData }) {
+export function Match({ d }: { d: LabData }) {
   if (!d.match) return null;
   const pct = Math.round(d.match.value * 100);
   return (
@@ -83,7 +83,7 @@ function Match({ d }: { d: LabData }) {
   );
 }
 
-function CodeWindow({ d, tall = false }: { d: LabData; tall?: boolean }) {
+export function CodeWindow({ d, tall = false }: { d: LabData; tall?: boolean }) {
   return (
     <section className={`lab-code${tall ? ' is-tall' : ''}`}>
       <div className="lab-code__bar"><FileCode2 /> {d.code.file}{d.state === 'copying' && <em>writing</em>}</div>
@@ -102,7 +102,7 @@ function CodeWindow({ d, tall = false }: { d: LabData; tall?: boolean }) {
   );
 }
 
-function Feed({ d }: { d: LabData }) {
+export function Feed({ d }: { d: LabData }) {
   return (
     <ul className="lab-feed">
       {d.feed.map((entry) => <li key={entry.at + entry.text} className={`is-${entry.tone ?? 'ok'}`}><time>{entry.at}</time><span>{entry.text}</span></li>)}
@@ -110,7 +110,7 @@ function Feed({ d }: { d: LabData }) {
   );
 }
 
-function Diffs({ d, limit = 5 }: { d: LabData; limit?: number }) {
+export function Diffs({ d, limit = 5 }: { d: LabData; limit?: number }) {
   if (!d.diffs.length) return null;
   return (
     <section className="lab-card">
@@ -127,7 +127,7 @@ function Diffs({ d, limit = 5 }: { d: LabData; limit?: number }) {
   );
 }
 
-function Finish({ d }: { d: LabData }) {
+export function Finish({ d }: { d: LabData }) {
   if (d.state === 'finished') {
     return (
       <section className="lab-card lab-finish">
@@ -153,7 +153,7 @@ function Finish({ d }: { d: LabData }) {
   return null;
 }
 
-function Pages({ d }: { d: LabData }) {
+export function Pages({ d }: { d: LabData }) {
   return (
     <ul className="lab-pages">
       {d.pages.map((page) => {

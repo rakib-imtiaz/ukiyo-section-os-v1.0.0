@@ -1,3 +1,5 @@
+# OLD server layout (SERVER_LAYOUT=old, the default until deploy/rename-server-to-manasites.sh has run).
+# The new layout uses manasites-cloud.service. Keep both until the server move is done.
 # Manasites Cloud — systemd unit. Installed by setup-server.sh as
 # /etc/systemd/system/themebot-cloud.service. After editing it there:
 #   sudo systemctl daemon-reload && sudo systemctl restart themebot-cloud

@@ -64,10 +64,10 @@ describe('the model table', () => {
     expect(tierOf('gpt-5')).toBeNull();
     expect(capTier('opus', 'sonnet')).toBe('sonnet');
     expect(capTier('haiku', 'opus')).toBe('haiku');
-    expect(resolveModel('opus', { THEMEBOT_ENGINE_EFFORT_OPUS: 'xhigh' }).effort).toBe('xhigh');
-    expect(resolveModel('opus', { THEMEBOT_ENGINE_EFFORT_OPUS: 'turbo' }).effort).toBe(MODELS.opus.effort);
-    expect(resolveModel('haiku', { THEMEBOT_ENGINE_EFFORT_HAIKU: 'low' }).effort).toBe('low');
-    const plain = resolveModel('sonnet', { THEMEBOT_ENGINE_BETAS: 'off' });
+    expect(resolveModel('opus', { MANASITES_ENGINE_EFFORT_OPUS: 'xhigh' }).effort).toBe('xhigh');
+    expect(resolveModel('opus', { MANASITES_ENGINE_EFFORT_OPUS: 'turbo' }).effort).toBe(MODELS.opus.effort);
+    expect(resolveModel('haiku', { MANASITES_ENGINE_EFFORT_HAIKU: 'low' }).effort).toBe('low');
+    const plain = resolveModel('sonnet', { MANASITES_ENGINE_BETAS: 'off' });
     expect([plain.fallbacks, plain.progressUpdates, plain.compaction]).toEqual([null, false, false]);
     expect(MODELS.sonnet.fallbacks).toBe('default'); // the table itself is untouched
   });

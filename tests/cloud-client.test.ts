@@ -17,18 +17,18 @@ const account = { email: 'owner@example.com', plan: 'studio', seats: 3, expiresA
 async function freshClient(cloud: boolean) {
   vi.resetModules();
   if (cloud) {
-    process.env.THEMEBOT_CLOUD_URL = 'http://127.0.0.1:8800';
-    process.env.THEMEBOT_CLOUD_PUBKEY = rawPublicKey(keys.privateKey);
+    process.env.MANASITES_CLOUD_URL = 'http://127.0.0.1:8800';
+    process.env.MANASITES_CLOUD_PUBKEY = rawPublicKey(keys.privateKey);
   } else {
-    delete process.env.THEMEBOT_CLOUD_URL;
-    delete process.env.THEMEBOT_CLOUD_PUBKEY;
+    delete process.env.MANASITES_CLOUD_URL;
+    delete process.env.MANASITES_CLOUD_PUBKEY;
   }
   return import('../server/cloud-client');
 }
 
 afterEach(() => {
-  delete process.env.THEMEBOT_CLOUD_URL;
-  delete process.env.THEMEBOT_CLOUD_PUBKEY;
+  delete process.env.MANASITES_CLOUD_URL;
+  delete process.env.MANASITES_CLOUD_PUBKEY;
   vi.useRealTimers();
 });
 
@@ -126,8 +126,8 @@ describe('cloudFetch answers', () => {
     const server = await new Promise<Server>((resolve) => { const listening = app.listen(0, '127.0.0.1', () => resolve(listening)); });
     try {
       vi.resetModules();
-      process.env.THEMEBOT_CLOUD_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-      process.env.THEMEBOT_CLOUD_PUBKEY = rawPublicKey(keys.privateKey);
+      process.env.MANASITES_CLOUD_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+      process.env.MANASITES_CLOUD_PUBKEY = rawPublicKey(keys.privateKey);
       const client = await import('../server/cloud-client');
       expect(client.acceptPass(passAt(Date.now()), account)).toBe(true);
       const refused = await client.cloudFetch('/v1/builds/bld_x/next', { session: 'abcdefgh' }).catch((error: unknown) => error);
@@ -149,8 +149,8 @@ describe('cloudFetch against the real Cloud app', () => {
     try {
       const pass = await t.pass('gzip@example.com');
       vi.resetModules();
-      process.env.THEMEBOT_CLOUD_URL = t.base;
-      process.env.THEMEBOT_CLOUD_PUBKEY = t.publicKey;
+      process.env.MANASITES_CLOUD_URL = t.base;
+      process.env.MANASITES_CLOUD_PUBKEY = t.publicKey;
       const client = await import('../server/cloud-client');
       expect(client.acceptPass(pass, account)).toBe(true);
 

@@ -19,6 +19,7 @@ import { killTree, ownProcessGroup } from '../platform/proc';
 import { hostedConfig } from '../hosted/config';
 import { exportWhenFinished } from './theme-export';
 import { localStepService, type StepCall } from './step-service';
+import { envAny } from '../../engine/src/env-names';
 
 const min = (minutes: number) => minutes * 60_000;
 
@@ -256,7 +257,7 @@ export async function driveJob(jobId: string, control: DriveControl) {
 
     // --- Stage 1: the build. Manasites Cloud configured (desktop), or a web build → the recipe
     // arrives one step at a time, one short AI session per step; otherwise (internal edition, dev,
-    // THEMEBOT_HOSTED_STEP_BUILDS=off) one headless /clone-theme session from the local templates.
+    // MANASITES_HOSTED_STEP_BUILDS=off) one headless /clone-theme session from the local templates.
     const steps = await stepSource(job);
     const built = steps ? await runStepBuild(job, settings, control, steps) : await runLocalClone(job, settings, control);
     if (!built) return;
@@ -422,16 +423,16 @@ export async function finishBuildNow(jobId: string) {
 // Every step is its own short engine session; all of them spend from the build's one ledger, so the
 // build's budget cap holds across steps.
 
-/** True when this server talks to Manasites Cloud (THEMEBOT_CLOUD_URL) — the recipe then comes from
+/** True when this server talks to Manasites Cloud (MANASITES_CLOUD_URL) — the recipe then comes from
  *  there. Not tied to the edition: an internal build with a Cloud configured uses it too. */
 export const recipeFromCloud = () => cloudRequired;
 
 /**
  * True when web (hosted) builds run as step sessions in this process (the default). One long
  * /clone-theme session re-reads its whole history on every AI call, which made it the main cost of
- * a build. THEMEBOT_HOSTED_STEP_BUILDS=off goes back to that single session.
+ * a build. MANASITES_HOSTED_STEP_BUILDS=off goes back to that single session.
  */
-export const hostedStepBuilds = () => config.hosted && !/^(off|0|false|no)$/i.test(process.env.THEMEBOT_HOSTED_STEP_BUILDS?.trim() ?? '');
+export const hostedStepBuilds = () => config.hosted && !/^(off|0|false|no)$/i.test(envAny('MANASITES_HOSTED_STEP_BUILDS')?.trim() ?? '');
 
 /** Where a step build gets its steps: Manasites Cloud over HTTP, or the local step service. */
 export interface StepSource { call: StepCall; local: boolean }

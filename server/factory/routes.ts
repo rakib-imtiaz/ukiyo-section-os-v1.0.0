@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { access, mkdir, readdir, readFile, rename, rm, stat, open, writeFile } from 'node:fs/promises';
+import { access, mkdir, readdir, readFile, realpath, rename, rm, stat, open, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { NextFunction, Request, Response } from 'express';
 import { Router, raw as rawBody } from 'express';
@@ -34,7 +34,7 @@ import { hostedConfig } from '../hosted/config';
 import { currentAccount, requireHostedAccount, type HostedAccount } from '../hosted/session';
 import { accountIntakeRoot, accountKey, accountRoot, hostedSettings, realInside } from '../hosted/accounts';
 import { publicUrlProblem } from '../hosted/urls';
-import { billingAnswer, jobCosts, placeRunHold, precheckCredits, releaseRun, settleRun, type JobCost } from '../hosted/billing';
+import { billingAnswer, checkRunAllowed, jobCosts, precheckCredits, settleRun, type JobCost } from '../hosted/billing';
 import { forgetJob, hostedEngineCap } from '../hosted/holds';
 import { dedupeActivity, hostedActivityText, hostedDetail } from './customer-text';
 import { liveSnapshot } from './live-status';
@@ -204,10 +204,12 @@ export function createFactoryRouter() {
     return job;
   };
 
-  /** Hosted mode: hold this run's credits before it is queued (402 when short); answers and returns false on refusal. */
+  /** Hosted mode: would this run's credit hold be allowed (402 when short)? Answers and returns false on
+   *  refusal. Nothing is held here: a queued build holds no credits; the hold is placed when it starts
+   *  (server/hosted/build-slots.ts holdAtLaunch). */
   const holdRun = async (job: FactoryJobRecord, response: Response): Promise<boolean> => {
     if (!config.hosted) return true;
-    try { await placeRunHold(job); return true; }
+    try { await checkRunAllowed(job); return true; }
     catch (error) { const answer = billingAnswer(error); response.status(answer.status).json(answer.payload); return false; }
   };
 
@@ -215,7 +217,7 @@ export function createFactoryRouter() {
   /** Validate + create + scaffold a clone job. Shared by the wizard's POST /jobs and the
    *  easy-mode orchestrator (which feeds it the credentials the autopilot just collected). */
   /** `account`: hosted mode — the build belongs to this account, lives in its folder, may only use
-   *  its saved stores and uploads, and its first run holds credits before it is queued. */
+   *  its saved stores and uploads, and its credits are checked before it is queued (held when it starts). */
   const intakeJob = async (body: JobIntake, account: HostedAccount | null = null): Promise<{ status: number; payload: Record<string, unknown> }> => {
     const name = String(body.name ?? '').trim();
     if (!name) return { status: 422, payload: { error: 'A project name is required.' } };
@@ -330,8 +332,9 @@ export function createFactoryRouter() {
       return { status: 500, payload: { error: `Workspace scaffolding failed: ${error instanceof Error ? error.message : 'unknown error'}`, job: publicJob((await db.getFactoryJob(job.id))!) } };
     }
     if (account) {
-      // The first run's credits. Short (another build took them meanwhile): the build waits as a draft.
-      try { await placeRunHold((await db.getFactoryJob(job.id))!); }
+      // The first run's credits (checked now, held when it starts). Short (another build took them
+      // meanwhile): the build waits as a draft.
+      try { await checkRunAllowed((await db.getFactoryJob(job.id))!); }
       catch (error) {
         const answer = billingAnswer(error);
         const draft = await db.updateFactoryJob(job.id, { status: 'draft', status_detail: String(answer.payload.error ?? 'Not enough credits — add credits, then press Start.') });
@@ -352,7 +355,7 @@ export function createFactoryRouter() {
   // cloud-client.ts): signed out, or offline for 15+ minutes, is refused with the reason.
   const passMissing = (response: Response) => {
     const reason = buildsBlockedReason();
-    if (reason) response.status(403).json({ error: reason, code: 'THEMEBOT_SIGNIN_REQUIRED' });
+    if (reason) response.status(403).json({ error: reason, code: 'MANASITES_SIGNIN_REQUIRED' });
     return reason != null;
   };
 
@@ -455,7 +458,7 @@ export function createFactoryRouter() {
     // Pages already built in an earlier run are listed for the AI so it doesn't pay to write them again.
     const skipped = await writeAlreadyBuilt(target);
     try { await factoryScheduler.rebuild(target.id); }
-    catch (error) { await releaseRun(target.id).catch(() => {}); response.status(409).json({ error: error instanceof Error ? error.message : 'Could not rebuild.' }); return; }
+    catch (error) { response.status(409).json({ error: error instanceof Error ? error.message : 'Could not rebuild.' }); return; }
     response.json({ job: publicJob((await db.getFactoryJob(target.id))!), alreadyBuilt: skipped });
   }));
 
@@ -479,7 +482,7 @@ export function createFactoryRouter() {
     const rounds = Math.min(10, Math.max(1, Math.round(Number(request.body?.rounds ?? 1)) || 1));
     if (!(await holdRun(job, response))) return;
     try { await factoryScheduler.runMode(job.id, { kind: 'fix', rounds }); }
-    catch (error) { await releaseRun(job.id).catch(() => {}); response.status(409).json({ error: error instanceof Error ? error.message : 'Could not start fixing.' }); return; }
+    catch (error) { response.status(409).json({ error: error instanceof Error ? error.message : 'Could not start fixing.' }); return; }
     response.json({ job: publicJob((await db.getFactoryJob(job.id))!) });
   }));
   // Draft-theme sync: which theme files on disk are missing from / different on the store's
@@ -541,7 +544,7 @@ export function createFactoryRouter() {
     if (factoryScheduler.isRunning(job.id) || !['blocked', 'paused', 'exhausted', 'failed', 'aborted'].includes(job.status)) { response.status(409).json({ error: `Cannot retry a job in status '${job.status}'.` }); return; }
     if (!(await holdRun(job, response))) return;
     try { await factoryScheduler.retry(job.id); }
-    catch (error) { await releaseRun(job.id).catch(() => {}); response.status(409).json({ error: error instanceof Error ? error.message : 'Could not retry.' }); return; }
+    catch (error) { response.status(409).json({ error: error instanceof Error ? error.message : 'Could not retry.' }); return; }
     response.json({ job: publicJob((await db.getFactoryJob(job.id))!) });
   }));
 
@@ -585,7 +588,7 @@ export function createFactoryRouter() {
     await factoryScheduler.stop(job.id, 'paused');
     if (!(await holdRun((await db.getFactoryJob(job.id))!, response))) return;
     try { await factoryScheduler.retry(job.id); }
-    catch (error) { await releaseRun(job.id).catch(() => {}); response.status(409).json({ error: error instanceof Error ? error.message : 'Could not restart the build.' }); return; }
+    catch (error) { response.status(409).json({ error: error instanceof Error ? error.message : 'Could not restart the build.' }); return; }
     response.json({ job: publicJob((await db.getFactoryJob(job.id))!) });
   }));
 
@@ -628,9 +631,11 @@ export function createFactoryRouter() {
     if (config.hosted) await settleRun(job.id, { force: true });
     if (request.query.purgeWorkspace === '1') {
       const account = accountOf(response);
-      const boundary = path.resolve(account ? accountRoot(account.id) : config.factory.workspaceRoot) + path.sep;
+      // Real paths: a build stored before the server move has an old /var/lib/vibeport-app/… path (a
+      // link to the new folder), so a text prefix check would skip it.
+      const boundary = account ? accountRoot(account.id) : config.factory.workspaceRoot;
       const target = path.resolve(job.workspace_path);
-      if (target.startsWith(boundary) && await fileExists(target)) await rm(target, { recursive: true, force: true });
+      if (await realInside(boundary, target)) await rm(await realpath(target), { recursive: true, force: true });
     }
     await stopLocalReference(job.id).catch(() => false);
     await db.deleteFactoryJob(job.id);
@@ -1261,10 +1266,10 @@ export function createFactoryRouter() {
     collectToken = newSecret(24);
     pushCollectLog(managed ? 'Bot process starting — the agent takes ~30s to boot before the built-in browser moves…' : 'Bot process starting — the agent takes ~30s to boot before Chrome moves…');
     const deliverUrl = `http://127.0.0.1:${config.port}/api/factory/collect-keys/deliver`;
-    const overlayJs = `(()=>{if(document.getElementById('themebot-bot-overlay'))return;var s=document.createElement('style');s.textContent='@keyframes tbring{0%{transform:scale(.4);opacity:.9}100%{transform:scale(2.6);opacity:0}}';document.head.appendChild(s);var w=document.createElement('div');w.id='themebot-bot-overlay';w.style.cssText='position:fixed;inset:0;z-index:2147483647;pointer-events:none;border:4px solid #00a47c;box-shadow:inset 0 0 0 2000px rgba(0,164,124,.06),inset 0 0 80px rgba(0,164,124,.18)';var b=document.createElement('div');b.style.cssText='position:fixed;top:0;left:50%;transform:translateX(-50%);pointer-events:none;background:#00a47c;color:#fff;font:700 13px system-ui;padding:9px 18px;border-radius:0 0 10px 10px;box-shadow:0 4px 14px rgba(0,0,0,.3);max-width:92vw;text-align:center';b.textContent='🤖 Manasites started working in this tab — hands off. If a login appears, log in; the bot continues on its own.';var c=document.createElement('div');c.style.cssText='position:fixed;right:14px;bottom:14px;pointer-events:none;display:flex;align-items:center;gap:8px;background:rgba(10,25,20,.85);color:#7ef0c6;font:600 12px system-ui;padding:8px 14px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.35)';c.innerHTML='<span style="width:8px;height:8px;border-radius:50%;background:#00e69a;animation:tbring 1.4s ease-out infinite"></span>Manasites is driving this page…';w.appendChild(b);w.appendChild(c);document.documentElement.appendChild(w);var r=function(e){var d=document.createElement('div');d.style.cssText='position:fixed;left:'+(e.clientX-18)+'px;top:'+(e.clientY-18)+'px;width:36px;height:36px;border:3px solid #00e69a;border-radius:50%;pointer-events:none;animation:tbring .7s ease-out forwards';w.appendChild(d);setTimeout(function(){d.remove()},750)};document.addEventListener('mousedown',r,true)})()`;
-    const pausedJs = `(()=>{var w=document.getElementById('themebot-bot-overlay');if(w&&w.firstChild){w.firstChild.style.background='#b45309';w.firstChild.textContent='⏸ Manasites is PAUSED — log in on this page; the bot resumes automatically once you are in.'}})()`;
+    const overlayJs = `(()=>{if(document.getElementById('manasites-bot-overlay'))return;var s=document.createElement('style');s.textContent='@keyframes tbring{0%{transform:scale(.4);opacity:.9}100%{transform:scale(2.6);opacity:0}}';document.head.appendChild(s);var w=document.createElement('div');w.id='manasites-bot-overlay';w.style.cssText='position:fixed;inset:0;z-index:2147483647;pointer-events:none;border:4px solid #00a47c;box-shadow:inset 0 0 0 2000px rgba(0,164,124,.06),inset 0 0 80px rgba(0,164,124,.18)';var b=document.createElement('div');b.style.cssText='position:fixed;top:0;left:50%;transform:translateX(-50%);pointer-events:none;background:#00a47c;color:#fff;font:700 13px system-ui;padding:9px 18px;border-radius:0 0 10px 10px;box-shadow:0 4px 14px rgba(0,0,0,.3);max-width:92vw;text-align:center';b.textContent='🤖 Manasites started working in this tab — hands off. If a login appears, log in; the bot continues on its own.';var c=document.createElement('div');c.style.cssText='position:fixed;right:14px;bottom:14px;pointer-events:none;display:flex;align-items:center;gap:8px;background:rgba(10,25,20,.85);color:#7ef0c6;font:600 12px system-ui;padding:8px 14px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.35)';c.innerHTML='<span style="width:8px;height:8px;border-radius:50%;background:#00e69a;animation:tbring 1.4s ease-out infinite"></span>Manasites is driving this page…';w.appendChild(b);w.appendChild(c);document.documentElement.appendChild(w);var r=function(e){var d=document.createElement('div');d.style.cssText='position:fixed;left:'+(e.clientX-18)+'px;top:'+(e.clientY-18)+'px;width:36px;height:36px;border:3px solid #00e69a;border-radius:50%;pointer-events:none;animation:tbring .7s ease-out forwards';w.appendChild(d);setTimeout(function(){d.remove()},750)};document.addEventListener('mousedown',r,true)})()`;
+    const pausedJs = `(()=>{var w=document.getElementById('manasites-bot-overlay');if(w&&w.firstChild){w.firstChild.style.background='#b45309';w.firstChild.textContent='⏸ Manasites is PAUSED — log in on this page; the bot resumes automatically once you are in.'}})()`;
     const toolRules = managed
-      ? `Use ONLY the themebot-browser MCP tools (browser_navigate, browser_read_page, browser_click, browser_type, browser_screenshot, browser_evaluate, browser_back, browser_reload). They drive Manasites' built-in browser, which the user is watching live in the app. There is exactly one active tab — do not try to open new tabs; browser_navigate replaces the current page. "Run this JavaScript in the page" means browser_evaluate.`
+      ? `Use ONLY the manasites-browser MCP tools (browser_navigate, browser_read_page, browser_click, browser_type, browser_screenshot, browser_evaluate, browser_back, browser_reload). They drive Manasites' built-in browser, which the user is watching live in the app. There is exactly one active tab — do not try to open new tabs; browser_navigate replaces the current page. "Run this JavaScript in the page" means browser_evaluate.`
       : `Use ONLY the claude-in-chrome browser MCP tools (load them via ToolSearch first if they are deferred). They drive the user's real, already-signed-in Chrome. "Run this JavaScript in the page" means the browser javascript tool.`;
     const speedRules = managed
       ? `SPEED RULES — the user is watching and waiting, so keep every step tight: (a) prefer browser_read_page to learn a page — take a screenshot only when the text is genuinely not enough (e.g. verifying a visual state or finding click coordinates). (b) Never take a screenshot just to confirm a click worked; read the page instead. (c) Navigate directly by URL when you already know the destination instead of clicking through menus. (d) Do not re-verify steps you already completed this run.`
@@ -1303,8 +1308,8 @@ export function createFactoryRouter() {
     const mcpConfigPath = path.join(collectorRoot, 'mcp.json');
     try {
       await mkdir(path.join(collectorRoot, '.claude'), { recursive: true });
-      await writeFile(path.join(collectorRoot, '.claude', 'settings.json'), JSON.stringify({ permissions: { allow: ['ToolSearch', 'Bash(curl:*)', managed ? 'mcp__themebot-browser' : 'mcp__claude-in-chrome'], deny: [] } }, null, 2) + '\n');
-      if (managed) await writeFile(mcpConfigPath, JSON.stringify({ mcpServers: { 'themebot-browser': { type: 'http', url: `http://127.0.0.1:${config.port}/mcp-local` } } }, null, 2) + '\n');
+      await writeFile(path.join(collectorRoot, '.claude', 'settings.json'), JSON.stringify({ permissions: { allow: ['ToolSearch', 'Bash(curl:*)', managed ? 'mcp__manasites-browser' : 'mcp__claude-in-chrome'], deny: [] } }, null, 2) + '\n');
+      if (managed) await writeFile(mcpConfigPath, JSON.stringify({ mcpServers: { 'manasites-browser': { type: 'http', url: `http://127.0.0.1:${config.port}/mcp-local` } } }, null, 2) + '\n');
       await trustWorkspace(collectorRoot);
     } catch (error) {
       collect = { ...collect, status: 'failed', finishedAt: Date.now(), note: error instanceof Error ? error.message : 'Could not prepare the collector workspace.', clientId: null, clientSecret: null };
@@ -1456,7 +1461,7 @@ export function createFactoryRouter() {
     if (qaSelftestRunning) { response.status(409).json({ error: 'A QA self-test is already running — wait for it to finish.' }); return; }
     if (cloudRequired) {
       const reason = buildsBlockedReason();
-      if (reason) { response.status(403).json({ error: reason, code: 'THEMEBOT_SIGNIN_REQUIRED' }); return; }
+      if (reason) { response.status(403).json({ error: reason, code: 'MANASITES_SIGNIN_REQUIRED' }); return; }
       qaSelftestRunning = true;
       try { response.json(await runSelftestViaCloud()); } finally { qaSelftestRunning = false; }
       return;
@@ -1511,8 +1516,8 @@ export function createFactoryRouter() {
     const themes = ((await themesResponse.json()) as { themes?: Array<{ id: number; name: string; role: string }> }).themes ?? [];
     const main = themes.find((theme) => theme.role === 'main') ?? themes[0];
     if (!main) return { ok: false, detail: 'No themes found on this store.' };
-    const key = 'snippets/__themebot_canary.liquid';
-    const put = await fetch(`${apiBase}/themes/${main.id}/assets.json`, { method: 'PUT', headers, body: JSON.stringify({ asset: { key, value: '{# themebot push canary — written and immediately deleted #}' } }) });
+    const key = 'snippets/__manasites_canary.liquid';
+    const put = await fetch(`${apiBase}/themes/${main.id}/assets.json`, { method: 'PUT', headers, body: JSON.stringify({ asset: { key, value: '{# manasites push canary — written and immediately deleted #}' } }) });
     if (!put.ok) return { ok: false, detail: `Canary write failed: HTTP ${put.status} on theme "${main.name}".` };
     const cleanup = await fetch(`${apiBase}/themes/${main.id}/assets.json?asset[key]=${encodeURIComponent(key)}`, { method: 'DELETE', headers });
     return cleanup.ok

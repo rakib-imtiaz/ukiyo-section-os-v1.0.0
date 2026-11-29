@@ -7,7 +7,7 @@
 // Shopify UI change is fixed in that one file. Searches pierce shadow roots, open and closed
 // (chrome.dom.openOrClosedShadowRoot), the way Playwright locators do.
 (() => {
-  if (globalThis.__vibeportDriver) return;
+  if (globalThis.__manasitesDriver) return;
 
   const toRe = (p) => (p instanceof RegExp ? p : new RegExp(p.re, p.flags));
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -351,7 +351,7 @@
     },
   };
 
-  globalThis.__vibeportDriver = {
+  globalThis.__manasitesDriver = {
     async run(op, args, S) {
       const fn = Object.prototype.hasOwnProperty.call(OPS, op) ? OPS[op] : null;
       if (!fn) return { __error: 'unknown-op' };

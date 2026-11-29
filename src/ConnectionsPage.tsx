@@ -96,7 +96,7 @@ export default function ConnectionsPage(props: Props) {
           <div className="conn-facts"><span>Builds are saved in</span><b>{props.workspaceName ?? 'No folder chosen'}</b></div>
           <div className="conn-actions">
             <button type="button" className="gbtn gbtn--outline" onClick={props.onSwitchWorkspace}><FolderOpen size={14} /> Change folder</button>
-            <button type="button" className="gbtn gbtn--outline" onClick={() => window.dispatchEvent(new Event('themebot:open-engines'))}><SlidersHorizontal size={14} /> Manage AI engines</button>
+            <button type="button" className="gbtn gbtn--outline" onClick={() => window.dispatchEvent(new Event('manasites:open-engines'))}><SlidersHorizontal size={14} /> Manage AI engines</button>
           </div>
         </ConnCard>
 

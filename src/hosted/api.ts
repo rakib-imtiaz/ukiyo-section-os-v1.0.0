@@ -12,12 +12,14 @@ export interface SignupInfo { mode: SignupMode | null; creditsUsd: number | null
 /** The welcome card on Builds (new accounts on the free web plan that never bought credits). */
 export interface WelcomeInfo { show: boolean; welcomeCreditsUsd: number | null; availableUsd: number; supportEmail: string | null }
 export interface HostedMe {
-  signedIn: boolean; demo: boolean; account?: HostedAccount; credits?: HostedCredits; settings?: HostedSettings; cloudError?: string; isOwner?: boolean;
+  signedIn: boolean; demo: boolean; account?: HostedAccount; credits?: HostedCredits; settings?: HostedSettings; cloudError?: string;
+  /** isOwner: a super admin (MANASITES_ADMIN_EMAILS). role: the console role, left out for customers. */
+  isOwner?: boolean; role?: 'super_admin' | 'admin';
   /** Credits held by this account's running builds now. */
   holds?: { count: number; usd: number };
   /** The newest credit request and its answer. */
   creditRequest?: CreditRequest | null;
-  /** Owner only: credit requests waiting for an answer. */
+  /** Super admin only: credit requests waiting for an answer. */
   openCreditRequests?: number;
 }
 /** A customer's credit request (server/hosted/credit-requests.ts). */
@@ -57,7 +59,8 @@ export const hostedApi = {
   me: (fresh = false) => request<HostedMe>(`/me${fresh ? '?fresh=1' : ''}`),
   /** inviteCode: optional; sent with both steps so a new account gets the code's plan (docs/ADMIN-CONSOLE.md). */
   startSignIn: (email: string, inviteCode?: string | null) => request<{ ok: boolean }>('/auth/start', { method: 'POST', body: JSON.stringify({ email, ...(inviteCode ? { inviteCode } : {}) }) }),
-  verifySignIn: (email: string, code: string, inviteCode?: string | null) => request<{ account: HostedAccount; credits: HostedCredits; settings: HostedSettings }>('/auth/verify', { method: 'POST', body: JSON.stringify({ email, code, ...(inviteCode ? { inviteCode } : {}) }) }),
+  /** remember: the "Keep me signed in on this device" box (on: a long session; off: ends when the browser closes). */
+  verifySignIn: (email: string, code: string, inviteCode?: string | null, remember = true) => request<{ account: HostedAccount; credits: HostedCredits; settings: HostedSettings }>('/auth/verify', { method: 'POST', body: JSON.stringify({ email, code, remember, ...(inviteCode ? { inviteCode } : {}) }) }),
   /** The sign-in page's live check of an invite code (never says who the code is for). */
   checkInvite: (code: string) => request<InviteCheck>(`/invites/${encodeURIComponent(code)}/check`),
   signupInfo: () => request<SignupInfo>('/signup-info'),

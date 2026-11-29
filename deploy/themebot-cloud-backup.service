@@ -1,3 +1,5 @@
+# OLD server layout (SERVER_LAYOUT=old, the default until deploy/rename-server-to-manasites.sh has run).
+# The new layout uses manasites-cloud-backup.service. Keep both until the server move is done.
 # Nightly SQLite backup of Manasites Cloud — run by themebot-cloud-backup.timer.
 # Installed by setup-server.sh as /etc/systemd/system/themebot-cloud-backup.service.
 # Run one now:      sudo systemctl start themebot-cloud-backup

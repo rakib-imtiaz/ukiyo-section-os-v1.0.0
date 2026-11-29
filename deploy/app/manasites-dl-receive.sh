@@ -63,7 +63,10 @@ newest() {
 }
 WIN="$(newest "$ROOT/win/Manasites-Setup-*-x64.exe")"; ARM="$(newest "$ROOT/mac/Manasites-*-arm64.dmg")"; INTEL="$(newest "$ROOT/mac/Manasites-*-x64.dmg")"
 BASE="https://manasites.com/dl/$DL_TOKEN"
-ADMIN="$(sed -n 's/^ADMIN_TOKEN=//p' /etc/themebot-cloud/cloud.env | head -n 1 | sed "s/^['\"]//; s/['\"]$//")"
+# The Cloud's settings: new server layout first, then the old one (deploy/RENAME-SERVER.md).
+CLOUD_ENV=/etc/manasites-cloud/cloud.env
+[[ -f "$CLOUD_ENV" ]] || CLOUD_ENV=/etc/themebot-cloud/cloud.env
+ADMIN="$(sed -n 's/^ADMIN_TOKEN=//p' "$CLOUD_ENV" | head -n 1 | sed "s/^['\"]//; s/['\"]$//")"
 MDL_ADMIN="$ADMIN" MDL_BASE="$BASE" MDL_WIN="${WIN##*/}" MDL_ARM="${ARM##*/}" MDL_INTEL="${INTEL##*/}" node -e '
 const e = process.env, api = "http://127.0.0.1:8800/v1/admin/downloads";
 const headers = { Authorization: `Bearer ${e.MDL_ADMIN}`, "X-Admin-Email": "uploads@manasites.com", "Content-Type": "application/json" };

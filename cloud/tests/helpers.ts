@@ -9,6 +9,7 @@ import { createCloud } from '../src/app';
 import type { FetchLike } from '../src/billing';
 import { loadConfig } from '../src/config';
 import type { MailMessage } from '../src/mailer';
+import type { MailDomainCheck } from '../src/email-domain';
 
 export const ADMIN = 'test-admin-token-0123456789abcdef';
 export const WEBHOOK_SECRET = 'whsec_test_secret';
@@ -38,12 +39,12 @@ export const FP_B = 'b'.repeat(64);
 export const FP_C = 'c'.repeat(64);
 
 /** stripeFetch: a fake Stripe API for src/billing (tests never reach the real one). */
-export async function startTestCloud(env: Record<string, string> = {}, options: { stripeFetch?: FetchLike } = {}): Promise<TestCloud> {
+export async function startTestCloud(env: Record<string, string> = {}, options: { stripeFetch?: FetchLike; mailDomain?: MailDomainCheck } = {}): Promise<TestCloud> {
   const dir = mkdtempSync(path.join(tmpdir(), 'tb-cloud-test-'));
   let clock = START;
   const sent: MailMessage[] = [];
   const config = loadConfig({ NODE_ENV: 'test', CLOUD_DATA_DIR: dir, ADMIN_TOKEN: ADMIN, LEMONSQUEEZY_WEBHOOK_SECRET: WEBHOOK_SECRET, LEMONSQUEEZY_VARIANT_SEATS: '111:5', ...env });
-  const cloud = createCloud({ config, now: () => clock, mailer: { async send(message) { sent.push(message); } }, log: silent, stripeFetch: options.stripeFetch });
+  const cloud = createCloud({ config, now: () => clock, mailer: { async send(message) { sent.push(message); } }, log: silent, stripeFetch: options.stripeFetch, mailDomain: options.mailDomain });
   const server = await new Promise<Server>((resolve) => { const listening = cloud.app.listen(0, '127.0.0.1', () => resolve(listening)); });
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 

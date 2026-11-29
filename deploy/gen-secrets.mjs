@@ -3,18 +3,20 @@
 //
 //   node deploy/gen-secrets.mjs
 //       Prints a fresh CLOUD_SIGNING_KEY, CLOUD_PEPPER and ADMIN_TOKEN as cloud.env lines, plus the
-//       THEMEBOT_CLOUD_PUBKEY the desktop app build needs. Nothing is written anywhere.
+//       MANASITES_CLOUD_PUBKEY the desktop app build needs. Nothing is written anywhere.
 //
-//   node deploy/gen-secrets.mjs --fill /etc/themebot-cloud/cloud.env
+//   node deploy/gen-secrets.mjs --fill /etc/manasites-cloud/cloud.env
 //       Fills CLOUD_SIGNING_KEY, CLOUD_PEPPER and ADMIN_TOKEN in that file ONLY where they are still
 //       empty (setup-server.sh does this). A value that is already set is never replaced.
 //
-//   node deploy/gen-secrets.mjs --rotate-admin-token /etc/themebot-cloud/cloud.env
-//       Replaces ADMIN_TOKEN with a fresh one and prints it (then: systemctl restart themebot-cloud).
+//   node deploy/gen-secrets.mjs --rotate-admin-token /etc/manasites-cloud/cloud.env
+//       Replaces ADMIN_TOKEN with a fresh one and prints it (then: systemctl restart manasites-cloud).
 //
-//   node deploy/gen-secrets.mjs --pubkey /etc/themebot-cloud/cloud.env
+//   node deploy/gen-secrets.mjs --pubkey /etc/manasites-cloud/cloud.env
 //       Prints the base64 public key that belongs to the CLOUD_SIGNING_KEY in that file — the value
-//       for THEMEBOT_CLOUD_PUBKEY. Same as GET https://<cloud>/v1/public-key.
+//       for MANASITES_CLOUD_PUBKEY. Same as GET https://<cloud>/v1/public-key.
+//
+// (Old server layout: the file is /etc/themebot-cloud/cloud.env and the service themebot-cloud.)
 //
 // There is deliberately no option to rotate CLOUD_SIGNING_KEY or CLOUD_PEPPER (see deploy/README.md):
 // a new signing key locks out every installed app until it is rebuilt with the new public key, and a
@@ -87,15 +89,15 @@ function main(argv) {
   const [command, file] = argv;
   if (!command) {
     const signing = fresh.CLOUD_SIGNING_KEY();
-    console.log(`# ThemeBot Cloud secrets — generated ${new Date().toISOString()}`);
-    console.log('# Paste these into /etc/themebot-cloud/cloud.env (each on ONE line, exactly as shown) and keep');
+    console.log(`# Manasites Cloud secrets — generated ${new Date().toISOString()}`);
+    console.log('# Paste these into /etc/manasites-cloud/cloud.env (each on ONE line, exactly as shown) and keep');
     console.log('# a copy in your password manager. Losing CLOUD_SIGNING_KEY means rebuilding every installer.');
     console.log(`CLOUD_SIGNING_KEY=${signing}`);
     console.log(`CLOUD_PEPPER=${fresh.CLOUD_PEPPER()}`);
     console.log(`ADMIN_TOKEN=${fresh.ADMIN_TOKEN()}`);
     console.log('');
     console.log('# For building the desktop installers (NOT a secret — it is the public half of the key above):');
-    console.log(`THEMEBOT_CLOUD_PUBKEY=${publicKeyOf(unquote(signing))}`);
+    console.log(`MANASITES_CLOUD_PUBKEY=${publicKeyOf(unquote(signing))}`);
     return;
   }
   if (command === '--fill') {
@@ -104,7 +106,7 @@ function main(argv) {
     const filled = Object.keys(fresh).filter((name) => setValue(lines, name, fresh[name](), true));
     if (filled.length) writeEnv(file, lines);
     console.log(filled.length ? `Filled in ${file}: ${filled.join(', ')}` : `Nothing to fill in ${file}: the secrets are already set.`);
-    console.log(`THEMEBOT_CLOUD_PUBKEY=${publicKeyOf(valueIn(lines, 'CLOUD_SIGNING_KEY'))}`);
+    console.log(`MANASITES_CLOUD_PUBKEY=${publicKeyOf(valueIn(lines, 'CLOUD_SIGNING_KEY'))}`);
     return;
   }
   if (command === '--rotate-admin-token') {
@@ -115,7 +117,7 @@ function main(argv) {
     writeEnv(file, lines);
     console.log(`New ADMIN_TOKEN written to ${file}:`);
     console.log(token);
-    console.log('The old token keeps working until the Cloud restarts: sudo systemctl restart themebot-cloud');
+    console.log('The old token keeps working until the Cloud restarts: sudo systemctl restart manasites-cloud (old layout: themebot-cloud)');
     return;
   }
   if (command === '--pubkey') {

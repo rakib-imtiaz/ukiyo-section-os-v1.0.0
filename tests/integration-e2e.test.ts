@@ -203,7 +203,7 @@ async function uploadedPages(workspace: string) {
   });
 }
 
-const ENV_KEYS = ['THEMEBOT_CLOUD_URL', 'THEMEBOT_CLOUD_PUBKEY', 'THEMEBOT_FAKE_CLAUDE', 'FACTORY_CLAUDE_PATH', 'CLAUDE_CONFIG_DIR', 'CLAUDE_FAKE_LOG', 'CLAUDE_FAKE_STATE', 'CLAUDE_FAKE_DELAY_MS', 'CLAUDE_FAKE_WAIT', 'CLAUDE_FAKE_PAGES', 'CLAUDE_FAKE_SAVE_PROMPTS', 'FACTORY_WORKSPACE_ROOT'];
+const ENV_KEYS = ['MANASITES_CLOUD_URL', 'MANASITES_CLOUD_PUBKEY', 'MANASITES_FAKE_CLAUDE', 'FACTORY_CLAUDE_PATH', 'CLAUDE_CONFIG_DIR', 'CLAUDE_FAKE_LOG', 'CLAUDE_FAKE_STATE', 'CLAUDE_FAKE_DELAY_MS', 'CLAUDE_FAKE_WAIT', 'CLAUDE_FAKE_PAGES', 'CLAUDE_FAKE_SAVE_PROMPTS', 'FACTORY_WORKSPACE_ROOT'];
 const savedEnv: Record<string, string | undefined> = {};
 
 beforeAll(async () => {
@@ -221,9 +221,9 @@ beforeAll(async () => {
   await writeFile(path.join(reactSource, 'src', 'pages', 'HomePage.tsx'), 'export default () => null;');
 
   // The local server under test reads these once, at import.
-  process.env.THEMEBOT_CLOUD_URL = base;
-  process.env.THEMEBOT_CLOUD_PUBKEY = cloud.publicKey;
-  process.env.THEMEBOT_FAKE_CLAUDE = '1';
+  process.env.MANASITES_CLOUD_URL = base;
+  process.env.MANASITES_CLOUD_PUBKEY = cloud.publicKey;
+  process.env.MANASITES_FAKE_CLAUDE = '1';
   process.env.FACTORY_CLAUDE_PATH = path.resolve('tests/fixtures/fake-claude.mjs');
   process.env.CLAUDE_CONFIG_DIR = claudeConfig();
   process.env.CLAUDE_FAKE_LOG = fakeLog();
@@ -466,8 +466,8 @@ describe('piracy drills', () => {
 
     // A "cracked" app: its built-in key swapped so it accepts a pass it forged itself. The local
     // checks pass; the Cloud still refuses, so no step ever runs and the job stops with the reason.
-    const keep = { url: process.env.THEMEBOT_CLOUD_URL, key: process.env.THEMEBOT_CLOUD_PUBKEY };
-    process.env.THEMEBOT_CLOUD_PUBKEY = rawPublicKey(forger.privateKey);
+    const keep = { url: process.env.MANASITES_CLOUD_URL, key: process.env.MANASITES_CLOUD_PUBKEY };
+    process.env.MANASITES_CLOUD_PUBKEY = rawPublicKey(forger.privateKey);
     vi.resetModules();
     try {
       const cracked = await import('../server/cloud-client');
@@ -495,8 +495,8 @@ describe('piracy drills', () => {
       }
       console.log(`[drill b] cracked app: job ${stopped.status} — "${stopped.status_detail}"; steps run: 0; QA: ${qaRefusals.join(', ')}`);
     } finally {
-      process.env.THEMEBOT_CLOUD_URL = keep.url;
-      process.env.THEMEBOT_CLOUD_PUBKEY = keep.key;
+      process.env.MANASITES_CLOUD_URL = keep.url;
+      process.env.MANASITES_CLOUD_PUBKEY = keep.key;
     }
   }, 120_000);
 

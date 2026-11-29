@@ -3,10 +3,10 @@
 // in headless Chrome (Playwright, channel 'chrome': the Playwright browser is not installed here).
 //
 // Accounts (all in the local demo):
-//   docs-newcomer@themebot.test   never gets a store or a build: sign-in, empty states, welcome card,
+//   docs-newcomer@manasites.test   never gets a store or a build: sign-in, empty states, welcome card,
 //                                 the store form and the first wizard screens.
-//   docs-capture@themebot.test    the customer with stores and builds (the build states).
-//   site-capture@themebot.test    an owner account of the demo (THEMEBOT_ADMIN_EMAILS), only for the
+//   docs-capture@manasites.test    the customer with stores and builds (the build states).
+//   site-capture@manasites.test    an owner account of the demo (MANASITES_ADMIN_EMAILS), only for the
 //                                 owner's Usage page. Read only.
 // Sign-in: email → 6-digit code, read from .hosted-dev/dev.log (plain-text search, no regex). The
 // Cloud allows 5 codes per email per 15 minutes, so each account's cookie is saved in
@@ -36,9 +36,9 @@ const STATE = path.join(root, '.hosted-dev', 'ui-context');
 mkdirSync(OUT, { recursive: true });
 mkdirSync(STATE, { recursive: true });
 
-const MAIN = process.env.DOCS_EMAIL || 'docs-capture@themebot.test';
-const NEWCOMER = process.env.NEWCOMER_EMAIL || 'docs-newcomer@themebot.test';
-const OWNER = process.env.OWNER_EMAIL || 'site-capture@themebot.test';
+const MAIN = process.env.DOCS_EMAIL || 'docs-capture@manasites.test';
+const NEWCOMER = process.env.NEWCOMER_EMAIL || 'docs-newcomer@manasites.test';
+const OWNER = process.env.OWNER_EMAIL || 'site-capture@manasites.test';
 const STORE_1 = { label: 'Wild & Sacred demo', shop: 'wild-sacred-demo.myshopify.com' };
 const STORE_2 = { label: 'Fern & Fable demo', shop: 'fern-fable-demo.myshopify.com' };
 // Made-up keys in the right shape: the local demo never sends them to Shopify.
@@ -814,7 +814,7 @@ phase.needs = async () => {
 phase.owner = async () => {
   // Reuse the cookie the admin QA scripts saved for the same account, when there is one.
   const qaAuth = path.join(root, '_qa', 'admin-responsive', '.auth.json');
-  if (OWNER === 'site-capture@themebot.test' && !existsSync(stateFile(OWNER)) && existsSync(qaAuth)) copyFileSync(qaAuth, stateFile(OWNER));
+  if (OWNER === 'site-capture@manasites.test' && !existsSync(stateFile(OWNER)) && existsSync(qaAuth)) copyFileSync(qaAuth, stateFile(OWNER));
   const context = await newContext(OWNER);
   const page = await context.newPage();
   await open(page, '#usage');

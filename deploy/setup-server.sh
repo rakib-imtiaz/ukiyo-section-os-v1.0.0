@@ -12,13 +12,14 @@
 #   * installs updates, then curl, sqlite3, ufw, unattended-upgrades (security updates every day)
 #   * Node.js 24 (NodeSource apt repository; NODE_INSTALL=tarball uses the official nodejs.org build)
 #   * Caddy (official apt repository) — HTTPS certificates are automatic
-#   * a locked system user `themebot` that runs the Cloud (no shell, no password, no sudo)
-#   * /opt/themebot-cloud/{releases,current}   code, root-owned (deploy.sh fills it)
-#     /var/lib/themebot-cloud                  database, themebot only (700)
-#     /var/backups/themebot-cloud              nightly backups, themebot only (700)
-#     /etc/themebot-cloud/cloud.env            settings + secrets, root only (600)
-#   * the systemd units (themebot-cloud, nightly backup timer) and the Caddyfile
+#   * a locked system user `manasites-cloud` that runs the Cloud (no shell, no password, no sudo)
+#   * /opt/manasites-cloud/{releases,current}   code, root-owned (deploy.sh fills it)
+#     /var/lib/manasites-cloud                  database, Cloud user only (700)
+#     /var/backups/manasites-cloud              nightly backups, Cloud user only (700)
+#     /etc/manasites-cloud/cloud.env            settings + secrets, root only (600)
+#   * the systemd units (manasites-cloud, nightly backup timer) and the Caddyfile
 #   * firewall: only SSH, 80 and 443 open
+#   (Old layout, SERVER_LAYOUT=old: user `themebot`, every name above with themebot-cloud instead.)
 #
 # Settings (environment variables):
 #   CLOUD_DOMAIN    required. The (sub)domain for the Cloud; its DNS A record must point here.
@@ -26,16 +27,26 @@
 #   SSH_PORT        the SSH port to keep open (default: what sshd uses, else 22).
 #   NODE_INSTALL    nodesource (default) | tarball
 #   SKIP_FIREWALL=1 leave the firewall alone.
+#   SERVER_LAYOUT   old (default) | new. old = the names from before the rename (user themebot,
+#                   themebot-cloud paths and units, /etc/caddy/themebot.env); new = manasites-cloud
+#                   names (after deploy/rename-server-to-manasites.sh, or on a fresh server).
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-APP_USER=themebot
-APP_DIR=/opt/themebot-cloud
-DATA_DIR=/var/lib/themebot-cloud
-BACKUP_DIR=/var/backups/themebot-cloud
-CONF_DIR=/etc/themebot-cloud
+SERVER_LAYOUT="${SERVER_LAYOUT:-old}"
+case "$SERVER_LAYOUT" in
+  old) NAME=themebot-cloud; APP_USER=themebot; CADDY_ENV_NAME=themebot ;;
+  new) NAME=manasites-cloud; APP_USER=manasites-cloud; CADDY_ENV_NAME=manasites ;;
+  *) echo "SERVER_LAYOUT must be old or new (got: $SERVER_LAYOUT)" >&2; exit 1 ;;
+esac
+APP_DIR="/opt/$NAME"
+DATA_DIR="/var/lib/$NAME"
+BACKUP_DIR="/var/backups/$NAME"
+CONF_DIR="/etc/$NAME"
 ENV_FILE="$CONF_DIR/cloud.env"
-LIB_DIR=/usr/local/lib/themebot-cloud
+LIB_DIR="/usr/local/lib/$NAME"
+CADDY_ENV="/etc/caddy/$CADDY_ENV_NAME.env"
+CADDY_DROPIN="/etc/systemd/system/caddy.service.d/$CADDY_ENV_NAME.conf"
 NODE_MAJOR=24
 STAMP="$(date +%Y%m%d-%H%M%S)"
 export DEBIAN_FRONTEND=noninteractive
@@ -74,7 +85,7 @@ ACME_EMAIL="${ACME_EMAIL:-}"
 [[ -n "$CLOUD_DOMAIN" ]] || die "set CLOUD_DOMAIN, e.g.: CLOUD_DOMAIN=cloud.example.com ACME_EMAIL=you@example.com bash setup-server.sh"
 [[ "$CLOUD_DOMAIN" =~ ^([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$ ]] || die "CLOUD_DOMAIN '$CLOUD_DOMAIN' is not a domain name (no https://, no slash)"
 [[ "$ACME_EMAIL" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]] || die "set ACME_EMAIL to your email address"
-for file in themebot-cloud.service themebot-cloud-backup.service themebot-cloud-backup.timer Caddyfile cloud.env.example backup.sh gen-secrets.mjs; do
+for file in "$NAME.service" "$NAME-backup.service" "$NAME-backup.timer" Caddyfile cloud.env.example backup.sh gen-secrets.mjs; do
   [[ -f "$HERE/$file" ]] || die "$HERE/$file is missing — copy the whole deploy/ folder to the server."
 done
 # shellcheck disable=SC1091
@@ -99,6 +110,7 @@ APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
 APT::Periodic::AutocleanInterval "7";
 EOF
+# (This file keeps its first name: a new name would leave two copies on servers set up before.)
 cat > /etc/apt/apt.conf.d/52themebot-unattended-upgrades <<'EOF'
 // Written by Manasites setup-server.sh.
 Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
@@ -136,7 +148,7 @@ elif [[ "${NODE_INSTALL:-nodesource}" == "tarball" ]]; then
   tar -xzf "$work/$tarball" -C /usr/local/lib/nodejs
   node_home="/usr/local/lib/nodejs/${tarball%.tar.gz}"
   for bin in node npm npx; do ln -sfn "$node_home/bin/$bin" "/usr/local/bin/$bin"; done
-  ln -sfn "$node_home/bin/node" /usr/bin/node   # themebot-cloud.service runs /usr/bin/node
+  ln -sfn "$node_home/bin/node" /usr/bin/node   # the Cloud's service runs /usr/bin/node
   rm -rf "$work"
   note "installed $(/usr/bin/node --version) from nodejs.org (update: run this script again after removing $node_home)"
 else
@@ -169,7 +181,7 @@ else
 fi
 
 # --- 4. User and folders ----------------------------------------------------------------------------
-step "Creating the themebot user and folders"
+step "Creating the $APP_USER user and folders"
 if id "$APP_USER" >/dev/null 2>&1; then
   note "user $APP_USER exists"
 else
@@ -181,35 +193,36 @@ install -d -o "$APP_USER" -g "$APP_USER" -m 0700 "$DATA_DIR" "$BACKUP_DIR"
 install -d -o root -g root -m 0700 "$CONF_DIR"
 note "$APP_DIR (code), $DATA_DIR (data, 700), $BACKUP_DIR (backups, 700), $CONF_DIR (settings, 700)"
 
-# --- 5. Settings: /etc/themebot-cloud/cloud.env -----------------------------------------------------
+# --- 5. Settings: /etc/<name>/cloud.env ---------------------------------------------------------------
 step "Settings file $ENV_FILE"
 install_file gen-secrets.mjs "$LIB_DIR/gen-secrets.mjs" 0644
 if [[ -f "$ENV_FILE" ]]; then
   note "exists — left as it is"
 else
-  sed 's/\r$//' "$HERE/cloud.env.example" > "$ENV_FILE"
+  # The template names the new layout's folders; the old layout gets its own names.
+  sed -e 's/\r$//' -e "s|/manasites-cloud|/$NAME|g" -e "s|manasites-cloud-backup|$NAME-backup|g" "$HERE/cloud.env.example" > "$ENV_FILE"
   note "created from cloud.env.example"
 fi
 chown root:root "$ENV_FILE"
 chmod 600 "$ENV_FILE"
 # Generates CLOUD_SIGNING_KEY, CLOUD_PEPPER and ADMIN_TOKEN where they are still empty; never replaces one.
-PUBKEY_LINE="$(/usr/bin/node "$LIB_DIR/gen-secrets.mjs" --fill "$ENV_FILE" | tee /dev/stderr | grep '^THEMEBOT_CLOUD_PUBKEY=' || true)"
+PUBKEY_LINE="$(/usr/bin/node "$LIB_DIR/gen-secrets.mjs" --fill "$ENV_FILE" | tee /dev/stderr | grep -E '^(MANASITES|THEMEBOT)_CLOUD_PUBKEY=' | head -n 1 || true)"
 chmod 600 "$ENV_FILE"
 
 # --- 6. systemd units, backup script, Caddy ---------------------------------------------------------
 step "Installing the services"
-install_file backup.sh /usr/local/sbin/themebot-cloud-backup 0755
-install_file themebot-cloud.service /etc/systemd/system/themebot-cloud.service 0644
-install_file themebot-cloud-backup.service /etc/systemd/system/themebot-cloud-backup.service 0644
-install_file themebot-cloud-backup.timer /etc/systemd/system/themebot-cloud-backup.timer 0644
+install_file backup.sh "/usr/local/sbin/$NAME-backup" 0755
+install_file "$NAME.service" "/etc/systemd/system/$NAME.service" 0644
+install_file "$NAME-backup.service" "/etc/systemd/system/$NAME-backup.service" 0644
+install_file "$NAME-backup.timer" "/etc/systemd/system/$NAME-backup.timer" 0644
 
-printf '# Written by ThemeBot setup-server.sh — read by the caddy service (caddy.service.d/themebot.conf).\nCLOUD_DOMAIN=%s\nACME_EMAIL=%s\n' \
-  "$CLOUD_DOMAIN" "$ACME_EMAIL" > /etc/caddy/themebot.env
-chmod 0644 /etc/caddy/themebot.env
+printf '# Written by Manasites setup-server.sh — read by the caddy service (caddy.service.d/%s.conf).\nCLOUD_DOMAIN=%s\nACME_EMAIL=%s\n' \
+  "$CADDY_ENV_NAME" "$CLOUD_DOMAIN" "$ACME_EMAIL" > "$CADDY_ENV"
+chmod 0644 "$CADDY_ENV"
 install -d -m 0755 /etc/systemd/system/caddy.service.d
 # shellcheck disable=SC2016 # the {$...} are Caddy placeholders, meant literally
-printf '# Written by ThemeBot setup-server.sh: gives the Caddyfile its {$CLOUD_DOMAIN} and {$ACME_EMAIL}.\n[Service]\nEnvironmentFile=/etc/caddy/themebot.env\n' \
-  > /etc/systemd/system/caddy.service.d/themebot.conf
+printf '# Written by Manasites setup-server.sh: gives the Caddyfile its {$CLOUD_DOMAIN} and {$ACME_EMAIL}.\n[Service]\nEnvironmentFile=%s\n' \
+  "$CADDY_ENV" > "$CADDY_DROPIN"
 install -d -o caddy -g caddy -m 0755 /var/log/caddy
 
 # Validate the new Caddyfile BEFORE it replaces the old one, as the caddy user: run as root, Caddy
@@ -231,15 +244,15 @@ systemctl enable caddy >/dev/null 2>&1
 systemctl restart caddy
 note "Caddy serves https://$CLOUD_DOMAIN (the certificate arrives once DNS points here)"
 
-systemctl enable --now themebot-cloud-backup.timer >/dev/null 2>&1
+systemctl enable --now "$NAME-backup.timer" >/dev/null 2>&1
 note "nightly backup timer: on"
 
 if [[ -L "$APP_DIR/current" ]]; then
-  systemctl enable themebot-cloud >/dev/null 2>&1
-  systemctl restart themebot-cloud
-  note "themebot-cloud restarted (release: $(readlink -f "$APP_DIR/current"))"
+  systemctl enable "$NAME" >/dev/null 2>&1
+  systemctl restart "$NAME"
+  note "$NAME restarted (release: $(readlink -f "$APP_DIR/current"))"
 else
-  note "themebot-cloud starts on the first deploy (deploy.sh) — there is no release yet"
+  note "$NAME starts on the first deploy (deploy.sh) — there is no release yet"
 fi
 
 # --- 7. Firewall ---------------------------------------------------------------------------------------
@@ -287,9 +300,9 @@ else
   echo "  1. Settings are complete ($ENV_FILE)."
 fi
 echo "  2. Save a copy of that whole file in your password manager:  cat $ENV_FILE"
-echo "  3. From your PC, deploy the app:  HOST=<this server's IP> ./deploy/deploy.sh"
+echo "  3. From your PC, deploy the app:  SERVER_LAYOUT=$SERVER_LAYOUT HOST=<this server's IP> ./deploy/deploy.sh"
 if [[ -n "$PUBKEY_LINE" ]]; then
   echo "  4. Build the installers with (not a secret):"
-  echo "       THEMEBOT_CLOUD_URL=https://$CLOUD_DOMAIN"
+  echo "       MANASITES_CLOUD_URL=https://$CLOUD_DOMAIN"
   echo "       $PUBKEY_LINE"
 fi

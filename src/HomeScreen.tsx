@@ -11,7 +11,7 @@ import { plainDetail, type EasyStatus, type Job, type JobStatus } from './factor
 type Tone = 'grey' | 'blue' | 'green' | 'amber' | 'red';
 type ActionKind = 'open' | 'retry' | 'resume' | 'store' | 'continue';
 
-/** Plain labels, tones and main action for every build status (see THEMEBOT_SCREEN_SPEC §D). */
+/** Plain labels, tones and main action for every build status (see MANASITES_SCREEN_SPEC §D). */
 export const BUILD_STATUS: Record<JobStatus, { label: string; tone: Tone; action: string; kind: ActionKind }> = {
   draft: { label: 'Draft', tone: 'grey', action: 'Continue', kind: 'continue' },
   queued: { label: 'Waiting to start', tone: 'grey', action: 'View', kind: 'open' },
@@ -124,8 +124,8 @@ function LiveTerminal({ jobs }: { jobs: Job[] }) {
   }
 
   // Panel style: dark terminal (default) or see-through glass. Remembered in this browser.
-  const [glass, setGlass] = useState(() => { try { return localStorage.getItem('themebot-term-style') === 'glass'; } catch { return false; } });
-  const chooseGlass = (next: boolean) => { setGlass(next); try { localStorage.setItem('themebot-term-style', next ? 'glass' : 'dark'); } catch { /* this visit only */ } };
+  const [glass, setGlass] = useState(() => { try { return localStorage.getItem('manasites-term-style') === 'glass'; } catch { return false; } });
+  const chooseGlass = (next: boolean) => { setGlass(next); try { localStorage.setItem('manasites-term-style', next ? 'glass' : 'dark'); } catch { /* this visit only */ } };
 
   return (
     <div className={`hs-term${glass ? ' is-glass' : ''}`} role="log" aria-live="polite" aria-label="Live activity">

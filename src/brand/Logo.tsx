@@ -59,7 +59,7 @@ export function BrandAside({ title, line }: { title: string; line: string }) {
  *  browser, desktop/main.ts). */
 export function landingUrl(): string {
   if (typeof window === 'undefined') return 'https://manasites.com/';
-  const desktop = Boolean((window as unknown as { themebotDesktop?: unknown }).themebotDesktop);
+  const desktop = Boolean((window as unknown as { manasitesDesktop?: unknown }).manasitesDesktop);
   const local = /^(127\.0\.0\.1|localhost|\[::1\])$/.test(window.location.hostname);
   return local && !desktop ? 'http://127.0.0.1:5199/' : 'https://manasites.com/';
 }

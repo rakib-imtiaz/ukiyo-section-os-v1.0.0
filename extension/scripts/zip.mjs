@@ -1,4 +1,4 @@
-// Packages the extension for the Chrome Web Store: extension/dist/vibeport-connect-<version>.zip.
+// Packages the extension for the Chrome Web Store: extension/dist/manasites-connect-<version>.zip.
 // Only runtime files go in (no tests, scripts or README), and the dev "key" is stripped from the
 // manifest because the Web Store assigns its own. This does NOT upload anything.
 // Run: npm run extension:zip
@@ -30,7 +30,7 @@ RUNTIME.forEach(walk);
 const { key: _devKey, ...storeManifest } = manifest;
 const outDir = path.join(root, 'dist');
 mkdirSync(outDir, { recursive: true });
-const outFile = path.join(outDir, `vibeport-connect-${manifest.version}.zip`);
+const outFile = path.join(outDir, `manasites-connect-${manifest.version}.zip`);
 
 const output = createWriteStream(outFile);
 const archive = archiver('zip', { zlib: { level: 9 } });

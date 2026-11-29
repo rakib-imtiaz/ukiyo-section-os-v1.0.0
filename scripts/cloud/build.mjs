@@ -8,7 +8,7 @@
 // CLOUD_RECIPE_DIR when set, otherwise from the recipe/ folder next to cloud.mjs.
 //
 // Usage: node scripts/cloud/build.mjs [--out <dir>] [--smoke]
-//   --out <dir>  stage somewhere else (also THEMEBOT_CLOUD_BUILD_DIR)
+//   --out <dir>  stage somewhere else (also MANASITES_CLOUD_BUILD_DIR)
 //   --smoke      afterwards, start the bundle with NODE_ENV=production and throwaway secrets on
 //                127.0.0.1, check /v1/health and /v1/public-key, and check that it refuses to start
 //                when a required production setting is missing. Nothing is sent anywhere (no sign-in
@@ -21,12 +21,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { envAny } from '../../engine/src/env-names.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const argv = process.argv.slice(2);
 const flag = (name) => argv.includes(name);
 const option = (name) => { const at = argv.indexOf(name); return at >= 0 ? argv[at + 1] : undefined; };
-const out = path.resolve(option('--out') || process.env.THEMEBOT_CLOUD_BUILD_DIR?.trim() || path.join(root, 'build', 'cloud'));
+const out = path.resolve(option('--out') || envAny('MANASITES_CLOUD_BUILD_DIR')?.trim() || path.join(root, 'build', 'cloud'));
 const step = (message) => console.log(`\n▸ ${message}`);
 
 const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
@@ -98,7 +99,7 @@ console.log(`  recipe ${sourceVersion}: ${sourceFiles.length} files, identical t
 
 const commit = git('rev-parse', '--short=12', 'HEAD');
 const release = {
-  name: 'themebot-cloud',
+  name: 'manasites-cloud',
   version: pkg.version,
   recipeVersion: sourceVersion,
   commit: commit || null,
@@ -127,7 +128,7 @@ if (flag('--smoke')) await smoke(out);
 async function smoke(dir) {
   step('Smoke test: the bundle in production mode on 127.0.0.1 with throwaway secrets');
   const bundle = path.join(dir, 'cloud.mjs');
-  const tmp = await mkdtemp(path.join(os.tmpdir(), 'themebot-cloud-smoke-'));
+  const tmp = await mkdtemp(path.join(os.tmpdir(), 'manasites-cloud-smoke-'));
   const failures = [];
   const check = (ok, what) => { console.log(`  ${ok ? '✓' : '✗'} ${what}`); if (!ok) failures.push(what); };
   try {

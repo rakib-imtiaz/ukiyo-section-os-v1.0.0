@@ -1,7 +1,7 @@
 // Manasites Engine inside the factory: the runner starts it in place of the Claude Code CLI only when a
-// build opted in (setting or THEMEBOT_BUILD_ENGINE), tracks it like a Claude session (activity,
+// build opted in (setting or MANASITES_BUILD_ENGINE), tracks it like a Claude session (activity,
 // usage), enforces the per-build budget, and the build loop turns a budget stop into a blocked job.
-// The engine plays back a scripted model (THEMEBOT_ENGINE_FAKE_SCRIPT) — no API call, no Shopify.
+// The engine plays back a scripted model (MANASITES_ENGINE_FAKE_SCRIPT) — no API call, no Shopify.
 // Everything lives in this test's temp folder.
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -18,14 +18,14 @@ type Convergence = typeof import('../server/factory/convergence');
 
 let tmp: string;
 let runner: Runner; let dbm: Db; let settings: Settings; let scaffolder: Scaffolder; let convergence: Convergence;
-const ENV = ['THEMEBOT_CLOUD_URL', 'THEMEBOT_CLOUD_PUBKEY', 'THEMEBOT_FAKE_CLAUDE', 'FACTORY_CLAUDE_PATH', 'CLAUDE_CONFIG_DIR', 'CLAUDE_FAKE_LOG', 'CLAUDE_FAKE_STATE', 'FACTORY_WORKSPACE_ROOT', 'THEMEBOT_BUILD_ENGINE', 'THEMEBOT_ENGINE_BUDGET_USD', 'THEMEBOT_ENGINE_FAKE_SCRIPT', 'THEMEBOT_ENGINE_API_KEY'];
+const ENV = ['MANASITES_CLOUD_URL', 'MANASITES_CLOUD_PUBKEY', 'MANASITES_FAKE_CLAUDE', 'FACTORY_CLAUDE_PATH', 'CLAUDE_CONFIG_DIR', 'CLAUDE_FAKE_LOG', 'CLAUDE_FAKE_STATE', 'FACTORY_WORKSPACE_ROOT', 'MANASITES_BUILD_ENGINE', 'MANASITES_ENGINE_BUDGET_USD', 'MANASITES_ENGINE_FAKE_SCRIPT', 'MANASITES_ENGINE_API_KEY'];
 const savedEnv: Record<string, string | undefined> = {};
 const root = () => path.join(tmp, 'workspace-root');
 
 async function script(turns: ScriptedTurn[]) {
   const file = path.join(tmp, `script-${Math.random().toString(36).slice(2)}.json`);
   await writeFile(file, JSON.stringify(turns));
-  process.env.THEMEBOT_ENGINE_FAKE_SCRIPT = file;
+  process.env.MANASITES_ENGINE_FAKE_SCRIPT = file;
 }
 
 async function newJob(name: string, recipe: 'cloud' | 'local' = 'cloud') {
@@ -55,15 +55,15 @@ async function waitFor(check: () => Promise<boolean> | boolean, ms = 10_000) {
 beforeAll(async () => {
   for (const key of ENV) savedEnv[key] = process.env[key];
   tmp = await mkdtemp(path.join(tmpdir(), 'tb-engine-runner-'));
-  delete process.env.THEMEBOT_CLOUD_URL; // the local recipe (no Manasites Cloud)
-  delete process.env.THEMEBOT_CLOUD_PUBKEY;
-  process.env.THEMEBOT_FAKE_CLAUDE = '1';
+  delete process.env.MANASITES_CLOUD_URL; // the local recipe (no Manasites Cloud)
+  delete process.env.MANASITES_CLOUD_PUBKEY;
+  process.env.MANASITES_FAKE_CLAUDE = '1';
   process.env.FACTORY_CLAUDE_PATH = path.resolve('tests/fixtures/fake-claude.mjs');
   process.env.CLAUDE_CONFIG_DIR = path.join(tmp, 'claude-config');
   process.env.CLAUDE_FAKE_LOG = path.join(tmp, 'fake.log');
   process.env.CLAUDE_FAKE_STATE = path.join(tmp, 'fake-state');
   process.env.FACTORY_WORKSPACE_ROOT = root();
-  for (const key of ['THEMEBOT_BUILD_ENGINE', 'THEMEBOT_ENGINE_BUDGET_USD', 'THEMEBOT_ENGINE_FAKE_SCRIPT', 'THEMEBOT_ENGINE_API_KEY']) delete process.env[key];
+  for (const key of ['MANASITES_BUILD_ENGINE', 'MANASITES_ENGINE_BUDGET_USD', 'MANASITES_ENGINE_FAKE_SCRIPT', 'MANASITES_ENGINE_API_KEY']) delete process.env[key];
   vi.resetModules();
   dbm = await import('../server/db');
   settings = await import('../server/factory/settings');
@@ -72,7 +72,7 @@ beforeAll(async () => {
   convergence = await import('../server/factory/convergence');
 }, 60_000);
 
-afterEach(() => { for (const key of ['THEMEBOT_BUILD_ENGINE', 'THEMEBOT_ENGINE_BUDGET_USD', 'THEMEBOT_ENGINE_FAKE_SCRIPT']) delete process.env[key]; });
+afterEach(() => { for (const key of ['MANASITES_BUILD_ENGINE', 'MANASITES_ENGINE_BUDGET_USD', 'MANASITES_ENGINE_FAKE_SCRIPT']) delete process.env[key]; });
 
 afterAll(async () => {
   for (const key of ENV) { if (savedEnv[key] === undefined) delete process.env[key]; else process.env[key] = savedEnv[key]; }
@@ -94,13 +94,13 @@ describe('choosing the engine', () => {
     expect((await settings.getFactorySettings()).buildEngine).toBe('claude-code');
     await settings.updateFactorySettings({ buildEngine: 'themebot', engineBudgetUsd: 3 });
     expect(await settings.getFactorySettings()).toMatchObject({ buildEngine: 'themebot', engineBudgetUsd: 3 });
-    process.env.THEMEBOT_BUILD_ENGINE = 'claude-code';
-    process.env.THEMEBOT_ENGINE_BUDGET_USD = '7.5';
+    process.env.MANASITES_BUILD_ENGINE = 'claude-code';
+    process.env.MANASITES_ENGINE_BUDGET_USD = '7.5';
     expect(await settings.getFactorySettings()).toMatchObject({ buildEngine: 'claude-code', engineBudgetUsd: 7.5 });
     expect(settings.lockedFields()).toMatchObject({ buildEngine: true, engineBudgetUsd: true });
     await settings.updateFactorySettings({ buildEngine: 'themebot', concurrency: 2 }); // locked field ignored
-    delete process.env.THEMEBOT_BUILD_ENGINE;
-    delete process.env.THEMEBOT_ENGINE_BUDGET_USD;
+    delete process.env.MANASITES_BUILD_ENGINE;
+    delete process.env.MANASITES_ENGINE_BUDGET_USD;
     expect(await settings.getFactorySettings()).toMatchObject({ buildEngine: 'themebot', engineBudgetUsd: 3, concurrency: 2 });
     const base = settings.factoryDefaults();
     expect(settings.sanitizeSettings({ buildEngine: 'gpt' as never, engineBudgetUsd: -4 }, base)).toMatchObject({ buildEngine: 'claude-code', engineBudgetUsd: 0 });
@@ -108,26 +108,26 @@ describe('choosing the engine', () => {
     await settings.updateFactorySettings({ buildEngine: 'claude-code', engineBudgetUsd: settings.DEFAULT_ENGINE_BUDGET_USD });
   });
 
-  it('THEMEBOT_BUILD_MODEL / THEMEBOT_FIX_MODEL cap the build steps and the fix rounds separately', async () => {
+  it('MANASITES_BUILD_MODEL / MANASITES_FIX_MODEL cap the build steps and the fix rounds separately', async () => {
     expect(settings.envModels({})).toEqual({ build: null, fix: null }); // desktop: the user's setting
-    expect(settings.envModels({ THEMEBOT_BUILD_MODEL: 'Sonnet', THEMEBOT_FIX_MODEL: 'opus' })).toEqual({ build: 'sonnet', fix: 'opus' });
-    expect(settings.envModels({ THEMEBOT_BUILD_MODEL: 'gpt-5' })).toEqual({ build: null, fix: null });
-    process.env.THEMEBOT_BUILD_MODEL = 'sonnet';
-    process.env.THEMEBOT_FIX_MODEL = 'opus';
+    expect(settings.envModels({ MANASITES_BUILD_MODEL: 'Sonnet', MANASITES_FIX_MODEL: 'opus' })).toEqual({ build: 'sonnet', fix: 'opus' });
+    expect(settings.envModels({ MANASITES_BUILD_MODEL: 'gpt-5' })).toEqual({ build: null, fix: null });
+    process.env.MANASITES_BUILD_MODEL = 'sonnet';
+    process.env.MANASITES_FIX_MODEL = 'opus';
     try {
       expect(await settings.getFactorySettings()).toMatchObject({ cloneModel: 'sonnet', fixModel: 'opus' });
       expect(settings.lockedFields().cloneModel).toBe(true);
       // A complex page asks for Opus and gets Sonnet; a fix round keeps Opus.
       expect(runner.effectiveModel('opus', 'sonnet')).toBe('sonnet');
       expect(runner.effectiveModel('opus', 'opus')).toBe('opus');
-    } finally { delete process.env.THEMEBOT_BUILD_MODEL; delete process.env.THEMEBOT_FIX_MODEL; }
+    } finally { delete process.env.MANASITES_BUILD_MODEL; delete process.env.MANASITES_FIX_MODEL; }
     expect((await settings.getFactorySettings()).fixModel).toBeUndefined();
   });
 });
 
 describe('a session on Manasites Engine', () => {
   it('runs a Cloud step to its signal file, with readable activity, exact usage and the build ledger', async () => {
-    process.env.THEMEBOT_BUILD_ENGINE = 'themebot';
+    process.env.MANASITES_BUILD_ENGINE = 'themebot';
     await script([
       { content: [{ type: 'text', text: 'Writing the step signal.' }, { type: 'tool_use', id: 'w1', name: 'Write', input: { file_path: 'factory/steps/preflight.done', content: 'ok\n' } }], usage: { input_tokens: 1500, output_tokens: 200, cache_creation_input_tokens: 4000 } },
       { content: [{ type: 'text', text: 'Preflight done.' }], usage: { input_tokens: 80, output_tokens: 30, cache_read_input_tokens: 5500 } },
@@ -158,8 +158,8 @@ describe('a session on Manasites Engine', () => {
   }, 60_000);
 
   it('a build that already spent its cap stops before the session starts', async () => {
-    process.env.THEMEBOT_BUILD_ENGINE = 'themebot';
-    process.env.THEMEBOT_ENGINE_BUDGET_USD = '2';
+    process.env.MANASITES_BUILD_ENGINE = 'themebot';
+    process.env.MANASITES_ENGINE_BUDGET_USD = '2';
     await script([{ content: [{ type: 'text', text: 'never' }] }]);
     const job = await newJob('Spent Shop');
     await mkdir(path.dirname(runner.engineLedgerPath(job.id)), { recursive: true });
@@ -170,15 +170,15 @@ describe('a session on Manasites Engine', () => {
   }, 60_000);
 
   it('needs an Anthropic key for a real session, and says where to add one', async () => {
-    process.env.THEMEBOT_BUILD_ENGINE = 'themebot';
+    process.env.MANASITES_BUILD_ENGINE = 'themebot';
     const job = await newJob('Keyless Shop');
     const result = await runner.spawnStep(job, preflight, 'sonnet').result;
     expect(result).toMatchObject({ outcome: 'spawn_error', detail: expect.stringMatching(/needs an Anthropic API key/) });
   }, 60_000);
 
   it('a /clone-theme build that runs out of budget mid-session leaves the job blocked with the reason', async () => {
-    process.env.THEMEBOT_BUILD_ENGINE = 'themebot';
-    process.env.THEMEBOT_ENGINE_BUDGET_USD = '1';
+    process.env.MANASITES_BUILD_ENGINE = 'themebot';
+    process.env.MANASITES_ENGINE_BUDGET_USD = '1';
     await script([
       // One expensive Opus turn ($0.904), after which less than a minimal request is left.
       { content: [{ type: 'tool_use', id: 'w1', name: 'Write', input: { file_path: 'qa/state/inventory.json', content: '{}' } }], usage: { input_tokens: 1000, output_tokens: 45_000 } },

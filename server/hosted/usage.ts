@@ -6,7 +6,7 @@
 // that belongs to no build is tagged purpose "internal". What customers were charged comes from the
 // Cloud (one row per build run, with its AI cost, charge and margin).
 //
-//   Spend limits (owner's Usage page, else THEMEBOT_AI_DAILY_CAP_USD / THEMEBOT_AI_MONTHLY_CAP_USD):
+//   Spend limits (owner's Usage page, else MANASITES_AI_DAILY_CAP_USD / MANASITES_AI_MONTHLY_CAP_USD):
 //   once today's (or this month's) AI cost reaches a limit, no new build run starts until the next
 //   UTC day (month). Runs already going finish within their own per-build cap.
 import { readFile } from 'node:fs/promises';
@@ -15,6 +15,7 @@ import { aiUsageLogPath } from '../factory/runner';
 import { hostedConfig } from './config';
 import { hostedCloud, type CloudUsageReport } from './cloud';
 import { ownerBuilds } from './owners';
+import { envAny } from '../../engine/src/env-names';
 
 export interface UsageLine {
   at: number; session: string; model: string; kind: string; usd: number;
@@ -54,7 +55,7 @@ export async function readUsageLog(force = false): Promise<UsageLine[]> {
 
 export interface SpendLimits { dailyUsd: number | null; monthlyUsd: number | null }
 const LIMITS_KEY = 'hosted_spend_limits';
-const envLimit = (name: string) => { const value = Number(process.env[name]); return Number.isFinite(value) && value > 0 ? value : null; };
+const envLimit = (name: string) => { const value = Number(envAny(name)); return Number.isFinite(value) && value > 0 ? value : null; };
 const cleanLimit = (value: unknown): number | null => {
   if (value === null || value === '' || value === undefined) return null;
   const amount = Number(value);
@@ -64,15 +65,15 @@ const cleanLimit = (value: unknown): number | null => {
 export async function spendLimits(): Promise<SpendLimits> {
   const stored = await db.getSetting(LIMITS_KEY).catch(() => null) as Partial<SpendLimits> | null;
   return {
-    dailyUsd: stored && 'dailyUsd' in stored ? cleanLimit(stored.dailyUsd) : envLimit('THEMEBOT_AI_DAILY_CAP_USD'),
-    monthlyUsd: stored && 'monthlyUsd' in stored ? cleanLimit(stored.monthlyUsd) : envLimit('THEMEBOT_AI_MONTHLY_CAP_USD'),
+    dailyUsd: stored && 'dailyUsd' in stored ? cleanLimit(stored.dailyUsd) : envLimit('MANASITES_AI_DAILY_CAP_USD'),
+    monthlyUsd: stored && 'monthlyUsd' in stored ? cleanLimit(stored.monthlyUsd) : envLimit('MANASITES_AI_MONTHLY_CAP_USD'),
   };
 }
 
 /** The limits in force, where they come from (the owner's setting or the env), and the env values. */
 export async function spendLimitsView(): Promise<SpendLimits & { source: 'env' | 'admin'; env: SpendLimits }> {
   const stored = await db.getSetting(LIMITS_KEY).catch(() => null);
-  return { ...(await spendLimits()), source: stored ? 'admin' : 'env', env: { dailyUsd: envLimit('THEMEBOT_AI_DAILY_CAP_USD'), monthlyUsd: envLimit('THEMEBOT_AI_MONTHLY_CAP_USD') } };
+  return { ...(await spendLimits()), source: stored ? 'admin' : 'env', env: { dailyUsd: envLimit('MANASITES_AI_DAILY_CAP_USD'), monthlyUsd: envLimit('MANASITES_AI_MONTHLY_CAP_USD') } };
 }
 
 export async function saveSpendLimits(input: { dailyUsd?: unknown; monthlyUsd?: unknown }): Promise<SpendLimits> {

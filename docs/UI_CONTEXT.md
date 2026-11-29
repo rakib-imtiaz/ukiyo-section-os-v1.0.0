@@ -65,7 +65,7 @@ This document describes the web app as it exists on **2026-11-28**: every page, 
 
 ### 2.1 Pages and routes
 
-The web app is one page with hash routes. The server runs in "hosted mode" (`THEMEBOT_HOSTED=1`). Every page is its own browser-history entry, so **Back and Forward move between pages**.
+The web app is one page with hash routes. The server runs in "hosted mode" (`MANASITES_HOSTED=1`). Every page is its own browser-history entry, so **Back and Forward move between pages**.
 
 | Route | Page | Who sees it | In the menu as | Screenshots |
 |---|---|---|---|---|
@@ -77,8 +77,8 @@ The web app is one page with hash routes. The server runs in "hosted mode" (`THE
 | `#new` | New build wizard | Every signed-in account | **New build** (phone tab bar and page buttons) | 70–86 |
 | `#store` | Stores | Every signed-in account | **Stores** | 30–37, 61 |
 | `#settings` | Settings | Every signed-in account | **Settings** | 40–44, 62 |
-| `#usage` | Usage | **Owner accounts only** (emails in `THEMEBOT_ADMIN_EMAILS`) | **Usage** / **AI usage** | 50–51 |
-| `#admin…` | Admin console | Owner accounts only | **Back to admin** / Admin menu | (see `docs/ADMIN-CONSOLE.md`) |
+| `#usage` | Usage | **Owner accounts only** (emails in `MANASITES_ADMIN_EMAILS`) | **Usage** / **AI usage** | 50–51 |
+| `#admin…` | Admin console | Super admins (all pages) and admins (Purchases, Invite codes, Build stores only; since 2026-11-29) | **Back to admin** / Admin menu | (see `docs/ADMIN-CONSOLE.md`) |
 
 Routing rules:
 
@@ -172,6 +172,7 @@ The top bar sits at the top of the main area and stays there while the page scro
 | **Reconnecting…** pill | A Wi-Fi-off icon and "Reconnecting…". Tooltip: "Your builds keep running. This page reconnects by itself." | Only while the account service doesn't answer. The page stays usable. |
 | **Local demo** pill | "Local demo". Tooltip: "No Shopify store is contacted and the AI is a scripted stand-in". | Only in the local demo, and not on a phone. Not clickable. |
 | **Credits pill** (aria-label "Credits") | A wallet icon, the **free credits** ("$13.06"), then "credits". While builds hold credits it adds " · $10.00 in use". Tooltip: "Balance $X · $Y held by running builds". | Click → **Settings**. Shows "—" if credits are unknown. Not shown to an owner on the Admin and Usage pages. |
+| **Role** pill | "Admin" or "Super admin" (console users only). Tooltip: "Your role in the admin console". | Shown on every page, also on phones. Customers never see it. An admin never sees the words "Super admin". |
 | **Email** pill | The signed-in email. Tooltip: "Signed in". | Hidden below 720 px wide. Long emails are cut with an ellipsis. |
 | **Sign out** button | A log-out icon and "Sign out". | See journey E. Below 560 px it is the icon only. |
 
@@ -296,14 +297,18 @@ Every refresh pauses while the browser tab is hidden. Settings and Stores load o
 - "Enter a valid email address."
 - "Too many attempts. Wait a few minutes and try again." (at most 5 code requests per 15 minutes)
 - "Manasites can't reach its account service right now. Try again in a moment."
+- **Typo hint (2026-11-29):** under the field, for a near miss of a common mail domain (gmai.com, gmial.com, hotmial.com, yaho.com, outlok.com, gmail.co, …): the link button **"Did you mean name@gmail.com?"**. One tap puts that address in the field. It never blocks sending. Both tabs.
+- A domain that can't take mail (the Cloud looks it up): **"We can't send email to @gmai.com. Check the address for a typo."** under the field (with the typo hint when there is one). A failed DNS lookup never blocks.
 - Route: `POST /api/hosted/auth/start`. The answer is always "sent", whatever the email, so the screen never reveals whether an account exists.
 
 **Step 2: code (03–05).**
 
 - Title **"Check your email"**. Text: "We sent a 6-digit code to **<email>**. It works for 10 minutes." With an invite code: " Your invite code **MS-…** applies when you sign in."
+- Under it, a link button **"Wrong email? Change it"** (back to step 1, the address kept). For a near-miss address also **"Did you mean name@gmail.com? Send the code there"** (sends a new code to the fixed address).
 - Field **Code**, placeholder "123456". It accepts digits and spaces only, at most 7 characters, uses the numeric keyboard on phones, and supports one-time-code autofill.
 - Button **Sign in** (or **Continue** on the Create account path).
-- Secondary buttons: **← Different email** (back to step 1) and **Send a new code** (sends again to the same address).
+- Checkbox **"Keep me signed in on this device"** (2026-11-29), ticked by default; the last choice is kept in the browser. Small text: ticked "You stay signed in here for months while you use Manasites.", unticked "You are signed out when you close the browser.", then "Untick it on a shared computer."
+- Secondary button: **Send a new code** (sends again to the same address). ("← Different email" was replaced by "Wrong email? Change it".)
 - Messages:
   - not 6 digits: **"The code is the 6 digits from the email."** (04);
   - wrong code: **"That code isn't right. Check the email and try again."** (05);
@@ -311,7 +316,7 @@ Every refresh pauses while the browser tab is hidden. Settings and Stores load o
   - expired: "That code has expired. Ask for a new one.";
   - more than 30 wrong codes in a day: "Too many wrong codes for this email today. Try again tomorrow, or contact support.";
   - inactive account: "This Manasites account is not active."
-- Route: `POST /api/hosted/auth/verify`. It sets an httpOnly session cookie that lasts about 30 days.
+- Route: `POST /api/hosted/auth/verify` with `remember`. Ticked: an httpOnly session cookie that lasts as long as the Cloud session (180 days), renewed while used. Unticked: a cookie that ends when the browser closes (and a 1-day session).
 - The two steps crossfade.
 
 **Always shown.**
@@ -670,7 +675,7 @@ If an action fails, a toast "Could not <action>" carries the server's message.
     - Production with checking on: **What to check** ("Layout + clickable things (recommended)", "Layout only", "Clickable things only"), **Maximum fix rounds** (slider 1–10, default 5), **Good enough when the match reaches** (slider 50–100%, default 92%; "Checking stops once the sites match at least this closely.").
 - **Rights checkbox** (82): "**I own this website, or I have the owner's permission**" / "Manasites copies the site's design and content into a Shopify theme. Only build sites you have the rights to." The server refuses builds without it.
 - **Start building**, a large button. Disabled until the box is ticked (tooltip "Confirm you have the rights to this site first").
-  - On press it creates the build: `POST /api/factory/jobs`. Credits are checked, the first run's credits are held, and it is queued.
+  - On press it creates the build: `POST /api/factory/jobs`. Credits are checked and it is queued. Its credits are held when it starts, not while it waits.
   - Success: the app goes to Builds, where the new card appears.
   - Failure: a red box **"Could not start the build"** above the footer, with the server's reason (86). For a credits or budget reason it adds **Open Settings →**. Reasons include:
     - "Another active job ("<name>") already targets <store>. Two clones writing one store would corrupt it." (this account already has an unfinished build on that store; 86)
@@ -789,7 +794,7 @@ If an action fails, a toast "Could not <action>" carries the server's message.
 
 **Purpose.** The owner's view of every AI dollar the service spends: per build, per customer, per model and for internal calls. It also shows what customers were charged, the margin, and the service-wide spend limits.
 
-**Who.** Only accounts listed in `THEMEBOT_ADMIN_EMAILS`. Everyone else is sent to Builds. Owners reach it from **Usage** (OWNER group) or **AI usage** (Admin menu); on this page the rail shows the Admin menu.
+**Who.** Only accounts listed in `MANASITES_ADMIN_EMAILS`. Everyone else is sent to Builds. Owners reach it from **Usage** (OWNER group) or **AI usage** (Admin menu); on this page the rail shows the Admin menu.
 
 **Toolbar (50b).**
 
@@ -837,6 +842,8 @@ If an action fails, a toast "Could not <action>" carries the server's message.
 
 Owner accounts also have the **Admin console** (`#admin`, `#admin/customers`, `#admin/builds`, `#admin/purchases`, `#admin/invites`, `#admin/activity`, `#admin/security`, `#admin/settings`): customers, plans, invite codes, purchases, activity, security and the service settings (for example the sign-up mode and the welcome credit). It is described in `docs/ADMIN-CONSOLE.md` and is not covered here. In the Admin console the rail and tab bar show only admin items; **Back to admin** in the customer rail returns to it.
 
+**Admins (2026-11-29).** An account on Settings → Team is an **Admin**: its console has only **Purchases**, **Invite codes** and **Build stores** (rail: "Back to workspace", then the three pages; phone tabs: Purchases, Build stores, the **Invite** button, Workspace). Any other admin address opens Purchases without a message. In the customer rail an admin has **Back to admin** (to Purchases) but no **Usage**. Customer names on its pages are plain text (no link), and invite codes don't say who made them. An admin pays for builds like a customer.
+
 ---
 
 ## 5. Build lifecycle
@@ -844,7 +851,7 @@ Owner accounts also have the **Admin console** (`#admin`, `#admin/customers`, `#
 | Status (internal) | Label shown | Meaning in plain words | In tile | Panel buttons | Card menu enabled |
 |---|---|---|---|---|---|
 | `draft` | **Draft** | Created but not queued, usually because credits ran short. The detail text says why. | Needs you | Start, Stop | Stop |
-| `queued` | **Waiting to start** | Waiting for a free slot. Credits are already held. Detail: "Waiting for its turn to start". | Waiting | Pause, Stop | Pause, Stop |
+| `queued` | **Waiting to start** | Waiting in the queue. No credits are held yet. Detail (web): "Waiting — your plan runs 1 build at a time. It starts when your other build ends." or "Waiting for a free build slot (2nd in line)"; desktop: "Waiting for its turn to start". | Waiting | Pause, Stop | Pause, Stop |
 | `scaffolding` | **Preparing** | Setting up the build's workspace (a few seconds). | Building | Pause, Stop | Pause, Stop |
 | `cloning` | **Building** | The AI engine is writing the theme. Detail: "Building the theme…". | Building | Pause, Stop | Pause, Stop |
 | `qa_running` | **Checking** | Comparing the draft theme with the website. | Building | Pause, Stop, (Stop checking) | Pause, Stop |
@@ -967,7 +974,7 @@ These exist in the same code but are switched off when `isHosted()` is true, or 
 
 ## Appendix C: screenshot index
 
-All files are in `docs/ui-context/`. "D" means desktop 1440×900 and "P" means phone 390×844. All come from the local demo, made by `node scripts/ui-context/capture.mjs` on 2026-11-28. Accounts: **new** = docs-newcomer@themebot.test (no store, no build; $15 welcome credits); **customer** = docs-capture@themebot.test (two demo stores, the builds "Wild & Sacred" and "Fern & Fable"); **owner** = site-capture@themebot.test (Usage only). The website in the shots is a small demo bakery, "Wild & Sacred", served by the script.
+All files are in `docs/ui-context/`. "D" means desktop 1440×900 and "P" means phone 390×844. All come from the local demo, made by `node scripts/ui-context/capture.mjs` on 2026-11-28. Accounts: **new** = docs-newcomer@manasites.test (no store, no build; $15 welcome credits); **customer** = docs-capture@manasites.test (two demo stores, the builds "Wild & Sacred" and "Fern & Fable"); **owner** = site-capture@manasites.test (Usage only). The website in the shots is a small demo bakery, "Wild & Sacred", served by the script.
 
 | File | Size | What it shows |
 |---|---|---|

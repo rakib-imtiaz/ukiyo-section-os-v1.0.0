@@ -37,6 +37,7 @@ import { detectEngines } from '../browser';
 import { centeredWindowArgs, prepareFreshWindow } from '../window-placement';
 import type { CollectorResult } from './partner-api';
 import { config } from '../config';
+import { envAny } from '../../engine/src/env-names';
 
 export interface ScriptedInput {
   shop: string;            // full myshopify domain, e.g. acme.myshopify.com ('' when createStore)
@@ -69,7 +70,7 @@ export interface ScriptedInput {
   onError: (message: string) => void;
 }
 
-/** Standard Chrome "User Data" root per platform. THEMEBOT_CHROME_PROFILE overrides which profile
+/** Standard Chrome "User Data" root per platform. MANASITES_CHROME_PROFILE overrides which profile
  *  directory inside it to open (default "Default") — set it if the Shopify login lives in another
  *  profile (e.g. "Profile 2"). We never READ the cookie store; Chrome decrypts its own cookies in
  *  place when Playwright opens the profile with the real Chrome channel. */
@@ -87,7 +88,7 @@ function chromeUserDataDir(): string | null {
 function realChromeProfile(override?: string): { userDataDir: string; profile: string } | null {
   const userDataDir = chromeUserDataDir();
   if (!userDataDir) return null;
-  const profile = (override ?? process.env.THEMEBOT_CHROME_PROFILE ?? 'Default').trim() || 'Default';
+  const profile = (override ?? envAny('MANASITES_CHROME_PROFILE') ?? 'Default').trim() || 'Default';
   return { userDataDir, profile };
 }
 

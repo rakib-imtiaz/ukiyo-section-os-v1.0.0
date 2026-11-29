@@ -8,11 +8,19 @@
 #   getvibeport.com      sends visitors to manasites.com (vibeport.caddy)
 #
 # The blocks below serve the same files and the same two Node services as the old names:
-#   landing page  /opt/vibeport-site/current
+#   landing page  /opt/manasites-site/current
 #   web app       127.0.0.1:8797
 #   the Cloud     127.0.0.1:8800
 #
-# Check before reload:  caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile  (with /etc/caddy/themebot.env loaded)
+# SERVER LAYOUT: this file names the NEW landing page folder /opt/manasites-site. Before
+# deploy/rename-server-to-manasites.sh has run, the folder is /opt/vibeport-site: change the
+# `root * /opt/manasites-site/current` line below back before you copy this file to an old-layout
+# server. After the move, the old path /opt/vibeport-site is a link to the new folder, so both
+# spellings work.
+#
+# Check before reload (caddy user, env loaded; check the exit code, never pipe it into the reload):
+#   sudo -u caddy bash -c 'set -a; . /etc/caddy/manasites.env; set +a; caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile'
+#   (old layout: /etc/caddy/themebot.env)
 # Apply:                systemctl reload caddy
 
 (manasites_headers) {
@@ -47,7 +55,7 @@
 manasites.com {
 	import manasites_headers
 	header X-Frame-Options "DENY"
-	root * /opt/vibeport-site/current
+	root * /opt/manasites-site/current
 	encode zstd gzip
 	@assets path /img/* /fonts/*
 	header @assets Cache-Control "public, max-age=604800"

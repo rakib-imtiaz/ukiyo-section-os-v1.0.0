@@ -31,8 +31,9 @@ async function call<T>(method: 'GET' | 'POST', route: string, options: CallOptio
       headers: {
         Authorization: `Bearer ${hostedConfig.serviceToken}`,
         ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }),
-        ...(options.session ? { 'X-ThemeBot-Session': options.session } : {}),
-        ...(options.clientIp ? { 'X-ThemeBot-Client-IP': options.clientIp } : {}),
+        // Both spellings: a Cloud from before the rename reads only X-ThemeBot-* (2026-11-29 sign-out).
+        ...(options.session ? { 'X-Manasites-Session': options.session, 'X-ThemeBot-Session': options.session } : {}),
+        ...(options.clientIp ? { 'X-Manasites-Client-IP': options.clientIp, 'X-ThemeBot-Client-IP': options.clientIp } : {}),
       },
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
       signal: AbortSignal.timeout(15_000),
@@ -60,7 +61,7 @@ async function checkInvite(code: string, clientIp: string | null): Promise<Invit
   if (!hostedConfig.cloudUrl) return { error: 'Invite codes can’t be checked right now.', code: 'NOT_CONFIGURED' };
   try {
     const response = await fetch(`${hostedConfig.cloudUrl}/v1/invites/${encodeURIComponent(code)}/check`, {
-      headers: { ...(hostedConfig.serviceToken ? { Authorization: `Bearer ${hostedConfig.serviceToken}` } : {}), ...(clientIp ? { 'X-ThemeBot-Client-IP': clientIp } : {}) },
+      headers: { ...(hostedConfig.serviceToken ? { Authorization: `Bearer ${hostedConfig.serviceToken}` } : {}), ...(clientIp ? { 'X-Manasites-Client-IP': clientIp, 'X-ThemeBot-Client-IP': clientIp } : {}) },
       signal: AbortSignal.timeout(10_000),
     });
     if (response.status === 429) return { ok: false, reason: 'rate_limited' };
@@ -118,14 +119,17 @@ const accountPath = (accountId: string) => `/accounts/${encodeURIComponent(accou
 export const hostedCloud = {
   /** inviteCode: optional (docs/ADMIN-CONSOLE.md "redeeming a code"); left out of the body when null. */
   startSignIn: (email: string, clientIp: string | null, inviteCode: string | null = null) => call<{ ok: boolean; expiresInSec: number }>('POST', '/auth/start', { body: { email, ...(inviteCode ? { inviteCode } : {}) }, clientIp }),
-  verifySignIn: (email: string, code: string, clientIp: string | null, userAgent: string | null, inviteCode: string | null = null) =>
-    call<{ sessionToken: string; expiresAt: string; account: CloudWebAccount; credits: CloudCredits }>('POST', '/auth/verify', { body: { email, code, userAgent, ...(inviteCode ? { inviteCode } : {}) }, clientIp }),
+  /** remember: true = long session (CLOUD_WEB_REMEMBER_DAYS, renewed while used), false = 1 day,
+   *  undefined = the Cloud's usual length. An older Cloud ignores it (expiresAt says what it gave). */
+  verifySignIn: (email: string, code: string, clientIp: string | null, userAgent: string | null, inviteCode: string | null = null, remember?: boolean) =>
+    call<{ sessionToken: string; expiresAt: string; account: CloudWebAccount; credits: CloudCredits; remember?: boolean }>('POST', '/auth/verify', { body: { email, code, userAgent, ...(inviteCode ? { inviteCode } : {}), ...(remember === undefined ? {} : { remember }) }, clientIp }),
   checkInvite,
   signupInfo,
   /** Sign-in with an address Google verified (google.ts checked the ID token). Same sign-up rules as the code. */
-  verifiedEmailSignIn: (email: string, clientIp: string | null, userAgent: string | null, inviteCode: string | null = null) =>
-    call<{ sessionToken: string; expiresAt: string; account: CloudWebAccount; credits: CloudCredits; created?: boolean }>('POST', '/auth/verified-email', { body: { email, provider: 'google', userAgent, ...(inviteCode ? { inviteCode } : {}) }, clientIp }),
-  session: (token: string, clientIp: string | null) => call<{ account: CloudWebAccount; credits: CloudCredits; expiresAt: string }>('GET', '/session', { session: token, clientIp }),
+  verifiedEmailSignIn: (email: string, clientIp: string | null, userAgent: string | null, inviteCode: string | null = null, remember?: boolean) =>
+    call<{ sessionToken: string; expiresAt: string; account: CloudWebAccount; credits: CloudCredits; created?: boolean; remember?: boolean }>('POST', '/auth/verified-email', { body: { email, provider: 'google', userAgent, ...(inviteCode ? { inviteCode } : {}), ...(remember === undefined ? {} : { remember }) }, clientIp }),
+  /** renewed: the Cloud just extended this remembered session (sliding renewal); set the cookie again. */
+  session: (token: string, clientIp: string | null) => call<{ account: CloudWebAccount; credits: CloudCredits; expiresAt: string; remember?: boolean; renewed?: boolean }>('GET', '/session', { session: token, clientIp }),
   signOut: (token: string) => call<{ ok: boolean }>('POST', '/signout', { session: token }),
   credits: (accountId: string, limit = 50) => call<{ credits: CloudCredits; ledger: CloudLedgerEntry[] }>('GET', `${accountPath(accountId)}/credits?limit=${limit}`),
   hold: (accountId: string, ref: string, amountUsd: number, note: string | null) => call<{ hold: CloudHold; credits: CloudCredits }>('POST', `${accountPath(accountId)}/credits/hold`, { body: { ref, amountUsd, note } }),

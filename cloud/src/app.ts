@@ -42,6 +42,7 @@ import { registerStepRoutes } from './steps';
 import { createPromptDecorator } from './watermark';
 import { webhooksRouter } from './webhooks';
 import { registerWebRoutes } from './web';
+import { defaultMailDomainCheck, type MailDomainCheck } from './email-domain';
 
 export interface CreateCloudOptions {
   config: CloudConfig;
@@ -50,6 +51,8 @@ export interface CreateCloudOptions {
   log?: CloudLog;
   /** Tests: a fake Stripe API (src/billing never reaches the real one then). */
   stripeFetch?: FetchLike;
+  /** Tests: a stubbed email-domain check (src/email-domain.ts). */
+  mailDomain?: MailDomainCheck;
 }
 
 export function createCloud(options: CreateCloudOptions) {
@@ -57,7 +60,7 @@ export function createCloud(options: CreateCloudOptions) {
   const log = options.log ?? consoleLog(config.production);
   const now = options.now ?? Date.now;
   const db = new CloudDb(config.dbFile);
-  const ctx: CloudContext = { config, db, now, mailer: options.mailer ?? createMailer(config, log), limiter: new RateLimiter(now), log };
+  const ctx: CloudContext = { config, db, now, mailer: options.mailer ?? createMailer(config, log), limiter: new RateLimiter(now), log, mailDomain: options.mailDomain ?? defaultMailDomainCheck(config.emailDomainCheck) };
   const publicKey = rawPublicKey(config.signingKey);
 
   const app = express();
@@ -70,7 +73,7 @@ export function createCloud(options: CreateCloudOptions) {
   app.use(limitByIp(ctx, 'global', 1200, 5 * 60_000));
 
   app.get('/v1/health', (_request, response) => { response.json({ ok: true, name: 'Manasites Cloud', time: new Date(now()).toISOString() }); });
-  /** The key the desktop app pins at build time (THEMEBOT_CLOUD_PUBKEY) to verify passes. */
+  /** The key the desktop app pins at build time (MANASITES_CLOUD_PUBKEY) to verify passes. */
   app.get('/v1/public-key', (_request, response) => { response.json({ algorithm: 'Ed25519', publicKey }); });
 
   app.use('/v1/webhooks', webhooksRouter(ctx)); // raw body — must come before the JSON parser

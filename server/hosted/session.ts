@@ -28,12 +28,22 @@ export function sessionToken(request: Request): string | null {
 
 const secureCookies = () => config.production || config.appUrl.startsWith('https://');
 
-export function setSessionCookie(response: Response, token: string, expiresAt: string | null) {
+/**
+ * The session cookie. remember (the sign-in page's "Keep me signed in on this device", default on):
+ * the cookie lives until the Cloud session ends. remember false: a browser-session cookie (no
+ * maxAge), gone when the browser closes; the Cloud session behind it is short (1 day) as well.
+ */
+export function setSessionCookie(response: Response, token: string, expiresAt: string | null, remember = true) {
   const until = expiresAt ? Date.parse(expiresAt) : NaN;
   response.cookie(hostedConfig.cookieName, token, {
     httpOnly: true, secure: secureCookies(), sameSite: 'lax', path: '/',
-    maxAge: Number.isFinite(until) ? Math.max(60_000, until - Date.now()) : 30 * 24 * 60 * 60_000,
+    ...(remember ? { maxAge: Number.isFinite(until) ? Math.max(60_000, until - Date.now()) : 30 * 24 * 60 * 60_000 } : {}),
   });
+}
+
+/** The sign-in body's remember field: true / false, or undefined when an older page didn't send it. */
+export function rememberOf(value: unknown): boolean | undefined {
+  return value === true || value === 'true' || value === 1 ? true : value === false || value === 'false' || value === 0 ? false : undefined;
 }
 
 export function clearSessionCookie(response: Response) {
@@ -54,14 +64,19 @@ export function rememberCredits(accountId: string, credits: CloudCredits) {
   for (const entry of cache.values()) if (entry.account.id === accountId) entry.credits = credits;
 }
 
-/** Who is signed in on this request, or null. Throws HostedCloudError when the Cloud can't be reached. */
-export async function resolveSession(request: Request, fresh = false): Promise<CachedSession | null> {
+/**
+ * Who is signed in on this request, or null. Throws HostedCloudError when the Cloud can't be reached.
+ * Sliding renewal: when the Cloud says it extended a remembered session (renewed: true, at most once
+ * a day), the cookie on `response` gets the new expiry. Every caller that has a response passes it.
+ */
+export async function resolveSession(request: Request, fresh = false, response?: Response): Promise<CachedSession | null> {
   const token = sessionToken(request);
   if (!token) return null;
   const cached = cache.get(token);
   if (!fresh && cached && Date.now() - cached.at < CACHE_MS) return cached;
   try {
     const answer = await hostedCloud.session(token, clientIp(request));
+    if (answer.renewed && response && !response.headersSent) setSessionCookie(response, token, answer.expiresAt, true);
     const entry = { account: { id: answer.account.id, email: answer.account.email, plan: answer.account.plan }, credits: answer.credits, at: Date.now() };
     rememberSession(token, entry.account, entry.credits);
     return entry;
@@ -79,7 +94,7 @@ export function currentAccount(response: Response): HostedAccount | null {
 /** 401 unless someone is signed in; puts the account on response.locals (and keys rate limits by it). */
 export async function requireHostedAccount(request: Request, response: Response, next: NextFunction) {
   let session: CachedSession | null;
-  try { session = await resolveSession(request); }
+  try { session = await resolveSession(request, false, response); }
   catch (error) {
     response.status(503).json({ error: error instanceof Error ? error.message : 'Manasites can’t reach its account service right now.', code: 'CLOUD_UNAVAILABLE' });
     return;
