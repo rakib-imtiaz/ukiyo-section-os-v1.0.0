@@ -21,6 +21,13 @@ describe('a session the factory stops after its completion file', () => {
   it('counts as finished (Usage page, logs), with a trace that it was stopped', () => {
     expect(finishedResult(aborted, true)).toMatchObject({ is_error: false, subtype: 'success', stopped_after_finish: true, themebot: { status: 'success' } });
   });
+  it('reads the engine block under its new name "manasites" too (engine output since 2026-12-06)', () => {
+    const current = { ...aborted, themebot: undefined, manasites: { status: 'aborted', tier: 'sonnet' } };
+    expect(finishedResult(current, true)).toMatchObject({ is_error: false, subtype: 'success', stopped_after_finish: true, manasites: { status: 'success', tier: 'sonnet' } });
+    expect(finishedResult(current, true)).not.toHaveProperty('themebot.status');
+    const budget = { ...current, manasites: { status: 'budget' } };
+    expect(finishedResult(budget, true)).toBe(budget);
+  });
   it('stays an error when the factory did not stop it after a completion file, or on a budget stop', () => {
     expect(finishedResult(aborted, false)).toBe(aborted);
     const budget = { ...aborted, themebot: { status: 'budget' } };

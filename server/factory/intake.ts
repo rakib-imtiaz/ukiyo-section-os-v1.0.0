@@ -8,12 +8,14 @@
 //     when the user has no public link for it.
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createServer } from 'node:net';
-import { access, mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { access, mkdir, open, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { config } from '../config';
 import { browserManager } from '../browser';
 import { isolatedProbe } from '../hosted/probe';
+import { hostedConfig } from '../hosted/config';
+import { BlockedAddressError, safeFetchStatus } from '../hosted/safe-net';
 import { buildSpawnEnv } from './runner';
 import { ingestReactSource } from './scaffolder';
 import { killTree, ownProcessGroup } from '../platform/proc';
@@ -166,13 +168,52 @@ export async function inspectProject(folder: string): Promise<ProjectInfo> {
 
 /** Persist an uploaded zip under _intake/<id>/ and extract it into react_files/. `root`: where uploads
  *  go (hosted mode: the account's own _intake folder). */
-export async function ingestUpload(buffer: Buffer, originalName: string, root = INTAKE_ROOT()): Promise<{ intakeId: string; dir: string; reactFilesPath: string; info: ProjectInfo }> {
+/** An upload larger than its limit (HTTP 413). */
+export class UploadTooLarge extends Error {
+  constructor(readonly maxBytes: number) {
+    super(`The file is larger than ${Math.round(maxBytes / (1024 * 1024))} MB.`);
+    this.name = 'UploadTooLarge';
+  }
+}
+
+/**
+ * SEC-16 (2026-12-06): writes an upload to disk as it arrives, never more than `maxBytes`. The file
+ * goes to <root>/_incoming/<random>.zip; ingestUpload moves it into its intake folder. On a refusal
+ * the request is left open (not read further), so the route can still answer 413 and close it.
+ */
+export async function receiveUpload(request: NodeJS.ReadableStream & { iterator?: (options?: { destroyOnReturn?: boolean }) => AsyncIterableIterator<unknown> }, root: string, maxBytes: number): Promise<{ file: string; bytes: number }> {
+  const dir = path.join(root, '_incoming');
+  await mkdir(dir, { recursive: true });
+  const file = path.join(dir, `${randomUUID()}.zip`);
+  const handle = await open(file, 'wx');
+  let bytes = 0;
+  try {
+    const chunks = typeof request.iterator === 'function' ? request.iterator({ destroyOnReturn: false }) : (request as AsyncIterable<unknown>);
+    for await (const raw of chunks) {
+      const chunk = Buffer.isBuffer(raw) ? raw : Buffer.from(String(raw));
+      bytes += chunk.length;
+      if (bytes > maxBytes) throw new UploadTooLarge(maxBytes);
+      await handle.write(chunk);
+    }
+  } catch (error) {
+    await handle.close().catch(() => {});
+    await rm(file, { force: true }).catch(() => {});
+    throw error;
+  }
+  await handle.close();
+  if (!bytes) { await rm(file, { force: true }).catch(() => {}); throw new Error('No file received.'); }
+  return { file, bytes };
+}
+
+/** `upload`: the zip's bytes, or a file receiveUpload wrote (it is moved, not copied). */
+export async function ingestUpload(upload: Buffer | { file: string }, originalName: string, root = INTAKE_ROOT()): Promise<{ intakeId: string; dir: string; reactFilesPath: string; info: ProjectInfo }> {
   const intakeId = randomUUID();
   const dir = path.join(root, intakeId);
   await mkdir(dir, { recursive: true });
   const safeName = (originalName || 'upload.zip').replace(/[^a-z0-9._-]+/gi, '_').replace(/^\.+/, '') || 'upload.zip';
   const zipPath = path.join(dir, /\.zip$/i.test(safeName) ? safeName : `${safeName}.zip`);
-  await writeFile(zipPath, buffer);
+  if (Buffer.isBuffer(upload)) await writeFile(zipPath, upload);
+  else await rename(upload.file, zipPath);
   const reactFilesPath = path.join(dir, 'react_files');
   await ingestReactSource(zipPath, reactFilesPath);
   const info = await inspectProject(reactFilesPath);
@@ -400,19 +441,26 @@ function startDevServer(run: PreviewRun, info: ProjectInfo, port: number): Promi
   });
 }
 
-async function waitUntilReady(url: string, timeoutMs: number, run?: PreviewRun) {
+/** True when a customer's link must go through the checked network path (safe-net.ts, SEC-08). */
+const checkLinks = () => config.hosted && !hostedConfig.allowPrivateUrls;
+
+/** `customerLink`: the URL came from the customer (not our own local server). In hosted mode it is
+ *  fetched through safeFetchStatus: every redirect is checked, and a private address stops the check. */
+async function waitUntilReady(url: string, timeoutMs: number, run?: PreviewRun, customerLink = false) {
   const deadline = Date.now() + timeoutMs;
   let lastError = '';
   let attempt = 0;
+  const safe = customerLink && checkLinks();
   while (Date.now() < deadline) {
     attempt += 1;
     const began = Date.now();
     try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
+      const response = safe ? await safeFetchStatus(url, { timeoutMs: 5000 }) : await fetch(url, { signal: AbortSignal.timeout(5000) });
       if (run) event(run, response.status < 500 ? 'ok' : 'net', `GET ${url} → ${response.status} ${response.statusText || ''}`.trim() + ` · ${Date.now() - began}ms`);
       if (response.status < 500) return;
       lastError = `HTTP ${response.status}`;
     } catch (error) {
+      if (error instanceof BlockedAddressError) throw new Error('Manasites can only open websites that are online — not one on your own computer or network.');
       lastError = error instanceof Error ? (error.cause instanceof Error ? error.cause.message : error.message) : 'unreachable';
       if (run) event(run, 'net', `GET ${url} → not answering yet (${lastError.replace(/^connect /, '')}) · try ${attempt}`);
     }
@@ -472,7 +520,7 @@ export function startPreview(source: PreviewSource, keepAlive = false, owner: st
       } else if (source.url) {
         run.url = source.url;
         enterStage(run, 'check', `Checking that ${run.url} answers`);
-        await waitUntilReady(run.url, READY_TIMEOUT_MS, run);
+        await waitUntilReady(run.url, READY_TIMEOUT_MS, run, true);
       } else {
         throw new Error('Nothing to preview.');
       }
@@ -483,7 +531,8 @@ export function startPreview(source: PreviewSource, keepAlive = false, owner: st
       const shotStarted = Date.now();
       // Hosted mode: a throw-away browser per picture — never the managed browser's signed-in profile.
       const shot = config.hosted
-        ? await isolatedProbe(run.url, { timeoutMs: 40_000, screenshot: true, settleMs: 1500 })
+        // A link: every request is checked. Uploaded files: the browser may also reach our local server.
+        ? await isolatedProbe(run.url, { timeoutMs: 40_000, screenshot: true, settleMs: 1500, allowHosts: source.url ? [] : [new URL(run.url).host] })
         : await browserManager.probe(run.url, { timeoutMs: 40_000, screenshot: true, settleMs: 1500 });
       event(run, 'ok', `Page loaded${shot.title ? ` — "${shot.title}"` : ''} · ${((Date.now() - shotStarted) / 1000).toFixed(1)}s`);
       if (shot.finalUrl && shot.finalUrl.replace(/\/$/, '') !== run.url.replace(/\/$/, '')) event(run, 'info', `Redirected to ${shot.finalUrl}`);
@@ -518,6 +567,28 @@ async function closeSite(run: PreviewRun) {
 }
 
 export function getPreview(id: string): PreviewRun | undefined { return runs.get(id); }
+
+/** Longer than every step's own time limit together, so only a hung preview reaches it. */
+export const PREVIEW_STALE_MS = INSTALL_TIMEOUT_MS + START_TIMEOUT_MS + 2 * READY_TIMEOUT_MS + 2 * 60_000;
+
+/**
+ * SEC-16: true while this owner (a web account) has a preview that has not finished yet.
+ * A preview still unfinished after PREVIEW_STALE_MS is stopped here, so a hung preview
+ * cannot block the account until the server restarts.
+ */
+export function previewRunningFor(owner: string, now = Date.now()): boolean {
+  let running = false;
+  for (const run of runs.values()) {
+    if (run.owner !== owner || !['queued', 'installing', 'starting', 'capturing'].includes(run.phase)) continue;
+    if (now - run.startedAt > PREVIEW_STALE_MS) {
+      run.error ??= 'This preview took too long and was stopped. Start it again.';
+      stopPreview(run.id);
+      continue;
+    }
+    running = true;
+  }
+  return running;
+}
 
 export function stopPreview(id: string) {
   const run = runs.get(id);

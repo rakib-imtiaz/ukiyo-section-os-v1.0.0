@@ -2,9 +2,10 @@
 // prompts work unchanged. Every path is untrusted model output: it is resolved, real-pathed and
 // confined to the project folder before anything touches the disk.
 import { existsSync } from 'node:fs';
-import { glob, mkdir, readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
+import { glob, lstat, mkdir, readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
+import { inScope } from '../permissions';
 import { fail, ok, type ToolContext, type ToolDef } from './types';
 
 const IMAGE_TYPES: Record<string, 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp'> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
@@ -32,25 +33,51 @@ export async function resolvePath(context: ToolContext, raw: unknown): Promise<{
   if (process.platform === 'win32' && /^\/[a-zA-Z]\//.test(value)) value = `${value[1]}:${value.slice(2)}`;
   const target = path.resolve(context.workspace, value);
   if (!isInside(context.workspace, target)) return { error: `${raw} is outside the project folder (${context.workspace}). Only files inside it can be used.` };
-  // A symlink inside the project must not lead out of it: check the real path of the nearest existing part.
+  // A symlink inside the project must not lead out of it: check the real path of the nearest existing
+  // part. The walk uses lstat (SEC-06, 2026-12-06): existsSync follows links, so a link with no target
+  // looked like "nothing here yet", and Write then created the link's target outside the project.
   let probe = target;
-  while (!existsSync(probe) && path.dirname(probe) !== probe) probe = path.dirname(probe);
-  try {
-    const real = await realpath(probe);
+  let found = false;
+  while (true) {
+    try { await lstat(probe); found = true; break; } catch { /* not there: try the folder above */ }
+    const parent = path.dirname(probe);
+    if (parent === probe) break;
+    probe = parent;
+  }
+  if (found) {
+    let real: string;
+    try { real = await realpath(probe); } catch { return { error: `${raw} goes through a link that leads nowhere. Links are not followed.` }; }
     // Compare real path with real path: on macOS the project folder itself can sit behind a link
     // (/var → /private/var, /tmp → /private/tmp), so its own real path must be the reference.
     const realRoot = await realpath(context.workspace).catch(() => context.workspace);
     if (!isInside(realRoot, real)) return { error: `${raw} leads outside the project folder.` };
-  } catch { /* nothing exists yet on this path */ }
+  }
   return { path: target };
+}
+
+/** Build chat (2026-12-07): a run can be limited to some files and folders (permissions.readPaths for
+ *  Read, Glob and Grep; permissions.writePaths for Write and Edit). The message names what is allowed. */
+function outOfScope(context: ToolContext, file: string, kind: 'read' | 'write'): string | null {
+  const scope = kind === 'read' ? context.permissions.readPaths : context.permissions.writePaths;
+  const relative = rel(context, file);
+  if (inScope(scope, relative)) return null;
+  const list = (scope ?? []).slice(0, 12).join(', ') + ((scope?.length ?? 0) > 12 ? ', …' : '');
+  return kind === 'read'
+    ? `${relative} is outside the files this run may read. Allowed: ${list || '(none)'}.`
+    : `${relative} is not in the approved plan, so this run may not change it. Allowed: ${list || '(none)'}.`;
 }
 
 async function mtime(file: string): Promise<number | null> {
   try { return (await stat(file)).mtimeMs; } catch { return null; }
 }
 
-/** Write/Edit on an existing file need a Read of its current version first. */
-async function freshness(context: ToolContext, file: string): Promise<string | null> {
+/** The build's own notes and scratch files: a step may overwrite them without reading them first
+ *  (a refused Write there only cost a turn: ~25–30 turns per 10–14 page build, 2026-11-29). */
+const BLIND_OVERWRITE = /^(?:qa\/reports\/|qa\/state\/progress\/|qa\/scratch\/|factory\/steps\/)/;
+
+/** Write/Edit on an existing file need a Read of its current version first (Write: not for build notes). */
+async function freshness(context: ToolContext, file: string, blindOverwrite = false): Promise<string | null> {
+  if (blindOverwrite && BLIND_OVERWRITE.test(rel(context, file).replace(/\\/g, '/'))) return null;
   const current = await mtime(file);
   if (current === null) return null;
   const seen = context.readState.get(fold(file));
@@ -74,6 +101,8 @@ export const readTool: ToolDef<typeof readSchema> = {
     const resolved = await resolvePath(context, input.file_path);
     if ('error' in resolved) return fail(resolved.error);
     const file = resolved.path;
+    const readScope = outOfScope(context, file, 'read');
+    if (readScope) return fail(readScope);
     let info;
     try { info = await stat(file); } catch { return fail(`${input.file_path} does not exist.`); }
     if (info.isDirectory()) return fail(`${input.file_path} is a folder. Use Glob, or Bash with ls, to list it.`);
@@ -122,7 +151,9 @@ export const writeTool: ToolDef<typeof writeSchema> = {
     const resolved = await resolvePath(context, input.file_path);
     if ('error' in resolved) return fail(resolved.error);
     const file = resolved.path;
-    const stale = await freshness(context, file);
+    const writeScope = outOfScope(context, file, 'write');
+    if (writeScope) return fail(writeScope);
+    const stale = await freshness(context, file, true);
     if (stale) return fail(stale);
     const existed = existsSync(file);
     await mkdir(path.dirname(file), { recursive: true });
@@ -149,6 +180,8 @@ export const editTool: ToolDef<typeof editSchema> = {
     const resolved = await resolvePath(context, input.file_path);
     if ('error' in resolved) return fail(resolved.error);
     const file = resolved.path;
+    const writeScope = outOfScope(context, file, 'write');
+    if (writeScope) return fail(writeScope);
     if (!existsSync(file)) return fail(`${input.file_path} does not exist. Use Write to create it.`);
     const stale = await freshness(context, file);
     if (stale) return fail(stale);
@@ -192,7 +225,7 @@ export const globTool: ToolDef<typeof globSchema> = {
     try {
       for await (const entry of glob(input.pattern, { cwd: base.path, exclude: (name: string) => !wantsSkipped && SKIP_DIRS.has(path.basename(String(name))) })) {
         const file = path.resolve(base.path, String(entry));
-        if (!isInside(context.workspace, file)) continue;
+        if (!isInside(context.workspace, file) || !inScope(context.permissions.readPaths, rel(context, file))) continue;
         const at = await mtime(file);
         if (at !== null) found.push({ file, at });
         if (found.length > 5000) break;
@@ -269,6 +302,7 @@ export const grepTool: ToolDef<typeof grepSchema> = {
     for await (const file of files) {
       if (out.length >= limit) break;
       const relative = rel(context, file);
+      if (!inScope(context.permissions.readPaths, relative)) continue;
       if (filter && !filter.test(input.glob!.includes('/') ? relative : path.basename(file))) continue;
       let size;
       try { size = (await stat(file)).size; } catch { continue; }

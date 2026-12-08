@@ -4,6 +4,7 @@ import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Conf
 import { api } from './api';
 import { animationsEnabled, setAnimationsEnabled, systemReducedMotion } from '../motion';
 import type { BotModel, FactorySettings, Job, QaSelftestResult, SettingsResponse } from './types';
+import { isManasitesEngine } from './types';
 
 const MODEL_META: Record<BotModel, { label: string; hint: string }> = {
   opus: { label: 'Opus', hint: 'Most reliable · default' },
@@ -326,16 +327,16 @@ export function SettingsPanel({ jobs, refreshFleet }: { jobs: Job[]; refreshFlee
         <SectionHeader icon={<Cpu />} title="Build engine" description="What runs the builds. Claude Code uses your own Claude plan. Manasites Engine is Manasites' own AI agent on the Claude API — paid per use with an Anthropic API key, with a hard cap per build." />
         <CardContent className="flex flex-col gap-5">
           <div role="radiogroup" aria-label="Build engine" className="grid grid-cols-2 gap-2">
-            {([['claude-code', 'Claude Code', 'Your Claude plan · default'], ['themebot', 'Manasites Engine', 'Claude API · capped per build']] as const).map(([id, label, hint]) => (
-              <button key={id} type="button" role="radio" aria-checked={(draft.buildEngine ?? 'claude-code') === id} disabled={locked.buildEngine} onClick={() => set('buildEngine', id)}
-                className={`flex flex-col items-start gap-0.5 rounded-xl border px-3.5 py-2.5 text-left transition-all disabled:cursor-not-allowed disabled:opacity-60 ${(draft.buildEngine ?? 'claude-code') === id ? 'border-primary bg-primary/5 shadow-sm' : 'border-border bg-card hover:border-ring/50'}`}>
+            {([['claude-code', 'Claude Code', 'Your Claude plan · default'], ['manasites', 'Manasites Engine', 'Claude API · capped per build']] as const).map(([id, label, hint]) => (
+              <button key={id} type="button" role="radio" aria-checked={(isManasitesEngine(draft.buildEngine) ? 'manasites' : draft.buildEngine ?? 'claude-code') === id} disabled={locked.buildEngine} onClick={() => set('buildEngine', id)}
+                className={`flex flex-col items-start gap-0.5 rounded-xl border px-3.5 py-2.5 text-left transition-all disabled:cursor-not-allowed disabled:opacity-60 ${(isManasitesEngine(draft.buildEngine) ? 'manasites' : draft.buildEngine ?? 'claude-code') === id ? 'border-primary bg-primary/5 shadow-sm' : 'border-border bg-card hover:border-ring/50'}`}>
                 <span className="text-[13.5px] font-bold">{label}</span>
                 <span className="text-[11.5px] font-semibold text-muted-foreground">{hint}</span>
               </button>
             ))}
           </div>
           {locked.buildEngine && <p className="text-[12.5px] font-medium text-muted-foreground">Locked: set by MANASITES_BUILD_ENGINE.</p>}
-          <Field icon={<Gauge />} label="Budget per build" help={lockNote('engineBudgetUsd') ?? (draft.buildEngine === 'themebot' ? 'The most one build may spend on the Claude API, across all its sessions. When it is reached the build stops (nothing is lost) — raise it and press Resume.' : 'Used when the engine is Manasites Engine.')}>
+          <Field icon={<Gauge />} label="Budget per build" help={lockNote('engineBudgetUsd') ?? (isManasitesEngine(draft.buildEngine) ? 'The most one build may spend on the Claude API, across all its sessions. When it is reached the build stops (nothing is lost) — raise it and press Resume.' : 'Used when the engine is Manasites Engine.')}>
             <Slider value={draft.engineBudgetUsd ?? 25} onValueChange={(value) => set('engineBudgetUsd', value)} min={1} max={200} step={1} format={(value) => `$${value}`} disabled={locked.engineBudgetUsd} />
           </Field>
         </CardContent>

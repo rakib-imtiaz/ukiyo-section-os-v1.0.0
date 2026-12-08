@@ -1,7 +1,10 @@
 # Manasites desktop installers. Run `npm run desktop:pack` on each OS (or let CI do it):
 # Windows → NSIS .exe, macOS → .dmg + .zip, Linux → AppImage + .deb.
 # Inputs come from scripts/desktop/build.mjs. Nothing is published from here (--publish never).
-appId: com.themebot.desktop
+# appId is com.manasites.desktop since 2026-12-06 (it was com.themebot.desktop). On Windows a new
+# appId makes a separate app: testers uninstall the old app once and install the new one (docs/DESKTOP.md),
+# and its update feed is a new folder, so old apps never install this one (.github/workflows/desktop.yml).
+appId: com.manasites.desktop
 productName: Manasites
 copyright: Copyright © 2026 Manasites
 electronVersion: 44.5.1

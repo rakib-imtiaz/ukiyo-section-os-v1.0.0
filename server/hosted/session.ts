@@ -106,18 +106,46 @@ export async function requireHostedAccount(request: Request, response: Response,
   next();
 }
 
+/** True when the request carries this app's session cookie (any value). */
+function hasSessionCookie(request: Request): boolean {
+  const header = request.headers.cookie;
+  if (!header) return false;
+  return header.split(';').some((part) => part.split('=')[0]?.trim() === hostedConfig.cookieName);
+}
+
+const hostOf = (value: string) => { try { return new URL(value).host.toLowerCase(); } catch { return null; } };
+
 /**
  * Cookies ride along with cross-site form posts only when SameSite allows it (Lax doesn't for POST);
  * on top, a browser request that changes something must come from this app's own origin.
+ *
+ * SEC-17 (2026-12-06), for every method but GET, HEAD and OPTIONS:
+ *   - an `Origin` header must name this app (the request's host, the app address or
+ *     MANASITES_HOSTED_ORIGINS); "null" and anything that is not an http(s) address are refused;
+ *   - `Sec-Fetch-Site: cross-site` is refused, unless the origin is one of MANASITES_HOSTED_ORIGINS;
+ *   - with the session cookie, an `Origin` header is required (every current browser sends one on
+ *     such requests). Without the cookie and without `Origin` (the build scripts' token mint, curl),
+ *     the request goes on: it acts for no account.
  */
 export function requireSameOrigin(request: Request, response: Response, next: NextFunction) {
   if (request.method === 'GET' || request.method === 'HEAD' || request.method === 'OPTIONS') { next(); return; }
+  const refuse = () => { response.status(403).json({ error: 'Cross-site request refused.', code: 'BAD_ORIGIN' }); };
   const origin = request.headers.origin;
-  if (!origin) { next(); return; }
-  let host: string;
-  try { host = new URL(origin).host.toLowerCase(); } catch { response.status(403).json({ error: 'Cross-site request refused.', code: 'BAD_ORIGIN' }); return; }
-  const allowed = new Set<string>([String(request.headers.host ?? '').toLowerCase()]);
-  for (const entry of [config.appUrl, ...hostedConfig.extraOrigins]) { try { allowed.add(new URL(entry).host.toLowerCase()); } catch { /* not a URL */ } }
-  if (!allowed.has(host)) { response.status(403).json({ error: 'Cross-site request refused.', code: 'BAD_ORIGIN' }); return; }
+  const fetchSite = String(request.headers['sec-fetch-site'] ?? '').trim().toLowerCase();
+  const extra = new Set(hostedConfig.extraOrigins.map(hostOf).filter((host): host is string => Boolean(host)));
+  if (origin === undefined || origin === '') {
+    if (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'none') { refuse(); return; }
+    if (hasSessionCookie(request)) { refuse(); return; }
+    next();
+    return;
+  }
+  if (origin.trim().toLowerCase() === 'null' || !/^https?:\/\//i.test(origin)) { refuse(); return; }
+  const host = hostOf(origin);
+  if (!host) { refuse(); return; }
+  const allowed = new Set<string>([String(request.headers.host ?? '').toLowerCase(), ...extra]);
+  const appHost = hostOf(config.appUrl);
+  if (appHost) allowed.add(appHost);
+  if (!allowed.has(host)) { refuse(); return; }
+  if (fetchSite === 'cross-site' && !extra.has(host)) { refuse(); return; }
   next();
 }

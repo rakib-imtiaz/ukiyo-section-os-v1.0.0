@@ -21,6 +21,7 @@ import { buildsBlockedReason, cloudStatus, handleHostMessage, onCloudChange } fr
 import { validateHostedConfig } from './hosted/config';
 import { mountHostedApi } from './hosted/mount';
 import { startBilling } from './hosted/billing';
+import { spendLimitWarning } from './hosted/usage';
 
 validateProductionConfig();
 validateHostedConfig();
@@ -99,6 +100,8 @@ app.use((error:unknown,_request:express.Request,response:express.Response,_next:
 });
 
 if(config.factory.enabled){await ensureWorkspaceRoot();await factoryScheduler.boot();if(config.hosted)startBilling();}
+// SEC-12: say it loudly when the service has no daily or no monthly AI spend limit.
+if(config.hosted){const warning=await spendLimitWarning().catch(()=>null);if(warning)console.warn(warning);}
 
 const server=app.listen(config.port,config.host,()=>{
   console.log(`Manasites listening on ${config.appUrl} (bound to ${config.host}:${config.port})`);

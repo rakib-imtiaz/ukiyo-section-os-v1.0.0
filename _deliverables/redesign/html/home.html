@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manasites · Builds (clean mock-up)</title>
+<script>
+  // ?theme=dark or ?theme=light picks the theme; the moon/sun button switches it.
+  document.documentElement.dataset.theme = new URLSearchParams(location.search).get('theme') === 'dark' ? 'dark' : 'light';
+</script>
+<link rel="stylesheet" href="home.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-run" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8" stroke-dasharray="3 3.3"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 4.2 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z"/><path d="M12 9.5v4M12 17h.01"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></symbol>
+    <symbol id="i-store" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3.5 9h17l-1.6-5H5.1L3.5 9Z"/><path d="M5 9v11h14V9"/><path d="M10 20v-5h4v5"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+  </defs>
+</svg>
+
+<header class="top">
+  <div class="top__in">
+    <a class="logo" href="#">manasites<i></i></a>
+    <nav class="nav" aria-label="Main">
+      <a href="#" aria-current="page">Builds</a>
+      <a href="#">Stores</a>
+      <a href="#">Settings</a>
+    </nav>
+    <div class="top__right">
+      <span class="demo-tag">Local demo</span>
+      <div class="credits"><b class="num">$40.00</b><span>credits</span><button type="button">Add</button></div>
+      <button class="theme-btn" type="button" id="theme" aria-label="Switch light or dark"><svg width="18" height="18"><use href="#i-moon"/></svg></button>
+      <div class="avatar" title="owner@manasites.test">O</div>
+    </div>
+  </div>
+</header>
+
+<main class="page">
+  <section class="hero">
+    <div>
+      <div class="eyebrow">Good evening</div>
+      <h1>2 builds need you.<br><em>1 is running.</em></h1>
+      <p>Give the AI engine a website and it rebuilds every page as a Shopify theme, then checks each page against the original.</p>
+      <div class="hero__actions">
+        <a class="btn btn--main" href="#"><svg width="16" height="16"><use href="#i-plus"/></svg>New build</a>
+        <a class="btn btn--quiet" href="#"><svg width="16" height="16"><use href="#i-store"/></svg>Connect a store</a>
+      </div>
+    </div>
+    <ul class="counts" aria-label="Builds by status">
+      <li><a href="#"><svg class="ic" width="18" height="18"><use href="#i-layers"/></svg><b class="num">5</b><span>Builds</span><svg class="chev" width="14" height="14"><use href="#i-chev"/></svg></a></li>
+      <li><a href="#"><svg class="ic ic--now" width="18" height="18"><use href="#i-run"/></svg><b class="num">1</b><span>Building</span><svg class="chev" width="14" height="14"><use href="#i-chev"/></svg></a></li>
+      <li><a href="#"><svg class="ic" width="18" height="18"><use href="#i-alert"/></svg><b class="num">2</b><span>Need you</span><svg class="chev" width="14" height="14"><use href="#i-chev"/></svg></a></li>
+      <li><a href="#"><svg class="ic" width="18" height="18"><use href="#i-check"/></svg><b class="num">2</b><span>Ready</span><svg class="chev" width="14" height="14"><use href="#i-chev"/></svg></a></li>
+    </ul>
+  </section>
+
+  <div class="section-head"><span class="live-dot"></span><h2>Building now</h2></div>
+  <section class="live">
+    <div class="thumb big site-a"><span class="t-bar"></span><span class="t-hero"></span><span class="t-row"><i></i><i></i><i></i></span></div>
+    <div>
+      <div class="live__title"><b>Hearth &amp; Wick</b><span>hearthandwick.com → Shopify theme</span></div>
+      <div class="live__step">Checking page 8 of 12: <b>Product page</b></div>
+      <div class="pages" aria-label="7 of 12 pages done">
+        <i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="now"></i><i></i><i></i><i></i><i></i>
+      </div>
+      <div class="pages-legend"><span><i class="done"></i>7 pages done</span><span><i class="now"></i>Checking now</span><span><i></i>4 to go</span></div>
+    </div>
+    <div class="live__side">
+      <div>
+        <div class="meter__top"><span>Cost so far</span><span><b class="num">$3.12</b> of $8.00</span></div>
+        <div class="meter"><i style="width:39%"></i></div>
+      </div>
+      <div class="meter__top"><span>Time left</span><b>about 6 min</b></div>
+      <a class="btn btn--quiet" href="#">Open build</a>
+    </div>
+  </section>
+
+  <div class="list-head">
+    <h2>All builds</h2>
+    <div class="chips" role="group" aria-label="Filter">
+      <button class="chip" aria-pressed="true">All <small>5</small></button>
+      <button class="chip" aria-pressed="false">Building <small>1</small></button>
+      <button class="chip" aria-pressed="false">Need you <small>2</small></button>
+      <button class="chip" aria-pressed="false">Ready <small>2</small></button>
+    </div>
+    <label class="search"><svg width="15" height="15"><use href="#i-search"/></svg>Search builds</label>
+  </div>
+
+  <div class="rows">
+    <a class="row" href="#">
+      <div class="thumb site-b"><span class="t-bar"></span><span class="t-hero"></span><span class="t-row"><i></i><i></i><i></i></span></div>
+      <div class="row__name"><b>Linen Home</b><span>linenhome.co</span></div>
+      <div class="status s-ready"><span class="status__tag"><i></i>Ready</span><span class="status__note">Download the theme or publish it to your store</span></div>
+      <div class="match"><div class="match__num"><b class="num">94%</b><span class="goal-met">Goal met</span></div><div class="match__bar"><i style="width:94%"></i><u></u></div></div>
+      <div class="cell-dim col-pages num">12 / 12<small>pages</small></div>
+      <div class="cell-dim col-cost num">$6.40<small>1 hr ago</small></div>
+      <span class="row__more"><svg width="16" height="16"><use href="#i-more"/></svg></span>
+    </a>
+    <a class="row" href="#">
+      <div class="thumb site-c"><span class="t-bar"></span><span class="t-hero"></span><span class="t-row"><i></i><i></i><i></i></span></div>
+      <div class="row__name"><b>Trailbound</b><span>trailbound.co</span></div>
+      <div class="status s-needs"><span class="status__tag"><i></i>Needs you</span><span class="status__note">3 pages are below the goal. <span class="act">Fix them</span> or accept</span></div>
+      <div class="match"><div class="match__num"><b class="num">87%</b><span>goal 92%</span></div><div class="match__bar"><i style="width:87%"></i><u></u></div></div>
+      <div class="cell-dim col-pages num">12 / 12<small>pages</small></div>
+      <div class="cell-dim col-cost num">$7.85<small>3 hr ago</small></div>
+      <span class="row__more"><svg width="16" height="16"><use href="#i-more"/></svg></span>
+    </a>
+    <a class="row" href="#">
+      <div class="thumb site-e"><span class="t-bar"></span><span class="t-hero"></span><span class="t-row"><i></i><i></i><i></i></span></div>
+      <div class="row__name"><b>Field Roast</b><span>fieldroast.coffee</span></div>
+      <div class="status s-wait"><span class="status__tag"><i></i>Waiting for credits</span><span class="status__note">Needs $2.40 more. <span class="act">Add credits</span></span></div>
+      <div class="match match--none"><div class="match__num"><b>—</b><span>not built yet</span></div><div class="match__bar"><u></u></div></div>
+      <div class="cell-dim col-pages num">0 / 9<small>pages</small></div>
+      <div class="cell-dim col-cost num">$0.00<small>20 min ago</small></div>
+      <span class="row__more"><svg width="16" height="16"><use href="#i-more"/></svg></span>
+    </a>
+    <a class="row" href="#">
+      <div class="thumb site-a"><span class="t-bar"></span><span class="t-hero"></span><span class="t-row"><i></i><i></i><i></i></span></div>
+      <div class="row__name"><b>Hearth &amp; Wick</b><span>hearthandwick.com</span></div>
+      <div class="status s-now"><span class="status__tag"><i></i>Building</span><span class="status__note">Checking page 8 of 12</span></div>
+      <div class="match match--none"><div class="match__num"><b>—</b><span>after the check</span></div><div class="match__bar"><u></u></div></div>
+      <div class="cell-dim col-pages num">7 / 12<small>pages</small></div>
+      <div class="cell-dim col-cost num">$3.12<small>now</small></div>
+      <span class="row__more"><svg width="16" height="16"><use href="#i-more"/></svg></span>
+    </a>
+    <a class="row" href="#">
+      <div class="thumb site-d"><span class="t-bar"></span><span class="t-hero"></span><span class="t-row"><i></i><i></i><i></i></span></div>
+      <div class="row__name"><b>Nordic Craft</b><span>nordiccraft.com</span></div>
+      <div class="status s-ready"><span class="status__tag"><i></i>Ready · in your store</span><span class="status__note">In nordic-craft.myshopify.com, not published</span></div>
+      <div class="match"><div class="match__num"><b class="num">96%</b><span class="goal-met">Goal met</span></div><div class="match__bar"><i style="width:96%"></i><u></u></div></div>
+      <div class="cell-dim col-pages num">8 / 8<small>pages</small></div>
+      <div class="cell-dim col-cost num">$5.10<small>Yesterday</small></div>
+      <span class="row__more"><svg width="16" height="16"><use href="#i-more"/></svg></span>
+    </a>
+  </div>
+
+  <p class="foot-note"><svg width="15" height="15"><use href="#i-shield"/></svg>Your current theme stays live until you publish a new one.</p>
+</main>
+
+<nav class="tabbar" aria-label="Main">
+  <a href="#" aria-current="page"><svg width="20" height="20"><use href="#i-layers"/></svg>Builds</a>
+  <a href="#"><svg width="20" height="20"><use href="#i-store"/></svg>Stores</a>
+  <a href="#" class="tab-new" aria-label="New build"><svg width="20" height="20"><use href="#i-plus"/></svg></a>
+  <a href="#"><svg width="20" height="20"><use href="#i-gear"/></svg>Settings</a>
+  <a href="#" id="theme-m"><svg width="20" height="20"><use href="#i-moon"/></svg>Theme</a>
+</nav>
+
+<script>
+  const root = document.documentElement;
+  const icon = () => document.querySelectorAll('#theme use, #theme-m use').forEach((u) => u.setAttribute('href', root.dataset.theme === 'dark' ? '#i-sun' : '#i-moon'));
+  const flip = (e) => { e.preventDefault(); root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'; history.replaceState(null, '', '?theme=' + root.dataset.theme); icon(); };
+  document.getElementById('theme').addEventListener('click', flip);
+  document.getElementById('theme-m').addEventListener('click', flip);
+  icon();
+</script>
+</body>
+</html>

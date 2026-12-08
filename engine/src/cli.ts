@@ -15,7 +15,7 @@ import { createOpenRouterClient } from './openrouter';
 import { CostMeter } from './cost';
 import { Emitter } from './events';
 import { resolveModel } from './models';
-import { loadPermissions } from './permissions';
+import { loadPermissions, PolicyError, type Permissions } from './permissions';
 import { expandSlashCommand } from './prompt';
 import { commandEnv, findBash } from './tools/bash';
 import { BrowserHub } from './tools/browser-session';
@@ -30,7 +30,7 @@ async function readStdin(): Promise<string> {
 
 const SUBTYPE: Record<AgentOutcome['status'], string> = {
   done: 'success', budget: 'error_max_budget_usd', max_turns: 'error_max_turns', refusal: 'error_refusal',
-  error: 'error_during_execution', aborted: 'error_during_execution', context: 'error_during_execution',
+  error: 'error_during_execution', aborted: 'error_during_execution', context: 'error_during_execution', step_limit: 'error_max_turns',
 };
 
 async function main(): Promise<number> {
@@ -42,6 +42,15 @@ async function main(): Promise<number> {
 
   if (args.errors.length) return fail(`Manasites Engine: ${args.errors.join('; ')}`);
   const workspace = await realpath(process.cwd());
+  // SEC-10: the server's policy (--permissions) wins; MANASITES_ENGINE_REQUIRE_POLICY=1 (hosted builds)
+  // stops the run when there is none. Checked before anything else runs.
+  let permissions: Permissions;
+  try {
+    permissions = await loadPermissions(workspace, { policy: args.permissions, requirePolicy: envAny('MANASITES_ENGINE_REQUIRE_POLICY') === '1' });
+  } catch (error) {
+    if (error instanceof PolicyError) return fail(`Manasites Engine: ${error.message} The session did not start.`);
+    throw error;
+  }
   const raw = args.prompt ?? (await readStdin());
   if (!raw.trim()) return fail('Manasites Engine: no task was given (pass it after -p or on stdin).');
   const task = await expandSlashCommand(raw, workspace);
@@ -64,7 +73,10 @@ async function main(): Promise<number> {
   delete process.env.OPENROUTER_API_KEY;
 
   const abort = new AbortController();
-  for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) process.on(signal, () => abort.abort());
+  // A stop signal: first record what in-flight requests were billed (synchronous appends, since the
+  // process may be killed next), then stop the session.
+  let signalMeter: CostMeter | null = null;
+  for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) process.on(signal, () => { signalMeter?.flushInFlightSync(); abort.abort(); });
 
   // --chrome: one headless browser for the whole process, launched on the first browser tool call.
   let browser: BrowserHub | null = null;
@@ -79,12 +91,20 @@ async function main(): Promise<number> {
     }
   }
 
-  const permissions = await loadPermissions(workspace);
-  const meter = new CostMeter({ capUsd: args.budgetUsd, ledgerPath: args.ledger, sessionId, usageLogPath: envAny('MANASITES_ENGINE_USAGE_LOG')?.trim() || null, tags: usageTags(envAny('MANASITES_ENGINE_USAGE_TAGS')) });
+  // SEC-04: the meter reports every priced response on stdout (`manasites_cost`); the factory runner
+  // writes the build's ledger and the usage log from those lines. --ledger and the usage-log setting
+  // remain for hand runs only: the runner sets neither.
+  const meter = new CostMeter({
+    capUsd: args.budgetUsd, ledgerPath: args.ledger, sessionId, spentBeforeUsd: args.spentUsd,
+    usageLogPath: envAny('MANASITES_ENGINE_USAGE_LOG')?.trim() || null, tags: usageTags(envAny('MANASITES_ENGINE_USAGE_TAGS')),
+    onCost: (parts, usd) => emitter.cost(parts, usd),
+  });
+  signalMeter = meter;
   const bashPath = findBash();
   const session = new Session({
     client, workspace, tier: args.tier, meter, emitter, permissions, bashPath, commandEnv: commandEnv(process.env), signal: abort.signal,
     appendSystemPrompt: args.appendSystemPrompt ?? undefined, maxTurns: args.maxTurns ?? undefined, browser,
+    ...(args.maxSessionUsd != null ? { maxSessionUsd: args.maxSessionUsd } : {}), ...(args.maxContext != null ? { maxContext: args.maxContext } : {}),
   });
   emitter.init(resolveModel(args.tier).id, workspace, session.mainToolNames(), { tier: args.tier, budget_usd: args.budgetUsd, command: task.command });
   if (browserNote) emitter.progress(browserNote, 'err');
@@ -116,7 +136,7 @@ async function main(): Promise<number> {
     total_cost_usd: meter.sessionUsd,
     usage: totals,
     modelUsage: meter.modelUsage(),
-    themebot: { status: outcome.status, tier: args.tier, budget_usd: meter.capUsd, build_spent_usd: buildSpent, unpriced_models: [...meter.unpriced] },
+    manasites: { status: outcome.status, tier: args.tier, budget_usd: meter.capUsd, build_spent_usd: buildSpent, unpriced_models: [...meter.unpriced] },
   });
   return done ? 0 : 1;
 }

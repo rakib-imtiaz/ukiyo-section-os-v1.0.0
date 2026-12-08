@@ -4,6 +4,7 @@
 Every page has been built and checked by earlier steps. Now:
 
 1. Aggregate the per-page results: merge every `qa/state/progress/*.json` (one per page, written by the check steps) into `qa/state/progress.json` (`{ "pages": { "<route>": { ...that page's result } } }`). Pages in `qa/state/inventory.json` with no result file were not built or not checked — list them as such.
+   - **Builds without check steps** (web builds): no page has a result file, because the factory compares every page with the React site right after this step. List each page whose template exists in `templates/` as "built — the factory checks it next", never as `needs_manual_review`. Keep this step short: no specialist checks here.
 2. **Live swap — SKIP (factory mode).** This clone has not yet been through the QA ↔ fix convergence loop, so it must NOT be published to the live theme here. Leave every page on the dev theme; the factory backend performs the dev → live publish itself, and only after convergence when `job.autoswap` is true. Do NOT push any file to the live/main theme.
 3. Every page therefore stays on the dev theme and is listed in the final report.
 4. Generate `qa/reports/final.md` with:

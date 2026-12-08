@@ -3,6 +3,7 @@ import { db } from '../db';
 import { adminTiers } from '../hosted/ai-engine';
 import { BOT_MODELS, BUILD_ENGINES, DEFAULT_SCORE_WEIGHTS, type BotModel, type BuildEngine, type FactorySettings } from './types';
 import { envAny } from '../../engine/src/env-names';
+import { normalizeEngineId } from '../../engine/src/engine-names';
 
 const SETTINGS_KEY = 'factory_settings';
 
@@ -13,10 +14,13 @@ const ENV_LOCKED = new Set(
 );
 
 /** MANASITES_BUILD_ENGINE=manasites|claude-code picks the engine for every build (and locks the setting).
- *  The stored engine id stays "themebot" (saved settings and old builds use it); "themebot" still works here. */
+ *  The old engine id "themebot" (servers and scripts set before 2026-12-06) reads as "manasites". */
 export function envBuildEngine(env: NodeJS.ProcessEnv = process.env): BuildEngine | null {
-  const raw = envAny('MANASITES_BUILD_ENGINE', env)?.trim().toLowerCase();
-  const value = raw === 'manasites' ? 'themebot' : raw;
+  return buildEngineOf(envAny('MANASITES_BUILD_ENGINE', env)?.trim().toLowerCase());
+}
+/** A build-engine value in any spelling ("manasites", the old "themebot", "claude-code"), else null. */
+export function buildEngineOf(raw: unknown): BuildEngine | null {
+  const value = normalizeEngineId(raw);
   return BUILD_ENGINES.includes(value as BuildEngine) ? value as BuildEngine : null;
 }
 /** MANASITES_ENGINE_BUDGET_USD=<dollars> sets the per-build cap (and locks the setting). */
@@ -50,7 +54,9 @@ export function factoryDefaults(): FactorySettings {
     cloneModel: 'opus',
     collectorModel: 'opus',
     concurrency: config.factory.defaultConcurrency,
-    pageConcurrency: 2,
+    // Web builds build 3 pages at a time (2026-12-08: Omari Rose's 7 pages took 7.5 min at 2; the
+    // server had 6 GB free and the AI sessions wait on the network, not the CPU). Desktop stays at 2.
+    pageConcurrency: config.hosted ? 3 : 2,
     launchStaggerSec: config.factory.launchStaggerSec,
     inactivityTimeoutMin: config.factory.inactivityTimeoutMin,
     cloneTimeoutMin: config.factory.cloneTimeoutMin,
@@ -85,7 +91,8 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 
 export function sanitizeSettings(input: Partial<FactorySettings>, base: FactorySettings): FactorySettings {
   const next = { ...base, ...input };
-  next.buildEngine = BUILD_ENGINES.includes(next.buildEngine) ? next.buildEngine : base.buildEngine;
+  // Settings saved before 2026-12-06 say "themebot" for Manasites Engine.
+  next.buildEngine = buildEngineOf(next.buildEngine) ?? base.buildEngine;
   const budget = Number(next.engineBudgetUsd);
   next.engineBudgetUsd = Number.isFinite(budget) ? clamp(Math.round(budget * 100) / 100, 0, MAX_ENGINE_BUDGET_USD) : base.engineBudgetUsd;
   const model = (value: unknown, fallback: BotModel): BotModel => BOT_MODELS.includes(value as BotModel) ? value as BotModel : fallback;

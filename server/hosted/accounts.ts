@@ -61,6 +61,12 @@ export async function hostedSettings(accountId: string): Promise<HostedSettings>
   return { budgetUsd: cleanBudget(stored?.budgetUsd, (await defaultBudget()).usd) };
 }
 
+/** The account saved its own starting budget (else it uses the default for new accounts). */
+export async function startingBudgetChosen(accountId: string): Promise<boolean> {
+  const stored = await db.getSetting(settingKey(accountId)).catch(() => null) as Partial<HostedSettings> | null;
+  return stored?.budgetUsd != null;
+}
+
 export async function saveHostedSettings(accountId: string, patch: Partial<HostedSettings>): Promise<HostedSettings> {
   const current = await hostedSettings(accountId);
   const next: HostedSettings = { budgetUsd: patch.budgetUsd === undefined ? current.budgetUsd : cleanBudget(patch.budgetUsd, current.budgetUsd) };
@@ -72,11 +78,16 @@ export async function saveHostedSettings(accountId: string, patch: Partial<Hoste
 export const MIN_RUN_USD = 1;
 
 /**
- * What one build may really use: the "Budget per build", but never more than the free credits
- * (rounded down to the cent). With $5 free and a $10 budget, a build gets $5 instead of failing.
+ * What one build may really use: the "Budget per build", but never more than the free credits.
+ * With $5 free and a $10 budget, a build gets $4.99 instead of failing.
+ *
+ * The Cloud reports the free credits rounded to the NEAREST cent (cloud/src/credits.ts toUsd), but
+ * holds against the exact balance. $44.996 free shows as $45.00, and a hold of $45.00 is refused
+ * with "needs $45.00 and $45.00 is free" (TODO 2026-11-29; owner hit it 2026-12-08 on a $45 budget).
+ * So one cent less than the shown figure is all that is surely free.
  */
 export function effectiveBudget(budgetUsd: number, availableUsd: number | null | undefined): { usd: number; clamped: boolean } {
   if (availableUsd == null || !Number.isFinite(availableUsd)) return { usd: budgetUsd, clamped: false };
-  const free = Math.max(0, Math.floor(availableUsd * 100 + 1e-6) / 100);
+  const free = Math.max(0, Math.round(availableUsd * 100) - 1) / 100;
   return free < budgetUsd ? { usd: free, clamped: true } : { usd: budgetUsd, clamped: false };
 }

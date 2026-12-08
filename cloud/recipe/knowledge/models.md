@@ -13,9 +13,9 @@ Available tiers (pass the alias, not the full id):
 
 | Alias | Model | Use for |
 |---|---|---|
-| `opus` | Opus 4.8 (`claude-opus-4-8`) | Hardest creative/judgment work only |
-| `sonnet` | Sonnet 5 (`claude-sonnet-5`) | Moderate reasoning, simple code-gen, vision checks |
-| `haiku` | Haiku 4.5 (`claude-haiku-4-5`) | Mechanical/deterministic: HTTP calls, string/schema diff |
+| `opus` | Opus 5.5 (`claude-opus-5-5`) | Hardest creative/judgment work only |
+| `sonnet` | Sonnet 5.5 (`claude-sonnet-5-5`) | Moderate reasoning, simple code-gen, vision checks |
+| `haiku` | Haiku 5.5 (`claude-haiku-5-5`) | Mechanical/deterministic: HTTP calls, string/schema diff |
 
 <!-- @fragment models-store-agents -->
 For this step: store setup agents A / B / C / D → `model: "haiku"` (pure REST + GraphQL calls), e.g. `Agent(subagent_type: "general-purpose", model: "haiku", …)`.

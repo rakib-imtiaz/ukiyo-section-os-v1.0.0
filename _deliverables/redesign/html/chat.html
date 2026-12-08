@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manasites · Changes (clean mock-up)</title>
+<script>
+  // ?theme=dark or ?theme=light picks the theme; ?view=page shows the page first on a phone.
+  const q = new URLSearchParams(location.search);
+  document.documentElement.dataset.theme = q.get('theme') === 'dark' ? 'dark' : 'light';
+</script>
+<link rel="stylesheet" href="home.css">
+<link rel="stylesheet" href="chat.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+    <symbol id="i-clip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5 12.2 19.3a5 5 0 0 1-7.1-7.1l8-8a3.4 3.4 0 0 1 4.8 4.8l-8 8a1.7 1.7 0 0 1-2.4-2.4l7.3-7.3"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+    <symbol id="i-ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+    <symbol id="i-desk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="11.5" cy="11.5" r="3.5"/><path d="m14 14 2.5 2.5"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></symbol>
+  </defs>
+</svg>
+
+<header class="top">
+  <div class="top__in">
+    <a class="logo" href="home.html">manasites<i></i></a>
+    <nav class="nav" aria-label="Main">
+      <a href="home.html" aria-current="page">Builds</a>
+      <a href="#">Stores</a>
+      <a href="#">Settings</a>
+    </nav>
+    <div class="top__right">
+      <span class="demo-tag">Mock-up</span>
+      <div class="credits"><b class="num">$6.37</b><span>credits</span><button type="button">Add</button></div>
+      <button class="theme-btn" type="button" id="theme" aria-label="Switch light or dark"><svg width="18" height="18"><use href="#i-moon"/></svg></button>
+      <div class="avatar">D</div>
+    </div>
+  </div>
+</header>
+
+<div class="bb">
+  <div class="bb__row">
+    <a class="bb__back" href="home.html"><svg width="16" height="16"><use href="#i-back"/></svg>Builds</a>
+    <span class="bb__slash">/</span>
+    <span class="bb__name">Aurelune</span>
+    <span class="bb__sub">aurelune.vercel.app → draft theme in aurelune-demo</span>
+    <div class="bb__right">
+      <span class="st"><i class="dot"></i>Done</span>
+      <span class="score num">94% <em class="goal">Goal met</em></span>
+      <button class="btn btn--quiet btn--sm" type="button"><svg width="15" height="15"><use href="#i-scan"/></svg>Run check <small>free</small></button>
+      <button class="btn btn--quiet btn--sm" type="button">Open in Shopify <svg width="14" height="14"><use href="#i-ext"/></svg></button>
+      <button class="icobtn" type="button" aria-label="More"><svg width="18" height="18"><use href="#i-more"/></svg></button>
+    </div>
+  </div>
+  <nav class="tabs" aria-label="Build">
+    <a href="#">Overview</a>
+    <a href="#" aria-current="page">Changes <span class="new">NEW</span></a>
+    <a href="#">Compare</a>
+    <a href="#">Still different <span class="n">2</span></a>
+    <a href="#">Live code</a>
+  </nav>
+</div>
+
+<div class="ws" id="ws" data-view="chat">
+  <div class="switch">
+    <div class="seg" role="group" aria-label="Show">
+      <button type="button" data-view="chat" aria-pressed="true">Changes</button>
+      <button type="button" data-view="page" aria-pressed="false">Page</button>
+    </div>
+  </div>
+
+  <!-- ── Chat ── -->
+  <aside class="chat" aria-label="Changes">
+    <div class="chat__head">
+      <h2>Ask for a change</h2>
+      <p>Point at a part of the page and say what to change. You see the plan and the cost before anything changes.</p>
+    </div>
+
+    <div class="thread" id="thread">
+      <div class="day">Today</div>
+
+      <div class="msg">
+        <span class="part"><svg width="13" height="13"><use href="#i-target"/></svg>Home · Hero · phone</span>
+        <p>On phones the big heading wraps onto 3 lines. Make it a bit smaller.</p>
+      </div>
+
+      <div>
+        <div class="who"><span class="who__mark">m</span>AI engine</div>
+        <div class="card">
+          <div class="card__head"><span class="tag tag--ok"><svg width="12" height="12"><use href="#i-check"/></svg>Changed and checked</span><span class="meta num">1 file · $0.11</span></div>
+          <div class="card__body">
+            <div class="ba">
+              <figure><i style="background-image:url(_assets/aurelune-phone.jpg);background-size:100% auto;background-position:0 8%"></i><figcaption>Before</figcaption></figure>
+              <figure><i style="background-image:url(_assets/aurelune-phone.jpg);background-size:112% auto;background-position:30% 8%"></i><figcaption>After</figcaption></figure>
+            </div>
+            <p class="result">The heading now fits on 2 lines. Home page match: <b class="num">94%</b>, the same as before.</p>
+            <div class="actions">
+              <button class="btn btn--quiet btn--sm" type="button"><svg width="14" height="14"><use href="#i-undo"/></svg>Undo</button>
+              <button class="linkbtn" type="button">See the code</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="msg">
+        <span class="part"><svg width="13" height="13"><use href="#i-target"/></svg>Home · Product grid</span>
+        <p>Show 3 products per row on desktop, not 4. And make the product names bigger, like on my site.</p>
+        <div class="msg__att"><i title="screenshot.png"></i></div>
+      </div>
+
+      <div id="planWrap">
+        <div class="who"><span class="who__mark">m</span>AI engine</div>
+        <div class="card" id="plan">
+          <div class="card__head"><span class="tag">Plan · nothing changed yet</span></div>
+          <div class="card__body">
+            <ol class="steps">
+              <li>Product grid: 3 products per row on desktop. Phones stay at 2 per row.</li>
+              <li>Product names: from 18 px to 22 px, the size on your website.</li>
+              <li>"Products per row" stays a setting, so you can still change it in the theme editor.</li>
+            </ol>
+            <div class="files"><code>sections/product-grid.liquid</code><code>assets/product-grid.css</code></div>
+            <div class="cost"><span>Cost</span><span>about <b class="num">$0.20</b> · at most <b class="num">$0.50</b></span></div>
+            <div class="actions">
+              <button class="btn btn--main btn--sm" type="button" id="apply"><svg width="14" height="14"><use href="#i-check"/></svg>Apply change</button>
+              <button class="linkbtn" type="button">Change the plan</button>
+              <button class="linkbtn" type="button">Cancel</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sugg" aria-label="From the last check">
+      <h3>From the last check</h3>
+      <button type="button" data-part="Header" data-ask="A link is missing: “Discovery set”"><svg width="13" height="13"><use href="#i-target"/></svg>Missing link: Discovery set</button>
+      <button type="button" data-part="Image with text" data-ask="The words in “The atelier” don’t match yet (91% the same)"><svg width="13" height="13"><use href="#i-target"/></svg>Words in The atelier: 91%</button>
+    </div>
+
+    <form class="composer" id="composer" onsubmit="return false">
+      <div class="composer__part" id="cpart">
+        <span class="part"><svg width="13" height="13"><use href="#i-target"/></svg><span id="cpartName">Home · Product grid</span></span>
+        <button class="x" type="button" id="clearPart" aria-label="Clear the part"><svg width="12" height="12"><use href="#i-x"/></svg></button>
+      </div>
+      <textarea id="ask" rows="2" placeholder="Say what to change. For example: make the names bigger."></textarea>
+      <div class="composer__row">
+        <button class="icobtn" type="button" aria-label="Add a picture"><svg width="17" height="17"><use href="#i-clip"/></svg></button>
+        <span class="hint">Click the page to point at a part</span>
+        <button class="btn btn--main btn--sm" type="submit"><svg width="14" height="14"><use href="#i-up"/></svg>Plan it</button>
+      </div>
+    </form>
+  </aside>
+
+  <!-- ── Page ── -->
+  <section class="pv" aria-label="Draft theme">
+    <div class="pv__bar">
+      <button class="select" type="button">Home <svg width="14" height="14"><use href="#i-chev"/></svg></button>
+      <div class="seg" role="group" aria-label="Show">
+        <button type="button" aria-pressed="true">Theme</button>
+        <button type="button" aria-pressed="false">Your website</button>
+        <button type="button" aria-pressed="false">Side by side</button>
+      </div>
+      <div class="seg" role="group" aria-label="Screen">
+        <button type="button" aria-pressed="true"><svg width="14" height="14"><use href="#i-desk"/></svg>Desktop</button>
+        <button type="button" aria-pressed="false"><svg width="14" height="14"><use href="#i-phone"/></svg>Phone</button>
+      </div>
+      <span class="pv__hint"><svg width="15" height="15"><use href="#i-target"/></svg>Click a part to point at it</span>
+    </div>
+    <div class="pv__stage">
+      <div class="frame">
+        <div class="frame__bar">
+          <span class="dots"><i></i><i></i><i></i></span>
+          <span class="frame__url">aurelune-demo.myshopify.com · draft theme</span>
+          <span class="tag">Updated 2 min ago</span>
+        </div>
+        <div class="shot" id="shot">
+          <img src="_assets/aurelune.jpg" alt="The draft theme's home page" width="1800" height="2445">
+        </div>
+      </div>
+      <p class="mock-note">Mock-up with a sample site. In the app the picture comes from the draft theme after each change.</p>
+    </div>
+  </section>
+</div>
+
+<script>
+  // Parts of the page (the check's bands, in % of the page height).
+  const PARTS = [
+    ['Announcement bar', 0, 2.086], ['Header', 2.086, 4.663], ['Hero', 6.748, 28.221], ['Marquee', 34.969, 3.681],
+    ['Product grid', 38.65, 26.38], ['Image with text', 65.03, 18.41], ['Newsletter', 83.44, 7.36], ['Footer', 90.8, 9.2],
+  ];
+  const shot = document.getElementById('shot');
+  const cpart = document.getElementById('cpart');
+  const cpartName = document.getElementById('cpartName');
+  const ask = document.getElementById('ask');
+  const boxes = PARTS.map(([name, top, height]) => {
+    const el = document.createElement('div');
+    el.className = 'sec';
+    el.style.top = `${top}%`; el.style.height = `${height}%`;
+    el.dataset.name = name;
+    el.innerHTML = `<span class="sec__tag">${name}</span>`;
+    el.addEventListener('click', () => pick(name, true));
+    shot.appendChild(el);
+    return el;
+  });
+  function pick(name, focus) {
+    boxes.forEach((b) => b.classList.toggle('is-picked', b.dataset.name === name));
+    cpart.hidden = !name;
+    if (name) cpartName.textContent = `Home · ${name}`;
+    if (focus) ask.focus();
+  }
+  pick('Product grid', false);
+  // Newest message at the bottom, and the picked part in view.
+  const thread = document.getElementById('thread');
+  const stage = document.querySelector('.pv__stage');
+  addEventListener('load', () => {
+    thread.scrollTop = thread.scrollHeight;
+    const picked = document.querySelector('.sec.is-picked');
+    if (picked) stage.scrollTop = picked.offsetTop - 40;
+  });
+  document.getElementById('clearPart').addEventListener('click', () => pick(null, true));
+  document.querySelectorAll('.sugg button').forEach((b) => b.addEventListener('click', () => {
+    pick(b.dataset.part, true);
+    ask.value = `Fix this: ${b.dataset.ask}`;
+  }));
+
+  // Apply: the plan card turns into "working", then into "changed and checked".
+  document.getElementById('apply').addEventListener('click', () => {
+    const plan = document.getElementById('plan');
+    const grid = boxes.find((b) => b.dataset.name === 'Product grid');
+    grid.classList.add('is-now');
+    grid.querySelector('.sec__tag').innerHTML = 'Product grid <small>· changing now</small>';
+    plan.innerHTML = `<div class="card__head"><span class="tag tag--now">Applying</span><span class="meta">step 2 of 3</span></div>
+      <div class="card__body"><div class="working"><i class="live"></i>Uploading 2 files to the draft theme, then checking the home page.</div><div class="prog"><i></i></div></div>`;
+    setTimeout(() => {
+      grid.classList.remove('is-now');
+      grid.querySelector('.sec__tag').textContent = 'Product grid';
+      plan.innerHTML = `<div class="card__head"><span class="tag tag--ok"><svg width="12" height="12"><use href="#i-check"/></svg>Changed and checked</span><span class="meta num">2 files · $0.18</span></div>
+        <div class="card__body"><p class="result" style="margin-top:2px">3 products per row on desktop, names at 22 px. Home page match: <b class="num">94% → 96%</b>.</p>
+        <div class="actions"><button class="btn btn--quiet btn--sm" type="button"><svg width="14" height="14"><use href="#i-undo"/></svg>Undo</button><button class="linkbtn" type="button">See the code</button></div></div>`;
+    }, 1900);
+  });
+
+  // Phone: switch between the chat and the page.
+  const ws = document.getElementById('ws');
+  const setView = (view) => { ws.dataset.view = view; document.querySelectorAll('.switch button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view))); };
+  document.querySelectorAll('.switch button').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+  if (q.get('view') === 'page') setView('page');
+
+  // Light / dark.
+  const themeBtn = document.getElementById('theme');
+  const paint = () => { themeBtn.querySelector('use').setAttribute('href', document.documentElement.dataset.theme === 'dark' ? '#i-sun' : '#i-moon'); };
+  themeBtn.addEventListener('click', () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark'; paint(); });
+  paint();
+</script>
+</body>
+</html>

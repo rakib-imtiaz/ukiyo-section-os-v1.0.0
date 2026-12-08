@@ -11,11 +11,16 @@ import { WatchVideoButton } from '../SetupVideo';
 import { chromeSetupNeeded, type CredCheckResult, type FactorySettings, type FactoryStore, type QaEngine } from './types';
 import { brand, isHosted, isHostedDemo, money } from '../hosted/mode';
 import { hostedApi, type HostedSettings } from '../hosted/api';
+import { BuildQuoteLine } from '../hosted/BuildQuote';
+import { BudgetDialog, dollars } from '../hosted/BudgetDialog';
+import { AddCreditsPrompt } from '../hosted/CreditsPill';
 
 const slugify = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
 const derivePrefix = (name: string) => {
   const words = name.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
-  return (words.length >= 2 ? words.slice(0, 3).map((word) => word[0]).join('') : (words[0] ?? '').slice(0, 3)).slice(0, 3);
+  // A prefix must start with a letter: "3d furniture" gave "3ff", which the form then refused.
+  const raw = (words.length >= 2 ? words.slice(0, 4).map((word) => word[0]).join('') : (words[0] ?? '')).replace(/^[0-9]+/, '');
+  return raw.padEnd(2, 'x').slice(0, 3);
 };
 /** Accepts every way users actually paste a store: the *.myshopify.com domain, a full admin URL
  *  (https://admin.shopify.com/store/<handle>/...), a storefront URL, or just the bare handle. */
@@ -133,24 +138,15 @@ export function NewJobWizard({ defaults, onCreated, onCancel, onOpenBrowser }: {
 /** The stepper when this flow runs on its own (not embedded in the one flow). */
 const STEPS = ['Your store', 'Store connection', 'Review & start'];
 
-/** "$40.00 of credits = up to $20.00 of AI work.": credits are AI cost × the markup (Settings). */
-export function creditsInAiWork(credits: number | null | undefined, markup: number | null | undefined): string | null {
-  if (credits == null || !markup || !(markup > 0)) return null;
-  return `${money(credits)} of credits = up to ${money(Math.floor((credits / markup) * 100) / 100)} of AI work.`;
-}
-
-/** The review step's credit line online: the budget, limited to the free credits when they are less,
- *  and what it buys in plain words. */
+/** The review step's credit line online. Since 2026-12-08 each build gets its own budget in the "Cost
+ *  and budget" pop-up that Start building opens (src/hosted/BudgetDialog.tsx); this line says so, or
+ *  says at once that the free credit is too low for any build. */
 export function HostedBudgetLine({ settings }: { settings: HostedSettings | null }) {
   const usable = settings?.buildBudgetUsd ?? settings?.budgetUsd ?? null;
-  const plain = creditsInAiWork(usable, settings?.markup);
   if (settings?.budgetLimitedByCredits && usable != null && usable < (settings.minRunUsd ?? 1)) {
-    return <li className="text-destructive"><XCircle aria-hidden /><span>You have <b>{money(settings.availableUsd)}</b> of free credit. A build needs at least <b>{money(settings.minRunUsd ?? 1)}</b> to start. Press the credits button at the top, then “Request credits”.</span></li>;
+    return <li className="text-destructive"><XCircle aria-hidden /><span className="flex flex-col gap-1.5"><span>You have <b>{money(settings.availableUsd)}</b> of free credit. A build needs at least <b>{money(settings.minRunUsd ?? 1)}</b> to start.</span><AddCreditsPrompt /></span></li>;
   }
-  if (settings?.budgetLimitedByCredits) {
-    return <li><Check aria-hidden /><span>It can use up to <b>{money(usable)}</b> of credits: all your free credit. Your “Budget per build” is {money(settings.budgetUsd)}, so this build is limited to what you have.{plain ? <> {plain}</> : null} You are charged only what it uses.</span></li>;
-  }
-  return <li><Check aria-hidden /><span>It can use up to <b>{money(usable)}</b> of credits (your “Budget per build”).{plain ? <> {plain}</> : null} You are charged only what it uses.</span></li>;
+  return <li><Check aria-hidden /><span>You choose this build’s budget when you press <b>Start building</b>. You are charged only what it uses.</span></li>;
 }
 
 /** The manual store + keys + review steps. `embedded` = shown as step 4 of the one flow: the
@@ -178,6 +174,7 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
   const [hostedBudget, setHostedBudget] = useState<HostedSettings | null>(null);
   useEffect(() => { if (hosted) void hostedApi.settings().then(setHostedBudget).catch(() => {}); }, [hosted]);
   const [attempted, setAttempted] = useState(false);
+  const [budgetOpen, setBudgetOpen] = useState(false);
   const [discardConfirm, setDiscardConfirm] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
 
@@ -237,7 +234,12 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
   }, [step, name, reactUrl, storeUrl, reactFilesPath, clientId, savedStoreId, prefix, prefixTouched, devThemeName, devThemeTouched, autoswap, autoQa, qaMode, qaEngine, maxIterations, threshold]);
 
   useEffect(() => { if (!prefixTouched) setPrefix(derivePrefix(name)); }, [name, prefixTouched]);
-  useEffect(() => { if (!devThemeTouched) setDevThemeName(name.trim() ? `${name.trim()} (${brand()} draft)` : ''); }, [name, devThemeTouched]);
+  // Shopify takes theme names of 50 characters at most (the server shortens longer ones the same way).
+  useEffect(() => {
+    if (devThemeTouched) return;
+    const ending = ` (${brand()} draft)`;
+    setDevThemeName(name.trim() ? `${name.trim().slice(0, 50 - ending.length).trimEnd()}${ending}` : '');
+  }, [name, devThemeTouched]);
   // (Online the checking browser lives on the server — nothing to install here.)
   useEffect(() => { if (autoQa && !hosted) void api.browserStatus().then((status) => setBrowser(status)).catch(() => setBrowser(null)); }, [autoQa, step, hosted]);
   useEffect(() => { void api.listStores().then((result) => setStores(result.stores)).catch(() => setStores([])); }, []);
@@ -304,6 +306,8 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
   const trySubmit = () => {
     if (!step1Ready || !step2Ready || !step3Ready) { setAttempted(true); setAdvancedOpen(true); return; }
     if (chromeSetupMissing) { toast.push({ title: 'Finish the one-time Chrome setup', detail: 'Or pick the quiet automatic check instead.', variant: 'warning' }); return; }
+    // Online: the "Cost and budget" pop-up comes first; its button creates the build.
+    if (hosted) { setStartError(null); setBudgetOpen(true); return; }
     void submit();
   };
 
@@ -318,20 +322,25 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
     setMaxIterations(defaults?.defaultMaxIterations ?? 5); setThreshold(defaults?.defaultScoreThreshold ?? 0.92);
   };
 
+  /** Creates the build (throws on refusal). Online, `budget` comes from the "Cost and budget" pop-up. */
+  const create = async (budget?: { usd: number; remember: boolean }) => {
+    // Lazy onboarding: stash the store's credentials (encrypted) so the next job is a
+    // dropdown pick. Best-effort — a failed save must never block the clone itself.
+    if (!download && rememberStore && !savedStoreId) {
+      try { await api.saveStore({ storeUrl: normalizedShop, clientId: clientId.trim(), clientSecret: clientSecret.trim(), storefrontPassword: storefrontPassword || undefined }); }
+      catch { /* non-fatal by design */ }
+    }
+    await api.createJob({ ...jobRequest(form, download ? 'download' : 'store'), ...(budget ? { budgetUsd: budget.usd, rememberBudget: budget.remember } : {}) });
+    localStorage.removeItem(DRAFT_KEY);
+    setClientId(''); setClientSecret(''); setStorefrontPassword(''); // never keep secrets in form state
+    toast.push({ title: 'Build started', detail: `"${name.trim()}" begins as soon as a slot is free.`, variant: 'success' });
+    setBudgetOpen(false);
+    onCreated();
+  };
   const submit = async () => {
     setBusy(true); setStartError(null);
     try {
-      // Lazy onboarding: stash the store's credentials (encrypted) so the next job is a
-      // dropdown pick. Best-effort — a failed save must never block the clone itself.
-      if (!download && rememberStore && !savedStoreId) {
-        try { await api.saveStore({ storeUrl: normalizedShop, clientId: clientId.trim(), clientSecret: clientSecret.trim(), storefrontPassword: storefrontPassword || undefined }); }
-        catch { /* non-fatal by design */ }
-      }
-      await api.createJob(jobRequest(form, download ? 'download' : 'store'));
-      localStorage.removeItem(DRAFT_KEY);
-      setClientId(''); setClientSecret(''); setStorefrontPassword(''); // never keep secrets in form state
-      toast.push({ title: 'Build started', detail: `"${name.trim()}" begins as soon as a slot is free.`, variant: 'success' });
-      onCreated();
+      await create();
     } catch (error) {
       // Shown next to Start (not a passing toast): it usually needs the user to change something.
       setStartError(error instanceof Error ? error.message : 'Something went wrong. Try again in a moment.');
@@ -539,7 +548,8 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
 
       {step === 2 && (
         <div key="step-2" className="mm-review rise-in">
-          {/* Design 05: what we found, how it runs, where it goes. No price here: per-site pricing isn't built. */}
+          {/* Design 05: what we found, how it runs, where it goes. No price here (per-site pricing isn't
+              built); online, "How it runs" shows a credit estimate from the page count (BuildQuoteLine). */}
           <div className="mm-review__grid">
             <section className="mm-review__card" aria-label="What we found">
               <h3>{reactUrl ? <>What we found on {reactUrl.replace(/^https?:\/\//, '').replace(/\/+$/, '')}</> : reactFilesPath ? 'What we found in your files' : 'What we found on your website'}</h3>
@@ -561,6 +571,7 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
                 <li><Check aria-hidden />{autoQa ? <span>It compares the two sites and fixes differences, up to <b>{maxIterations}</b> round{maxIterations === 1 ? '' : 's'}, until they match at least <b>{Math.round(threshold * 100)}%</b>{qaEngine === 'chrome' ? (hosted ? ' (also in its own browser)' : ' (in your own Chrome)') : qaEngine === 'headed' ? ' (in a window you can watch)' : ''}.</span> : <span>Automatic checking is turned off — you review the result yourself.</span>}</li>
                 {autoQa && <li><Check aria-hidden /><span>The match counts sections present (50%), text (30%) and interactions (20%).</span></li>}
                 {hosted && <HostedBudgetLine settings={hostedBudget} />}
+                {hosted && <BuildQuoteLine pages={embedded?.pages?.length ?? 0} />}
               </ul>
             </section>
             {download ? (
@@ -639,7 +650,7 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
                       <Input value={prefix} onChange={(event) => { setPrefix(event.target.value.toLowerCase()); setPrefixTouched(true); }} maxLength={3} spellCheck={false} aria-invalid={(attempted && !prefix.trim()) || (!!prefix && !prefixValid) || undefined} />
                     </Field>
                     <Field label="Draft theme name" error={attempted && !devThemeName.trim() ? 'Required' : null}>
-                      <Input value={devThemeName} onChange={(event) => { setDevThemeName(event.target.value); setDevThemeTouched(true); }} aria-invalid={attempted && !devThemeName.trim() || undefined} />
+                      <Input value={devThemeName} onChange={(event) => { setDevThemeName(event.target.value); setDevThemeTouched(true); }} maxLength={50} aria-invalid={attempted && !devThemeName.trim() || undefined} />
                     </Field>
                   </div>
                   {autoQa && (
@@ -675,7 +686,9 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
           <div className="min-w-0 text-[13.5px] leading-relaxed">
             <p className="font-bold text-foreground">Could not start the build</p>
             <p className="mt-0.5 font-medium text-muted-foreground">{startError}</p>
-            {/* Short of credits or budget: Settings is where both are (the draft is kept meanwhile). */}
+            {/* Short of credits: "Add credits" right here (Stripe brings the buyer back to Settings,
+                with a link back; the draft is kept). Budget: Settings is where it is set. */}
+            {hosted && /credit/i.test(startError) && <div className="mt-2"><AddCreditsPrompt /></div>}
             {hosted && /credit|budget per build/i.test(startError) && (
               <a href="#settings" className="mt-2 inline-flex items-center gap-1 font-bold text-primary underline-offset-2 hover:underline">Open Settings <ArrowRight className="size-3.5" /></a>
             )}
@@ -701,6 +714,17 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
         onCancel={() => setDiscardConfirm(false)}
         onConfirm={() => { setDiscardConfirm(false); resetWizard(); onCancel?.(); }}
       />
+
+      {hosted && (
+        <BudgetDialog
+          open={budgetOpen}
+          onClose={() => setBudgetOpen(false)}
+          subtitle={`${name.trim() || 'New build'} · ${reactUrl.trim().replace(/^https?:\/\//, '').replace(/\/$/, '') || 'your files'} → ${download ? 'theme zip' : normalizedShop || 'your store'}`}
+          pages={embedded?.pages?.length ?? 0}
+          confirmLabel={(usd) => `Start build · up to ${dollars(usd)}`}
+          onConfirm={(usd, remember) => create({ usd, remember })}
+        />
+      )}
 
       <ConfirmDialog
         open={autoswapConfirm}

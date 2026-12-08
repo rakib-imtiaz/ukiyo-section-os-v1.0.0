@@ -12,8 +12,8 @@ export const isHosted = () => hosted;
 export const isHostedDemo = () => demo;
 
 /** The name customers see, online and in the desktop app (renamed from ThemeBot / Vibeport 2026-11-26).
- *  Since 2026-11-29 the code names say Manasites too; only external ids (the Electron appId, the
- *  Stripe product tag, stored engine ids) keep "themebot" / "vibeport". */
+ *  Since 2026-11-29 the code names say Manasites too, and since 2026-12-06 the engine id, the Stripe
+ *  mark and the desktop app id as well (old values are still read; see CLAUDE.md "Names in code"). */
 export const brand = () => 'Manasites';
 
 /** Text that comes from the server or the Cloud (status lines, errors) may still carry the old names

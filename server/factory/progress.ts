@@ -178,7 +178,41 @@ export async function writeAlreadyBuilt(job: FactoryJobRecord): Promise<{ done: 
 // --- Manasites Cloud step model ------------------------------------------------------------------
 
 export type StepState = 'pending' | 'running' | 'done' | 'failed' | 'skipped';
-export interface StepEntry { id: string; kind: string; title: string; status: StepState; page?: string }
+/** `startedAt` / `endedAt` (ms, this server's clock): when this app last started and ended the step.
+ *  Missing when the app did not see it (older builds, a step the Cloud skipped, a server crash). */
+export interface StepEntry { id: string; kind: string; title: string; status: StepState; page?: string; startedAt?: number; endedAt?: number }
+
+/**
+ * The build map's stage times. A step this app starts gets `startedAt` (a step that runs again starts
+ * a new time); a step that stops running gets `endedAt`. Times come only from `previous` (the Cloud's
+ * plan has none) and from `now`: nothing is guessed.
+ */
+export function stampSteps(steps: StepEntry[], previous: readonly StepEntry[], running: ReadonlySet<string>, now: number): StepEntry[] {
+  const before = new Map(previous.map((entry) => [entry.id, entry]));
+  return steps.map(({ startedAt: _startedAt, endedAt: _endedAt, ...entry }) => {
+    const old = before.get(entry.id);
+    let startedAt = typeof old?.startedAt === 'number' ? old.startedAt : undefined;
+    let endedAt = typeof old?.endedAt === 'number' ? old.endedAt : undefined;
+    if (running.has(entry.id)) {
+      if (startedAt == null || endedAt != null) { startedAt = now; endedAt = undefined; }
+    } else if (startedAt != null && endedAt == null) {
+      endedAt = now;
+    }
+    return { ...entry, ...(startedAt != null ? { startedAt } : {}), ...(endedAt != null ? { endedAt } : {}) };
+  });
+}
+
+/** A saved step list from a run that ended without closing its steps (a crash): their end is not
+ *  known, so their times go. Closed times stay. */
+export function dropOpenStepTimes(steps: StepEntry[]): StepEntry[] {
+  return steps.map((entry) => {
+    if (typeof entry.startedAt === 'number' && typeof entry.endedAt !== 'number') {
+      const { startedAt: _startedAt, endedAt: _endedAt, ...rest } = entry;
+      return rest;
+    }
+    return entry;
+  });
+}
 
 /** factory/steps/build.json — which Cloud build this job runs. */
 export interface LocalBuild {

@@ -12,6 +12,8 @@
 //   GET  /customers/:id  PATCH /customers/:id
 //   POST /customers/:id/extend  { days }    POST /customers/:id/notes { body }   DELETE /notes/:id
 //   POST /accounts/:id/revoke | /restore   GET|POST /accounts/:id/credits     POST /devices/:id/release
+//   GET  /accounts/:id/topups              credit purchases + what can be refunded; paused (a disputed payment)
+//   POST /accounts/:id/topups/:session/refund { amountUsd? }   POST /accounts/:id/clear-dispute   (super admins)
 //   GET  /purchases  POST /purchases       GET /invites  POST /invites  POST /invites/:id/revoke  PATCH|DELETE /invites/:id
 //   GET  /downloads  PUT /downloads        GET /activity   GET /settings  POST /settings
 //   GET  /security/flags                   sharing flags (the Security page; ?hours=, ?account=)
@@ -39,6 +41,7 @@ const ROUTES: Array<[Method, RegExp]> = ([
   ['POST', `/customers/${ID}/extend`], ['POST', `/customers/${ID}/notes`], ['DELETE', `/notes/${ID}`],
   ['POST', `/accounts/${ID}/revoke`], ['POST', `/accounts/${ID}/restore`],
   ['GET', `/accounts/${ID}/credits`], ['POST', `/accounts/${ID}/credits`],
+  ['GET', `/accounts/${ID}/topups`], ['POST', `/accounts/${ID}/topups/${ID}/refund`], ['POST', `/accounts/${ID}/clear-dispute`],
   ['POST', `/devices/${ID}/release`],
   ['GET', '/purchases'], ['POST', '/purchases'],
   ['GET', '/invites'], ['POST', '/invites'], ['POST', `/invites/${ID}/revoke`],

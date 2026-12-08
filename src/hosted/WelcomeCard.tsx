@@ -1,7 +1,7 @@
 // The welcome card on Builds for a new account (free web plan, never bought credits): how much free
-// credit it has, the three steps to a first theme, and how to get more credit while payments are not
-// in the app yet. The data comes from GET /api/hosted/welcome; "Hide" is remembered per account in
-// this browser.
+// credit it has, the three steps to a first theme, and how to get more credit: by card in Settings →
+// Credits (canBuy), or by asking support while card payments are off. The data comes from
+// GET /api/hosted/welcome; "Hide" is remembered per account in this browser.
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { hostedApi, type WelcomeInfo } from './api';
@@ -34,7 +34,7 @@ export function WelcomeCard({ accountId }: { accountId: string }) {
         <h3 id="wc-title">Welcome to Manasites</h3>
         <p>{free
           ? <>You have <b>{money(info.availableUsd)}</b> of free credit to try a build. A build never uses more than your free credit.</>
-          : <>You have no free credit right now. Ask for more credit (below) to start a build.</>}</p>
+          : <>You have no free credit right now. {info.canBuy ? 'Add credits (below)' : 'Ask for more credit (below)'} to start a build.</>}</p>
       </div>
       <ol className="wc__steps">
         <li className="wc__step"><b>Start a build</b><span>Give Manasites your website link on <a href="#new">New build</a>. The AI engine rebuilds it as a Shopify theme.</span></li>
@@ -43,9 +43,11 @@ export function WelcomeCard({ accountId }: { accountId: string }) {
       </ol>
       <div className="wc__buy">
         <h4>Buying more credit</h4>
-        <p>Payments are coming soon. {info.supportEmail
-          ? <>Ask us for more credit: <a href={`mailto:${info.supportEmail}?subject=${encodeURIComponent('More Manasites credit')}`}>{info.supportEmail}</a></>
-          : <>Until then, Manasites support adds credit for you on request.</>}</p>
+        {info.canBuy
+          ? <p>Pay by card in <a href="#settings">Settings → Credits</a>, or press the credits button at the top. A build only uses what it needs.</p>
+          : <p>Card payments are coming soon. {info.supportEmail
+            ? <>Ask us for more credit: <a href={`mailto:${info.supportEmail}?subject=${encodeURIComponent('More Manasites credit')}`}>{info.supportEmail}</a></>
+            : <>Until then, Manasites support adds credit for you on request.</>}</p>}
       </div>
     </section>
   );

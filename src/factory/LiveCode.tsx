@@ -158,12 +158,21 @@ export function LiveCode({ jobId, running }: { jobId: string; running: boolean }
     return () => window.clearInterval(timer);
   }, [current, shown, paused, pinned]);
 
-  // Follow the cursor while typing.
+  // Follow the cursor while typing — inside the code box only. (scrollIntoView also scrolled the build
+  // panel and the page around it, so the whole panel jumped up and shook while a file was typed:
+  // owner 2026-12-08.)
   useEffect(() => {
-    if (!body.current || pinned) return;
-    const cursor = body.current.querySelector('.lc-cursor');
-    if (cursor) (cursor as HTMLElement).scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    body.current.scrollLeft = 0;
+    const box = body.current;
+    if (!box || pinned) return;
+    const cursor = box.querySelector<HTMLElement>('.lc-cursor');
+    if (cursor) {
+      const boxRect = box.getBoundingClientRect();
+      const at = cursor.getBoundingClientRect();
+      const margin = 24;
+      if (at.bottom > boxRect.bottom - margin) box.scrollTop += at.bottom - boxRect.bottom + margin;
+      else if (at.top < boxRect.top + margin) box.scrollTop -= boxRect.top + margin - at.top;
+    }
+    box.scrollLeft = 0;
   }, [shown, current, pinned]);
 
   const view = useMemo(() => {

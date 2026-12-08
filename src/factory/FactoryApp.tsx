@@ -53,7 +53,11 @@ function FactoryInner({ onNavigate, tab, onTabChange, focusJobId, banner }: {
   return (
     <div className="glass-page">
       <div key={tab} className="tab-panel flex w-full flex-col gap-6">
-        {tab === 'dashboard' && (
+        {/* The web app's Builds home draws its own headline and New build button (BuildsHome.tsx). */}
+        {tab === 'dashboard' && isHosted() && (
+          <Dashboard jobs={jobs} scheduler={data?.scheduler ?? null} loading={loading} refresh={refresh} onOpen={setOpenJobId} onNew={() => onTabChange('new')} banner={banner} />
+        )}
+        {tab === 'dashboard' && !isHosted() && (
           <>
             <div className="glass-heading">
               <div>

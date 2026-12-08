@@ -23,6 +23,8 @@ interface Manifest {
   notes?: Record<string, string>;
   steps: Record<StepKind, StepSpec>;
   fix: { title: string; body: string; model: RecipeModel; include: string[] };
+  /** One short step of a fix round (web builds: one page or the shared parts). Header + body + includes. */
+  fixStep?: { title: string; body: string; model: RecipeModel; include: string[] };
 }
 
 export interface ComposedPrompt { title: string; prompt: string; model: RecipeModel | 'page'; parallelGroup?: string }
@@ -35,6 +37,8 @@ export interface Recipe {
   stepTitle(kind: StepKind, values: Record<string, string>): string;
   /** Prompt for one QA fix round. */
   fix(values: Record<string, string>): ComposedPrompt;
+  /** Prompt for one short step of a fix round (null when the recipe has no `fixStep`). */
+  fixStep(values: Record<string, string>): ComposedPrompt | null;
   /** A conditional note (manifest "notes"), rendered — the value for that placeholder. */
   note(name: string, values: Record<string, string>): string;
   /** Fragment ids the manifest defines vs. uses (tests: no know-how silently dropped). */
@@ -108,6 +112,7 @@ export function loadRecipe(dir = process.env.CLOUD_RECIPE_DIR?.trim() || DEFAULT
   }
   const fixBody = read(manifest.fix.body).trim();
   const fixIncludes = resolveIncludes(manifest.fix.include ?? [], 'fix');
+  const fixStep = manifest.fixStep ? { spec: manifest.fixStep, body: read(manifest.fixStep.body).trim(), includes: resolveIncludes(manifest.fixStep.include ?? [], 'fixStep') } : null;
   const notes = new Map(Object.entries(manifest.notes ?? {}).map(([name, id]) => [name, resolveIncludes([id], `note ${name}`)[0]]));
 
   const join = (parts: string[]) => parts.filter((part) => part.trim()).join('\n\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
@@ -132,6 +137,11 @@ export function loadRecipe(dir = process.env.CLOUD_RECIPE_DIR?.trim() || DEFAULT
     fix(values) {
       const title = renderPlaceholders(manifest.fix.title, values);
       return { title, prompt: renderPlaceholders(join([place(fixBody, fixIncludes)]), { ...values, STEP_TITLE: title }), model: manifest.fix.model };
+    },
+    fixStep(values) {
+      if (!fixStep) return null;
+      const title = renderPlaceholders(fixStep.spec.title, values);
+      return { title, prompt: renderPlaceholders(join([header, place(fixStep.body, fixStep.includes)]), { ...values, STEP_TITLE: title }), model: fixStep.spec.model };
     },
     note(name, values) {
       const note = notes.get(name);

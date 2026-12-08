@@ -1,7 +1,8 @@
 // /panel-lab.html?layout=D&state=copying — the build-panel layout lab (dev server only; the
 // production build has one entry, index.html, so this page never ships). The toolbar switches layout
 // and state; Play walks through the five states. `chrome=0` hides the toolbar (for screenshots).
-import { StrictMode, useEffect, useState } from 'react';
+// `view=map` shows the build map (MapLab.tsx) instead: the real progress card with fixtures.
+import { lazy, StrictMode, Suspense, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource/inter/400.css';
 import '@fontsource/inter/500.css';
@@ -18,6 +19,8 @@ import { LayoutD, LayoutE } from './LayoutsNext';
 const VIEWS = { A: LayoutA, B: LayoutB, C: LayoutC, D: LayoutD, E: LayoutE } as const;
 type LayoutKey = keyof typeof VIEWS;
 const NAMES: Record<LayoutKey, string> = { A: 'Guided story', B: 'Split desk', C: 'Feed', D: 'Cockpit', E: 'Studio' };
+// Its own module: it loads the app's panel CSS, which the layout proposals above don't use.
+const MapLab = lazy(() => import('./MapLab').then((module) => ({ default: module.MapLab })));
 
 const params = new URLSearchParams(window.location.search);
 const firstLayout = ((params.get('layout') ?? 'D').toUpperCase() in VIEWS ? (params.get('layout') ?? 'D').toUpperCase() : 'D') as LayoutKey;
@@ -55,4 +58,5 @@ function Lab() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode><Lab /></StrictMode>);
+const mapView = params.get('view') === 'map';
+createRoot(document.getElementById('root')!).render(<StrictMode>{mapView ? <Suspense fallback={null}><MapLab /></Suspense> : <Lab />}</StrictMode>);

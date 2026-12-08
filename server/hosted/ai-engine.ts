@@ -223,6 +223,21 @@ export async function hostedEngineSpawn(): Promise<{ env: Record<string, string>
   return { env, openRouterKey: routed ? await hostedEngineKey('openrouter') : null };
 }
 
+/**
+ * A test on ONE build: its page steps run on an OpenRouter model, while its other steps, its fix
+ * rounds and every other build stay on Claude (the tier routes above are server-wide). The owner sets
+ * it by hand for a build on our own test site (app_settings `hosted_test_route:<job id>` =
+ * {"pages":"deepseek/deepseek-v4.1-flash-1017"}); there is no page or API for it, so a customer
+ * build never gets one. Only models in OPENROUTER_MODELS count, and "haiku" (the page steps run on
+ * Claude Haiku 5.5 instead of Sonnet: test M1 of the 2026-12-01 plan).
+ */
+export async function testPageRoute(jobId: string): Promise<string | null> {
+  if (!config.hosted) return null;
+  const raw = await db.getSetting(`hosted_test_route:${jobId}`).catch(() => null) as { pages?: unknown } | null;
+  const model = typeof raw?.pages === 'string' ? raw.pages.trim().toLowerCase() : '';
+  return model === 'haiku' || OPENROUTER_MODELS[model] ? model : null;
+}
+
 export interface RolesChange {
   orchestrator?: BotModel | null;
   fixes?: BotModel | null;

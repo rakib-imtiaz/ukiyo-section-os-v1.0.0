@@ -11,16 +11,23 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, screen, sessio
 import { ServerHost } from './server-host';
 import { Account, cloudConfigFrom, friendlyMessage, isTransient, type CloudAccount, type CloudFailure, type HeartbeatResult } from './account';
 import { checkForUpdatesNow, startAutoUpdates } from './updater';
+import { prepareDataFolder } from './data-folder';
 import { deleteEnvAll, envAny } from '../engine/src/env-names';
 
 const PREFERRED_PORT = 8797; // not 8787: that's the repo dev server's port
 const isDev = !app.isPackaged;
 
-// Dev runs keep their own data so they never touch an installed Manasites.
-if (isDev) app.setPath('userData', path.join(app.getPath('appData'), 'ThemeBot-Dev'));
-else app.setPath('userData', path.join(app.getPath('appData'), 'ThemeBot')); // keep existing installs' sign-in and settings after the rename
+// The data folder: "Manasites" ("Manasites-Dev" for dev runs, so they never touch an installed
+// Manasites). Builds from before 2026-12-06 used "ThemeBot" / "ThemeBot-Dev": on the first start the
+// old folder is copied over, and stays in place (see data-folder.ts). Before anything opens the folder.
+const dataFolder = prepareDataFolder(app.getPath('appData'), { dev: isDev });
+app.setPath('userData', dataFolder.folder);
 const userData = app.getPath('userData');
 const logDir = path.join(userData, 'logs');
+if (dataFolder.copiedFrom || dataFolder.error) {
+  const line = dataFolder.error ?? `copied the data folder from ${dataFolder.copiedFrom}`;
+  try { mkdirSync(logDir, { recursive: true }); writeFileSync(path.join(logDir, 'data-folder.log'), `${new Date().toISOString()} ${line}\n`, { flag: 'a' }); } catch { /* not critical */ }
+}
 
 // One Manasites per computer: a second launch just focuses the open window (see 'second-instance').
 // app.quit() is asynchronous and would let this copy carry on starting, so exit right away.

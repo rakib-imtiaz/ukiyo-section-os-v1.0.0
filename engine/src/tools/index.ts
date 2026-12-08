@@ -92,11 +92,30 @@ export function findTool(tools: ToolDef[], name: string): ToolDef | null {
   return loose.length === 1 ? loose[0] : null;
 }
 
+/**
+ * Small input slips that cost a whole turn when refused (seen in the 2026-11-29 build logs), fixed
+ * before validation: `path` for `file_path` (Read/Write/Edit), Grep context above 50 lines (50 is
+ * used), and a Grep pattern that starts with "(?i)" (case-insensitive, which JavaScript does not parse).
+ */
+export function forgivingInput(toolName: string, input: unknown): unknown {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
+  const fixed: Record<string, unknown> = { ...(input as Record<string, unknown>) };
+  if (['Read', 'Write', 'Edit'].includes(toolName) && fixed.file_path === undefined && typeof fixed.path === 'string') {
+    fixed.file_path = fixed.path;
+    delete fixed.path;
+  }
+  if (toolName === 'Grep') {
+    for (const key of ['-A', '-B', '-C']) if (typeof fixed[key] === 'number' && (fixed[key] as number) > 50) fixed[key] = 50;
+    if (typeof fixed.pattern === 'string' && fixed.pattern.startsWith('(?i)')) { fixed.pattern = fixed.pattern.slice(4); fixed['-i'] = true; }
+  }
+  return fixed;
+}
+
 /** Validates the parsed input, then runs the tool. Never throws for tool-level problems. */
 export async function runTool(tools: ToolDef[], name: string, input: unknown, context: ToolContext): Promise<ToolResult> {
   const tool = findTool(tools, name);
   if (!tool) return fail(`There is no tool named "${name}". Available tools: ${tools.map((entry) => entry.name).join(', ')}.`);
-  const parsed = tool.schema.safeParse(input);
+  const parsed = tool.schema.safeParse(forgivingInput(tool.name, input));
   if (!parsed.success) {
     // Eager input streaming hands us whatever was generated: broken JSON comes back as a tool error
     // so the model can retry the call.

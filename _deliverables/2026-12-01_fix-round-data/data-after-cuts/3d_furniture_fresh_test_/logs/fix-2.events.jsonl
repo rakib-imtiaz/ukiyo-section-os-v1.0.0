@@ -1,0 +1,143 @@
+{"at":1796080932475,"kind":"info","text":"Fixing 33 difference(s) in 3 short step(s) (1 note(s) not counted): Home + Storage + Tables (24, Sonnet) · Collection + Seating + Custom Furniture + Kitchen (7, Sonnet) · Shared parts (2, Sonnet)"}
+{"at":1796080932964,"kind":"step","text":"[Home + Storage + Tables] Session started (AI engine)"}
+{"at":1796080932964,"kind":"info","text":"[Home + Storage + Tables] Build budget: $5.78 of $12.00 used so far."}
+{"at":1796080932979,"kind":"step","text":"[Collection + Seating + Custom Furniture + Kitchen] Session started (AI engine)"}
+{"at":1796080932980,"kind":"info","text":"[Collection + Seating + Custom Furniture + Kitchen] Build budget: $5.78 of $11.52 used so far."}
+{"at":1796080934999,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Searching owners say|ownerssay|What owners"}
+{"at":1796080934999,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Reading sections/fur-collection-testimonials.liquid"}
+{"at":1796080935037,"kind":"cmd","text":"[Home + Storage + Tables] Searching View T01|Quick view|Quick add|Favorite|Explore the collection|Watch the room"}
+{"at":1796080935037,"kind":"cmd","text":"[Home + Storage + Tables] Searching Quick|Favorite|aria-label"}
+{"at":1796080937038,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Searching owners|Testimonial"}
+{"at":1796080937538,"kind":"cmd","text":"[Home + Storage + Tables] Searching \"name\":|\"type\": \"product|\"type\":\"product"}
+{"at":1796080937538,"kind":"cmd","text":"[Home + Storage + Tables] Searching \"name\":"}
+{"at":1796080937538,"kind":"cmd","text":"[Home + Storage + Tables] Reading sections/fur-storage-products.liquid"}
+{"at":1796080938463,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Searching export function Testimonials"}
+{"at":1796080939531,"kind":"cmd","text":"[Home + Storage + Tables] Searching name: '(ST0|T0|T1|BS|D0)"}
+{"at":1796080939531,"kind":"cmd","text":"[Home + Storage + Tables] Reading templates/page.fur_storage.json"}
+{"at":1796080940781,"kind":"info","text":"[Home + Storage + Tables] Rename storage blocks. Find React data."}
+{"at":1796080940781,"kind":"cmd","text":"[Home + Storage + Tables] Searching ST03|ST04|ST05|T08|T09"}
+{"at":1796080940892,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Searching TESTIMONIALS[^=]*="}
+{"at":1796080940892,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Searching testimonials"}
+{"at":1796080942234,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Reading templates/page.fur_collection.json"}
+{"at":1796080943685,"kind":"cmd","text":"[Home + Storage + Tables] Searching Trestle|Low Coffee|Bookshelf"}
+{"at":1796080943685,"kind":"cmd","text":"[Home + Storage + Tables] Reading templates/page.fur_tables.json"}
+{"at":1796080947403,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Editing templates/page.fur_collection.json"}
+{"at":1796080947404,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Editing sections/fur-collection-testimonials.liquid"}
+{"at":1796080947404,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Searching Favorite|Quick add|aria-label"}
+{"at":1796080949489,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Reading sections/fur-seating-products.liquid"}
+{"at":1796080949489,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Searching Favorite|Quick add"}
+{"at":1796080949944,"kind":"cmd","text":"[Home + Storage + Tables] Editing templates/page.fur_tables.json"}
+{"at":1796080949944,"kind":"cmd","text":"[Home + Storage + Tables] Editing templates/page.fur_storage.json"}
+{"at":1796080949944,"kind":"cmd","text":"[Home + Storage + Tables] Editing templates/page.fur_storage.json"}
+{"at":1796080949944,"kind":"cmd","text":"[Home + Storage + Tables] Editing templates/page.fur_storage.json"}
+{"at":1796080949951,"kind":"err","text":"[Home + Storage + Tables] old_string appears 2 times in templates/page.fur_storage.json. Include more surrounding text to make it unique, or set replace_all."}
+{"at":1796080951542,"kind":"cmd","text":"[Home + Storage + Tables] Editing templates/page.fur_storage.json"}
+{"at":1796080951542,"kind":"cmd","text":"[Home + Storage + Tables] $ grep -n \"BS01\\|D04\\|ST03 Golf\" templates/page.fur_storage.json"}
+{"at":1796080952329,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Searching Slab Bench"}
+{"at":1796080952329,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Searching \"S01|S01\""}
+{"at":1796080954455,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Searching Slab Bench"}
+{"at":1796080954455,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Reading react_files/src/components/products/ProductGrid.tsx"}
+{"at":1796080954654,"kind":"cmd","text":"[Home + Storage + Tables] Reading templates/page.fur_storage.json"}
+{"at":1796080954654,"kind":"cmd","text":"[Home + Storage + Tables] Reading react_files/src/pages/StoragePage.tsx"}
+{"at":1796080957522,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Searching S0[13] Slab Bench"}
+{"at":1796080959147,"kind":"cmd","text":"[Home + Storage + Tables] Editing templates/page.fur_storage.json"}
+{"at":1796080959147,"kind":"cmd","text":"[Home + Storage + Tables] Reading react_files/src/components/hero/RoomHero.tsx"}
+{"at":1796080959147,"kind":"cmd","text":"[Home + Storage + Tables] Searching Explore the collection|Watch the room|View T01|Explore Seating|Furniture with|<b"}
+{"at":1796080960422,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Editing templates/page.fur_collection.json"}
+{"at":1796080960422,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Editing templates/page.fur_seating.json"}
+{"at":1796080960422,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Editing sections/fur-seating-products.liquid"}
+{"at":1796080960427,"kind":"err","text":"[Collection + Seating + Custom Furniture + Kitchen] Read templates/page.fur_seating.json before changing it (it already exists)."}
+{"at":1796080961408,"kind":"cmd","text":"[Home + Storage + Tables] Reading sections/fur-home-room-hero.liquid"}
+{"at":1796080961408,"kind":"cmd","text":"[Home + Storage + Tables] Searching data-jump|querySelectorAll|addEventListener"}
+{"at":1796080961609,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Reading templates/page.fur_seating.json"}
+{"at":1796080963307,"kind":"cmd","text":"[Home + Storage + Tables] Searching View \\$|View \\{|aria-label|Explore \\{|<button"}
+{"at":1796080963589,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Editing templates/page.fur_seating.json"}
+{"at":1796080963589,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Searching Quick add"}
+{"at":1796080964961,"kind":"cmd","text":"[Home + Storage + Tables] Reading react_files/src/components/hero/RoomHero.tsx"}
+{"at":1796080964962,"kind":"cmd","text":"[Home + Storage + Tables] Reading sections/fur-home-room-hero.liquid"}
+{"at":1796080966136,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Reading sections/fur-collection-pieces.liquid"}
+{"at":1796080966136,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Searching COMING SOON|Coming soon|Quick view|chips|SMOKED|Smoked"}
+{"at":1796080968942,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Reading sections/fur-collection-pieces.liquid"}
+{"at":1796080968942,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Searching chips|pill|soon"}
+{"at":1796080971307,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Searching \"badge\""}
+{"at":1796080974202,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Searching \"name\": \"(BF|BD|BE|NS|MI)\\w*|Nightstand|Mirror"}
+{"at":1796080974202,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Searching name: \"B[A-Z]\\d+|comingSoon: true|isNew: true"}
+{"at":1796080977002,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Reading templates/page.fur_collection.json"}
+{"at":1796080977813,"kind":"cmd","text":"[Home + Storage + Tables] Editing sections/fur-home-room-hero.liquid"}
+{"at":1796080977813,"kind":"cmd","text":"[Home + Storage + Tables] Editing sections/fur-home-room-hero.liquid"}
+{"at":1796080977813,"kind":"cmd","text":"[Home + Storage + Tables] Editing sections/fur-home-room-hero.liquid"}
+{"at":1796080977813,"kind":"cmd","text":"[Home + Storage + Tables] Editing sections/fur-home-room-hero.liquid"}
+{"at":1796080977813,"kind":"cmd","text":"[Home + Storage + Tables] Editing sections/fur-home-room-hero.liquid"}
+{"at":1796080977813,"kind":"cmd","text":"[Home + Storage + Tables] Editing sections/fur-home-room-hero.liquid"}
+{"at":1796080977813,"kind":"cmd","text":"[Home + Storage + Tables] Searching S03 Slab|pname|__chip\\{|btn_url|Slab"}
+{"at":1796080977813,"kind":"cmd","text":"[Home + Storage + Tables] Searching pname|__chip\\{|plist"}
+{"at":1796080981869,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Editing sections/fur-collection-pieces.liquid"}
+{"at":1796080981871,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Editing sections/fur-collection-pieces.liquid"}
+{"at":1796080981871,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Editing sections/fur-collection-pieces.liquid"}
+{"at":1796080982006,"kind":"cmd","text":"[Home + Storage + Tables] Editing templates/index.json"}
+{"at":1796080982006,"kind":"cmd","text":"[Home + Storage + Tables] Editing sections/fur-home-room-hero.liquid"}
+{"at":1796080982006,"kind":"cmd","text":"[Home + Storage + Tables] Reading sections/fur-home-shop-by-room.liquid"}
+{"at":1796080982006,"kind":"cmd","text":"[Home + Storage + Tables] Searching Explore|pieces"}
+{"at":1796080982026,"kind":"err","text":"[Home + Storage + Tables] Read templates/index.json before changing it (it already exists)."}
+{"at":1796080984303,"kind":"cmd","text":"[Home + Storage + Tables] Reading react_files/src/components/editorial/ShopByRoom.tsx"}
+{"at":1796080984303,"kind":"cmd","text":"[Home + Storage + Tables] Searching \"count\"|\"name\""}
+{"at":1796080984385,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Reading sections/fur-kitchen-compare.liquid"}
+{"at":1796080984385,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Searching What each piece"}
+{"at":1796080985927,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Searching \"c1\""}
+{"at":1796080986304,"kind":"cmd","text":"[Home + Storage + Tables] Searching count:|name: \"(Tables|Seating|Bedroom|Storage|Kitchen)\""}
+{"at":1796080986305,"kind":"cmd","text":"[Home + Storage + Tables] Reading templates/index.json"}
+{"at":1796080987810,"kind":"cmd","text":"[Home + Storage + Tables] Searching Seating"}
+{"at":1796080988964,"kind":"cmd","text":"[Home + Storage + Tables] Reading react_files/src/data/products.ts"}
+{"at":1796080990115,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Searching Mahogany|Cedar|Pale Ash"}
+{"at":1796080990115,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] Searching Mahogany|Cedar"}
+{"at":1796080991077,"kind":"cmd","text":"[Home + Storage + Tables] Searching seating|collection"}
+{"at":1796080991078,"kind":"cmd","text":"[Home + Storage + Tables] Reading templates/index.json"}
+{"at":1796080993139,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] $ printf \"2026-11-30T00:00:00Z | sections/fur-collection-testimonials.liquid | space before title_post\\n2026-11-30T00:00:00Z | templates/page.fur_collection.json "}
+{"at":1796080993139,"kind":"cmd","text":"[Collection + Seating + Custom Furniture + Kitchen] $ ONLY=sections/fur-collection-testimonials.liquid,templates/page.fur_collection.json,sections/fur-collection-pieces.liquid,sections/fur-seating-products.liquid,t"}
+{"at":1796080995829,"kind":"info","text":"[Home + Storage + Tables] Apply index edits and convert cards to buttons."}
+{"at":1796080995829,"kind":"cmd","text":"[Home + Storage + Tables] Editing templates/index.json"}
+{"at":1796080995829,"kind":"cmd","text":"[Home + Storage + Tables] Editing templates/index.json"}
+{"at":1796080995829,"kind":"cmd","text":"[Home + Storage + Tables] Editing sections/fur-home-shop-by-room.liquid"}
+{"at":1796080995829,"kind":"cmd","text":"[Home + Storage + Tables] Editing sections/fur-home-shop-by-room.liquid"}
+{"at":1796080995829,"kind":"cmd","text":"[Home + Storage + Tables] Searching __card\\{"}
+{"at":1796080997381,"kind":"err","text":"[Collection + Seating + Custom Furniture + Kitchen] Session ended with an error"}
+{"at":1796080997387,"kind":"info","text":"Collection + Seating + Custom Furniture + Kitchen: ended (exit) — $0.26"}
+{"at":1796080999394,"kind":"cmd","text":"[Home + Storage + Tables] Editing sections/fur-home-shop-by-room.liquid"}
+{"at":1796080999394,"kind":"cmd","text":"[Home + Storage + Tables] $ printf \"%s | sections/fur-home-room-hero.liquid | buttons for CTAs/products\\n%s | sections/fur-home-shop-by-room.liquid | cards as buttons\\n%s | templates/index"}
+{"at":1796080999394,"kind":"cmd","text":"[Home + Storage + Tables] $ env ONLY=sections/fur-home-room-hero.liquid,sections/fur-home-shop-by-room.liquid,templates/index.json,templates/page.fur_storage.json,templates/page.fur_tables"}
+{"at":1796081006087,"kind":"cmd","text":"[Home + Storage + Tables] Writing factory/steps/fix-2-pages-1.done"}
+{"at":1796081007781,"kind":"ok","text":"[Home + Storage + Tables] Session finished"}
+{"at":1796081007783,"kind":"info","text":"Home + Storage + Tables: done — $0.29"}
+{"at":1796081008206,"kind":"step","text":"[Shared parts] Session started (AI engine)"}
+{"at":1796081008207,"kind":"info","text":"[Shared parts] Build budget: $6.32 of $12.00 used so far."}
+{"at":1796081009672,"kind":"cmd","text":"[Shared parts] Searching journal|field-notes|About"}
+{"at":1796081009672,"kind":"cmd","text":"[Shared parts] $ cat qa/state/handles.json"}
+{"at":1796081010921,"kind":"cmd","text":"[Shared parts] Reading sections/fur-header.liquid"}
+{"at":1796081010921,"kind":"cmd","text":"[Shared parts] Searching templates/*blog*"}
+{"at":1796081013035,"kind":"cmd","text":"[Shared parts] Searching about"}
+{"at":1796081013035,"kind":"cmd","text":"[Shared parts] $ ls templates sections/header-group.json"}
+{"at":1796081014908,"kind":"cmd","text":"[Shared parts] Reading sections/fur-header.liquid"}
+{"at":1796081014908,"kind":"cmd","text":"[Shared parts] Searching journal"}
+{"at":1796081016611,"kind":"cmd","text":"[Shared parts] Searching About|journal|/about"}
+{"at":1796081019596,"kind":"cmd","text":"[Shared parts] $ node -e \"import('./qa/lib.mjs').then(async m=>{const p=m.project?m.project():null;const c=m.client(await m.mint(),(m.creds?m.creds():{}).host||undefined);const "}
+{"at":1796081020471,"kind":"err","text":"[Shared parts] file:///var/lib/vibeport-app/builds/accounts/acc__OQ1m0FdgGOz709i/3d_furniture_fresh_test/qa/lib.mjs:40 if (!secret) throw new Error('API.txt: no shpss_* Client Secret found (factory mode mints via th"}
+{"at":1796081022044,"kind":"cmd","text":"[Shared parts] $ node -e \"import('./qa/lib.mjs').then(async m=>{const c=m.client(await m.mint(),'manasites-build-1.myshopify.com');const r=await c.rest('blogs.json',{method:'POS"}
+{"at":1796081024384,"kind":"cmd","text":"[Shared parts] $ node -e \"import('./qa/lib.mjs').then(async m=>{const c=m.client(await m.mint(),'manasites-build-1.myshopify.com');const r=await c.rest('blogs.json');console.log"}
+{"at":1796081027098,"kind":"cmd","text":"[Shared parts] Searching rest"}
+{"at":1796081028723,"kind":"info","text":"[Shared parts] Returns a Response."}
+{"at":1796081028723,"kind":"cmd","text":"[Shared parts] $ node -e \"import('./qa/lib.mjs').then(async m=>{const c=m.client(await m.mint(),'manasites-build-1.myshopify.com');let r=await c.rest('blogs.json');console.log(r"}
+{"at":1796081031459,"kind":"cmd","text":"[Shared parts] $ node -e \"import('./qa/lib.mjs').then(async m=>{const t=await m.mint();console.log(typeof t, typeof t=='object'?Object.keys(t):t.slice(0,6))})\""}
+{"at":1796081033821,"kind":"cmd","text":"[Shared parts] $ node -e \"import('./qa/lib.mjs').then(async m=>{const t=await m.mint();const c=m.client(t.token,t.host);let r=await c.rest('blogs.json',{method:'POST',body:JSON."}
+{"at":1796081036545,"kind":"cmd","text":"[Shared parts] $ node -e \"import('./qa/lib.mjs').then(async m=>{const t=await m.mint();const c=m.client(t.token,t.host);let r=await c.rest('blogs.json');console.log((await r.tex"}
+{"at":1796081039894,"kind":"cmd","text":"[Shared parts] $ node -e \"import('./qa/lib.mjs').then(async m=>{const t=await m.mint();const c=m.client(t.token,t.host);let r=await c.rest('blogs/94563958850.json',{method:'DELE"}
+{"at":1796081039894,"kind":"cmd","text":"[Shared parts] Reading templates/page.fur_about.json"}
+{"at":1796081039894,"kind":"cmd","text":"[Shared parts] Searching sections/*{blog,journal,article}*"}
+{"at":1796081042349,"kind":"cmd","text":"[Shared parts] Searching sections/*{main,blog}*"}
+{"at":1796081047587,"kind":"info","text":"[Shared parts] Write a simple blog section and template."}
+{"at":1796081047588,"kind":"cmd","text":"[Shared parts] Writing sections/fur-blog.liquid"}
+{"at":1796081047588,"kind":"cmd","text":"[Shared parts] Writing templates/blog.json"}
+{"at":1796081047588,"kind":"cmd","text":"[Shared parts] $ printf \"2026-11-30T23:30:00Z | sections/fur-blog.liquid | new blog section\\n2026-11-30T23:30:00Z | templates/blog.json | new blog template\\n\" >> seed/edits.log"}
+{"at":1796081047588,"kind":"cmd","text":"[Shared parts] $ env ONLY=sections/fur-blog.liquid,templates/blog.json node push.mjs"}
+{"at":1796081051947,"kind":"cmd","text":"[Shared parts] $ node -e \"require('fs').mkdirSync('factory/steps',{recursive:true});require('fs').writeFileSync('factory/steps/fix-2-shared.done','files: sections/fur-blog.liqui"}
+{"at":1796081053080,"kind":"ok","text":"[Shared parts] Session finished"}
+{"at":1796081053085,"kind":"info","text":"Shared parts: done — $0.12"}

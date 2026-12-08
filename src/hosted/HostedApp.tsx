@@ -4,7 +4,7 @@
 // build panel); adds its own rail items (real page links), the account header (email, credits,
 // sign out), the store page and settings.
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { LoaderCircle, LogOut, WifiOff } from 'lucide-react';
+import { LoaderCircle, Moon, Sun, WifiOff } from 'lucide-react';
 import FactoryApp from '../factory/FactoryApp';
 import { applyFactoryTheme } from '../factory/applyTheme';
 import { ToastProvider } from '../factory/ui';
@@ -13,9 +13,11 @@ import { BrandLockup } from '../brand/Logo';
 import '../glass.css';
 import '../factory/theme.css';
 import './hosted.css';
+import './clean.css';
 import { hostedApi, type HostedMe } from './api';
 import { hostedViewFromHash, type HostedView } from './mode';
-import { HostedNav, type HostedRole } from './HostedNav';
+import { AccountMenu, HostedNav, isConsoleView, type HostedRole } from './HostedNav';
+import { WorkspaceRail } from './WorkspaceRail';
 import type { ConsoleNav } from './admin/superNav';
 import { HostedSignIn } from './SignIn';
 import { StorePage } from './StorePage';
@@ -30,6 +32,9 @@ const UsagePage = lazy(() => import('./UsagePage').then((module) => ({ default: 
 type SuperNav = (view: string, page: string, openRequests: number) => ConsoleNav;
 
 type View = HostedView;
+
+// The clean look (clean.css) is the web app's only: the desktop app never loads this module.
+if (typeof document !== 'undefined') document.documentElement.dataset.ui = 'clean';
 
 /** Shown while the account service doesn't answer (the server says "signed out" with a cloudError). */
 const OFFLINE_NOTICE = 'We can’t reach your account right now. Trying again automatically…';
@@ -120,6 +125,14 @@ export default function HostedApp({ demo, cloudError }: { demo: boolean; cloudEr
   // Every page opens at its top (the scrolling area is shared by all pages).
   const mainRef = useRef<HTMLElement>(null);
   useEffect(() => { mainRef.current?.scrollTo({ top: 0 }); }, [view]);
+  // A new page fades up into place (not on the first load: the page has its own entrance).
+  const firstView = useRef(true);
+  useEffect(() => {
+    if (firstView.current) { firstView.current = false; return; }
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const page = mainRef.current;
+    page?.animate?.([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.32, .72, 0, 1)' });
+  }, [view]);
 
   const toggleTheme = () => {
     const next = !dark;
@@ -145,19 +158,25 @@ export default function HostedApp({ demo, cloudError }: { demo: boolean; cloudEr
   // Back doesn't reopen an emptied wizard. Everything else is a new entry.
   const tabChange = (tab: 'dashboard' | 'new' | 'settings') => (tab === 'new' ? go('new') : tab === 'settings' ? go('settings') : go('builds', view === 'new'));
 
+  const consoleView = isConsoleView(role, view);
   return (
-    <div className="glass-shell" data-hosted="1">
+    // Customer pages: the side rail on wide screens (WorkspaceRail, Builds home v2); the top bar only
+    // on phones. Console pages: their own rail and the top bar.
+    <div className="glass-shell" data-hosted="1" data-layout={consoleView ? 'side' : 'rail'}>
       <div className="glass-window">
+        {!consoleView && <WorkspaceRail view={view} role={role} roleLabel={roleLabel} email={me.account?.email} demo={Boolean(me.demo || demo)} reconnecting={reconnecting}
+          credits={credits} holds={me.holds} request={me.creditRequest} dark={dark} onToggleTheme={toggleTheme} onOpenSettings={() => go('settings')} onChanged={() => void load(true)} onSignOut={() => void signOut()} />}
         <HostedNav view={view} hash={hash} role={role} superNav={superNav?.nav ?? null} email={me.account?.email} openRequests={me.openCreditRequests ?? 0} dark={dark} onToggleTheme={toggleTheme} onSignOut={() => void signOut()} />
         <main className="glass-main" ref={mainRef}>
           <header className="glass-topbar hosted-topbar">
-            <span className="mm-topbar-brand"><BrandLockup size={24} /></span>
+            <a className="mm-topbar-brand" href="#builds" aria-label="Manasites, Builds"><BrandLockup size={24} /></a>
+            <span className="cl-spacer" />
             {reconnecting && <span className="glass-pill hosted-offline" role="status" title="Your builds keep running. This page reconnects by itself."><WifiOff size={14} /> Reconnecting…</span>}
             {(me.demo || demo) && <span className="glass-pill hosted-demo" title="No Shopify store is contacted and the AI is a scripted stand-in">Local demo</span>}
             {roleLabel && <span className="glass-pill hosted-role" title="Your role in the admin console">{roleLabel}</span>}
-            {!(role && (view === 'admin' || view === 'usage')) && <CreditsPill credits={credits} holds={me.holds} request={me.creditRequest} dark={dark} onOpenSettings={() => go('settings')} onChanged={() => void load(true)} />}
-            <span className="glass-pill hosted-email" title="Signed in">{me.account?.email}</span>
-            <button type="button" className="gbtn gbtn--outline hosted-signout" onClick={() => void signOut()} aria-label="Sign out" title="Sign out"><LogOut size={14} /> <span>Sign out</span></button>
+            {!consoleView && <CreditsPill credits={credits} holds={me.holds} request={me.creditRequest} dark={dark} onOpenSettings={() => go('settings')} onChanged={() => void load(true)} />}
+            {!consoleView && <button type="button" className="cl-iconbtn cl-theme" onClick={toggleTheme} aria-label={dark ? 'Switch to the white theme' : 'Switch to the dark theme'} title={dark ? 'White theme' : 'Dark theme'}>{dark ? <Sun size={18} /> : <Moon size={18} />}</button>}
+            <AccountMenu email={me.account?.email} onSignOut={() => void signOut()} />
           </header>
 
           {view === 'builds' && <FactoryApp tab="dashboard" focusJobId={focusJobId} onTabChange={tabChange} banner={me.account && !me.isOwner ? <WelcomeCard accountId={me.account.id} /> : null} />}

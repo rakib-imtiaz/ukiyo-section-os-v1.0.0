@@ -6,9 +6,13 @@ import { DEFAULT_APP_NAME } from './scopes.js';
 export const ALLOWED_ORIGINS = Object.freeze(['https://app.manasites.com', 'https://app.getvibeport.com', 'http://127.0.0.1:5187']);
 
 /** Name of the long-lived port the web app opens for a connect run with progress events. A wire id
- *  shared with src/hosted/extensionConnect.ts: kept as "vibeport-connect" after the rename, so an
- *  installed extension and a deployed web app never disagree. */
-export const PORT_NAME = 'vibeport-connect';
+ *  shared with src/hosted/extensionConnect.ts: "manasites-connect" since 2026-12-06. */
+export const PORT_NAME = 'manasites-connect';
+/** Port names this extension answers: the new one, and the old "vibeport-connect" that web app pages
+ *  from before 2026-12-06 (an open tab, a cached page) still open. */
+export const PORT_NAMES = Object.freeze([PORT_NAME, 'vibeport-connect']);
+/** Is this a port name this extension answers? */
+export const isOurPortName = (name) => typeof name === 'string' && PORT_NAMES.includes(name);
 
 export const ERROR_CODES = Object.freeze({
   NOT_SIGNED_IN: 'NOT_SIGNED_IN',         // nobody signed in to Shopify in this browser (waited, gave up)

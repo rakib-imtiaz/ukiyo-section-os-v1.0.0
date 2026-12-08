@@ -1,0 +1,23 @@
+{
+  "voice": "af_heart",
+  "speed": 1.0,
+  "lang": "en-us",
+  "respell": { "Manasites": "mˈɑːnəsˌaɪts" },
+  "lines": [
+    { "id": "hook1", "text": "You built a beautiful website with AI." },
+    { "id": "hook2", "text": "But to sell on Shopify, you need a real theme." },
+    { "id": "meet", "text": "Meet Manasites." },
+    { "id": "bring", "text": "Bring in your site. Paste its link, and add the project files if you have them." },
+    { "id": "plan", "text": "The AI engine plans every page, and every section." },
+    { "id": "map", "text": "Then you watch it build, live, on the build map." },
+    { "id": "check", "text": "Each page is checked against your original, section by section." },
+    { "id": "fix", "text": "Anything that's off gets fixed automatically, round after round." },
+    { "id": "theme", "text": "You get a real Shopify theme. Native sections and blocks you edit in the theme editor. No code." },
+    { "id": "draft", "text": "It lands as a draft. Your current theme stays live until you publish." },
+    { "id": "mont1", "text": "Download it as a zip, or build it in your store, with pages and menus set up." },
+    { "id": "mont2", "text": "Compare side by side. Watch the code being written. Pause any time, and keep everything built." },
+    { "id": "mont3", "text": "On the web, on your phone, or in the desktop app for agencies." },
+    { "id": "cta", "text": "Your site, rebuilt in Shopify. Manasites dot com." },
+    { "id": "teaser", "text": "It rebuilds your site as an editable Shopify theme, checked against your original." }
+  ]
+}

@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { BudgetExceeded, CostMeter, billableParts, ledgerTotal, priceParts } from '../src/cost';
+import { BudgetExceeded, CostMeter, billableParts, cutOffParts, ledgerTotal, priceParts, type UsagePart } from '../src/cost';
 import { MODELS, capTier, ratesFor, resolveModel, tierOf, worstCaseRates } from '../src/models';
 import { estimateUsd } from '../../server/factory/engines';
 
@@ -90,6 +90,32 @@ describe('what a response costs', () => {
     expect(priceParts(parts)).toBeCloseTo((500 * 2 + 100 * 10 + 150_000 * 2 + 3000 * 10) / 1e6, 9);
   });
 
+  it('prices the compaction pass\'s cache writes at the cache-read rate, as the Console bills them (T4)', () => {
+    const parts = billableParts({
+      input_tokens: 2, output_tokens: 500, cache_read_input_tokens: 60_000, cache_creation_input_tokens: 0,
+      iterations: [{ type: 'compaction', input_tokens: 131, output_tokens: 7900, cache_read_input_tokens: 4254, cache_creation_input_tokens: 131_000 }],
+    }, 'claude-opus-5-5');
+    expect(parts.map((part) => [part.kind, part.cacheWrite5m])).toEqual([['message', 0], ['compaction', 131_000]]); // tokens kept as reported
+    const message = 2 * 4 + 500 * 20 + 60_000 * 0.2;
+    const compaction = 131 * 4 + 7900 * 20 + 4254 * 0.2 + 131_000 * 0.2; // the write tokens at the $0.20 read rate, not $5
+    expect(priceParts(parts)).toBeCloseTo((message + compaction) / 1e6, 9);
+    // The Console check itself: Opus compaction on 2026-11-29 was $2.45 at the write rate; the
+    // Console bills it about $0.56, which puts the day at $14.11 against the Console's $14.16.
+    const day = priceParts([{ kind: 'compaction', model: 'claude-opus-5-5', input: 393, output: 23_725, cacheRead: 12_762, cacheWrite5m: 395_242, cacheWrite1h: 0 }]);
+    expect(day).toBeCloseTo(0.5577, 3);
+    // Other kinds keep the full write rate.
+    expect(priceParts([{ kind: 'message', model: 'claude-opus-5-5', input: 0, output: 0, cacheRead: 0, cacheWrite5m: 100_000, cacheWrite1h: 0 }])).toBeCloseTo(0.5, 9);
+  });
+
+  it('prices a cut-off request from what the stream reported, counting streamed characters as output', () => {
+    const usage = { input_tokens: 3, output_tokens: 1, cache_read_input_tokens: 40_000, cache_creation_input_tokens: 1200 };
+    const [part] = cutOffParts(usage, 'claude-sonnet-5-5', 'claude-sonnet-5-5', 4000);
+    expect(part).toMatchObject({ kind: 'cut_off', input: 3, output: 1000, cacheRead: 40_000, cacheWrite5m: 1200 });
+    expect(priceParts([part])).toBeCloseTo((3 * 2 + 1000 * 10 + 40_000 * 0.1 + 1200 * 2.5) / 1e6, 9);
+    // A message_delta that already counted more output wins over the character estimate.
+    expect(cutOffParts({ ...usage, output_tokens: 5000 }, 'claude-sonnet-5-5', undefined, 400)[0].output).toBe(5000);
+  });
+
   it('bills a refusal fallback at both models\' rates: the declined attempt and the one that answered', () => {
     const parts = billableParts({
       input_tokens: 1000, output_tokens: 400, cache_read_input_tokens: 0, cache_creation_input_tokens: 0,
@@ -160,6 +186,40 @@ describe('the build budget', () => {
     const meter = new CostMeter({ capUsd: 10, ledgerPath: tmp, sessionId: 's' });
     await meter.settle(null, [{ kind: 'message', model: 'claude-haiku-4-5-20251001', input: 1_000_000, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 }]); // an old-ledger id, $1/MTok
     expect(meter.sessionUsd).toBeCloseTo(1, 9);
+  });
+
+  it('records a cut-off request once: async after the error, or synchronously on a stop signal', async () => {
+    const ledger = path.join(tmp, 'cut-off', 'job.jsonl');
+    const usageLog = path.join(tmp, 'cut-off', 'ai-usage.jsonl');
+    const meter = new CostMeter({ capUsd: 5, ledgerPath: ledger, sessionId: 's-cut', usageLogPath: usageLog, tags: { job: 'job-cut' } });
+    const reported: UsagePart[] = [{ kind: 'cut_off', model: 'claude-sonnet-5-5', input: 2, output: 1000, cacheRead: 50_000, cacheWrite5m: 0, cacheWrite1h: 0 }];
+    const usd = (2 * 2 + 1000 * 10 + 50_000 * 0.1) / 1e6;
+
+    // 1. The request failed after it started: settled from what was reported, reservation freed.
+    const first = meter.begin(await meter.reserve(1), () => reported);
+    expect(await meter.settleCutOff(first)).toBeCloseTo(usd, 9);
+    expect(await meter.settleCutOff(first)).toBe(0); // only once
+    expect(await meter.roomUsd()).toBeCloseTo(5 - usd, 9);
+
+    // 2. Failed before anything was reported: nothing billed, the reservation is still freed.
+    const second = meter.begin(await meter.reserve(1), () => []);
+    expect(await meter.settleCutOff(second)).toBe(0);
+    expect(await meter.roomUsd()).toBeCloseTo(5 - usd, 9);
+
+    // 3. A stop signal: written synchronously; the later error path and a late success add nothing.
+    const third = meter.begin(await meter.reserve(1), () => reported);
+    expect(meter.flushInFlightSync()).toBeCloseTo(usd, 9);
+    expect(await meter.settleCutOff(third)).toBe(0);
+    expect(meter.end(third)).toBe(false);
+    expect(meter.sessionUsd).toBeCloseTo(2 * usd, 9);
+    expect(await ledgerTotal(ledger)).toBeCloseTo(2 * usd, 9);
+    const lines = (await readFile(usageLog, 'utf8')).trim().split('\n').map((line) => JSON.parse(line));
+    expect(lines).toEqual([expect.objectContaining({ kind: 'cut_off', output: 1000, job: 'job-cut' }), expect.objectContaining({ kind: 'cut_off', output: 1000, job: 'job-cut' })]);
+
+    // A normal finish: end() says "settle it now".
+    const fourth = meter.begin(null, () => reported);
+    expect(meter.end(fourth)).toBe(true);
+    expect(meter.flushInFlightSync()).toBe(0);
   });
 
   it('runs without a cap only when none is given, and reports unpriced models', async () => {

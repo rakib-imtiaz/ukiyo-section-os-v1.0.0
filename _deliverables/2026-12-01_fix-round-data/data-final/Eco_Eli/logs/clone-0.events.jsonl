@@ -1,0 +1,278 @@
+{"at":1795892177733,"kind":"step","text":"Session started (AI engine)"}
+{"at":1795892177733,"kind":"info","text":"Build budget: $0.00 of $5.00 used so far."}
+{"at":1795892178443,"kind":"err","text":"Session ended with an error"}
+{"at":1795892730282,"kind":"step","text":"Session started (AI engine)"}
+{"at":1795892730283,"kind":"info","text":"Build budget: $0.00 of $5.00 used so far."}
+{"at":1795892732531,"kind":"info","text":"I'll start by checking the project folder for `job.json` and the other input files."}
+{"at":1795892732531,"kind":"cmd","text":"$ ls"}
+{"at":1795892732531,"kind":"cmd","text":"$ cat job.json"}
+{"at":1795892734529,"kind":"info","text":"Factory mode is on. Next I'll look at the existing scaffold and the React source."}
+{"at":1795892734529,"kind":"cmd","text":"$ find qa seed factory references react_files/src sections templates snippets layout config assets -not -path \"*/node_modules/*\" -type f"}
+{"at":1795892734529,"kind":"cmd","text":"$ cat TARGET_SITE_INFO.txt preflight.mjs"}
+{"at":1795892737193,"kind":"cmd","text":"$ tail -c 1500 factory/logs/clone-0.log"}
+{"at":1795892737193,"kind":"cmd","text":"Reading seed/CONVENTIONS.md"}
+{"at":1795892737194,"kind":"cmd","text":"Reading qa/lib.mjs"}
+{"at":1795892737194,"kind":"cmd","text":"Reading qa/bootstrap-theme.mjs"}
+{"at":1795892737194,"kind":"cmd","text":"Reading push.mjs"}
+{"at":1795892739457,"kind":"cmd","text":"$ node preflight.mjs"}
+{"at":1795892740481,"kind":"err","text":"shop host: manasites-build-1.myshopify.com OK token mint: token shpat_...407c scopes: write_themes,write_content,write_online_store_navigation,write_products,write_publications,write_files FAIL missin"}
+{"at":1795892742673,"kind":"info","text":"The preflight failed on a `read_themes` check, but Shopify's `write_themes` scope includes read access. I'll run the bootstrap, which uses the same API, and see if it works."}
+{"at":1795892742673,"kind":"cmd","text":"$ node qa/bootstrap-theme.mjs"}
+{"at":1795892747214,"kind":"info","text":"The dev theme exists, so write access works. Now I'll read the React source."}
+{"at":1795892747214,"kind":"cmd","text":"$ wc -l react_files/src/App.tsx react_files/src/pages/*.tsx react_files/src/sections/*.tsx react_files/src/components/*.tsx react_files/src/index.css"}
+{"at":1795892747214,"kind":"cmd","text":"Reading react_files/src/App.tsx"}
+{"at":1795892749852,"kind":"cmd","text":"Reading react_files/src/sections/Header.tsx"}
+{"at":1795892749852,"kind":"cmd","text":"Reading react_files/src/sections/Footer.tsx"}
+{"at":1795892749852,"kind":"cmd","text":"Reading react_files/src/index.css"}
+{"at":1795892749852,"kind":"cmd","text":"Reading react_files/src/pages/Home.tsx"}
+{"at":1795892753956,"kind":"cmd","text":"Reading react_files/src/pages/Blog.tsx"}
+{"at":1795892753956,"kind":"cmd","text":"Reading react_files/src/pages/Post.tsx"}
+{"at":1795892753956,"kind":"cmd","text":"Reading react_files/src/components/Reveal.tsx"}
+{"at":1795892753956,"kind":"cmd","text":"Reading react_files/src/components/JoinFlow.tsx"}
+{"at":1795892767729,"kind":"cmd","text":"Searching https?://"}
+{"at":1795892767729,"kind":"cmd","text":"Searching from '\\.\\./assets/|from '\\./assets/"}
+{"at":1795892767729,"kind":"cmd","text":"$ ls react_files references"}
+{"at":1795892771585,"kind":"cmd","text":"$ find react_files/public -type f"}
+{"at":1795892771585,"kind":"cmd","text":"$ ls -la react_files/src/assets"}
+{"at":1795892771585,"kind":"cmd","text":"Reading react_files/src/components/EcoIcon.tsx"}
+{"at":1795892774381,"kind":"cmd","text":"Reading react_files/src/components/EcoIcon.tsx"}
+{"at":1795892782143,"kind":"info","text":"Next I'll write a script that converts the icon glyphs into a Liquid snippet."}
+{"at":1795892782144,"kind":"cmd","text":"Writing qa/scratch/gen-icons.mjs"}
+{"at":1795892782144,"kind":"cmd","text":"$ node qa/scratch/gen-icons.mjs"}
+{"at":1795892783968,"kind":"cmd","text":"$ grep -c \"{\" snippets/ee-icon.liquid"}
+{"at":1795892783968,"kind":"cmd","text":"$ grep -n \"[{]\\|style=\" snippets/ee-icon.liquid"}
+{"at":1795892786446,"kind":"cmd","text":"Editing snippets/ee-icon.liquid"}
+{"at":1795892786447,"kind":"err","text":"Read snippets/ee-icon.liquid before changing it (it already exists)."}
+{"at":1795892787871,"kind":"cmd","text":"Reading snippets/ee-icon.liquid"}
+{"at":1795892789596,"kind":"cmd","text":"Editing snippets/ee-icon.liquid"}
+{"at":1795892792852,"kind":"cmd","text":"Reading react_files/src/components/Chrome.tsx"}
+{"at":1795892792852,"kind":"cmd","text":"Reading react_files/src/components/Cursor.tsx"}
+{"at":1795892792852,"kind":"cmd","text":"Reading react_files/src/components/PageHero.tsx"}
+{"at":1795892792852,"kind":"cmd","text":"Reading react_files/src/components/CinematicHero.tsx"}
+{"at":1795892822085,"kind":"cmd","text":"Writing assets/critical.css"}
+{"at":1795892826344,"kind":"cmd","text":"Writing qa/scratch/gen-spans.mjs"}
+{"at":1795892826344,"kind":"cmd","text":"$ node qa/scratch/gen-spans.mjs"}
+{"at":1795892833797,"kind":"cmd","text":"$ node -e \"const fs=require('fs');let s=fs.readFileSync('assets/critical.css','utf8');s=s.split('{ grid-column-end: span ').join('{ grid-column-start: auto; grid-"}
+{"at":1795892855830,"kind":"cmd","text":"$ node -e \" const fs=require('fs');let s=fs.readFileSync('assets/critical.css','utf8'); const a=s.indexOf('/* Charts */');const b=s.indexOf('/* Scroll reveal'); s"}
+{"at":1795892855830,"kind":"cmd","text":"Writing snippets/ee-animations.liquid"}
+{"at":1795892858044,"kind":"cmd","text":"Editing snippets/ee-animations.liquid"}
+{"at":1795892872808,"kind":"cmd","text":"Writing snippets/ee-modal.liquid"}
+{"at":1795892880913,"kind":"cmd","text":"Writing layout/theme.liquid"}
+{"at":1795892880913,"kind":"cmd","text":"Writing layout/password.liquid"}
+{"at":1795892900714,"kind":"cmd","text":"Writing sections/ee-header.liquid"}
+{"at":1795892935939,"kind":"cmd","text":"Writing sections/ee-footer.liquid"}
+{"at":1795892938956,"kind":"cmd","text":"$ mkdir -p qa/scratch && cat > qa/scratch/gen-base.mjs <<'EOF' EOF echo ok"}
+{"at":1795892938956,"kind":"err","text":"Not run: Heredocs and herestrings (<<) are not allowed — write the file first, then run it."}
+{"at":1795892947956,"kind":"cmd","text":"Writing qa/scratch/gen-base.mjs"}
+{"at":1795892947956,"kind":"cmd","text":"Writing sections/ee-default-page.liquid"}
+{"at":1795892953057,"kind":"cmd","text":"Writing sections/ee-blog-redirect.liquid"}
+{"at":1795892953057,"kind":"cmd","text":"$ node qa/scratch/gen-base.mjs"}
+{"at":1795892957597,"kind":"cmd","text":"Reading react_files/src/pages/Blog.tsx"}
+{"at":1795892973783,"kind":"cmd","text":"Writing seed/lib.mjs"}
+{"at":1795892973783,"kind":"cmd","text":"Writing seed/upload-files.mjs"}
+{"at":1795892975187,"kind":"cmd","text":"$ node seed/upload-files.mjs"}
+{"at":1795893056800,"kind":"cmd","text":"Writing seed/setup-store.mjs"}
+{"at":1795893058240,"kind":"cmd","text":"$ node seed/setup-store.mjs"}
+{"at":1795893077174,"kind":"info","text":"The store setup worked. Now I'll push the skeleton to the dev theme."}
+{"at":1795893077174,"kind":"cmd","text":"$ node push.mjs"}
+{"at":1795893109580,"kind":"cmd","text":"Writing sections/ee-page-hero.liquid"}
+{"at":1795893109580,"kind":"cmd","text":"Writing sections/ee-cinematic-hero.liquid"}
+{"at":1795893112973,"kind":"cmd","text":"Reading react_files/src/pages/ForFamilies.tsx"}
+{"at":1795893112973,"kind":"cmd","text":"Reading react_files/src/pages/StakeholderPage.tsx"}
+{"at":1795893119997,"kind":"cmd","text":"Searching ^(function|const|export default function|type) [A-Za-z]+|^/\\* =+|^   [A-Z].*—"}
+{"at":1795893124745,"kind":"cmd","text":"Reading react_files/src/pages/Dashboard.tsx"}
+{"at":1795893136998,"kind":"cmd","text":"Writing qa/render-check.mjs"}
+{"at":1795893138323,"kind":"cmd","text":"$ node qa/render-check.mjs /pages/pilot"}
+{"at":1795893152770,"kind":"cmd","text":"Writing qa/lint-sections.mjs"}
+{"at":1795893152770,"kind":"cmd","text":"$ node qa/lint-sections.mjs"}
+{"at":1795893182526,"kind":"cmd","text":"Writing qa/AGENT_BRIEF.md"}
+{"at":1795893185411,"kind":"cmd","text":"Searching <section|useState"}
+{"at":1795893188132,"kind":"cmd","text":"Searching ^import .* from '\\.\\./(components|sections)"}
+{"at":1795893199780,"kind":"cmd","text":"Writing qa/scratch/preview-pages.mjs"}
+{"at":1795893199780,"kind":"cmd","text":"$ node qa/scratch/preview-pages.mjs create"}
+{"at":1795893298095,"kind":"info","text":"Resuming from the summary. I'll check what's in the project folder, then write the identity report."}
+{"at":1795893298095,"kind":"cmd","text":"$ ls qa qa/state qa/reports qa/scratch sections templates snippets assets"}
+{"at":1795893298095,"kind":"cmd","text":"$ ls react_files"}
+{"at":1795893300329,"kind":"cmd","text":"$ curl -s -m 30 https://bkglxvhadenag.kimi.page"}
+{"at":1795893300329,"kind":"cmd","text":"Reading react_files/package.json"}
+{"at":1795893300329,"kind":"cmd","text":"$ ls react_files/src react_files/src/pages react_files/src/components react_files/src/sections"}
+{"at":1795893304071,"kind":"info","text":"The React title is \"ECO — Every Child Outdoors\", which is consistent with the job name \"Eco Eli\". Next I'll fetch the shop name and check the CDN image URLs."}
+{"at":1795893304071,"kind":"cmd","text":"Reading qa/scratch/preview-pages.mjs"}
+{"at":1795893304071,"kind":"cmd","text":"Reading seed/lib.mjs"}
+{"at":1795893304071,"kind":"cmd","text":"Reading qa/state/images.json"}
+{"at":1795893307398,"kind":"info","text":"I'll write a scratch script that gets the shop name, checks the image URLs, and pushes the two new hero sections."}
+{"at":1795893307398,"kind":"cmd","text":"Writing qa/scratch/identity-check.mjs"}
+{"at":1795893308723,"kind":"cmd","text":"$ node qa/scratch/identity-check.mjs"}
+{"at":1795893327467,"kind":"info","text":"The shop name \"Manasites Build 1\" is a generic factory test store. It doesn't contradict the brand. I'll write the identity and preflight reports."}
+{"at":1795893327467,"kind":"cmd","text":"Writing qa/reports/identity.md"}
+{"at":1795893327467,"kind":"cmd","text":"Writing qa/reports/preflight.md"}
+{"at":1795893330025,"kind":"info","text":"Next I'll push the two hero sections and look at `App.tsx` for routes and meta before building the inventory."}
+{"at":1795893330025,"kind":"cmd","text":"$ ONLY=ee-page-hero,ee-cinematic-hero node push.mjs"}
+{"at":1795893330025,"kind":"cmd","text":"Reading react_files/src/App.tsx"}
+{"at":1795893338785,"kind":"info","text":"Next I'll size the React files and grep for modals and other interactive patterns, so the inventory and model tiers are grounded."}
+{"at":1795893338785,"kind":"cmd","text":"$ wc -l react_files/src/pages/About.tsx react_files/src/pages/Blog.tsx react_files/src/pages/Dashboard.tsx react_files/src/pages/ForFamilies.tsx react_files/src/p"}
+{"at":1795893338785,"kind":"cmd","text":"$ wc -l react_files/src/sections/CompareSection.tsx react_files/src/sections/FundingClarity.tsx react_files/src/sections/Hero.tsx react_files/src/sections/HomeExt"}
+{"at":1795893338785,"kind":"cmd","text":"Searching import .* from '(\\.\\./)?(sections|components)/"}
+{"at":1795893342725,"kind":"info","text":"I'll re-read the agent brief to check it's complete before I hand it to the page agents."}
+{"at":1795893342725,"kind":"cmd","text":"Reading qa/AGENT_BRIEF.md"}
+{"at":1795893348840,"kind":"info","text":"Before assigning agents, I'll check how the four stakeholder pages share code. That decides whether one agent or several should take them."}
+{"at":1795893348840,"kind":"cmd","text":"Reading react_files/src/pages/StakeholderPage.tsx"}
+{"at":1795893348840,"kind":"cmd","text":"Reading react_files/src/pages/ForFunders.tsx"}
+{"at":1795893361712,"kind":"cmd","text":"Searching 429|retry|ONLY|sleep|setTimeout"}
+{"at":1795893361712,"kind":"cmd","text":"Searching <(CinematicHero|PageHero|Reveal|section)\\b|^function |^export default function "}
+{"at":1795893361712,"kind":"cmd","text":"Searching ^function |^export (default )?function |useState\\(|useEffect\\("}
+{"at":1795893365651,"kind":"info","text":"The Dashboard is the biggest piece. I'll read its main component structure to decide how to split it across agents."}
+{"at":1795893365651,"kind":"cmd","text":"Reading react_files/src/pages/Dashboard.tsx"}
+{"at":1795893400021,"kind":"cmd","text":"Reading react_files/src/pages/Home.tsx"}
+{"at":1795893400021,"kind":"cmd","text":"Searching <(CinematicHero|PageHero|section)\\b|^export default function "}
+{"at":1795893400021,"kind":"info","text":"The Dashboard's shared state (booking, toasts, kid mode) is what forces the split, so I'm reading Home.tsx to find the right boundary for the two Home halves."}
+{"at":1795893410230,"kind":"info","text":"Next I'll check how the blog articles were seeded, so the article and field-notes agents know what data exists."}
+{"at":1795893410230,"kind":"cmd","text":"Searching body_html|summary_html|tags|image"}
+{"at":1795893410230,"kind":"cmd","text":"Reading react_files/src/pages/Post.tsx"}
+{"at":1795893423861,"kind":"info","text":"Now I'll write the shared Dashboard runtime snippet and the template-merge helper."}
+{"at":1795893423861,"kind":"cmd","text":"Writing snippets/ee-dash-core.liquid"}
+{"at":1795893423862,"kind":"cmd","text":"Writing qa/scratch/preview-pages.mjs"}
+{"at":1795893423862,"kind":"cmd","text":"Writing qa/scratch/merge-template.mjs"}
+{"at":1795893426270,"kind":"cmd","text":"$ node qa/scratch/preview-pages.mjs create"}
+{"at":1795893426270,"kind":"cmd","text":"$ ONLY=ee-dash-core node push.mjs"}
+{"at":1795893433306,"kind":"info","text":"I'll verify the header and footer are menu-driven before the agents start, since they all depend on it."}
+{"at":1795893433306,"kind":"cmd","text":"$ node qa/render-check.mjs /pages/pilot --html=qa/scratch/pilot-check.html"}
+{"at":1795893433306,"kind":"cmd","text":"Searching data-ee-menu|ee-fallback|menu-source|data-source"}
+{"at":1795893437257,"kind":"cmd","text":"Searching linklists|menu\\.links|fallback"}
+{"at":1795893437257,"kind":"cmd","text":"Searching href=\"/pages/[a-z-]+\""}
+{"at":1795893439013,"kind":"cmd","text":"Reading sections/ee-header.liquid"}
+{"at":1795893439013,"kind":"cmd","text":"Searching href=\"[^\"]*\""}
+{"at":1795893444726,"kind":"info","text":"The header is confirmed menu-driven: `aria-current=\"page\"` can only come from the menu branch. Now I'll grep the modals for the inventory."}
+{"at":1795893444726,"kind":"cmd","text":"Searching role=\"dialog\"|aria-modal|<Dialog|<Sheet|<Drawer|Modal\\b"}
+{"at":1795893444726,"kind":"cmd","text":"Searching framer-motion|recharts|embla|from 'motion|gsap|lenis"}
+{"at":1795893447664,"kind":"cmd","text":"Searching fixed inset-0|inset-0 z-\\[|z-\\[1[0-9][0-9]\\]"}
+{"at":1795893447665,"kind":"cmd","text":"Searching ^export (default )?(function|const) \\w+"}
+{"at":1795893450159,"kind":"cmd","text":"Searching fixed inset-0|aria-modal|role=\"dialog\""}
+{"at":1795893450159,"kind":"cmd","text":"Searching framer-motion|recharts|embla-carousel|from 'motion"}
+{"at":1795893480314,"kind":"info","text":"No animation libraries are in use. They appear only in unused shadcn UI files. The modals are in Passport, Dashboard and StakeholderExtras. Now I'll write the inventory."}
+{"at":1795893480314,"kind":"cmd","text":"Writing qa/state/inventory.json"}
+{"at":1795893480314,"kind":"cmd","text":"Writing qa/reports/inventory.md"}
+{"at":1795893490351,"kind":"info","text":"Before writing the agent prompts, I'll check whether Playwright is available, since that affects what verification the agents can do."}
+{"at":1795893490351,"kind":"cmd","text":"$ ls node_modules"}
+{"at":1795893490351,"kind":"cmd","text":"Searching import .* from"}
+{"at":1795893490369,"kind":"err","text":"ls: cannot access 'node_modules': No such file or directory [exit code 2]"}
+{"at":1795893491785,"kind":"cmd","text":"Searching loadPlaywright"}
+{"at":1795893494549,"kind":"cmd","text":"$ node -e \"console.log(process.env.PW_ROOT ? 'PW_ROOT set' : 'PW_ROOT unset', process.env.FACTORY_PW_ROOT ? 'FACTORY set' : 'FACTORY unset')\""}
+{"at":1795893536947,"kind":"step","text":"Phase 4: spawn 15 page agents (opus/sonnet) in parallel (2/8 done)"}
+{"at":1795893536947,"kind":"info","text":"Playwright isn't available, so browser checks will be marked unchecked. I'm writing the page agent prompts next, to run in one parallel batch with opus for complex pages and sonnet for simple ones."}
+{"at":1795893686387,"kind":"step","text":"Helper started: Build Home part A (opus)"}
+{"at":1795893686387,"kind":"step","text":"Helper started: Build Home part B (opus)"}
+{"at":1795893686387,"kind":"step","text":"Helper started: Build Home part C (opus)"}
+{"at":1795893686387,"kind":"step","text":"Helper started: Build Dashboard part A (opus)"}
+{"at":1795893686387,"kind":"step","text":"Helper started: Build Dashboard part B (opus)"}
+{"at":1795893686387,"kind":"step","text":"Helper started: Build About page (opus)"}
+{"at":1795893686387,"kind":"step","text":"Helper started: Build Impact page (opus)"}
+{"at":1795893686387,"kind":"step","text":"Helper started: Build Membership page (opus)"}
+{"at":1795893686387,"kind":"step","text":"Helper started: Build Pilot page (opus)"}
+{"at":1795893686387,"kind":"step","text":"Helper started: Build How-it-works page (opus)"}
+{"at":1795893686387,"kind":"step","text":"Helper started: Build Passport page (opus)"}
+{"at":1795893686387,"kind":"step","text":"Helper started: Build Field-notes listing (opus)"}
+{"at":1795893686387,"kind":"step","text":"Helper started: Build 4 stakeholder pages (opus)"}
+{"at":1795893686387,"kind":"step","text":"Helper started: Build Open-data page (opus)"}
+{"at":1795893686387,"kind":"step","text":"Helper started: Build Safety page (sonnet)"}
+{"at":1795893686387,"kind":"step","text":"Helper started: Build Article template (sonnet)"}
+{"at":1795893686387,"kind":"step","text":"Helper started: Build Home part A (opus) — sonnet (asked for opus; sub-agents never run above this session's sonnet tier)"}
+{"at":1795893686387,"kind":"step","text":"Helper started: Build Home part B (opus) — sonnet (asked for opus; sub-agents never run above this session's sonnet tier)"}
+{"at":1795893686388,"kind":"step","text":"Helper started: Build Home part C (opus) — sonnet (asked for opus; sub-agents never run above this session's sonnet tier)"}
+{"at":1795893686388,"kind":"step","text":"Helper started: Build Dashboard part A (opus) — sonnet (asked for opus; sub-agents never run above this session's sonnet tier)"}
+{"at":1795893686389,"kind":"step","text":"Helper started: Build Dashboard part B (opus) — sonnet (asked for opus; sub-agents never run above this session's sonnet tier)"}
+{"at":1795893686389,"kind":"step","text":"Helper started: Build About page (opus) — sonnet (asked for opus; sub-agents never run above this session's sonnet tier)"}
+{"at":1795893686390,"kind":"step","text":"Helper started: Build Impact page (opus) — sonnet (asked for opus; sub-agents never run above this session's sonnet tier)"}
+{"at":1795893686390,"kind":"step","text":"Helper started: Build Membership page (opus) — sonnet (asked for opus; sub-agents never run above this session's sonnet tier)"}
+{"at":1795893686390,"kind":"step","text":"Helper started: Build Pilot page (opus) — sonnet (asked for opus; sub-agents never run above this session's sonnet tier)"}
+{"at":1795893686390,"kind":"step","text":"Helper started: Build How-it-works page (opus) — sonnet (asked for opus; sub-agents never run above this session's sonnet tier)"}
+{"at":1795893686390,"kind":"step","text":"Helper started: Build Passport page (opus) — sonnet (asked for opus; sub-agents never run above this session's sonnet tier)"}
+{"at":1795893686390,"kind":"step","text":"Helper started: Build Field-notes listing (opus) — sonnet (asked for opus; sub-agents never run above this session's sonnet tier)"}
+{"at":1795893686390,"kind":"step","text":"Helper started: Build 4 stakeholder pages (opus) — sonnet (asked for opus; sub-agents never run above this session's sonnet tier)"}
+{"at":1795893686390,"kind":"step","text":"Helper started: Build Open-data page (opus) — sonnet (asked for opus; sub-agents never run above this session's sonnet tier)"}
+{"at":1795893686390,"kind":"step","text":"Helper started: Build Safety page (sonnet) — sonnet"}
+{"at":1795893686390,"kind":"step","text":"Helper started: Build Article template (sonnet) — sonnet"}
+{"at":1795893688262,"kind":"cmd","text":"Reading qa/AGENT_BRIEF.md"}
+{"at":1795893688262,"kind":"cmd","text":"Reading seed/CONVENTIONS.md"}
+{"at":1795893688745,"kind":"cmd","text":"Reading qa/AGENT_BRIEF.md"}
+{"at":1795893688745,"kind":"cmd","text":"Reading seed/CONVENTIONS.md"}
+{"at":1795893688745,"kind":"cmd","text":"Reading react_files/src/pages/Home.tsx"}
+{"at":1795893690289,"kind":"cmd","text":"Reading qa/AGENT_BRIEF.md"}
+{"at":1795893690289,"kind":"cmd","text":"Reading seed/CONVENTIONS.md"}
+{"at":1795893690289,"kind":"cmd","text":"Reading snippets/ee-dash-core.liquid"}
+{"at":1795893690438,"kind":"cmd","text":"Reading qa/AGENT_BRIEF.md"}
+{"at":1795893690438,"kind":"cmd","text":"Reading seed/CONVENTIONS.md"}
+{"at":1795893692510,"kind":"cmd","text":"Reading react_files/src/pages/Home.tsx"}
+{"at":1795893692510,"kind":"cmd","text":"Reading react_files/src/sections/HowItWorks.tsx"}
+{"at":1795893692510,"kind":"cmd","text":"Reading react_files/src/components/DayInTheLife.tsx"}
+{"at":1795893692510,"kind":"cmd","text":"Reading react_files/src/sections/FundingClarity.tsx"}
+{"at":1795893692649,"kind":"cmd","text":"Reading react_files/src/sections/Hero.tsx"}
+{"at":1795893692649,"kind":"cmd","text":"Reading react_files/src/sections/Problem.tsx"}
+{"at":1795893692649,"kind":"cmd","text":"Reading react_files/src/sections/HomeExtras.tsx"}
+{"at":1795893692649,"kind":"cmd","text":"Reading react_files/src/sections/FundingClarity.tsx"}
+{"at":1795893692649,"kind":"cmd","text":"Reading sections/ee-cinematic-hero.liquid"}
+{"at":1795893693997,"kind":"cmd","text":"Reading react_files/src/pages/Dashboard.tsx"}
+{"at":1795893695708,"kind":"cmd","text":"Reading react_files/src/pages/Home.tsx"}
+{"at":1795893695708,"kind":"cmd","text":"Reading react_files/src/sections/Stakeholders.tsx"}
+{"at":1795893695708,"kind":"cmd","text":"Reading react_files/src/sections/CompareSection.tsx"}
+{"at":1795893695708,"kind":"cmd","text":"Reading react_files/src/sections/Pilot.tsx"}
+{"at":1795893695708,"kind":"cmd","text":"Reading react_files/src/components/LiveLedger.tsx"}
+{"at":1795893695708,"kind":"cmd","text":"Reading react_files/src/components/ScrambleText.tsx"}
+{"at":1795893695708,"kind":"cmd","text":"Reading react_files/src/components/Testimonials.tsx"}
+{"at":1795893695708,"kind":"cmd","text":"Reading react_files/src/components/FieldNotes.tsx"}
+{"at":1795893697533,"kind":"cmd","text":"Searching scramble"}
+{"at":1795893697533,"kind":"cmd","text":"Searching templates/page.ee_home*"}
+{"at":1795893697533,"kind":"cmd","text":"Searching curr-(coast|garden|forest)"}
+{"at":1795893697534,"kind":"cmd","text":"Searching /#how|#how\"|id=\"how\""}
+{"at":1795893699467,"kind":"cmd","text":"Searching ^function |^export default|^const [A-Z_]+ ="}
+{"at":1795893700209,"kind":"cmd","text":"Reading react_files/src/components/Interactive.tsx"}
+{"at":1795893700210,"kind":"cmd","text":"Reading react_files/src/components/PassportModals.tsx"}
+{"at":1795893700210,"kind":"cmd","text":"Searching curr-row|page-enter|marquee"}
+{"at":1795893700210,"kind":"cmd","text":"Reading qa/state/images.json"}
+{"at":1795893703047,"kind":"cmd","text":"Searching ComparisonTable|export function Counter"}
+{"at":1795893703047,"kind":"cmd","text":"Reading react_files/src/pages/Blog.tsx"}
+{"at":1795893703047,"kind":"cmd","text":"Searching field-journal"}
+{"at":1795893703047,"kind":"cmd","text":"Searching templates/*home*"}
+{"at":1795893704107,"kind":"cmd","text":"Reading react_files/src/components/ScrambleText.tsx"}
+{"at":1795893704107,"kind":"cmd","text":"Searching data-ee-|ee:"}
+{"at":1795893704871,"kind":"cmd","text":"Reading react_files/src/pages/Dashboard.tsx"}
+{"at":1795893704871,"kind":"cmd","text":"Reading react_files/src/pages/Dashboard.tsx"}
+{"at":1795893707592,"kind":"cmd","text":"Reading snippets/ee-modal.liquid"}
+{"at":1795893707592,"kind":"cmd","text":"Searching templates/*.json"}
+{"at":1795893707592,"kind":"cmd","text":"Searching href=\"/#|#why|#problem|#join"}
+{"at":1795893711119,"kind":"cmd","text":"Reading react_files/src/components/Infographics.tsx"}
+{"at":1795893711119,"kind":"cmd","text":"Reading react_files/src/components/Infographics.tsx"}
+{"at":1795893711119,"kind":"cmd","text":"Reading sections/ee-page-hero.liquid"}
+{"at":1795893711119,"kind":"cmd","text":"Searching curr-(coast|garden|forest)"}
+{"at":1795893711119,"kind":"cmd","text":"Searching page-enter|eco-acc|eco-tab|\\.rule|eco-link|animate-ping|eco-mono-label"}
+{"at":1795893713732,"kind":"cmd","text":"Searching export function (Counter|HoverLineChart)"}
+{"at":1795893713732,"kind":"cmd","text":"Searching sections/ee-dash*"}
+{"at":1795893713732,"kind":"cmd","text":"Searching snippets/ee-*"}
+{"at":1795893722249,"kind":"cmd","text":"Writing sections/ee-home-how.liquid"}
+{"at":1795893724373,"kind":"cmd","text":"Reading snippets/ee-icon.liquid"}
+{"at":1795893724373,"kind":"cmd","text":"Reading templates/page.json"}
+{"at":1795893724373,"kind":"cmd","text":"Searching \\.eco-acc|\\.eco-range|\\.rule|\\.marquee-track|\\.page-enter|\\.eco-btn|\\.eco-link|\\"}
+{"at":1795893724373,"kind":"cmd","text":"Reading qa/state/handles.json"}
+{"at":1795893724988,"kind":"cmd","text":"Searching eeCountUp|toLocaleString|data-ee-count"}
+{"at":1795893724988,"kind":"cmd","text":"Reading assets/critical.css"}
+{"at":1795893726721,"kind":"cmd","text":"Reading react_files/src/components/Interactive.tsx"}
+{"at":1795893726721,"kind":"cmd","text":"Reading react_files/src/components/Infographics.tsx"}
+{"at":1795893726721,"kind":"cmd","text":"Reading snippets/ee-icon.liquid"}
+{"at":1795893726721,"kind":"cmd","text":"Reading snippets/ee-animations.liquid"}
+{"at":1795893739423,"kind":"cmd","text":"Writing sections/ee-home-persona.liquid"}
+{"at":1795893741153,"kind":"cmd","text":"Searching eeCountUp"}
+{"at":1795893741153,"kind":"cmd","text":"Searching templates/page.ee_home*"}
+{"at":1795893746567,"kind":"cmd","text":"Writing sections/ee-home-day.liquid"}
+{"at":1795893749587,"kind":"cmd","text":"Searching \\.eco-btn|\\.ring-anim|\\.stat-figure|\\.eco-mono-label|\\.eco-link|\\.eco-grid|ee-wi"}
+{"at":1795893749587,"kind":"cmd","text":"Reading qa/state/handles.json"}
+{"at":1795893749587,"kind":"cmd","text":"Searching templates/page.ee_dash*"}
+{"at":1795893751178,"kind":"cmd","text":"Reading snippets/ee-animations.liquid"}
+{"at":1795893751179,"kind":"cmd","text":"Searching templates/*.json"}
+{"at":1795893764907,"kind":"cmd","text":"Writing sections/ee-home-problem.liquid"}
+{"at":1795893766905,"kind":"cmd","text":"Reading assets/critical.css"}
+{"at":1795893766905,"kind":"cmd","text":"Searching families"}
+{"at":1795893802997,"kind":"cmd","text":"Writing sections/ee-home-stakeholders.liquid"}
+{"at":1795893802997,"kind":"cmd","text":"Writing sections/ee-home-compare.liquid"}
+{"at":1795893809451,"kind":"cmd","text":"Writing sections/ee-home-extras-marquee.liquid"}
+{"at":1795893828651,"kind":"cmd","text":"Writing sections/ee-home-calculator.liquid"}
+{"at":1795893828930,"kind":"err","text":"Session stopped at the build budget"}

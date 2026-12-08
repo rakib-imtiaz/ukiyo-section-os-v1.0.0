@@ -1,0 +1,128 @@
+{"at":1796069268681,"kind":"step","text":"Session started (AI engine)"}
+{"at":1796069268684,"kind":"info","text":"Build budget: $0.00 of $15.00 used so far."}
+{"at":1796069270331,"kind":"cmd","text":"$ ls"}
+{"at":1796069270337,"kind":"cmd","text":"Reading job.json"}
+{"at":1796069270337,"kind":"cmd","text":"Searching react_files/**/pages/*.tsx"}
+{"at":1796069271552,"kind":"cmd","text":"Searching react_files/**/*.tsx"}
+{"at":1796069271553,"kind":"cmd","text":"$ node preflight.mjs"}
+{"at":1796069275363,"kind":"info","text":"Now the React source."}
+{"at":1796069275364,"kind":"cmd","text":"$ find react_files -not -path \"*/node_modules*\" -type f"}
+{"at":1796069277288,"kind":"cmd","text":"$ ls react_files references seed factory"}
+{"at":1796069277292,"kind":"cmd","text":"$ curl -s https://site1.179-197-243-215.sslip.io"}
+{"at":1796069280193,"kind":"cmd","text":"Writing qa/reports/BLOCKED.md"}
+{"at":1796069282429,"kind":"err","text":"Session ended with an error"}
+{"at":1796069493648,"kind":"step","text":"Session started (AI engine)"}
+{"at":1796069493651,"kind":"info","text":"Build budget: $0.04 of $15.00 used so far."}
+{"at":1796069495254,"kind":"cmd","text":"$ ls"}
+{"at":1796069495254,"kind":"cmd","text":"Reading job.json"}
+{"at":1796069495254,"kind":"cmd","text":"Searching react_files/**/pages/*.tsx"}
+{"at":1796069496550,"kind":"cmd","text":"Searching path="}
+{"at":1796069496551,"kind":"cmd","text":"$ node preflight.mjs"}
+{"at":1796069500676,"kind":"cmd","text":"$ grep -rhoE \"slug: *['\\\"][a-z0-9-]+\" react_files/src --include=*.ts --include=*.tsx"}
+{"at":1796069507765,"kind":"cmd","text":"Writing qa/scratch/pf.mjs"}
+{"at":1796069507765,"kind":"cmd","text":"$ mkdir -p qa/state qa/screenshots factory/steps"}
+{"at":1796069508658,"kind":"cmd","text":"$ node qa/scratch/pf.mjs"}
+{"at":1796069512147,"kind":"info","text":"Identity matches (Hearth & Wick). All routes are reachable (SPA shell)."}
+{"at":1796069512147,"kind":"cmd","text":"Writing factory/steps/preflight.done"}
+{"at":1796069513334,"kind":"ok","text":"Session finished"}
+{"at":1796069513930,"kind":"step","text":"Session started (AI engine)"}
+{"at":1796069513931,"kind":"info","text":"Build budget: $0.07 of $15.00 used so far."}
+{"at":1796069515625,"kind":"cmd","text":"$ ls qa/state qa/reports react_files react_files/src react_files/src/pages factory/steps"}
+{"at":1796069515625,"kind":"cmd","text":"Reading qa/reports/preflight.md"}
+{"at":1796069517537,"kind":"cmd","text":"$ wc -l react_files/src/App.tsx react_files/src/pages/* react_files/src/components/* react_files/src/data/* react_files/src/context/*"}
+{"at":1796069517537,"kind":"cmd","text":"Reading react_files/src/App.tsx"}
+{"at":1796069521401,"kind":"cmd","text":"Reading react_files/src/pages/Home.tsx"}
+{"at":1796069521405,"kind":"cmd","text":"Reading react_files/src/pages/About.tsx"}
+{"at":1796069521405,"kind":"cmd","text":"Reading react_files/src/pages/Contact.tsx"}
+{"at":1796069521405,"kind":"cmd","text":"Reading react_files/src/pages/FAQ.tsx"}
+{"at":1796069521405,"kind":"cmd","text":"Reading react_files/src/pages/ProductPage.tsx"}
+{"at":1796069521405,"kind":"cmd","text":"Reading react_files/src/pages/Shop.tsx"}
+{"at":1796069521405,"kind":"cmd","text":"Reading react_files/src/components/Header.tsx"}
+{"at":1796069521405,"kind":"cmd","text":"Reading react_files/src/components/Footer.tsx"}
+{"at":1796069521405,"kind":"cmd","text":"Searching https?://|slug:|name:|image"}
+{"at":1796069522716,"kind":"cmd","text":"Reading react_files/src/data/products.ts"}
+{"at":1796069524448,"kind":"cmd","text":"$ mkdir -p qa/scratch"}
+{"at":1796069536966,"kind":"cmd","text":"Writing qa/scratch/inv.mjs"}
+{"at":1796069538631,"kind":"cmd","text":"$ node qa/scratch/inv.mjs"}
+{"at":1796069540868,"kind":"cmd","text":"Writing factory/steps/inventory.done"}
+{"at":1796069543626,"kind":"ok","text":"Session finished"}
+{"at":1796069544018,"kind":"step","text":"Session started (AI engine)"}
+{"at":1796069544018,"kind":"info","text":"Build budget: $0.19 of $15.00 used so far."}
+{"at":1796069545360,"kind":"cmd","text":"Reading qa/state/inventory.json"}
+{"at":1796069545360,"kind":"cmd","text":"$ ls . qa qa/state layout sections snippets assets config"}
+{"at":1796069546505,"kind":"cmd","text":"$ node qa/bootstrap-theme.mjs"}
+{"at":1796069546505,"kind":"cmd","text":"Reading qa/lib.mjs"}
+{"at":1796069558092,"kind":"err","text":"Session ended with an error"}
+{"at":1796069567535,"kind":"step","text":"Session started (AI engine)"}
+{"at":1796069567536,"kind":"info","text":"Build budget: $0.22 of $15.00 used so far."}
+{"at":1796069568868,"kind":"cmd","text":"Reading qa/state/inventory.json"}
+{"at":1796069568868,"kind":"cmd","text":"$ ls . qa qa/state config layout sections snippets assets"}
+{"at":1796069570060,"kind":"cmd","text":"$ node qa/bootstrap-theme.mjs"}
+{"at":1796069570060,"kind":"cmd","text":"$ ls seed qa/state/react-html"}
+{"at":1796069591059,"kind":"cmd","text":"Writing layout/theme.liquid"}
+{"at":1796069591059,"kind":"cmd","text":"Writing assets/critical.css"}
+{"at":1796069591059,"kind":"cmd","text":"Writing snippets/haw-animations.liquid"}
+{"at":1796069591059,"kind":"cmd","text":"Writing snippets/haw-modal.liquid"}
+{"at":1796069629042,"kind":"cmd","text":"Writing sections/haw-header.liquid"}
+{"at":1796069629042,"kind":"cmd","text":"Writing sections/haw-footer.liquid"}
+{"at":1796069629042,"kind":"cmd","text":"Writing sections/header-group.json"}
+{"at":1796069629042,"kind":"cmd","text":"Writing sections/footer-group.json"}
+{"at":1796069629042,"kind":"cmd","text":"Writing seed/create-menus.mjs"}
+{"at":1796069629042,"kind":"cmd","text":"Writing audit.mjs"}
+{"at":1796069629042,"kind":"cmd","text":"Writing qa/state/bootstrap.json"}
+{"at":1796069630854,"kind":"cmd","text":"$ node push.mjs"}
+{"at":1796069637424,"kind":"err","text":"pushing 10 asset(s) to theme 148157595732 on manasites-build-3.myshopify.com done: 9 ok, 1 failed FAILURES: config/settings_schema.json -> HTTP 422 {\"errors\":{\"asset\":[\"Section 1: theme_name is too lo"}
+{"at":1796069638314,"kind":"cmd","text":"Reading config/settings_schema.json"}
+{"at":1796069639540,"kind":"cmd","text":"Editing config/settings_schema.json"}
+{"at":1796069640476,"kind":"cmd","text":"$ node push.mjs"}
+{"at":1796069646918,"kind":"cmd","text":"$ curl -s -o /dev/null -w \"%{http_code}\" \"https://manasites-build-3.myshopify.com/?preview_theme_id=148157595732\""}
+{"at":1796069649685,"kind":"cmd","text":"Writing factory/steps/bootstrap.done"}
+{"at":1796069651938,"kind":"ok","text":"Session finished"}
+{"at":1796069652299,"kind":"step","text":"Session started (AI engine)"}
+{"at":1796069652300,"kind":"info","text":"Build budget: $0.40 of $15.00 used so far."}
+{"at":1796069654463,"kind":"cmd","text":"Reading qa/state/inventory.json"}
+{"at":1796069654463,"kind":"cmd","text":"Reading qa/state/theme.json"}
+{"at":1796069654463,"kind":"cmd","text":"$ ls seed qa qa/state react_files"}
+{"at":1796069656359,"kind":"cmd","text":"Reading seed/create-menus.mjs"}
+{"at":1796069656359,"kind":"cmd","text":"Reading react_files/src/data/products.ts"}
+{"at":1796069656359,"kind":"cmd","text":"Reading qa/lib.mjs"}
+{"at":1796069680522,"kind":"cmd","text":"Writing qa/scratch/setup.mjs"}
+{"at":1796069682311,"kind":"cmd","text":"$ node qa/scratch/setup.mjs"}
+{"at":1796069767132,"kind":"cmd","text":"$ curl -s -o /dev/null -w \"%{http_code}\" https://manasites-build-3.myshopify.com/products/fig-leaf"}
+{"at":1796069771135,"kind":"cmd","text":"Writing factory/steps/store-setup.done"}
+{"at":1796069772249,"kind":"ok","text":"Session finished"}
+{"at":1796069772789,"kind":"step","text":"[Home] Session started (AI engine)"}
+{"at":1796069772789,"kind":"info","text":"[Home] Build budget: $0.52 of $15.00 used so far."}
+{"at":1796069772805,"kind":"step","text":"[Shop] Session started (AI engine)"}
+{"at":1796069772809,"kind":"info","text":"[Shop] Build budget: $0.52 of $14.40 used so far."}
+{"at":1796069774444,"kind":"cmd","text":"[Shop] Reading react_files/src/pages/Shop.tsx"}
+{"at":1796069774444,"kind":"cmd","text":"[Shop] Reading qa/state/bootstrap.json"}
+{"at":1796069774444,"kind":"cmd","text":"[Shop] Reading qa/state/inventory.json"}
+{"at":1796069774852,"kind":"cmd","text":"[Home] Reading react_files/src/pages/Home.tsx"}
+{"at":1796069774852,"kind":"cmd","text":"[Home] Reading qa/state/bootstrap.json"}
+{"at":1796069774852,"kind":"cmd","text":"[Home] Reading qa/state/handles.json"}
+{"at":1796069774852,"kind":"cmd","text":"[Home] Reading qa/state/images.json"}
+{"at":1796069776701,"kind":"cmd","text":"[Shop] Reading react_files/src/components/ProductCard.tsx"}
+{"at":1796069776701,"kind":"cmd","text":"[Shop] Reading qa/state/handles.json"}
+{"at":1796069776701,"kind":"cmd","text":"[Shop] Searching {sections,templates,snippets}/*"}
+{"at":1796069776701,"kind":"cmd","text":"[Shop] Searching --color|--clay|--ink|--cream|font-family"}
+{"at":1796069778161,"kind":"cmd","text":"[Shop] Searching clay|sand|cream|ink"}
+{"at":1796069778169,"kind":"info","text":"[Home] Need products data, ProductCard, and CSS colors."}
+{"at":1796069778169,"kind":"cmd","text":"[Home] Reading react_files/src/data/products.ts"}
+{"at":1796069778169,"kind":"cmd","text":"[Home] Reading react_files/src/components/ProductCard.tsx"}
+{"at":1796069778169,"kind":"cmd","text":"[Home] Searching clay|cream|ink|sand|\\.btn|container-x|font-serif|serif"}
+{"at":1796069778169,"kind":"cmd","text":"[Home] Searching snippets/haw-*"}
+{"at":1796069780453,"kind":"cmd","text":"[Home] Searching clay|cream|ink:|sand|\\.btn|container-x|serif"}
+{"at":1796069780453,"kind":"cmd","text":"[Home] Reading react_files/src/data/products.ts"}
+{"at":1796069782850,"kind":"cmd","text":"[Home] Searching bestseller: true|slug:|price:|category:"}
+{"at":1796069782850,"kind":"cmd","text":"[Home] Reading snippets/haw-animations.liquid"}
+{"at":1796069784489,"kind":"cmd","text":"[Home] Reading react_files/src/data/products.ts"}
+{"at":1796069807779,"kind":"cmd","text":"[Shop] Writing sections/haw-shop-header.liquid"}
+{"at":1796069807779,"kind":"cmd","text":"[Shop] Writing sections/haw-shop-toolbar.liquid"}
+{"at":1796069807779,"kind":"cmd","text":"[Shop] Writing sections/haw-shop-grid.liquid"}
+{"at":1796069807779,"kind":"cmd","text":"[Shop] Writing templates/collection.json"}
+{"at":1796069809449,"kind":"cmd","text":"[Shop] $ ONLY=sections/haw-shop-header.liquid,sections/haw-shop-toolbar.liquid,sections/haw-shop-grid.liquid,templates/collection.json node push.mjs"}
+{"at":1796069815205,"kind":"cmd","text":"[Shop] Writing factory/steps/page-shop.done"}
+{"at":1796069817557,"kind":"ok","text":"[Shop] Session finished"}
+{"at":1796069817931,"kind":"step","text":"[Shop] Session started (AI engine)"}
+{"at":1796069817932,"kind":"info","text":"[Shop] Build budget: $0.72 of $14.40 used so far."}

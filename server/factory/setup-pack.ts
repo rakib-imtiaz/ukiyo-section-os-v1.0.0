@@ -8,8 +8,7 @@
 // Only the build's own data is listed: pages, products and blogs named in qa/state/handles.json, and
 // menus whose handle starts with the build's prefix (a desktop build runs on the agency's real store,
 // which has other pages and products too).
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
+import { readWorkspaceJson } from './safe-files';
 import archiver from 'archiver';
 import { config } from '../config';
 import type { FactoryJobRecord } from '../db';
@@ -147,7 +146,8 @@ interface HandleEntry { route?: string; handle?: string; shopify_path?: string }
 
 /** What the build created, from qa/state (handles + images). Missing files mean "nothing". */
 export async function buildState(workspace: string): Promise<{ pageHandles: Set<string>; productHandles: Set<string>; blogHandles: Set<string>; images: SetupImage[] }> {
-  const read = async <T>(name: string, fallback: T): Promise<T> => { try { return JSON.parse(await readFile(path.join(workspace, 'qa', 'state', name), 'utf8')) as T; } catch { return fallback; } };
+  // SEC-06: read without following links (safe-files.ts).
+  const read = async <T>(name: string, fallback: T): Promise<T> => (await readWorkspaceJson<T>(workspace, `qa/state/${name}`)) ?? fallback;
   const handles = await read<HandleEntry[]>('handles.json', []);
   const pageHandles = new Set<string>(); const productHandles = new Set<string>(); const blogHandles = new Set<string>();
   for (const entry of Array.isArray(handles) ? handles : []) {

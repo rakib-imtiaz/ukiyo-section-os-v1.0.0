@@ -10,7 +10,7 @@ The same Manasites UI and engine, packaged as an installable app for Windows, ma
 ## How it fits together
 
 ```
-Manasites.exe / Manasites.app / themebot   (Electron main: desktop/main.ts)
+Manasites.exe / Manasites.app / manasites-desktop   (Electron main: desktop/main.ts)
  ├─ window  → loads http://127.0.0.1:<port>  (the normal React UI, sandboxed; preload: desktop/preload.ts)
  └─ server  → bundled Node.js runtime running resources/server/server.mjs  (desktop/server-host.ts)
                └─ Claude Code, QA scripts, npm … (the customer's own Claude Code + Chrome)
@@ -25,11 +25,48 @@ Manasites.exe / Manasites.app / themebot   (Electron main: desktop/main.ts)
 
 | Where | Windows | macOS | Linux |
 |---|---|---|---|
-| App data (settings, account, logs, state) | `%APPDATA%\ThemeBot` | `~/Library/Application Support/ThemeBot` | `~/.config/ThemeBot` |
-| Dev runs | `%APPDATA%\ThemeBot-Dev` | `…/ThemeBot-Dev` | `~/.config/ThemeBot-Dev` |
-| Builds | the folder chosen in setup (default `~/ThemeBot Builds`) | same | same |
+| App data (settings, account, logs, state) | `%APPDATA%\Manasites` | `~/Library/Application Support/Manasites` | `~/.config/Manasites` |
+| Dev runs | `%APPDATA%\Manasites-Dev` | `…/Manasites-Dev` | `~/.config/Manasites-Dev` |
+| Builds | the folder chosen in setup (default `~/Manasites Builds`, or `~/ThemeBot Builds` when that folder exists) | same | same |
 
-Logs: Help → Logs folder (`server.log`, `updates.log`).
+Logs: Help → Logs folder (`server.log`, `updates.log`, `data-folder.log`).
+
+The data folders were `ThemeBot` and `ThemeBot-Dev` until 2026-12-06. On the first start of an app with
+the new id, when `Manasites` doesn't exist and `ThemeBot` does, the app copies `ThemeBot` into
+`Manasites`: settings, the local database (builds list), sign-in, the keys for saved store keys, logs
+and the window's storage. It leaves out Chromium's caches and lock files. The old folder stays as it
+is. The copy goes into a temp folder first and gets its name in one step, so it is never half done. If
+the copy fails, the app uses the old folder for that run and tries again at the next start
+(`logs/data-folder.log` says why). Code: `desktop/data-folder.ts`. Sign-in: on Windows it carries over.
+On a Mac the keychain may ask once; if it is denied, or the old app was still named ThemeBot, the user
+signs in again.
+
+## App id change (2026-12-06): testers reinstall once
+
+The app id is `com.manasites.desktop` since 2026-12-06 (it was `com.themebot.desktop`). Windows treats
+a new id as a different app.
+
+**Tester note (send this with the first new installer):**
+1. Quit Manasites.
+2. Uninstall the old app: Settings → Apps → Installed apps → **Manasites** (or **ThemeBot** on an older
+   install) → Uninstall. Your settings, builds and sign-in stay on the computer.
+3. Install the new version from the download link.
+4. Start it. It copies your settings, builds list and sign-in from the old app on the first start.
+   Your builds folder doesn't move.
+5. If an old Manasites entry is still in the apps list, uninstall it.
+Mac: drag the new app to Applications and replace the old one; the same copy happens on the first start.
+
+Why the uninstall: both apps install into the same folder (`%LOCALAPPDATA%\Programs\Manasites`), but
+Windows keeps two uninstall entries. Uninstalling the old entry after the new install would delete the
+new app's files.
+
+**What the old app's auto-update does:** nothing harmful. Apps with the old id read the update feed
+`…/dl/<folder>/win/`. New builds go to `…/dl/<folder>/windows/` (CI, since 2026-12-06), and the upload
+receiver refuses `win/` uploads. So `win/latest.yml` stays at the last old version, and old apps find
+no update. They never install a build with the new id. (If they did, the silent install on quit would
+put a second app over the first one.) The old app keeps working until it is uninstalled. If
+`MIN_APP_VERSION` on the Cloud is raised above the old versions, old apps show **Update required** and
+find nothing: send testers the new installer link then.
 
 ## Commands
 
@@ -330,6 +367,9 @@ the website or store could not be loaded).
 2. `MANASITES_UPDATE_URL=<feed url> npm run desktop:pack` on each OS (or run the CI workflow).
 3. Upload the new installers **and** `latest*.yml` + `.blockmap` files to the feed address.
    Installed apps download it in the background and install on the next restart.
+
+The Windows feed is `<DL_BASE_URL>windows/` since the app id change (2026-12-06). Never put a build
+into the old `win/` folder: see "App id change" above.
 
 Publishing a release is deploying: it happens only on an explicit go-ahead.
 

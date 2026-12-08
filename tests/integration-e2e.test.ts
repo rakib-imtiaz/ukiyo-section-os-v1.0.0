@@ -512,7 +512,10 @@ describe('piracy drills', () => {
     expect(files.filter((file) => /clone-theme\.md$|CONVENTIONS\.md$|fix-prompt|(^|\/)qa\/factory\/|section-compare|interaction-verify|qa-shared|calibrate\.mjs$|(^|\/)prompts\//.test(file))).toEqual([]);
     // What is there: inputs, the generic workspace plumbing, the built theme, step ids/states.
     const steps = JSON.parse(await readFile(path.join(copy, 'factory', 'steps', 'progress.json'), 'utf8')) as { steps: Array<Record<string, unknown>> };
-    expect(steps.steps.every((entry) => Object.keys(entry).every((key) => ['id', 'kind', 'title', 'status', 'page'].includes(key)))).toBe(true);
+    expect(steps.steps.every((entry) => Object.keys(entry).every((key) => ['id', 'kind', 'title', 'status', 'page', 'startedAt', 'endedAt'].includes(key)))).toBe(true);
+    // The build map's step times (2026-12-06) are plain numbers (ms), never recipe text.
+    expect(steps.steps.every((entry) => ['startedAt', 'endedAt'].every((key) => entry[key] === undefined || (typeof entry[key] === 'number' && Number.isFinite(entry[key]))))).toBe(true);
+    expect(steps.steps.filter((entry) => entry.status === 'done').every((entry) => typeof entry.startedAt === 'number' && typeof entry.endedAt === 'number' && (entry.endedAt as number) >= (entry.startedAt as number))).toBe(true);
     console.log(`[drill c] copied job folder (${files.length} files, react_files/ omitted):\n  ${files.filter((file) => !file.startsWith('react_files/')).join('\n  ')}`);
   }, 120_000);
 

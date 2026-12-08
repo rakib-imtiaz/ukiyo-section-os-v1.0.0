@@ -5,7 +5,8 @@
 //
 // Protocol (see extension/README.md):
 //   sendMessage(id, {type:'ping'})                → {ok:true, version}
-//   connect(id, {name:'vibeport-connect'}) + {type:'connect', shop, appName?}
+//   connect(id, {name:'manasites-connect'}) + {type:'connect', shop, appName?}
+//     (an extension from before 2026-12-06 answers only {name:'vibeport-connect'}: see PORT_NAMES)
 //     ← {type:'progress', step, index, total, label, status, message} …
 //     ← {type:'result', ok:true, clientId, clientSecret, shop} | {type:'result', ok:false, code, message, step?}
 //   port.postMessage({type:'cancel'})             → ends the run with CANCELLED
@@ -19,9 +20,12 @@
 
 /** Id of the unpacked dev build (derived from the manifest "key"; `node extension/scripts/extension-id.mjs`). */
 export const DEV_EXTENSION_ID = 'hdfobehjbhfbkhdcoocpfohgpecmlbim';
-// Wire id shared with the extension (extension/lib/protocol.js). Kept as it is: a renamed id would
-// break an installed extension or a deployed web app until both are updated at the same time.
-export const PORT_NAME = 'vibeport-connect';
+// Wire id shared with the extension (extension/lib/protocol.js): "manasites-connect" since 2026-12-06.
+export const PORT_NAME = 'manasites-connect';
+/** Port names to try, newest first. An extension installed before 2026-12-06 answers only the old
+ *  "vibeport-connect": it closes a port with any other name at once, with no message and no error.
+ *  Then the run is tried once more with the old name. The new extension answers both names. */
+export const PORT_NAMES = [PORT_NAME, 'vibeport-connect'] as const;
 
 const EXTENSION_ID_RE = /^[a-p]{32}$/;
 
@@ -222,50 +226,62 @@ export function connectWithExtension(
     const timer = setTimeout(() => fail(new ExtensionConnectError('TIMEOUT', 'The extension did not finish in time.')), options.timeoutMs ?? 22 * 60_000);
     options.signal?.addEventListener('abort', onAbort, { once: true });
 
-    try {
-      port = runtime.connect(extensionId, { name: PORT_NAME });
-    } catch {
-      fail(new ExtensionConnectError('NOT_INSTALLED', 'The Manasites Connect extension is not installed in this browser.'));
-      return;
-    }
-
-    port.onMessage.addListener((raw) => {
-      if (settled || !raw || typeof raw !== 'object') return;
-      sawMessage = true;
-      const message = raw as Record<string, unknown>;
-      if (message.type === 'progress') {
-        const progress = toProgress(message);
-        if (progress) { try { onProgress?.(progress); } catch { /* UI errors must not break the run */ } }
+    let attempt = 0;
+    const open = () => {
+      let thisPort: RuntimePort;
+      try {
+        thisPort = runtime.connect(extensionId, { name: PORT_NAMES[attempt] });
+      } catch {
+        fail(new ExtensionConnectError('NOT_INSTALLED', 'The Manasites Connect extension is not installed in this browser.'));
         return;
       }
-      if (message.type !== 'result' && message.type !== 'error') return;
-      if (message.ok === true && message.type === 'result') {
-        const clientId = typeof message.clientId === 'string' ? message.clientId.trim() : '';
-        const clientSecret = typeof message.clientSecret === 'string' ? message.clientSecret.trim() : '';
-        const answeredShop = typeof message.shop === 'string' ? message.shop : '';
-        if (!/^[0-9a-f]{32}$/i.test(clientId) || !/^shpss_[A-Za-z0-9_-]+$/.test(clientSecret) || answeredShop !== domain) {
-          fail(new ExtensionConnectError('BAD_RESPONSE', 'The extension sent back keys in an unexpected format.'));
+      port = thisPort;
+      listen(thisPort);
+      thisPort.postMessage({ type: 'connect', shop: domain, ...(options.appName ? { appName: options.appName } : {}) });
+    };
+
+    const listen = (thisPort: RuntimePort) => {
+      thisPort.onMessage.addListener((raw) => {
+        if (settled || port !== thisPort || !raw || typeof raw !== 'object') return;
+        sawMessage = true;
+        const message = raw as Record<string, unknown>;
+        if (message.type === 'progress') {
+          const progress = toProgress(message);
+          if (progress) { try { onProgress?.(progress); } catch { /* UI errors must not break the run */ } }
           return;
         }
-        settled = true;
-        cleanup();
-        try { port.disconnect(); } catch { /* the extension already closed it */ }
-        resolve({ clientId, clientSecret, shop: domain });
-        return;
-      }
-      const code = KNOWN_CODES.includes(message.code as ExtensionErrorCode) ? message.code as ExtensionErrorCode : 'INTERNAL';
-      const text = typeof message.message === 'string' && message.message ? message.message : ERROR_HINTS[code];
-      fail(new ExtensionConnectError(code, text, isStep(message.step) ? message.step : null));
-    });
+        if (message.type !== 'result' && message.type !== 'error') return;
+        if (message.ok === true && message.type === 'result') {
+          const clientId = typeof message.clientId === 'string' ? message.clientId.trim() : '';
+          const clientSecret = typeof message.clientSecret === 'string' ? message.clientSecret.trim() : '';
+          const answeredShop = typeof message.shop === 'string' ? message.shop : '';
+          if (!/^[0-9a-f]{32}$/i.test(clientId) || !/^shpss_[A-Za-z0-9_-]+$/.test(clientSecret) || answeredShop !== domain) {
+            fail(new ExtensionConnectError('BAD_RESPONSE', 'The extension sent back keys in an unexpected format.'));
+            return;
+          }
+          settled = true;
+          cleanup();
+          try { port.disconnect(); } catch { /* the extension already closed it */ }
+          resolve({ clientId, clientSecret, shop: domain });
+          return;
+        }
+        const code = KNOWN_CODES.includes(message.code as ExtensionErrorCode) ? message.code as ExtensionErrorCode : 'INTERNAL';
+        const text = typeof message.message === 'string' && message.message ? message.message : ERROR_HINTS[code];
+        fail(new ExtensionConnectError(code, text, isStep(message.step) ? message.step : null));
+      });
 
-    port.onDisconnect.addListener(() => {
-      const lastError = runtime.lastError; // read it so Chrome doesn't log it
-      if (settled) return;
-      fail(sawMessage || !lastError
-        ? new ExtensionConnectError('DISCONNECTED', 'The extension closed the connection before it finished.')
-        : new ExtensionConnectError('NOT_INSTALLED', 'The Manasites Connect extension is not installed in this browser.'));
-    });
+      thisPort.onDisconnect.addListener(() => {
+        const lastError = runtime.lastError; // read it so Chrome doesn't log it
+        if (settled || port !== thisPort) return;
+        // Closed at once, with no message and no error: an extension from before 2026-12-06 that
+        // knows only the old port name. Try the next (older) name once.
+        if (!sawMessage && !lastError && attempt + 1 < PORT_NAMES.length) { attempt += 1; open(); return; }
+        fail(sawMessage || !lastError
+          ? new ExtensionConnectError('DISCONNECTED', 'The extension closed the connection before it finished.')
+          : new ExtensionConnectError('NOT_INSTALLED', 'The Manasites Connect extension is not installed in this browser.'));
+      });
+    };
 
-    port.postMessage({ type: 'connect', shop: domain, ...(options.appName ? { appName: options.appName } : {}) });
+    open();
   });
 }

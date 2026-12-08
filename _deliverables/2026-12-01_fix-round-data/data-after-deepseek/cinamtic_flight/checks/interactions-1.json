@@ -1,0 +1,1226 @@
+{
+  "interaction": 0.8346,
+  "tested": 260,
+  "same": 217,
+  "untested": 2,
+  "reused": 7,
+  "issues": [
+    {
+      "id": "i1-2",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"Go to the nile\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"go to the nile\" (main)"
+    },
+    {
+      "id": "i1-3",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"Go to giza plateau\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"go to giza plateau\" (main)"
+    },
+    {
+      "id": "i1-4",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"Go to karnak\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"go to karnak\" (main)"
+    },
+    {
+      "id": "i1-5",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"Go to luxor temple\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"go to luxor temple\" (main)"
+    },
+    {
+      "id": "i1-6",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"Go to giza · sunset\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"go to giza · sunset\" (main)"
+    },
+    {
+      "id": "i1-7",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"01The NileDawn departure\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"#the niledawn departure\" (main)"
+    },
+    {
+      "id": "i1-8",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"02The SphinxGiza Plateau\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"#the sphinxgiza plateau\" (main)"
+    },
+    {
+      "id": "i1-9",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"03KarnakLuxor\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"#karnakluxor\" (main)"
+    },
+    {
+      "id": "i1-10",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"04The tombValley of the Kings\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"#the tombvalley of the kings\" (main)"
+    },
+    {
+      "id": "i1-11",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"05The hallAncient Thebes\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"#the hallancient thebes\" (main)"
+    },
+    {
+      "id": "i1-12",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"06TorchlightBelow the plateau\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"#torchlightbelow the plateau\" (main)"
+    },
+    {
+      "id": "i1-13",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"07CairoGolden hour\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"#cairogolden hour\" (main)"
+    },
+    {
+      "id": "i1-14",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"08The pyramidsFinal approach\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"#the pyramidsfinal approach\" (main)"
+    },
+    {
+      "id": "i1-15",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: a \"https://egypteclipse.com/isis\" (footer) — on every page",
+      "detail": "React link -> https://egypteclipse.com/isis",
+      "key": "missing_interaction|/|missing on shopify: a \"https://egypteclipse.com/isis\" (footer) — on every page"
+    },
+    {
+      "id": "i1-16",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: a \"Shared by Isis Indriya\" (footer) — on every page",
+      "detail": "React link -> https://egypteclipse.com/isis",
+      "key": "missing_interaction|/|missing on shopify: a \"shared by isis indriya\" (footer) — on every page"
+    },
+    {
+      "id": "i1-17",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: a \"EGYPTECLIPSE.COM/ISIS\" (footer) — on every page",
+      "detail": "React link -> https://egypteclipse.com/isis",
+      "key": "missing_interaction|/|missing on shopify: a \"egypteclipse.com/isis\" (footer) — on every page"
+    },
+    {
+      "id": "i1-32",
+      "kind": "interaction_noop",
+      "page": "/contact",
+      "title": "\"Can I apply as an ambassador?\" behaves differently",
+      "detail": "React: toggles expanded state · Shopify: no visible effect",
+      "key": "interaction_noop|/contact|\"can i apply as an ambassador?\" behaves differently"
+    },
+    {
+      "id": "i1-33",
+      "kind": "interaction_noop",
+      "page": "/contact",
+      "title": "\"What is the application deposit?\" behaves differently",
+      "detail": "React: toggles expanded state · Shopify: no visible effect",
+      "key": "interaction_noop|/contact|\"what is the application deposit?\" behaves differently"
+    },
+    {
+      "id": "i1-34",
+      "kind": "missing_interaction",
+      "page": "/faq",
+      "title": "Missing on Shopify: button \"Open infographic: Everything, at a glance.\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/faq|missing on shopify: button \"open infographic: everything, at a glance.\" (main)"
+    },
+    {
+      "id": "i1-36",
+      "kind": "missing_interaction",
+      "page": "/pathways",
+      "title": "Missing on Shopify: button \"Open infographic: Six ways in. One shared centre.\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/pathways|missing on shopify: button \"open infographic: six ways in. one shared centre.\" (main)"
+    },
+    {
+      "id": "i1-124",
+      "kind": "missing_interaction",
+      "page": "/terms-and-conditions",
+      "title": "Missing on Shopify: button \"Open infographic: The essentials, before you book.\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/terms-and-conditions|missing on shopify: button \"open infographic: the essentials, before you book.\" (main)"
+    },
+    {
+      "id": "i1-126",
+      "kind": "missing_interaction",
+      "page": "/totality",
+      "title": "Missing on Shopify: button \"Open infographic: Six minutes the sky will not repeat.\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/totality|missing on shopify: button \"open infographic: six minutes the sky will not repeat.\" (main)"
+    }
+  ],
+  "informational": [
+    {
+      "id": "i1-1",
+      "kind": "coverage_gap",
+      "page": "/",
+      "title": "2 interactive element(s) beyond the 15-click budget were not exercised",
+      "detail": "These elements are EXCLUDED from the interaction score (untested is not passed).",
+      "key": "coverage_gap|/|# interactive element(s) beyond the #-click budget were not exercised"
+    },
+    {
+      "id": "i1-18",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: button \"THE NILE\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: button \"the nile\""
+    },
+    {
+      "id": "i1-19",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: button \"GIZA PLATEAU\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: button \"giza plateau\""
+    },
+    {
+      "id": "i1-20",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: button \"KARNAK\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: button \"karnak\""
+    },
+    {
+      "id": "i1-21",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: button \"LUXOR TEMPLE\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: button \"luxor temple\""
+    },
+    {
+      "id": "i1-22",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: button \"GIZA · SUNSET\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: button \"giza · sunset\""
+    },
+    {
+      "id": "i1-23",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: button \"01 The Nile Dawn departure\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: button \"# the nile dawn departure\""
+    },
+    {
+      "id": "i1-24",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: button \"02 The Sphinx Giza Plateau\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: button \"# the sphinx giza plateau\""
+    },
+    {
+      "id": "i1-25",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: button \"03 Karnak Luxor\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: button \"# karnak luxor\""
+    },
+    {
+      "id": "i1-26",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: button \"04 The tomb Valley of the Kings\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: button \"# the tomb valley of the kings\""
+    },
+    {
+      "id": "i1-27",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: button \"05 The hall Ancient Thebes\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: button \"# the hall ancient thebes\""
+    },
+    {
+      "id": "i1-28",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: button \"06 Torchlight Below the plateau\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: button \"# torchlight below the plateau\""
+    },
+    {
+      "id": "i1-29",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: button \"07 Cairo Golden hour\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: button \"# cairo golden hour\""
+    },
+    {
+      "id": "i1-30",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: button \"08 The pyramids Final approach\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: button \"# the pyramids final approach\""
+    },
+    {
+      "id": "i1-31",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: a \"WhatsApp community\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: a \"whatsapp community\" — on every page"
+    },
+    {
+      "id": "i1-35",
+      "kind": "extra_interaction",
+      "page": "/faq",
+      "title": "Extra on Shopify: button \"Everything, at a glance.\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/faq|extra on shopify: button \"everything, at a glance.\""
+    },
+    {
+      "id": "i1-37",
+      "kind": "extra_interaction",
+      "page": "/pathways",
+      "title": "Extra on Shopify: button \"Six ways in. One shared centre.Every route ends on the same ground at 13:01 on 2\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways|extra on shopify: button \"six ways in. one shared centre.every route ends on the same ground at #:# on #\""
+    },
+    {
+      "id": "i1-38",
+      "kind": "extra_interaction",
+      "page": "/pathways/gathering",
+      "title": "Extra on Shopify: a \"Egypt Eclipse\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/gathering|extra on shopify: a \"egypt eclipse\" — on every page"
+    },
+    {
+      "id": "i1-39",
+      "kind": "extra_interaction",
+      "page": "/pathways/gathering",
+      "title": "Extra on Shopify: a \"The journey\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/gathering|extra on shopify: a \"the journey\" — on every page"
+    },
+    {
+      "id": "i1-40",
+      "kind": "extra_interaction",
+      "page": "/pathways/gathering",
+      "title": "Extra on Shopify: a \"Totality\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/gathering|extra on shopify: a \"totality\" — on every page"
+    },
+    {
+      "id": "i1-41",
+      "kind": "extra_interaction",
+      "page": "/pathways/gathering",
+      "title": "Extra on Shopify: a \"Trilogy\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/gathering|extra on shopify: a \"trilogy\" — on every page"
+    },
+    {
+      "id": "i1-42",
+      "kind": "extra_interaction",
+      "page": "/pathways/gathering",
+      "title": "Extra on Shopify: button \"Explore\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/gathering|extra on shopify: button \"explore\" — on every page"
+    },
+    {
+      "id": "i1-43",
+      "kind": "extra_interaction",
+      "page": "/pathways/gathering",
+      "title": "Extra on Shopify: a \"Journey with Isis\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/gathering|extra on shopify: a \"journey with isis\" — on every page"
+    },
+    {
+      "id": "i1-44",
+      "kind": "extra_interaction",
+      "page": "/pathways/gathering",
+      "title": "Extra on Shopify: a \"Continue through Isis\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/gathering|extra on shopify: a \"continue through isis\""
+    },
+    {
+      "id": "i1-45",
+      "kind": "extra_interaction",
+      "page": "/pathways/gathering",
+      "title": "Extra on Shopify: button \"Thirty-six hours at the centre.One shared arc, from the New Moon ceremony to the\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/gathering|extra on shopify: button \"thirty-six hours at the centre.one shared arc, from the new moon ceremony to the\""
+    },
+    {
+      "id": "i1-46",
+      "kind": "extra_interaction",
+      "page": "/pathways/gathering",
+      "title": "Extra on Shopify: a \"PATHWAY 01 Nile River Cruise\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/gathering|extra on shopify: a \"pathway # nile river cruise\""
+    },
+    {
+      "id": "i1-47",
+      "kind": "extra_interaction",
+      "page": "/pathways/gathering",
+      "title": "Extra on Shopify: a \"PATHWAY 02 Marsam Historic Hotel\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/gathering|extra on shopify: a \"pathway # marsam historic hotel\""
+    },
+    {
+      "id": "i1-48",
+      "kind": "extra_interaction",
+      "page": "/pathways/gathering",
+      "title": "Extra on Shopify: a \"PATHWAY 03 Omda Wellness Retreat\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/gathering|extra on shopify: a \"pathway # omda wellness retreat\""
+    },
+    {
+      "id": "i1-49",
+      "kind": "extra_interaction",
+      "page": "/pathways/gathering",
+      "title": "Extra on Shopify: a \"PATHWAY 05 Giza Activation\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/gathering|extra on shopify: a \"pathway # giza activation\""
+    },
+    {
+      "id": "i1-50",
+      "kind": "extra_interaction",
+      "page": "/pathways/gathering",
+      "title": "Extra on Shopify: a \"PATHWAY 06 Lion’s Gate Celebration\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/gathering|extra on shopify: a \"pathway # lion’s gate celebration\""
+    },
+    {
+      "id": "i1-51",
+      "kind": "extra_interaction",
+      "page": "/pathways/gathering",
+      "title": "Extra on Shopify: button \"Who is the Gathering pass for?\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/gathering|extra on shopify: button \"who is the gathering pass for?\""
+    },
+    {
+      "id": "i1-52",
+      "kind": "extra_interaction",
+      "page": "/pathways/gathering",
+      "title": "Extra on Shopify: button \"Where exactly is the ground?\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/gathering|extra on shopify: button \"where exactly is the ground?\""
+    },
+    {
+      "id": "i1-53",
+      "kind": "extra_interaction",
+      "page": "/pathways/gathering",
+      "title": "Extra on Shopify: button \"Is the Gathering included with stays?\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/gathering|extra on shopify: button \"is the gathering included with stays?\""
+    },
+    {
+      "id": "i1-54",
+      "kind": "extra_interaction",
+      "page": "/pathways/gathering",
+      "title": "Extra on Shopify: a \"See the pathways with Isis\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/gathering|extra on shopify: a \"see the pathways with isis\""
+    },
+    {
+      "id": "i1-55",
+      "kind": "extra_interaction",
+      "page": "/pathways/gathering",
+      "title": "Extra on Shopify: a \"Nile River Cruise\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/gathering|extra on shopify: a \"nile river cruise\" — on every page"
+    },
+    {
+      "id": "i1-56",
+      "kind": "extra_interaction",
+      "page": "/pathways/gathering",
+      "title": "Extra on Shopify: a \"Marsam Historic Hotel\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/gathering|extra on shopify: a \"marsam historic hotel\" — on every page"
+    },
+    {
+      "id": "i1-57",
+      "kind": "extra_interaction",
+      "page": "/pathways/gathering",
+      "title": "Extra on Shopify: a \"Omda Wellness Retreat\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/gathering|extra on shopify: a \"omda wellness retreat\" — on every page"
+    },
+    {
+      "id": "i1-58",
+      "kind": "extra_interaction",
+      "page": "/pathways/gathering",
+      "title": "Extra on Shopify: a \"Luxor Eclipse Gathering\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/gathering|extra on shopify: a \"luxor eclipse gathering\" — on every page"
+    },
+    {
+      "id": "i1-59",
+      "kind": "extra_interaction",
+      "page": "/pathways/gathering",
+      "title": "Extra on Shopify: a \"Giza Activation\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/gathering|extra on shopify: a \"giza activation\" — on every page"
+    },
+    {
+      "id": "i1-60",
+      "kind": "extra_interaction",
+      "page": "/pathways/gathering",
+      "title": "Extra on Shopify: a \"Lion’s Gate Celebration\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/gathering|extra on shopify: a \"lion’s gate celebration\" — on every page"
+    },
+    {
+      "id": "i1-61",
+      "kind": "extra_interaction",
+      "page": "/pathways/gathering",
+      "title": "Extra on Shopify: a \"Compare pathways\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/gathering|extra on shopify: a \"compare pathways\" — on every page"
+    },
+    {
+      "id": "i1-62",
+      "kind": "extra_interaction",
+      "page": "/pathways/gathering",
+      "title": "Extra on Shopify: a \"Totality\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/gathering|extra on shopify: a \"totality\" — on every page"
+    },
+    {
+      "id": "i1-63",
+      "kind": "extra_interaction",
+      "page": "/pathways/gathering",
+      "title": "Extra on Shopify: a \"Trilogy\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/gathering|extra on shopify: a \"trilogy\" — on every page"
+    },
+    {
+      "id": "i1-64",
+      "kind": "extra_interaction",
+      "page": "/pathways/gathering",
+      "title": "Extra on Shopify: a \"FAQ\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/gathering|extra on shopify: a \"faq\" — on every page"
+    },
+    {
+      "id": "i1-65",
+      "kind": "extra_interaction",
+      "page": "/pathways/gathering",
+      "title": "Extra on Shopify: a \"Contact\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/gathering|extra on shopify: a \"contact\" — on every page"
+    },
+    {
+      "id": "i1-66",
+      "kind": "extra_interaction",
+      "page": "/pathways/gathering",
+      "title": "Extra on Shopify: a \"Terms\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/gathering|extra on shopify: a \"terms\" — on every page"
+    },
+    {
+      "id": "i1-67",
+      "kind": "extra_interaction",
+      "page": "/pathways/gathering",
+      "title": "Extra on Shopify: a \"Giveaway rules\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/gathering|extra on shopify: a \"giveaway rules\" — on every page"
+    },
+    {
+      "id": "i1-68",
+      "kind": "extra_interaction",
+      "page": "/pathways/gathering",
+      "title": "Extra on Shopify: a \"Back to first light ↑\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/gathering|extra on shopify: a \"back to first light ↑\" — on every page"
+    },
+    {
+      "id": "i1-69",
+      "kind": "extra_interaction",
+      "page": "/pathways/giza",
+      "title": "Extra on Shopify: a \"Continue through Isis\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/giza|extra on shopify: a \"continue through isis\""
+    },
+    {
+      "id": "i1-70",
+      "kind": "extra_interaction",
+      "page": "/pathways/giza",
+      "title": "Extra on Shopify: button \"Three nights at the oldest edge.The final chapter of the odyssey, measured in mo\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/giza|extra on shopify: button \"three nights at the oldest edge.the final chapter of the odyssey, measured in mo\""
+    },
+    {
+      "id": "i1-71",
+      "kind": "extra_interaction",
+      "page": "/pathways/giza",
+      "title": "Extra on Shopify: a \"PATHWAY 01 Nile River Cruise\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/giza|extra on shopify: a \"pathway # nile river cruise\""
+    },
+    {
+      "id": "i1-72",
+      "kind": "extra_interaction",
+      "page": "/pathways/giza",
+      "title": "Extra on Shopify: a \"PATHWAY 02 Marsam Historic Hotel\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/giza|extra on shopify: a \"pathway # marsam historic hotel\""
+    },
+    {
+      "id": "i1-73",
+      "kind": "extra_interaction",
+      "page": "/pathways/giza",
+      "title": "Extra on Shopify: a \"PATHWAY 03 Omda Wellness Retreat\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/giza|extra on shopify: a \"pathway # omda wellness retreat\""
+    },
+    {
+      "id": "i1-74",
+      "kind": "extra_interaction",
+      "page": "/pathways/giza",
+      "title": "Extra on Shopify: a \"PATHWAY 04 Luxor Eclipse Gathering\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/giza|extra on shopify: a \"pathway # luxor eclipse gathering\""
+    },
+    {
+      "id": "i1-75",
+      "kind": "extra_interaction",
+      "page": "/pathways/giza",
+      "title": "Extra on Shopify: a \"FINAL CELEBRATION Lion’s Gate Celebration\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/giza|extra on shopify: a \"final celebration lion’s gate celebration\""
+    },
+    {
+      "id": "i1-76",
+      "kind": "extra_interaction",
+      "page": "/pathways/giza",
+      "title": "Extra on Shopify: button \"What is included with Giza Activation?\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/giza|extra on shopify: button \"what is included with giza activation?\""
+    },
+    {
+      "id": "i1-77",
+      "kind": "extra_interaction",
+      "page": "/pathways/giza",
+      "title": "Extra on Shopify: button \"Does Giza include Lion’s Gate?\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/giza|extra on shopify: button \"does giza include lion’s gate?\""
+    },
+    {
+      "id": "i1-78",
+      "kind": "extra_interaction",
+      "page": "/pathways/giza",
+      "title": "Extra on Shopify: button \"Can I join Giza after any pathway?\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/giza|extra on shopify: button \"can i join giza after any pathway?\""
+    },
+    {
+      "id": "i1-79",
+      "kind": "extra_interaction",
+      "page": "/pathways/giza",
+      "title": "Extra on Shopify: a \"See the pathways with Isis\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/giza|extra on shopify: a \"see the pathways with isis\""
+    },
+    {
+      "id": "i1-80",
+      "kind": "extra_interaction",
+      "page": "/pathways/lions-gate",
+      "title": "Extra on Shopify: a \"Continue through Isis\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/lions-gate|extra on shopify: a \"continue through isis\""
+    },
+    {
+      "id": "i1-81",
+      "kind": "extra_interaction",
+      "page": "/pathways/lions-gate",
+      "title": "Extra on Shopify: button \"One night, the whole arc.A single evening that closes ten days of river, temples\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/lions-gate|extra on shopify: button \"one night, the whole arc.a single evening that closes ten days of river, temples\""
+    },
+    {
+      "id": "i1-82",
+      "kind": "extra_interaction",
+      "page": "/pathways/lions-gate",
+      "title": "Extra on Shopify: a \"PATHWAY 01 Nile River Cruise\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/lions-gate|extra on shopify: a \"pathway # nile river cruise\""
+    },
+    {
+      "id": "i1-83",
+      "kind": "extra_interaction",
+      "page": "/pathways/lions-gate",
+      "title": "Extra on Shopify: a \"PATHWAY 02 Marsam Historic Hotel\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/lions-gate|extra on shopify: a \"pathway # marsam historic hotel\""
+    },
+    {
+      "id": "i1-84",
+      "kind": "extra_interaction",
+      "page": "/pathways/lions-gate",
+      "title": "Extra on Shopify: a \"PATHWAY 03 Omda Wellness Retreat\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/lions-gate|extra on shopify: a \"pathway # omda wellness retreat\""
+    },
+    {
+      "id": "i1-85",
+      "kind": "extra_interaction",
+      "page": "/pathways/lions-gate",
+      "title": "Extra on Shopify: a \"PATHWAY 04 Luxor Eclipse Gathering\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/lions-gate|extra on shopify: a \"pathway # luxor eclipse gathering\""
+    },
+    {
+      "id": "i1-86",
+      "kind": "extra_interaction",
+      "page": "/pathways/lions-gate",
+      "title": "Extra on Shopify: a \"AFTER LUXOR Giza Activation\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/lions-gate|extra on shopify: a \"after luxor giza activation\""
+    },
+    {
+      "id": "i1-87",
+      "kind": "extra_interaction",
+      "page": "/pathways/lions-gate",
+      "title": "Extra on Shopify: button \"Can I join Lion’s Gate without Giza?\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/lions-gate|extra on shopify: button \"can i join lion’s gate without giza?\""
+    },
+    {
+      "id": "i1-88",
+      "kind": "extra_interaction",
+      "page": "/pathways/lions-gate",
+      "title": "Extra on Shopify: button \"What happens on 8/8?\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/lions-gate|extra on shopify: button \"what happens on #/#?\""
+    },
+    {
+      "id": "i1-89",
+      "kind": "extra_interaction",
+      "page": "/pathways/lions-gate",
+      "title": "Extra on Shopify: button \"Is this the last Egypt Eclipse event?\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/lions-gate|extra on shopify: button \"is this the last egypt eclipse event?\""
+    },
+    {
+      "id": "i1-90",
+      "kind": "extra_interaction",
+      "page": "/pathways/lions-gate",
+      "title": "Extra on Shopify: a \"See the pathways with Isis\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/lions-gate|extra on shopify: a \"see the pathways with isis\""
+    },
+    {
+      "id": "i1-91",
+      "kind": "extra_interaction",
+      "page": "/pathways/marsam",
+      "title": "Extra on Shopify: a \"Continue through Isis\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/marsam|extra on shopify: a \"continue through isis\""
+    },
+    {
+      "id": "i1-92",
+      "kind": "extra_interaction",
+      "page": "/pathways/marsam",
+      "title": "Extra on Shopify: button \"A century of dig house history.Why the Marsam is the most immediate way to meet \"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/marsam|extra on shopify: button \"a century of dig house history.why the marsam is the most immediate way to meet \""
+    },
+    {
+      "id": "i1-93",
+      "kind": "extra_interaction",
+      "page": "/pathways/marsam",
+      "title": "Extra on Shopify: a \"PATHWAY 01 Nile River Cruise\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/marsam|extra on shopify: a \"pathway # nile river cruise\""
+    },
+    {
+      "id": "i1-94",
+      "kind": "extra_interaction",
+      "page": "/pathways/marsam",
+      "title": "Extra on Shopify: a \"PATHWAY 03 Omda Wellness Retreat\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/marsam|extra on shopify: a \"pathway # omda wellness retreat\""
+    },
+    {
+      "id": "i1-95",
+      "kind": "extra_interaction",
+      "page": "/pathways/marsam",
+      "title": "Extra on Shopify: a \"PATHWAY 04 Luxor Eclipse Gathering\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/marsam|extra on shopify: a \"pathway # luxor eclipse gathering\""
+    },
+    {
+      "id": "i1-96",
+      "kind": "extra_interaction",
+      "page": "/pathways/marsam",
+      "title": "Extra on Shopify: a \"AFTER LUXOR Giza Activation\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/marsam|extra on shopify: a \"after luxor giza activation\""
+    },
+    {
+      "id": "i1-97",
+      "kind": "extra_interaction",
+      "page": "/pathways/marsam",
+      "title": "Extra on Shopify: a \"FINAL CELEBRATION Lion’s Gate Celebration\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/marsam|extra on shopify: a \"final celebration lion’s gate celebration\""
+    },
+    {
+      "id": "i1-98",
+      "kind": "extra_interaction",
+      "page": "/pathways/marsam",
+      "title": "Extra on Shopify: button \"How close is Marsam to the Gathering?\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/marsam|extra on shopify: button \"how close is marsam to the gathering?\""
+    },
+    {
+      "id": "i1-99",
+      "kind": "extra_interaction",
+      "page": "/pathways/marsam",
+      "title": "Extra on Shopify: button \"Who stays at the Marsam?\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/marsam|extra on shopify: button \"who stays at the marsam?\""
+    },
+    {
+      "id": "i1-100",
+      "kind": "extra_interaction",
+      "page": "/pathways/marsam",
+      "title": "Extra on Shopify: button \"Can I add Giza after Marsam?\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/marsam|extra on shopify: button \"can i add giza after marsam?\""
+    },
+    {
+      "id": "i1-101",
+      "kind": "extra_interaction",
+      "page": "/pathways/marsam",
+      "title": "Extra on Shopify: a \"See the pathways with Isis\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/marsam|extra on shopify: a \"see the pathways with isis\""
+    },
+    {
+      "id": "i1-102",
+      "kind": "extra_interaction",
+      "page": "/pathways/nile-cruise",
+      "title": "Extra on Shopify: a \"Continue through Isis\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/nile-cruise|extra on shopify: a \"continue through isis\""
+    },
+    {
+      "id": "i1-103",
+      "kind": "extra_interaction",
+      "page": "/pathways/nile-cruise",
+      "title": "Extra on Shopify: button \"Eight days, one river.The distance each chapter holds in the week, from temples \"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/nile-cruise|extra on shopify: button \"eight days, one river.the distance each chapter holds in the week, from temples \""
+    },
+    {
+      "id": "i1-104",
+      "kind": "extra_interaction",
+      "page": "/pathways/nile-cruise",
+      "title": "Extra on Shopify: a \"PATHWAY 02 Marsam Historic Hotel\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/nile-cruise|extra on shopify: a \"pathway # marsam historic hotel\""
+    },
+    {
+      "id": "i1-105",
+      "kind": "extra_interaction",
+      "page": "/pathways/nile-cruise",
+      "title": "Extra on Shopify: a \"PATHWAY 03 Omda Wellness Retreat\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/nile-cruise|extra on shopify: a \"pathway # omda wellness retreat\""
+    },
+    {
+      "id": "i1-106",
+      "kind": "extra_interaction",
+      "page": "/pathways/nile-cruise",
+      "title": "Extra on Shopify: a \"PATHWAY 04 The Gathering\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/nile-cruise|extra on shopify: a \"pathway # the gathering\""
+    },
+    {
+      "id": "i1-107",
+      "kind": "extra_interaction",
+      "page": "/pathways/nile-cruise",
+      "title": "Extra on Shopify: a \"PATHWAY 05 Giza Activation\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/nile-cruise|extra on shopify: a \"pathway # giza activation\""
+    },
+    {
+      "id": "i1-108",
+      "kind": "extra_interaction",
+      "page": "/pathways/nile-cruise",
+      "title": "Extra on Shopify: a \"PATHWAY 06 Lion’s Gate Celebration\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/nile-cruise|extra on shopify: a \"pathway # lion’s gate celebration\""
+    },
+    {
+      "id": "i1-109",
+      "kind": "extra_interaction",
+      "page": "/pathways/nile-cruise",
+      "title": "Extra on Shopify: button \"What ship is the cruise on?\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/nile-cruise|extra on shopify: button \"what ship is the cruise on?\""
+    },
+    {
+      "id": "i1-110",
+      "kind": "extra_interaction",
+      "page": "/pathways/nile-cruise",
+      "title": "Extra on Shopify: button \"Is the Gathering included with the cruise?\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/nile-cruise|extra on shopify: button \"is the gathering included with the cruise?\""
+    },
+    {
+      "id": "i1-111",
+      "kind": "extra_interaction",
+      "page": "/pathways/nile-cruise",
+      "title": "Extra on Shopify: button \"Is there quiet time between events?\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/nile-cruise|extra on shopify: button \"is there quiet time between events?\""
+    },
+    {
+      "id": "i1-112",
+      "kind": "extra_interaction",
+      "page": "/pathways/nile-cruise",
+      "title": "Extra on Shopify: a \"See the pathways with Isis\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/nile-cruise|extra on shopify: a \"see the pathways with isis\""
+    },
+    {
+      "id": "i1-113",
+      "kind": "extra_interaction",
+      "page": "/pathways/omda",
+      "title": "Extra on Shopify: a \"Continue through Isis\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/omda|extra on shopify: a \"continue through isis\""
+    },
+    {
+      "id": "i1-114",
+      "kind": "extra_interaction",
+      "page": "/pathways/omda",
+      "title": "Extra on Shopify: button \"Rest is the itinerary.How a week at Omda balances stillness and ceremony.Open th\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/omda|extra on shopify: button \"rest is the itinerary.how a week at omda balances stillness and ceremony.open th\""
+    },
+    {
+      "id": "i1-115",
+      "kind": "extra_interaction",
+      "page": "/pathways/omda",
+      "title": "Extra on Shopify: a \"PATHWAY 01 Nile River Cruise\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/omda|extra on shopify: a \"pathway # nile river cruise\""
+    },
+    {
+      "id": "i1-116",
+      "kind": "extra_interaction",
+      "page": "/pathways/omda",
+      "title": "Extra on Shopify: a \"PATHWAY 02 Marsam Historic Hotel\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/omda|extra on shopify: a \"pathway # marsam historic hotel\""
+    },
+    {
+      "id": "i1-117",
+      "kind": "extra_interaction",
+      "page": "/pathways/omda",
+      "title": "Extra on Shopify: a \"PATHWAY 04 The Gathering\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/omda|extra on shopify: a \"pathway # the gathering\""
+    },
+    {
+      "id": "i1-118",
+      "kind": "extra_interaction",
+      "page": "/pathways/omda",
+      "title": "Extra on Shopify: a \"PATHWAY 05 Giza Activation\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/omda|extra on shopify: a \"pathway # giza activation\""
+    },
+    {
+      "id": "i1-119",
+      "kind": "extra_interaction",
+      "page": "/pathways/omda",
+      "title": "Extra on Shopify: a \"PATHWAY 06 Lion’s Gate Celebration\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/omda|extra on shopify: a \"pathway # lion’s gate celebration\""
+    },
+    {
+      "id": "i1-120",
+      "kind": "extra_interaction",
+      "page": "/pathways/omda",
+      "title": "Extra on Shopify: button \"What makes Omda different?\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/omda|extra on shopify: button \"what makes omda different?\""
+    },
+    {
+      "id": "i1-121",
+      "kind": "extra_interaction",
+      "page": "/pathways/omda",
+      "title": "Extra on Shopify: button \"Are temple tours included?\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/omda|extra on shopify: button \"are temple tours included?\""
+    },
+    {
+      "id": "i1-122",
+      "kind": "extra_interaction",
+      "page": "/pathways/omda",
+      "title": "Extra on Shopify: button \"Is Omda good for a quieter trip?\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/omda|extra on shopify: button \"is omda good for a quieter trip?\""
+    },
+    {
+      "id": "i1-123",
+      "kind": "extra_interaction",
+      "page": "/pathways/omda",
+      "title": "Extra on Shopify: a \"See the pathways with Isis\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/pathways/omda|extra on shopify: a \"see the pathways with isis\""
+    },
+    {
+      "id": "i1-125",
+      "kind": "extra_interaction",
+      "page": "/terms-and-conditions",
+      "title": "Extra on Shopify: button \"The essentials, before you book.The key facts of the booking terms. The official\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/terms-and-conditions|extra on shopify: button \"the essentials, before you book.the key facts of the booking terms. the official\""
+    },
+    {
+      "id": "i1-127",
+      "kind": "extra_interaction",
+      "page": "/totality",
+      "title": "Extra on Shopify: button \"Six minutes the sky will not repeat.The geometry and the odds behind 2 August 20\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/totality|extra on shopify: button \"six minutes the sky will not repeat.the geometry and the odds behind # august #\""
+    }
+  ],
+  "accepted": [],
+  "pages": [
+    {
+      "route": "/",
+      "elements": 53,
+      "tested": 51,
+      "same": 35,
+      "different": 0,
+      "missing": 16,
+      "clicked": 2,
+      "reused": 0,
+      "verifiedStatic": 0,
+      "untested": 2,
+      "skippedClicks": 2,
+      "seconds": 110
+    },
+    {
+      "route": "/contact",
+      "elements": 32,
+      "tested": 32,
+      "same": 27,
+      "different": 2,
+      "missing": 3,
+      "clicked": 4,
+      "reused": 1,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "seconds": 35
+    },
+    {
+      "route": "/faq",
+      "elements": 32,
+      "tested": 32,
+      "same": 28,
+      "different": 0,
+      "missing": 4,
+      "clicked": 6,
+      "reused": 1,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "seconds": 48
+    },
+    {
+      "route": "/giveaway-rules",
+      "elements": 29,
+      "tested": 29,
+      "same": 26,
+      "different": 0,
+      "missing": 3,
+      "clicked": 4,
+      "reused": 1,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "seconds": 38
+    },
+    {
+      "route": "/pathways",
+      "elements": 29,
+      "tested": 29,
+      "same": 25,
+      "different": 0,
+      "missing": 4,
+      "clicked": 3,
+      "reused": 1,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "seconds": 27
+    },
+    {
+      "route": "/pathways/gathering",
+      "elements": 0,
+      "tested": 0,
+      "same": 0,
+      "different": 0,
+      "missing": 0,
+      "clicked": 0,
+      "reused": 0,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "seconds": 7
+    },
+    {
+      "route": "/pathways/giza",
+      "elements": 0,
+      "tested": 0,
+      "same": 0,
+      "different": 0,
+      "missing": 0,
+      "clicked": 0,
+      "reused": 0,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "seconds": 6
+    },
+    {
+      "route": "/pathways/lions-gate",
+      "elements": 0,
+      "tested": 0,
+      "same": 0,
+      "different": 0,
+      "missing": 0,
+      "clicked": 0,
+      "reused": 0,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "seconds": 7
+    },
+    {
+      "route": "/pathways/marsam",
+      "elements": 0,
+      "tested": 0,
+      "same": 0,
+      "different": 0,
+      "missing": 0,
+      "clicked": 0,
+      "reused": 0,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "seconds": 7
+    },
+    {
+      "route": "/pathways/nile-cruise",
+      "elements": 0,
+      "tested": 0,
+      "same": 0,
+      "different": 0,
+      "missing": 0,
+      "clicked": 0,
+      "reused": 0,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "seconds": 6
+    },
+    {
+      "route": "/pathways/omda",
+      "elements": 0,
+      "tested": 0,
+      "same": 0,
+      "different": 0,
+      "missing": 0,
+      "clicked": 0,
+      "reused": 0,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "seconds": 6
+    },
+    {
+      "route": "/terms-and-conditions",
+      "elements": 29,
+      "tested": 29,
+      "same": 25,
+      "different": 0,
+      "missing": 4,
+      "clicked": 3,
+      "reused": 1,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "seconds": 26
+    },
+    {
+      "route": "/totality",
+      "elements": 29,
+      "tested": 29,
+      "same": 25,
+      "different": 0,
+      "missing": 4,
+      "clicked": 3,
+      "reused": 1,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "seconds": 28
+    },
+    {
+      "route": "/trilogy",
+      "elements": 29,
+      "tested": 29,
+      "same": 26,
+      "different": 0,
+      "missing": 3,
+      "clicked": 4,
+      "reused": 1,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "seconds": 31
+    }
+  ]
+}

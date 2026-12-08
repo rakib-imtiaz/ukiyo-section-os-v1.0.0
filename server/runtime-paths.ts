@@ -1,6 +1,7 @@
 // Where Manasites finds its bundled resources and keeps its own data.
 //
-// Run from the repo (dev, tests): resources sit next to server/, data lives in ~/.themebot.
+// Run from the repo (dev, tests): resources sit next to server/, data lives in ~/.manasites (or in
+// ~/.themebot on a computer that already has that folder from before 2026-12-06).
 // Run from the desktop app: the Electron host sets MANASITES_RESOURCES to the app's resources
 // folder (templates/, migrations/, dist/, node_modules/ for Playwright) and MANASITES_DATA_DIR
 // to the per-user app-data folder. Nothing here may depend on process.cwd() — a packaged app
@@ -22,9 +23,16 @@ export const hosted = envAny('MANASITES_HOSTED') === '1';
 const resourcesSetting = envAny('MANASITES_RESOURCES')?.trim();
 export const resourceRoot = resourcesSetting ? path.resolve(resourcesSetting) : path.resolve(serverDir, '..');
 
-// The default data folder keeps its old name: existing installs keep their data there.
+// Repo runs only (the desktop app and the server set MANASITES_DATA_DIR): ~/.manasites since 2026-12-06.
+// A computer that already has ~/.themebot keeps using it, with its local database and keys. To move it,
+// stop the dev server and move the contents of ~/.themebot into ~/.manasites. (~/.manasites may also
+// hold the owner's secrets.env: that alone does not switch the folder.)
 const dataSetting = envAny('MANASITES_DATA_DIR')?.trim();
-export const dataRoot = dataSetting ? path.resolve(dataSetting) : path.join(homedir(), '.themebot');
+export function defaultDataRoot(home = homedir()): string {
+  const old = path.join(home, '.themebot');
+  return existsSync(old) ? old : path.join(home, '.manasites');
+}
+export const dataRoot = dataSetting ? path.resolve(dataSetting) : defaultDataRoot();
 
 export function resourcePath(...parts: string[]) {
   return path.join(resourceRoot, ...parts);

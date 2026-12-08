@@ -6,7 +6,7 @@
 // The browser helpers (Playwright loading, password wall, overlay dismissal, settle, SPA route
 // fallback, route discovery, click recording) are the same as the local QA scripts', so the Cloud
 // sees exactly what those scripts saw.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -92,8 +92,109 @@ export async function settle(page, { quietMs = 1200 } = {}) {
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}' }).catch(() => {});
 }
 
+/** True when the React source in this workspace routes by hash (HashRouter / createHashRouter /
+ *  wouter's useHashLocation); null when there is no React source here to read. */
+function sourceUsesHashRouter() {
+  const src = path.join(ROOT, 'react_files', 'src');
+  if (!existsSync(src)) return null;
+  const pattern = /\b(?:HashRouter|createHashRouter|useHashLocation)\b/;
+  const stack = [src];
+  let seen = 0;
+  while (stack.length && seen < 400) {
+    const dir = stack.pop();
+    let entries = [];
+    try { entries = readdirSync(dir, { withFileTypes: true }); } catch { continue; }
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) { if (entry.name !== 'node_modules') stack.push(full); continue; }
+      if (!/\.(?:[jt]sx?|mjs)$/.test(entry.name)) continue;
+      seen++;
+      try { if (pattern.test(readFileSync(full, 'utf8'))) return true; } catch { /* unreadable: skip */ }
+    }
+  }
+  return false;
+}
+
+/*
+ * Hash-routed sites ("…/#/tables") answer "/tables" with HTTP 200 and their HOME page, so every page
+ * was compared with the home page (2026-11-29, a kimi.page site: 0 of 7 sections matched on 9 of 10
+ * pages). A site counts as hash-routed when its React source says so (React site only), or when a
+ * page opened by its path shows the home page while its "#/" address shows another page.
+ */
+const hashRouting = new Map();   // site → true / false once known
+const homeText = new Map();      // site → what its home page shows
+const baseKey = (base) => base.replace(/\/$/, '');
+
+/** "/tables" on a hash-routed site: "https://site/#/tables". */
+export const hashRouteUrl = (base, route) => `${baseKey(base)}/#${route}`;
+
+/** What a page shows, for "is this the home page again?": its headings and how many sections it has.
+ *  (Not its running text: sliders and counters made the same page read differently.) */
+async function pageText(page) {
+  await page.waitForTimeout(1200);   // let the single-page app draw
+  return page.evaluate(() => {
+    const text = (el) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    return [text(document.querySelector('h1')), ...[...document.querySelectorAll('h2')].slice(0, 4).map(text), document.querySelectorAll('section').length].join('|');
+  }).catch(() => '');
+}
+
+async function homeTextOf(page, base) {
+  const key = baseKey(base);
+  if (!homeText.has(key)) {
+    const home = await page.context().newPage();
+    try { await home.goto(base, { waitUntil: 'domcontentloaded', timeout: 45_000 }); homeText.set(key, await pageText(home)); }
+    catch { homeText.set(key, null); }
+    finally { await home.close().catch(() => {}); }
+  }
+  return homeText.get(key);
+}
+
+/** True / false when known for this site, else undefined. */
+export function usesHashRouting(base) {
+  const key = baseKey(base);
+  if (!hashRouting.has(key) && process.env.REACT_BASE && key === baseKey(process.env.REACT_BASE)) {
+    const fromSource = sourceUsesHashRouter();
+    if (fromSource !== null) hashRouting.set(key, fromSource);
+  }
+  return hashRouting.get(key);
+}
+
 /** Navigate to a route; a non-home route that 404s (client-side routing) is reached by clicking its nav link. */
 export async function gotoRoute(page, base, route, { password } = {}) {
+  if (route !== '/' && usesHashRouting(base) === true) {
+    // A "#/" change is a same-document navigation: an open pop-up of the page before stays open.
+    // Load a blank page first so every route starts fresh (as in templates/factory/qa/qa-shared.mjs).
+    // Wait for the blank page, and try a cut-off load once more (see qa-shared.mjs gotoRoute).
+    const open = async () => {
+      await page.goto('about:blank', { waitUntil: 'load' }).catch(() => {});
+      await page.waitForLoadState('load').catch(() => {});
+      return page.goto(hashRouteUrl(base, route), { waitUntil: 'domcontentloaded', timeout: 45_000 });
+    };
+    let response;
+    try { response = await open(); } catch (error) {
+      if (!/interrupted by another navigation|timeout/i.test(String(error?.message))) throw error;
+      await page.waitForTimeout(500);
+      response = await open();
+    }
+    return { ok: true, status: response?.status() ?? 200 };
+  }
+  const result = await gotoPath(page, base, route, { password });
+  // Not known yet: a page that shows the home page may live at its "#/" address instead.
+  if (result.ok && route !== '/' && !password && usesHashRouting(base) === undefined) {
+    const home = await homeTextOf(page, base);
+    if (home && await pageText(page) === home) {
+      const response = await page.goto(hashRouteUrl(base, route), { waitUntil: 'domcontentloaded', timeout: 45_000 }).catch(() => null);
+      const viaHash = await pageText(page);
+      if (viaHash && viaHash !== home) { hashRouting.set(baseKey(base), true); return { ok: true, status: response?.status() ?? 200 }; }
+      hashRouting.set(baseKey(base), false);
+      return gotoPath(page, base, route, { password });
+    }
+    if (home) hashRouting.set(baseKey(base), false);   // the path showed its own page: path routing
+  }
+  return result;
+}
+
+async function gotoPath(page, base, route, { password } = {}) {
   const url = base.replace(/\/$/, '') + route;
   let response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45_000 });
   // Shopify sends a locked store to /password and, after the password, to the HOME page — not to
@@ -105,7 +206,15 @@ export async function gotoRoute(page, base, route, { password } = {}) {
     await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 45_000 });
     await handlePassword(page, password);
     const link = page.locator(`a[href="${route}"], a[href="${route}/"]`).first();
-    if (await link.count() === 0) return { ok: false, status: response?.status() ?? 0 };
+    if (await link.count() === 0) {
+      // A hash-routed site whose host answers 404 for paths: its links read "#/tables".
+      if (!password && await page.locator(`a[href="#${route}"], a[href="/#${route}"]`).count() > 0) {
+        hashRouting.set(baseKey(base), true);
+        const viaHash = await page.goto(hashRouteUrl(base, route), { waitUntil: 'domcontentloaded', timeout: 45_000 }).catch(() => null);
+        return { ok: true, status: viaHash?.status() ?? 200 };
+      }
+      return { ok: false, status: response?.status() ?? 0 };
+    }
     await link.click({ timeout: 5000 });
     await page.waitForURL((current) => current.pathname.replace(/\/$/, '') === route.replace(/\/$/, ''), { timeout: 10_000 }).catch(() => {});
   }
@@ -167,7 +276,11 @@ export async function dumpLayout(page) {
     const MAX_CHAIN = 3; // the Cloud's current rule reads one level; two more leave room for rule changes
     const main = document.querySelector('main');
     const root = main || document.body;
-    const content = (el) => [...el.children].filter((child) => child instanceof HTMLElement && !NON_CONTENT.includes(child.tagName));
+    // A wrapper with `display: contents` has no box of its own (a theme can set it on
+    // `.shopify-section`): its children take its place, or every section measures 0 px tall.
+    const content = (el) => [...el.children]
+      .filter((child) => child instanceof HTMLElement && !NON_CONTENT.includes(child.tagName))
+      .flatMap((child) => (getComputedStyle(child).display === 'contents' ? content(child) : [child]));
     const shapeOf = (el, depth) => {
       if (depth === 0 || !el.children.length) return el.tagName;
       return `${el.tagName}(${[...el.children].slice(0, 12).map((child) => shapeOf(child, depth - 1)).join(',')})`;
@@ -383,7 +496,8 @@ export async function discoverRoutes(page, reactBase, handles) {
   const links = await page.evaluate(() =>
     [...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')).filter(Boolean),
   ).catch(() => []);
-  for (const href of links) {
+  for (const raw of links) {
+    const href = raw.startsWith('#/') ? raw.slice(1) : raw;   // a hash-routed link: "#/tables"
     if (!href.startsWith('/') || href.startsWith('//')) continue;
     const clean = href.split(/[?#]/)[0].replace(/\/$/, '') || '/';
     if (/\.(pdf|jpg|jpeg|png|webp|svg|zip|xml)$/i.test(clean)) continue;

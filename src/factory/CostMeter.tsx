@@ -7,13 +7,14 @@ import { costView, progressCounts } from './panelModel';
 import { isHosted, money } from '../hosted/mode';
 import type { Job } from './types';
 
-/** Settings is where "Budget per build" lives (web app: #settings). */
+/** The desktop app's Settings, where "Budget per build" lives. The web app uses each build's own
+ *  budget instead (src/hosted/BudgetDialog.tsx, opened through onRaiseBudget). */
 export function openBudgetSettings(onLeave?: () => void) {
   onLeave?.();
   window.location.hash = '#settings';
 }
 
-export function CostMeter({ job, running, budgetStopped = false, onLeave }: { job: Job; running: boolean; /** The budget stopped it: the box above says what to do, this one shows it as used up. */ budgetStopped?: boolean; onLeave?: () => void }) {
+export function CostMeter({ job, running, budgetStopped = false, onLeave, onRaiseBudget }: { job: Job; running: boolean; /** The budget stopped it: the box above says what to do, this one shows it as used up. */ budgetStopped?: boolean; onLeave?: () => void; /** Web app: opens this build's "Cost and budget" pop-up (else Settings). */ onRaiseBudget?: () => void }) {
   // Pages done feed the forecast; slow poll (the job itself refreshes every 3 s for the money).
   const { data: progress } = usePoll(() => (running ? api.progress(job.id) : Promise.resolve(null)), 10_000, [job.id, running]);
   const counts = progress ? progressCounts(progress) : null;
@@ -48,7 +49,7 @@ export function CostMeter({ job, running, budgetStopped = false, onLeave }: { jo
       {view.warn && isHosted() && !budgetStopped && (
         <p className="cm-alert">
           {view.over ? 'This build has used its whole budget.' : `This build has used ${pct}% of its budget. When the budget runs out, the build stops and keeps what it built.`}{' '}
-          <button type="button" onClick={() => openBudgetSettings(onLeave)}>Raise budget</button>
+          <button type="button" onClick={() => (onRaiseBudget ? onRaiseBudget() : openBudgetSettings(onLeave))}>Raise budget</button>
         </p>
       )}
     </div>

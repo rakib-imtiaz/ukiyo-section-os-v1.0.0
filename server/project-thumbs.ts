@@ -5,6 +5,7 @@
 // switching tabs never starts a capture. One hidden Chromium, one page at a time (low-memory
 // machine); it closes itself when the queue is empty. No AI involved.
 import { createHash } from 'node:crypto';
+import { existsSync, renameSync } from 'node:fs';
 import { mkdir, stat, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium, type Browser } from 'playwright';
@@ -26,8 +27,22 @@ let queued = 0;
 const inflight = new Map<string, Promise<string | null>>();
 
 export const thumbKey = (projectPath: string) => path.resolve(projectPath).toLowerCase();
+
+/** The thumbnail cache in the builds folder: ".manasites-thumbs" since 2026-12-06. Builds folders
+ *  from before have ".themebot-thumbs": it is renamed once, on first use, so no screenshot is taken again. */
+export const THUMB_DIR = '.manasites-thumbs';
+export const OLD_THUMB_DIR = '.themebot-thumbs';
+const checkedWorkspaces = new Set<string>();
+export function thumbDir(workspace: string): string {
+  const dir = path.join(workspace, THUMB_DIR);
+  if (checkedWorkspaces.has(workspace)) return dir;
+  const old = path.join(workspace, OLD_THUMB_DIR);
+  try { if (!existsSync(dir) && existsSync(old)) renameSync(old, dir); } catch { /* a cache: new screenshots are taken */ }
+  checkedWorkspaces.add(workspace);
+  return dir;
+}
 export const thumbPath = (workspace: string, projectPath: string) =>
-  path.join(workspace, '.themebot-thumbs', `${createHash('sha1').update(thumbKey(projectPath)).digest('hex').slice(0, 16)}.jpg`);
+  path.join(thumbDir(workspace), `${createHash('sha1').update(thumbKey(projectPath)).digest('hex').slice(0, 16)}.jpg`);
 
 async function launch(): Promise<Browser> {
   if (browser?.isConnected()) return browser;

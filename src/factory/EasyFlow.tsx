@@ -47,12 +47,14 @@ const STEPS = ['About your website', 'Is this your website?', 'Set up the store'
 /** Step 1's website part: a link, or the project's files, or both. Without a link the build compares
  *  against the files, which Manasites serves itself (server/factory/local-reference.ts). */
 export const NEEDS_LINK_TEXT = 'Projects that need building (React, Vite …) need your website’s link for now. Add the link, or upload a plain HTML/CSS site.';
+/** The build reads the website's source code: a link alone stops at its first step (2026-12-01). */
+export const FILES_NEEDED_TEXT = 'Add your website’s files: a .zip of its source code. The build reads them; a link alone is not enough yet.';
 /** `needsLink`: the web version can't serve these files by themselves (a JS project, see ProjectInfo). */
 export function websiteSource(siteUrl: string, reactFilesPath: string, needsLink = false): { ok: boolean; urlValid: boolean; problem: string | null } {
   const link = siteUrl.trim();
   const urlValid = !link || (() => { try { return /^https?:$/.test(new URL(link).protocol); } catch { return false; } })();
   if (!urlValid) return { ok: false, urlValid, problem: 'That does not look like a web address — it should start with https://' };
-  if (!link && !reactFilesPath) return { ok: false, urlValid, problem: 'Add your website’s link, or upload its files (or both).' };
+  if (!reactFilesPath) return { ok: false, urlValid, problem: FILES_NEEDED_TEXT };
   if (!link && needsLink) return { ok: false, urlValid, problem: NEEDS_LINK_TEXT };
   return { ok: true, urlValid, problem: null };
 }
@@ -413,7 +415,9 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
   // their own store), and the store screens are always the manual ones.
   const hosted = isHosted();
   const [stored] = useState(loadDraft);
-  const [step, setStep] = useState(() => stored?.step ?? 0);
+  // A draft saved before the source zip was required (or one without files) starts again at step 1:
+  // a link alone stops the build at its first step (2026-12-01).
+  const [step, setStep] = useState(() => (stored?.reactFilesPath ? stored?.step ?? 0 : 0));
   const [delivery, setDelivery] = useState<Delivery>(stored?.delivery ?? 'download');
   const download = hosted && delivery === 'download';
   const [storeName, setStoreName] = useState(stored?.storeName ?? '');
@@ -528,7 +532,7 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
     <div className="relative mx-auto flex w-full max-w-2xl flex-col gap-6">
       <div className="rise-in">
         <h2 className="text-2xl font-bold tracking-tight">{hosted ? 'Build a Shopify theme from your website' : 'Build a Shopify store from your website'}</h2>
-        <p className="mt-1 text-[14.5px] font-medium leading-relaxed text-muted-foreground">{hosted ? 'Give your project a name and your website’s link or its files. Then choose how you get the theme: download it as a zip, or send it to your Shopify store.' : 'Give your project a name and your website. Then Manasites sets up the Shopify store for you — or you connect one yourself — and builds the theme.'}</p>
+        <p className="mt-1 text-[14.5px] font-medium leading-relaxed text-muted-foreground">{hosted ? 'Give your project a name, your website’s files and its link. Then choose how you get the theme: download it as a zip, or send it to your Shopify store.' : 'Give your project a name and your website. Then Manasites sets up the Shopify store for you — or you connect one yourself — and builds the theme.'}</p>
         {/* The setup video shows the desktop's own flow, not the web's. */}
         {!hosted && <div className="mt-4"><WatchVideoButton label="Watch how it works" /></div>}
       </div>
@@ -549,12 +553,12 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
             <Field
               label={reactFilesPath ? 'Link to your website (optional)' : 'Link to your website'} icon={<Globe />}
               error={siteUrl && !urlValid ? 'That does not look like a web address — it should start with https://' : null}
-              help={reactFilesPath ? 'No live site? Manasites runs your files instead and compares the new theme with them.' : 'Where your website is online now. Manasites compares the new theme with it. No live site? Upload your files below instead.'}
+              help={reactFilesPath ? 'No live site? Manasites runs your files instead and compares the new theme with them.' : 'Where your website is online now. Manasites compares the new theme with it.'}
             >
               <Input value={siteUrl} onChange={(event) => setSiteUrl(event.target.value)} placeholder="https://my-website.vercel.app" inputMode="url" aria-invalid={(!!siteUrl && !urlValid) || (attempted && !hasSource) || undefined} />
             </Field>
             <div className="flex flex-col gap-2">
-              <p className="flex items-center gap-2 text-[13px] font-bold leading-none tracking-tight text-foreground"><FileArchive className="size-4 text-muted-foreground" /> Your website's files{siteUrl.trim() ? ' (optional)' : ''}</p>
+              <p className="flex items-center gap-2 text-[13px] font-bold leading-none tracking-tight text-foreground"><FileArchive className="size-4 text-muted-foreground" /> Your website's files</p>
               <ProjectDrop
                 info={info} reactFilesPath={reactFilesPath} sourceKind={sourceKind}
                 onUploaded={(result) => { setIntakeId(result.intakeId); setReactFilesPath(result.reactFilesPath); setInfo(result.info); setSourceKind('zip'); setConfirmed(false); }}

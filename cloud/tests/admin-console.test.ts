@@ -76,7 +76,7 @@ describe('migration 7', () => {
 
       const db = new CloudDb(file);
       // 7, then 8 (welcome credits once per person, src/signup.ts) on top.
-      expect(Number((db.sql.prepare('PRAGMA user_version').get() as { user_version: number }).user_version)).toBe(9); // 9: remembered web sessions
+      expect(Number((db.sql.prepare('PRAGMA user_version').get() as { user_version: number }).user_version)).toBe(10); // 9: remembered web sessions; 10: test credits, auto-recharge
       const columns = (db.sql.prepare('PRAGMA table_info(accounts)').all() as Array<{ name: string }>).map((column) => column.name);
       expect(columns).toEqual(expect.arrayContaining(['name', 'company', 'tags']));
       const rows = db.sql.prepare('SELECT * FROM purchases ORDER BY at').all() as Obj[];
@@ -549,7 +549,7 @@ describe('settings for the admin console (web sign-up mode, welcome credits, wha
       const answer = await own.call('GET', '/v1/admin/settings', undefined, { Authorization: `Bearer ${ADMIN}` });
       expect(answer.status).toBe(200);
       expect(answer.body).toMatchObject({
-        minAppVersion: '0.0.0', minAppVersionSource: 'env', creditMarkup: 2, creditMarkupSource: 'env',
+        minAppVersion: '0.0.0', minAppVersionSource: 'env', creditMarkup: 3, creditMarkupSource: 'env',
         // CLOUD_WEB_SIGNUP=closed has always let invite codes in: it reads as "invite".
         webSignup: 'invite', webSignupSource: 'env', envWebSignup: 'invite', signupCreditsUsd: 0, signupCreditsSource: 'env',
         stripeStatus: { secretKey: 'test', webhookSecret: 'set', allowTestMode: true },

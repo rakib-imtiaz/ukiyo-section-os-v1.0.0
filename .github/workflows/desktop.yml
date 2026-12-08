@@ -71,10 +71,13 @@ jobs:
         # variable arrives as an empty string, which scripts/desktop/build.mjs treats as "no Cloud".
         # DL_BASE_URL (repo variable, https://manasites.com/dl/<folder>/) gives Windows its update feed;
         # Mac stays manual until the app is signed (Apple only updates signed apps).
+        # The feed is "windows/" since the app id became com.manasites.desktop (2026-12-06). Apps with the
+        # old id read "win/", which stays at their last version: an old app must never install a build
+        # with the new id (a second app in the same folder). Testers reinstall once (docs/DESKTOP.md).
         env:
           MANASITES_CLOUD_URL: ${{ vars.MANASITES_CLOUD_URL || vars.THEMEBOT_CLOUD_URL }}
           MANASITES_CLOUD_PUBKEY: ${{ vars.MANASITES_CLOUD_PUBKEY || vars.THEMEBOT_CLOUD_PUBKEY }}
-          MANASITES_UPDATE_URL: ${{ runner.os == 'Windows' && vars.DL_BASE_URL != '' && format('{0}win/', vars.DL_BASE_URL) || '' }}
+          MANASITES_UPDATE_URL: ${{ runner.os == 'Windows' && vars.DL_BASE_URL != '' && format('{0}windows/', vars.DL_BASE_URL) || '' }}
         shell: bash
         run: |
           if [ -n "$MANASITES_CLOUD_URL" ]; then echo "Cloud build: sign-in to $MANASITES_CLOUD_URL"; else echo "No Cloud: installers need no account"; fi
@@ -132,12 +135,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p up/win up/mac
+          mkdir -p up/windows up/mac
           shopt -s nullglob
-          for f in artifacts/manasites-windows-latest/Manasites-Setup-*-x64.exe artifacts/manasites-windows-latest/Manasites-Setup-*-x64.exe.blockmap artifacts/manasites-windows-latest/latest.yml; do cp "$f" up/win/; done
+          for f in artifacts/manasites-windows-latest/Manasites-Setup-*-x64.exe artifacts/manasites-windows-latest/Manasites-Setup-*-x64.exe.blockmap artifacts/manasites-windows-latest/latest.yml; do cp "$f" up/windows/; done
           for f in artifacts/manasites-macos-*/Manasites-*-arm64.dmg artifacts/manasites-macos-*/Manasites-*-x64.dmg; do cp "$f" up/mac/; done
-          ls -la up/win up/mac
-          [ -n "$(ls up/win up/mac)" ] || { echo "no installers found"; exit 1; }
+          ls -la up/windows up/mac
+          [ -n "$(ls up/windows up/mac)" ] || { echo "no installers found"; exit 1; }
       - name: Upload to manasites.com
         shell: bash
         env:
@@ -149,5 +152,5 @@ jobs:
           install -m 700 -d ~/.ssh
           echo "$DL_SSH_KEY" > ~/.ssh/dl_key && chmod 600 ~/.ssh/dl_key
           echo "$DL_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          tar -czf - -C up win mac | ssh -i ~/.ssh/dl_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes root@179.197.243.215
+          tar -czf - -C up windows mac | ssh -i ~/.ssh/dl_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes root@179.197.243.215
           rm -f ~/.ssh/dl_key

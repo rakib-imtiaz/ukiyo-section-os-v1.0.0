@@ -49,7 +49,10 @@ owner stays correct. Their home folders move with the data folders.
 
 1. **Deploy the new code first** (web app and Cloud, still with `SERVER_LAYOUT=old`). The new code
    reads the `MANASITES_*` names first and the old names as a fallback. It also hides both the old
-   and the new settings folders from builds.
+   and the new settings folders from builds. The owner's decision (2026-12-06): the move runs together
+   with the next Cloud deploy. That Cloud deploy also adds Cloud migration 10 (test-credit and
+   auto-recharge tables). The migration adds tables only and runs when the Cloud starts; `deploy.sh`
+   takes a backup just before. The Cloud deploy needs the owner's OK.
 2. Copy the script to the server:
    `scp -i ~/.ssh/themebot_vps_ed25519 deploy/rename-server-to-manasites.sh root@179.197.243.215:/root/manasites-rename.sh`
 3. On the server, run the dry run and read all of it:
@@ -67,6 +70,27 @@ owner stays correct. Their home folders move with the data folders.
    with `pg_dump manasites` before a web-app deploy. Update the paths in `CLAUDE.md` and
    `docs/launch-setup/04-server.md`.
 8. Keep the backup folder until the next normal deploy works.
+9. Install the new upload receiver by hand (`deploy/app/manasites-dl-receive.sh` →
+   `/usr/local/sbin/manasites-dl-receive`) **before the next desktop tag build**. Since 2026-12-06 the
+   Windows installers go to `windows/` and `win/` is frozen (see `docs/DESKTOP.md`). The old receiver
+   refuses `windows/`, so a tag build before this step fails its upload and changes nothing. The
+   receiver reads `/etc/manasites-cloud/cloud.env`, else the old path, so it works before and after
+   the move.
+
+### Checked 2026-12-06: the new pieces of that day
+
+- **Stripe settings in `cloud.env`** (`STRIPE_*`, put there by `deploy/push-stripe-test-env.ps1`): the
+  script moves `cloud.env` with its folder and does not change these lines. The dry run hides their
+  values (`*SECRET*`, `*KEY*`).
+- **`deploy/push-stripe-test-env.ps1`**: `-Layout auto` (the default) writes
+  `/etc/manasites-cloud/cloud.env` when it exists, else `/etc/themebot-cloud/cloud.env`, and prints
+  the matching restart command. So it is right before and after the move. `-Layout new` / `old` force
+  one file.
+- **Cloud migration 10**: not tied to the layout. See step 1.
+- **New app setting** `MANASITES_QUOTE_AI_PER_PAGE_USD` (optional, has a default): it has only the new
+  name, so the script has nothing to copy. The `HOSTED_DEV_*` settings are for `npm run hosted:dev` only.
+- **`deploy-app.sh`** (finds running builds in the right database) and the upload receiver already
+  follow `SERVER_LAYOUT` / the new path first.
 
 With `SERVER_LAYOUT=old`, the deploy scripts stop with "not installed (wrong SERVER_LAYOUT?)" after
 the move. They do not deploy to the wrong place.
@@ -153,7 +177,8 @@ If the move stopped half-way, the script prints both commands: the rollback and 
   an empty copy of a filled value. Scripts that write only the old name (see "Order of work",
   step 6) leave a stale value.
 - **Hand-made files outside the list** (scripts in `/root`, `/usr/local/sbin/manasites-dl-receive`)
-  keep the old paths. They work through the links. The report step lists them.
+  keep the old paths. They work through the links. The report step lists them. Update the receiver
+  anyway (step 9), for the new Windows update folder.
 - **The main Caddyfile** keeps writing `/var/log/caddy/themebot-cloud-access.log` until
   `setup-server.sh` runs again. This is not a problem.
 - **The old code (before step 1 of "Order of work")** hides only the old settings folders from

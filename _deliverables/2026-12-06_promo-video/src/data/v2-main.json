@@ -1,0 +1,1035 @@
+{
+ "cut": "main",
+ "fps": 30,
+ "bpm": 120,
+ "durationInFrames": 1455,
+ "duration": 48.5,
+ "lines": [
+  {
+   "id": "open",
+   "text": "Built your site with AI?",
+   "start": 3.0,
+   "end": 4.327,
+   "words": [
+    {
+     "w": "Built",
+     "start": 3.04,
+     "end": 3.311
+    },
+    {
+     "w": "your",
+     "start": 3.311,
+     "end": 3.514
+    },
+    {
+     "w": "site",
+     "start": 3.514,
+     "end": 3.786
+    },
+    {
+     "w": "with",
+     "start": 3.786,
+     "end": 3.989
+    },
+    {
+     "w": "AI?",
+     "start": 3.989,
+     "end": 4.26
+    }
+   ]
+  },
+  {
+   "id": "need",
+   "text": "Make it a real Shopify theme.",
+   "start": 4.5,
+   "end": 6.212,
+   "words": [
+    {
+     "w": "Make",
+     "start": 4.54,
+     "end": 4.833
+    },
+    {
+     "w": "it",
+     "start": 4.833,
+     "end": 4.979
+    },
+    {
+     "w": "a",
+     "start": 4.979,
+     "end": 5.125
+    },
+    {
+     "w": "real",
+     "start": 5.125,
+     "end": 5.418
+    },
+    {
+     "w": "Shopify",
+     "start": 5.418,
+     "end": 5.93
+    },
+    {
+     "w": "theme.",
+     "start": 5.93,
+     "end": 6.15
+    }
+   ]
+  },
+  {
+   "id": "meet",
+   "text": "Meet Manasites.",
+   "start": 6.5,
+   "end": 7.508,
+   "words": [
+    {
+     "w": "Meet",
+     "start": 6.54,
+     "end": 6.768
+    },
+    {
+     "w": "Manasites.",
+     "start": 6.768,
+     "end": 7.45
+    }
+   ]
+  },
+  {
+   "id": "bring",
+   "text": "Paste your link. Add your files.",
+   "start": 8.5,
+   "end": 10.251,
+   "words": [
+    {
+     "w": "Paste",
+     "start": 8.54,
+     "end": 8.815
+    },
+    {
+     "w": "your",
+     "start": 8.815,
+     "end": 8.98
+    },
+    {
+     "w": "link.",
+     "start": 8.98,
+     "end": 9.2
+    },
+    {
+     "w": "Add",
+     "start": 9.42,
+     "end": 9.576
+    },
+    {
+     "w": "your",
+     "start": 9.576,
+     "end": 9.81
+    },
+    {
+     "w": "files.",
+     "start": 9.81,
+     "end": 10.2
+    }
+   ]
+  },
+  {
+   "id": "plan",
+   "text": "The AI engine plans every page and section.",
+   "start": 10.5,
+   "end": 13.059,
+   "words": [
+    {
+     "w": "The",
+     "start": 10.55,
+     "end": 10.691
+    },
+    {
+     "w": "AI",
+     "start": 10.691,
+     "end": 10.973
+    },
+    {
+     "w": "engine",
+     "start": 10.973,
+     "end": 11.397
+    },
+    {
+     "w": "plans",
+     "start": 11.397,
+     "end": 11.75
+    },
+    {
+     "w": "every",
+     "start": 11.75,
+     "end": 12.032
+    },
+    {
+     "w": "page",
+     "start": 12.032,
+     "end": 12.385
+    },
+    {
+     "w": "and",
+     "start": 12.385,
+     "end": 12.597
+    },
+    {
+     "w": "section.",
+     "start": 12.597,
+     "end": 13.02
+    }
+   ]
+  },
+  {
+   "id": "build",
+   "text": "Then watch it build.",
+   "start": 13.5,
+   "end": 14.588,
+   "words": [
+    {
+     "w": "Then",
+     "start": 13.54,
+     "end": 13.766
+    },
+    {
+     "w": "watch",
+     "start": 13.766,
+     "end": 14.068
+    },
+    {
+     "w": "it",
+     "start": 14.068,
+     "end": 14.218
+    },
+    {
+     "w": "build.",
+     "start": 14.218,
+     "end": 14.52
+    }
+   ]
+  },
+  {
+   "id": "check",
+   "text": "Every page is checked against your original.",
+   "start": 16.0,
+   "end": 18.093,
+   "words": [
+    {
+     "w": "Every",
+     "start": 16.04,
+     "end": 16.275
+    },
+    {
+     "w": "page",
+     "start": 16.275,
+     "end": 16.569
+    },
+    {
+     "w": "is",
+     "start": 16.569,
+     "end": 16.687
+    },
+    {
+     "w": "checked",
+     "start": 16.687,
+     "end": 16.981
+    },
+    {
+     "w": "against",
+     "start": 16.981,
+     "end": 17.334
+    },
+    {
+     "w": "your",
+     "start": 17.334,
+     "end": 17.511
+    },
+    {
+     "w": "original.",
+     "start": 17.511,
+     "end": 18.04
+    }
+   ]
+  },
+  {
+   "id": "fix",
+   "text": "Anything off gets fixed, round after round.",
+   "start": 18.5,
+   "end": 20.898,
+   "words": [
+    {
+     "w": "Anything",
+     "start": 18.54,
+     "end": 18.978
+    },
+    {
+     "w": "off",
+     "start": 18.978,
+     "end": 19.124
+    },
+    {
+     "w": "gets",
+     "start": 19.124,
+     "end": 19.415
+    },
+    {
+     "w": "fixed,",
+     "start": 19.415,
+     "end": 19.78
+    },
+    {
+     "w": "round",
+     "start": 19.97,
+     "end": 20.281
+    },
+    {
+     "w": "after",
+     "start": 20.281,
+     "end": 20.529
+    },
+    {
+     "w": "round.",
+     "start": 20.529,
+     "end": 20.84
+    }
+   ]
+  },
+  {
+   "id": "theme",
+   "text": "You get a real Shopify theme. Native sections you edit in the theme editor. No code.",
+   "start": 22.0,
+   "end": 27.002,
+   "words": [
+    {
+     "w": "You",
+     "start": 22.04,
+     "end": 22.19
+    },
+    {
+     "w": "get",
+     "start": 22.19,
+     "end": 22.414
+    },
+    {
+     "w": "a",
+     "start": 22.414,
+     "end": 22.563
+    },
+    {
+     "w": "real",
+     "start": 22.563,
+     "end": 22.862
+    },
+    {
+     "w": "Shopify",
+     "start": 22.862,
+     "end": 23.386
+    },
+    {
+     "w": "theme.",
+     "start": 23.386,
+     "end": 23.61
+    },
+    {
+     "w": "Native",
+     "start": 23.97,
+     "end": 24.361
+    },
+    {
+     "w": "sections",
+     "start": 24.361,
+     "end": 24.817
+    },
+    {
+     "w": "you",
+     "start": 24.817,
+     "end": 24.947
+    },
+    {
+     "w": "edit",
+     "start": 24.947,
+     "end": 25.208
+    },
+    {
+     "w": "in",
+     "start": 25.208,
+     "end": 25.338
+    },
+    {
+     "w": "the",
+     "start": 25.338,
+     "end": 25.469
+    },
+    {
+     "w": "theme",
+     "start": 25.469,
+     "end": 25.664
+    },
+    {
+     "w": "editor.",
+     "start": 25.664,
+     "end": 25.99
+    },
+    {
+     "w": "No",
+     "start": 26.34,
+     "end": 26.593
+    },
+    {
+     "w": "code.",
+     "start": 26.593,
+     "end": 26.93
+    }
+   ]
+  },
+  {
+   "id": "draft",
+   "text": "It lands as a draft. Your current theme stays live until you publish.",
+   "start": 27.5,
+   "end": 31.371,
+   "words": [
+    {
+     "w": "It",
+     "start": 27.53,
+     "end": 27.676
+    },
+    {
+     "w": "lands",
+     "start": 27.676,
+     "end": 28.042
+    },
+    {
+     "w": "as",
+     "start": 28.042,
+     "end": 28.188
+    },
+    {
+     "w": "a",
+     "start": 28.188,
+     "end": 28.334
+    },
+    {
+     "w": "draft.",
+     "start": 28.334,
+     "end": 28.7
+    },
+    {
+     "w": "Your",
+     "start": 29.06,
+     "end": 29.26
+    },
+    {
+     "w": "current",
+     "start": 29.26,
+     "end": 29.661
+    },
+    {
+     "w": "theme",
+     "start": 29.661,
+     "end": 29.861
+    },
+    {
+     "w": "stays",
+     "start": 29.861,
+     "end": 30.195
+    },
+    {
+     "w": "live",
+     "start": 30.195,
+     "end": 30.462
+    },
+    {
+     "w": "until",
+     "start": 30.462,
+     "end": 30.796
+    },
+    {
+     "w": "you",
+     "start": 30.796,
+     "end": 30.929
+    },
+    {
+     "w": "publish.",
+     "start": 30.929,
+     "end": 31.33
+    }
+   ]
+  },
+  {
+   "id": "m1",
+   "text": "Download a zip, or build it in your store.",
+   "start": 32.0,
+   "end": 33.974,
+   "words": [
+    {
+     "w": "Download",
+     "start": 32.04,
+     "end": 32.465
+    },
+    {
+     "w": "a",
+     "start": 32.465,
+     "end": 32.571
+    },
+    {
+     "w": "zip,",
+     "start": 32.571,
+     "end": 32.73
+    },
+    {
+     "w": "or",
+     "start": 32.9,
+     "end": 33.019
+    },
+    {
+     "w": "build",
+     "start": 33.019,
+     "end": 33.256
+    },
+    {
+     "w": "it",
+     "start": 33.256,
+     "end": 33.375
+    },
+    {
+     "w": "in",
+     "start": 33.375,
+     "end": 33.494
+    },
+    {
+     "w": "your",
+     "start": 33.494,
+     "end": 33.672
+    },
+    {
+     "w": "store.",
+     "start": 33.672,
+     "end": 33.91
+    }
+   ]
+  },
+  {
+   "id": "m3",
+   "text": "Compare side by side.",
+   "start": 34.5,
+   "end": 35.784,
+   "words": [
+    {
+     "w": "Compare",
+     "start": 34.54,
+     "end": 34.953
+    },
+    {
+     "w": "side",
+     "start": 34.953,
+     "end": 35.228
+    },
+    {
+     "w": "by",
+     "start": 35.228,
+     "end": 35.435
+    },
+    {
+     "w": "side.",
+     "start": 35.435,
+     "end": 35.71
+    }
+   ]
+  },
+  {
+   "id": "m4",
+   "text": "Watch the code being written.",
+   "start": 36.0,
+   "end": 37.29,
+   "words": [
+    {
+     "w": "Watch",
+     "start": 36.04,
+     "end": 36.3
+    },
+    {
+     "w": "the",
+     "start": 36.3,
+     "end": 36.43
+    },
+    {
+     "w": "code",
+     "start": 36.43,
+     "end": 36.69
+    },
+    {
+     "w": "being",
+     "start": 36.69,
+     "end": 36.95
+    },
+    {
+     "w": "written.",
+     "start": 36.95,
+     "end": 37.21
+    }
+   ]
+  },
+  {
+   "id": "m5",
+   "text": "Pause any time.",
+   "start": 37.5,
+   "end": 38.395,
+   "words": [
+    {
+     "w": "Pause",
+     "start": 37.52,
+     "end": 37.763
+    },
+    {
+     "w": "any",
+     "start": 37.763,
+     "end": 38.006
+    },
+    {
+     "w": "time.",
+     "start": 38.006,
+     "end": 38.33
+    }
+   ]
+  },
+  {
+   "id": "m6",
+   "text": "On the web, your phone, or the desktop app.",
+   "start": 39.0,
+   "end": 41.168,
+   "words": [
+    {
+     "w": "On",
+     "start": 39.03,
+     "end": 39.173
+    },
+    {
+     "w": "the",
+     "start": 39.173,
+     "end": 39.316
+    },
+    {
+     "w": "web,",
+     "start": 39.316,
+     "end": 39.53
+    },
+    {
+     "w": "your",
+     "start": 39.53,
+     "end": 39.744
+    },
+    {
+     "w": "phone,",
+     "start": 39.744,
+     "end": 40.03
+    },
+    {
+     "w": "or",
+     "start": 40.15,
+     "end": 40.298
+    },
+    {
+     "w": "the",
+     "start": 40.298,
+     "end": 40.445
+    },
+    {
+     "w": "desktop",
+     "start": 40.445,
+     "end": 40.962
+    },
+    {
+     "w": "app.",
+     "start": 40.962,
+     "end": 41.11
+    }
+   ]
+  },
+  {
+   "id": "cta",
+   "text": "Your site, rebuilt in Shopify. Manasites dot com.",
+   "start": 43.5,
+   "end": 46.807,
+   "words": [
+    {
+     "w": "Your",
+     "start": 43.55,
+     "end": 43.73
+    },
+    {
+     "w": "site,",
+     "start": 43.73,
+     "end": 43.97
+    },
+    {
+     "w": "rebuilt",
+     "start": 44.02,
+     "end": 44.484
+    },
+    {
+     "w": "in",
+     "start": 44.484,
+     "end": 44.639
+    },
+    {
+     "w": "Shopify.",
+     "start": 44.639,
+     "end": 45.18
+    },
+    {
+     "w": "Manasites",
+     "start": 45.5,
+     "end": 46.25
+    },
+    {
+     "w": "dot",
+     "start": 46.25,
+     "end": 46.5
+    },
+    {
+     "w": "com.",
+     "start": 46.5,
+     "end": 46.75
+    }
+   ]
+  }
+ ],
+ "marks": {
+  "hookEnd": 3.0,
+  "drop": 6.5,
+  "nameAt": 6.768,
+  "ffStart": 13.5,
+  "ffEnd": 16.0,
+  "target": 21.0,
+  "draftLand": 28.5,
+  "wall": 41.5,
+  "cta": 43.5,
+  "url": 45.5,
+  "end": 48.5,
+  "storeAt": 33.0,
+  "pasteAt": 8.54,
+  "filesAt": 9.42,
+  "sectionsAt": 12.5,
+  "diffAt": 17.0,
+  "r2At": 19.5,
+  "r3At": 20.5,
+  "nativeAt": 24.0,
+  "noCodeAt": 26.5,
+  "liveAt": 30.0,
+  "pauseAt": 37.5
+ },
+ "scenes": [
+  {
+   "id": "open",
+   "from": 3.0,
+   "to": 4.5,
+   "fx": "flash"
+  },
+  {
+   "id": "need",
+   "from": 4.5,
+   "to": 6.5,
+   "fx": "whipL"
+  },
+  {
+   "id": "logo",
+   "from": 6.5,
+   "to": 8.5,
+   "fx": "flash"
+  },
+  {
+   "id": "bring",
+   "from": 8.5,
+   "to": 10.5,
+   "fx": "whipL"
+  },
+  {
+   "id": "plan",
+   "from": 10.5,
+   "to": 13.5,
+   "fx": "whipU"
+  },
+  {
+   "id": "ff",
+   "from": 13.5,
+   "to": 16.0,
+   "fx": "whipL"
+  },
+  {
+   "id": "match",
+   "from": 16.0,
+   "to": 20.5,
+   "fx": "punch"
+  },
+  {
+   "id": "target",
+   "from": 20.5,
+   "to": 22.0,
+   "fx": "cut"
+  },
+  {
+   "id": "theme",
+   "from": 22.0,
+   "to": 27.5,
+   "fx": "whipL"
+  },
+  {
+   "id": "draft",
+   "from": 27.5,
+   "to": 32.0,
+   "fx": "whipU"
+  },
+  {
+   "id": "delivery",
+   "from": 32.0,
+   "to": 34.5,
+   "fx": "whipL"
+  },
+  {
+   "id": "compare",
+   "from": 34.5,
+   "to": 36.0,
+   "fx": "whipR"
+  },
+  {
+   "id": "code",
+   "from": 36.0,
+   "to": 37.5,
+   "fx": "whipL"
+  },
+  {
+   "id": "menu",
+   "from": 37.5,
+   "to": 39.0,
+   "fx": "punch"
+  },
+  {
+   "id": "web",
+   "from": 39.0,
+   "to": 39.5,
+   "fx": "whipL"
+  },
+  {
+   "id": "phone",
+   "from": 39.5,
+   "to": 40.0,
+   "fx": "whipU"
+  },
+  {
+   "id": "desktop",
+   "from": 40.0,
+   "to": 41.5,
+   "fx": "whipL"
+  },
+  {
+   "id": "wall",
+   "from": 41.5,
+   "to": 43.5,
+   "fx": "punch"
+  },
+  {
+   "id": "end",
+   "from": 43.5,
+   "to": 48.5,
+   "fx": "flash"
+  }
+ ],
+ "hits": [
+  {
+   "t": 6.5,
+   "k": "big"
+  },
+  {
+   "t": 21.0,
+   "k": "big"
+  },
+  {
+   "t": 28.5,
+   "k": "mid"
+  },
+  {
+   "t": 43.5,
+   "k": "big"
+  },
+  {
+   "t": 45.5,
+   "k": "mid"
+  }
+ ],
+ "flash": [
+  6.5,
+  21.0,
+  43.5
+ ],
+ "sections": [
+  [
+   0.0,
+   3.0,
+   "full"
+  ],
+  [
+   3.0,
+   6.0,
+   "break"
+  ],
+  [
+   6.0,
+   6.5,
+   "gap"
+  ],
+  [
+   6.5,
+   13.5,
+   "full"
+  ],
+  [
+   13.5,
+   16.0,
+   "ff"
+  ],
+  [
+   16.0,
+   20.5,
+   "full"
+  ],
+  [
+   20.5,
+   21.0,
+   "gap"
+  ],
+  [
+   21.0,
+   22.0,
+   "slow"
+  ],
+  [
+   22.0,
+   28.5,
+   "full"
+  ],
+  [
+   28.5,
+   29.5,
+   "half"
+  ],
+  [
+   29.5,
+   41.5,
+   "full"
+  ],
+  [
+   41.5,
+   43.0,
+   "roll"
+  ],
+  [
+   43.0,
+   43.5,
+   "gap"
+  ],
+  [
+   43.5,
+   45.5,
+   "full"
+  ],
+  [
+   45.5,
+   48.5,
+   "outro"
+  ]
+ ],
+ "hookHits": {
+  "a": [
+   {
+    "t": 0.0,
+    "k": "big"
+   },
+   {
+    "t": 0.25,
+    "k": "tick"
+   },
+   {
+    "t": 0.5,
+    "k": "tick"
+   },
+   {
+    "t": 0.75,
+    "k": "tick"
+   },
+   {
+    "t": 1.25,
+    "k": "tick"
+   },
+   {
+    "t": 1.5,
+    "k": "tick"
+   },
+   {
+    "t": 1.75,
+    "k": "tick"
+   },
+   {
+    "t": 2.25,
+    "k": "tick"
+   },
+   {
+    "t": 2.5,
+    "k": "tick"
+   },
+   {
+    "t": 2.75,
+    "k": "tick"
+   },
+   {
+    "t": 1.0,
+    "k": "mid"
+   },
+   {
+    "t": 2.0,
+    "k": "mid"
+   }
+  ],
+  "b": [
+   {
+    "t": 0.0,
+    "k": "mid"
+   },
+   {
+    "t": 1.5,
+    "k": "big"
+   }
+  ],
+  "c": [
+   {
+    "t": 0.0,
+    "k": "mid"
+   },
+   {
+    "t": 0.75,
+    "k": "mid"
+   },
+   {
+    "t": 1.5,
+    "k": "mid"
+   },
+   {
+    "t": 2.25,
+    "k": "big"
+   }
+  ]
+ },
+ "hookFlash": {
+  "a": [
+   1.0,
+   2.0
+  ],
+  "b": [
+   1.5
+  ],
+  "c": [
+   0.75,
+   1.5,
+   2.25
+  ]
+ }
+}

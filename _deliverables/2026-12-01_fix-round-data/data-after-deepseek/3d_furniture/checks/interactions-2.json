@@ -1,0 +1,2568 @@
+{
+  "interaction": 0.2301,
+  "tested": 539,
+  "same": 124,
+  "untested": 108,
+  "reused": 221,
+  "issues": [
+    {
+      "id": "i2-2",
+      "kind": "interaction_target",
+      "page": "/",
+      "title": "\"Vior Woodworks\" behaves differently — on every page",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: opens overlay/modal",
+      "key": "interaction_target|/|\"vior woodworks\" behaves differently — on every page"
+    },
+    {
+      "id": "i2-3",
+      "kind": "interaction_target",
+      "page": "/",
+      "title": "\"Tables\" behaves differently — on every page",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: navigates to /pages/tables",
+      "key": "interaction_target|/|\"tables\" behaves differently — on every page"
+    },
+    {
+      "id": "i2-4",
+      "kind": "interaction_target",
+      "page": "/",
+      "title": "\"Seating\" behaves differently — on every page",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: navigates to /pages/seating",
+      "key": "interaction_target|/|\"seating\" behaves differently — on every page"
+    },
+    {
+      "id": "i2-5",
+      "kind": "interaction_target",
+      "page": "/",
+      "title": "\"Storage\" behaves differently — on every page",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: navigates to /pages/storage",
+      "key": "interaction_target|/|\"storage\" behaves differently — on every page"
+    },
+    {
+      "id": "i2-6",
+      "kind": "interaction_target",
+      "page": "/",
+      "title": "\"Kitchen\" behaves differently — on every page",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: navigates to /pages/kitchen",
+      "key": "interaction_target|/|\"kitchen\" behaves differently — on every page"
+    },
+    {
+      "id": "i2-7",
+      "kind": "interaction_target",
+      "page": "/",
+      "title": "\"Collection\" behaves differently — on every page",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: navigates to /pages/collection",
+      "key": "interaction_target|/|\"collection\" behaves differently — on every page"
+    },
+    {
+      "id": "i2-8",
+      "kind": "interaction_target",
+      "page": "/",
+      "title": "\"Kennels\" behaves differently — on every page",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: navigates to /pages/dog-kennels",
+      "key": "interaction_target|/|\"kennels\" behaves differently — on every page"
+    },
+    {
+      "id": "i2-9",
+      "kind": "interaction_target",
+      "page": "/",
+      "title": "\"Custom Furniture\" behaves differently — on every page",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: navigates to /pages/custom-furniture",
+      "key": "interaction_target|/|\"custom furniture\" behaves differently — on every page"
+    },
+    {
+      "id": "i2-10",
+      "kind": "interaction_target",
+      "page": "/",
+      "title": "\"Woodsmiths\" behaves differently — on every page",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: navigates to /pages/woodsmiths",
+      "key": "interaction_target|/|\"woodsmiths\" behaves differently — on every page"
+    },
+    {
+      "id": "i2-11",
+      "kind": "interaction_target",
+      "page": "/",
+      "title": "\"About\" behaves differently — on every page",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: navigates to /pages/about",
+      "key": "interaction_target|/|\"about\" behaves differently — on every page"
+    },
+    {
+      "id": "i2-12",
+      "kind": "interaction_target",
+      "page": "/",
+      "title": "\"Search the collection\" behaves differently — on every page",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: navigates to /search",
+      "key": "interaction_target|/|\"search the collection\" behaves differently — on every page"
+    },
+    {
+      "id": "i2-13",
+      "kind": "interaction_target",
+      "page": "/",
+      "title": "\"Collection\" behaves differently — on every page",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: navigates to /pages/collection",
+      "key": "interaction_target|/|\"collection\" behaves differently — on every page"
+    },
+    {
+      "id": "i2-14",
+      "kind": "interaction_target",
+      "page": "/",
+      "title": "\"Shopping bag, 0 items\" behaves differently — on every page",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: navigates to /cart\nShopify console errors: Failed to load resource: the server responded with a status of 404 ()",
+      "key": "interaction_target|/|\"shopping bag, # items\" behaves differently — on every page"
+    },
+    {
+      "id": "i2-15",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"View T01 Dining Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"view t# dining table\" (main)"
+    },
+    {
+      "id": "i2-16",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"View S01 Slab Bench\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"view s# slab bench\" (main)"
+    },
+    {
+      "id": "i2-17",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"View ST02 Sideboard\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"view st# sideboard\" (main)"
+    },
+    {
+      "id": "i2-18",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"View ST01 Wall Shelving\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"view st# wall shelving\" (main)"
+    },
+    {
+      "id": "i2-19",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"View T06 Coffee Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"view t# coffee table\" (main)"
+    },
+    {
+      "id": "i2-20",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"View T05 Sofa Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"view t# sofa table\" (main)"
+    },
+    {
+      "id": "i2-21",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"S01 Slab Bench · $1,450\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"s# slab bench · $#,#\" (main)"
+    },
+    {
+      "id": "i2-22",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"Explore Seating, 2 pieces\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"explore seating, # pieces\" (main)"
+    },
+    {
+      "id": "i2-28",
+      "kind": "interaction_target",
+      "page": "/about",
+      "title": "\"About\" behaves differently — on every page",
+      "detail": "React: no visible effect · Shopify: opens overlay/modal",
+      "key": "interaction_target|/about|\"about\" behaves differently — on every page"
+    },
+    {
+      "id": "i2-29",
+      "kind": "interaction_target",
+      "page": "/about",
+      "title": "\"Journal\" behaves differently — on every page",
+      "detail": "React: navigates to /#/ · Shopify: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    2 × waiting for element to be vi",
+      "key": "interaction_target|/about|\"journal\" behaves differently — on every page"
+    },
+    {
+      "id": "i2-30",
+      "kind": "interaction_target",
+      "page": "/about",
+      "title": "\"Showroom, Grass Valley\" behaves differently — on every page",
+      "detail": "React: no visible effect · Shopify: opens overlay/modal",
+      "key": "interaction_target|/about|\"showroom, grass valley\" behaves differently — on every page"
+    },
+    {
+      "id": "i2-33",
+      "kind": "missing_interaction",
+      "page": "/collection",
+      "title": "Missing on Shopify: button \"01Tables9 pieces\" (header) — on every page",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/collection|missing on shopify: button \"#tables# pieces\" (header) — on every page"
+    },
+    {
+      "id": "i2-34",
+      "kind": "missing_interaction",
+      "page": "/collection",
+      "title": "Missing on Shopify: button \"02Seating2 pieces\" (header) — on every page",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/collection|missing on shopify: button \"#seating# pieces\" (header) — on every page"
+    },
+    {
+      "id": "i2-35",
+      "kind": "missing_interaction",
+      "page": "/collection",
+      "title": "Missing on Shopify: button \"03Storage5 pieces\" (header) — on every page",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/collection|missing on shopify: button \"#storage# pieces\" (header) — on every page"
+    },
+    {
+      "id": "i2-36",
+      "kind": "missing_interaction",
+      "page": "/collection",
+      "title": "Missing on Shopify: button \"04Kitchen4 pieces\" (header) — on every page",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/collection|missing on shopify: button \"#kitchen# pieces\" (header) — on every page"
+    },
+    {
+      "id": "i2-37",
+      "kind": "missing_interaction",
+      "page": "/collection",
+      "title": "Missing on Shopify: button \"05Bedroom3 pieces\" (header) — on every page",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/collection|missing on shopify: button \"#bedroom# pieces\" (header) — on every page"
+    },
+    {
+      "id": "i2-38",
+      "kind": "missing_interaction",
+      "page": "/collection",
+      "title": "Missing on Shopify: button \"07Custom FurnitureConfigured to you\" (header) — on every page",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/collection|missing on shopify: button \"#custom furnitureconfigured to you\" (header) — on every page"
+    },
+    {
+      "id": "i2-39",
+      "kind": "missing_interaction",
+      "page": "/collection",
+      "title": "Missing on Shopify: button \"Favorite T01 Dining Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/collection|missing on shopify: button \"favorite t# dining table\" (main)"
+    },
+    {
+      "id": "i2-40",
+      "kind": "missing_interaction",
+      "page": "/collection",
+      "title": "Missing on Shopify: button \"Quick add T01 Dining Table to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/collection|missing on shopify: button \"quick add t# dining table to bag\" (main)"
+    },
+    {
+      "id": "i2-41",
+      "kind": "missing_interaction",
+      "page": "/collection",
+      "title": "Missing on Shopify: div \"Quick view T08 Trestle Dining Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/collection|missing on shopify: div \"quick view t# trestle dining table\" (main)"
+    },
+    {
+      "id": "i2-42",
+      "kind": "missing_interaction",
+      "page": "/collection",
+      "title": "Missing on Shopify: button \"Favorite T08 Trestle Dining Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/collection|missing on shopify: button \"favorite t# trestle dining table\" (main)"
+    },
+    {
+      "id": "i2-43",
+      "kind": "missing_interaction",
+      "page": "/collection",
+      "title": "Missing on Shopify: button \"Quick add T08 Trestle Dining Table to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/collection|missing on shopify: button \"quick add t# trestle dining table to bag\" (main)"
+    },
+    {
+      "id": "i2-44",
+      "kind": "missing_interaction",
+      "page": "/collection",
+      "title": "Missing on Shopify: div \"Quick view T09 Low Coffee Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/collection|missing on shopify: div \"quick view t# low coffee table\" (main)"
+    },
+    {
+      "id": "i2-45",
+      "kind": "missing_interaction",
+      "page": "/collection",
+      "title": "Missing on Shopify: button \"Favorite T09 Low Coffee Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/collection|missing on shopify: button \"favorite t# low coffee table\" (main)"
+    },
+    {
+      "id": "i2-46",
+      "kind": "missing_interaction",
+      "page": "/collection",
+      "title": "Missing on Shopify: button \"Quick add T09 Low Coffee Table to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/collection|missing on shopify: button \"quick add t# low coffee table to bag\" (main)"
+    },
+    {
+      "id": "i2-47",
+      "kind": "missing_interaction",
+      "page": "/collection",
+      "title": "Missing on Shopify: button \"Favorite S01 Slab Bench\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/collection|missing on shopify: button \"favorite s# slab bench\" (main)"
+    },
+    {
+      "id": "i2-48",
+      "kind": "missing_interaction",
+      "page": "/collection",
+      "title": "Missing on Shopify: button \"Quick add S01 Slab Bench to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/collection|missing on shopify: button \"quick add s# slab bench to bag\" (main)"
+    },
+    {
+      "id": "i2-49",
+      "kind": "missing_interaction",
+      "page": "/collection",
+      "title": "Missing on Shopify: button \"Favorite K01 Slab Cutting Board Set\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/collection|missing on shopify: button \"favorite k# slab cutting board set\" (main)"
+    },
+    {
+      "id": "i2-50",
+      "kind": "missing_interaction",
+      "page": "/collection",
+      "title": "Missing on Shopify: button \"Quick add K01 Slab Cutting Board Set to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/collection|missing on shopify: button \"quick add k# slab cutting board set to bag\" (main)"
+    },
+    {
+      "id": "i2-51",
+      "kind": "missing_interaction",
+      "page": "/collection",
+      "title": "Missing on Shopify: button \"Favorite K02 Magnetic Knife Holder\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/collection|missing on shopify: button \"favorite k# magnetic knife holder\" (main)"
+    },
+    {
+      "id": "i2-52",
+      "kind": "missing_interaction",
+      "page": "/collection",
+      "title": "Missing on Shopify: button \"Quick add K02 Magnetic Knife Holder to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/collection|missing on shopify: button \"quick add k# magnetic knife holder to bag\" (main)"
+    },
+    {
+      "id": "i2-53",
+      "kind": "missing_interaction",
+      "page": "/collection",
+      "title": "Missing on Shopify: button \"Favorite K03 Coffee Pour-Over Stand\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/collection|missing on shopify: button \"favorite k# coffee pour-over stand\" (main)"
+    },
+    {
+      "id": "i2-54",
+      "kind": "missing_interaction",
+      "page": "/collection",
+      "title": "Missing on Shopify: button \"Quick add K03 Coffee Pour-Over Stand to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/collection|missing on shopify: button \"quick add k# coffee pour-over stand to bag\" (main)"
+    },
+    {
+      "id": "i2-55",
+      "kind": "missing_interaction",
+      "page": "/collection",
+      "title": "Missing on Shopify: button \"Favorite K04 Kitchen Island Top\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/collection|missing on shopify: button \"favorite k# kitchen island top\" (main)"
+    },
+    {
+      "id": "i2-56",
+      "kind": "missing_interaction",
+      "page": "/collection",
+      "title": "Missing on Shopify: button \"Favorite BD01 Floating Bed Frame\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/collection|missing on shopify: button \"favorite bd# floating bed frame\" (main)"
+    },
+    {
+      "id": "i2-57",
+      "kind": "missing_interaction",
+      "page": "/collection",
+      "title": "Missing on Shopify: div \"Quick view BD02 Nightstand\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/collection|missing on shopify: div \"quick view bd# nightstand\" (main)"
+    },
+    {
+      "id": "i2-58",
+      "kind": "missing_interaction",
+      "page": "/collection",
+      "title": "Missing on Shopify: button \"Favorite BD02 Nightstand\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/collection|missing on shopify: button \"favorite bd# nightstand\" (main)"
+    },
+    {
+      "id": "i2-59",
+      "kind": "missing_interaction",
+      "page": "/collection",
+      "title": "Missing on Shopify: button \"Quick add BD02 Nightstand to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/collection|missing on shopify: button \"quick add bd# nightstand to bag\" (main)"
+    },
+    {
+      "id": "i2-60",
+      "kind": "missing_interaction",
+      "page": "/collection",
+      "title": "Missing on Shopify: div \"Quick view BD03 Live Edge Mirror\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/collection|missing on shopify: div \"quick view bd# live edge mirror\" (main)"
+    },
+    {
+      "id": "i2-61",
+      "kind": "missing_interaction",
+      "page": "/collection",
+      "title": "Missing on Shopify: button \"Favorite BD03 Live Edge Mirror\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/collection|missing on shopify: button \"favorite bd# live edge mirror\" (main)"
+    },
+    {
+      "id": "i2-62",
+      "kind": "missing_interaction",
+      "page": "/collection",
+      "title": "Missing on Shopify: button \"Quick add BD03 Live Edge Mirror to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/collection|missing on shopify: button \"quick add bd# live edge mirror to bag\" (main)"
+    },
+    {
+      "id": "i2-74",
+      "kind": "interaction_noop",
+      "page": "/custom-furniture",
+      "title": "\"Tables\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: no visible effect",
+      "key": "interaction_noop|/custom-furniture|\"tables\" behaves differently"
+    },
+    {
+      "id": "i2-75",
+      "kind": "interaction_target",
+      "page": "/custom-furniture",
+      "title": "\"Shelves\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: mutates DOM (-4 nodes)",
+      "key": "interaction_target|/custom-furniture|\"shelves\" behaves differently"
+    },
+    {
+      "id": "i2-76",
+      "kind": "interaction_target",
+      "page": "/custom-furniture",
+      "title": "\"Cabinet / Storage\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: mutates DOM (-8 nodes)",
+      "key": "interaction_target|/custom-furniture|\"cabinet / storage\" behaves differently"
+    },
+    {
+      "id": "i2-77",
+      "kind": "interaction_target",
+      "page": "/custom-furniture",
+      "title": "\"Bed Frames\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: mutates DOM (-16 nodes)",
+      "key": "interaction_target|/custom-furniture|\"bed frames\" behaves differently"
+    },
+    {
+      "id": "i2-78",
+      "kind": "interaction_target",
+      "page": "/custom-furniture",
+      "title": "\"Nightstands\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: mutates DOM (-18 nodes)",
+      "key": "interaction_target|/custom-furniture|\"nightstands\" behaves differently"
+    },
+    {
+      "id": "i2-79",
+      "kind": "interaction_target",
+      "page": "/custom-furniture",
+      "title": "\"Kitchen\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: mutates DOM (-23 nodes)",
+      "key": "interaction_target|/custom-furniture|\"kitchen\" behaves differently"
+    },
+    {
+      "id": "i2-80",
+      "kind": "interaction_target",
+      "page": "/custom-furniture",
+      "title": "\"Golf Stand\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: mutates DOM (-14 nodes)",
+      "key": "interaction_target|/custom-furniture|\"golf stand\" behaves differently"
+    },
+    {
+      "id": "i2-81",
+      "kind": "interaction_target",
+      "page": "/custom-furniture",
+      "title": "\"Bookshelves\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: mutates DOM (-13 nodes)",
+      "key": "interaction_target|/custom-furniture|\"bookshelves\" behaves differently"
+    },
+    {
+      "id": "i2-82",
+      "kind": "missing_interaction",
+      "page": "/custom-furniture",
+      "title": "Missing on Shopify: button \"Mirrors\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/custom-furniture|missing on shopify: button \"mirrors\" (main)"
+    },
+    {
+      "id": "i2-83",
+      "kind": "missing_interaction",
+      "page": "/custom-furniture",
+      "title": "Missing on Shopify: button \"Farmhouse Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/custom-furniture|missing on shopify: button \"farmhouse table\" (main)"
+    },
+    {
+      "id": "i2-84",
+      "kind": "interaction_noop",
+      "page": "/custom-furniture",
+      "title": "\"Zoom in\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: no visible effect",
+      "key": "interaction_noop|/custom-furniture|\"zoom in\" behaves differently"
+    },
+    {
+      "id": "i2-85",
+      "kind": "interaction_noop",
+      "page": "/custom-furniture",
+      "title": "\"Zoom out\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: no visible effect",
+      "key": "interaction_noop|/custom-furniture|\"zoom out\" behaves differently"
+    },
+    {
+      "id": "i2-86",
+      "kind": "interaction_noop",
+      "page": "/custom-furniture",
+      "title": "\"Reset view\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: no visible effect",
+      "key": "interaction_noop|/custom-furniture|\"reset view\" behaves differently"
+    },
+    {
+      "id": "i2-87",
+      "kind": "interaction_noop",
+      "page": "/custom-furniture",
+      "title": "\"Show dimensions\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: no visible effect",
+      "key": "interaction_noop|/custom-furniture|\"show dimensions\" behaves differently"
+    },
+    {
+      "id": "i2-88",
+      "kind": "interaction_target",
+      "page": "/custom-furniture",
+      "title": "\"Full screen\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: opens overlay/modal",
+      "key": "interaction_target|/custom-furniture|\"full screen\" behaves differently"
+    },
+    {
+      "id": "i2-89",
+      "kind": "missing_interaction",
+      "page": "/custom-furniture",
+      "title": "Missing on Shopify: button \"Upright table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/custom-furniture|missing on shopify: button \"upright table\" (main)"
+    },
+    {
+      "id": "i2-90",
+      "kind": "missing_interaction",
+      "page": "/custom-furniture",
+      "title": "Missing on Shopify: button \"Low slab table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/custom-furniture|missing on shopify: button \"low slab table\" (main)"
+    },
+    {
+      "id": "i2-91",
+      "kind": "missing_interaction",
+      "page": "/custom-furniture",
+      "title": "Missing on Shopify: button \"Legacy S-curved base\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/custom-furniture|missing on shopify: button \"legacy s-curved base\" (main)"
+    },
+    {
+      "id": "i2-92",
+      "kind": "missing_interaction",
+      "page": "/custom-furniture",
+      "title": "Missing on Shopify: button \"Waterfall\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/custom-furniture|missing on shopify: button \"waterfall\" (main)"
+    },
+    {
+      "id": "i2-93",
+      "kind": "missing_interaction",
+      "page": "/custom-furniture",
+      "title": "Missing on Shopify: button \"Dimensions\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/custom-furniture|missing on shopify: button \"dimensions\" (main)"
+    },
+    {
+      "id": "i2-94",
+      "kind": "missing_interaction",
+      "page": "/custom-furniture",
+      "title": "Missing on Shopify: button \"Close quick view\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/custom-furniture|missing on shopify: button \"close quick view\" (main)"
+    },
+    {
+      "id": "i2-95",
+      "kind": "missing_interaction",
+      "page": "/custom-furniture",
+      "title": "Missing on Shopify: button \"Spray Finish (Standard)\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/custom-furniture|missing on shopify: button \"spray finish (standard)\" (main)"
+    },
+    {
+      "id": "i2-96",
+      "kind": "missing_interaction",
+      "page": "/custom-furniture",
+      "title": "Missing on Shopify: button \"Rubio Monocoat with Ceramic Coating\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/custom-furniture|missing on shopify: button \"rubio monocoat with ceramic coating\" (main)"
+    },
+    {
+      "id": "i2-97",
+      "kind": "missing_interaction",
+      "page": "/custom-furniture",
+      "title": "Missing on Shopify: button \"Decrease quantity\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/custom-furniture|missing on shopify: button \"decrease quantity\" (main)"
+    },
+    {
+      "id": "i2-98",
+      "kind": "missing_interaction",
+      "page": "/custom-furniture",
+      "title": "Missing on Shopify: button \"Increase quantity\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/custom-furniture|missing on shopify: button \"increase quantity\" (main)"
+    },
+    {
+      "id": "i2-99",
+      "kind": "missing_interaction",
+      "page": "/custom-furniture",
+      "title": "Missing on Shopify: button \"Add to bag, $8,000\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/custom-furniture|missing on shopify: button \"add to bag, $#,#\" (main)"
+    },
+    {
+      "id": "i2-100",
+      "kind": "missing_interaction",
+      "page": "/custom-furniture",
+      "title": "Missing on Shopify: button \"Dimensions\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/custom-furniture|missing on shopify: button \"dimensions\" (main)"
+    },
+    {
+      "id": "i2-101",
+      "kind": "missing_interaction",
+      "page": "/custom-furniture",
+      "title": "Missing on Shopify: button \"Construction\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/custom-furniture|missing on shopify: button \"construction\" (main)"
+    },
+    {
+      "id": "i2-102",
+      "kind": "missing_interaction",
+      "page": "/custom-furniture",
+      "title": "Missing on Shopify: button \"Care\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/custom-furniture|missing on shopify: button \"care\" (main)"
+    },
+    {
+      "id": "i2-105",
+      "kind": "missing_interaction",
+      "page": "/dog-kennels",
+      "title": "Missing on Shopify: div \"Quick view K01 Dog Kennel — Small\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/dog-kennels|missing on shopify: div \"quick view k# dog kennel — small\" (main)"
+    },
+    {
+      "id": "i2-106",
+      "kind": "missing_interaction",
+      "page": "/dog-kennels",
+      "title": "Missing on Shopify: button \"Favorite K01 Dog Kennel — Small\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/dog-kennels|missing on shopify: button \"favorite k# dog kennel — small\" (main)"
+    },
+    {
+      "id": "i2-107",
+      "kind": "missing_interaction",
+      "page": "/dog-kennels",
+      "title": "Missing on Shopify: button \"Quick add K01 Dog Kennel — Small to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/dog-kennels|missing on shopify: button \"quick add k# dog kennel — small to bag\" (main)"
+    },
+    {
+      "id": "i2-108",
+      "kind": "missing_interaction",
+      "page": "/dog-kennels",
+      "title": "Missing on Shopify: div \"Quick view K01 Dog Kennel — Medium\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/dog-kennels|missing on shopify: div \"quick view k# dog kennel — medium\" (main)"
+    },
+    {
+      "id": "i2-109",
+      "kind": "missing_interaction",
+      "page": "/dog-kennels",
+      "title": "Missing on Shopify: button \"Favorite K01 Dog Kennel — Medium\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/dog-kennels|missing on shopify: button \"favorite k# dog kennel — medium\" (main)"
+    },
+    {
+      "id": "i2-110",
+      "kind": "missing_interaction",
+      "page": "/dog-kennels",
+      "title": "Missing on Shopify: button \"Quick add K01 Dog Kennel — Medium to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/dog-kennels|missing on shopify: button \"quick add k# dog kennel — medium to bag\" (main)"
+    },
+    {
+      "id": "i2-111",
+      "kind": "missing_interaction",
+      "page": "/dog-kennels",
+      "title": "Missing on Shopify: div \"Quick view K01 Dog Kennel — Large\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/dog-kennels|missing on shopify: div \"quick view k# dog kennel — large\" (main)"
+    },
+    {
+      "id": "i2-112",
+      "kind": "missing_interaction",
+      "page": "/dog-kennels",
+      "title": "Missing on Shopify: button \"Favorite K01 Dog Kennel — Large\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/dog-kennels|missing on shopify: button \"favorite k# dog kennel — large\" (main)"
+    },
+    {
+      "id": "i2-113",
+      "kind": "missing_interaction",
+      "page": "/dog-kennels",
+      "title": "Missing on Shopify: button \"Quick add K01 Dog Kennel — Large to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/dog-kennels|missing on shopify: button \"quick add k# dog kennel — large to bag\" (main)"
+    },
+    {
+      "id": "i2-114",
+      "kind": "missing_interaction",
+      "page": "/dog-kennels",
+      "title": "Missing on Shopify: div \"Quick view K01 Dog Kennel — Extra Large\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/dog-kennels|missing on shopify: div \"quick view k# dog kennel — extra large\" (main)"
+    },
+    {
+      "id": "i2-115",
+      "kind": "missing_interaction",
+      "page": "/dog-kennels",
+      "title": "Missing on Shopify: button \"Favorite K01 Dog Kennel — Extra Large\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/dog-kennels|missing on shopify: button \"favorite k# dog kennel — extra large\" (main)"
+    },
+    {
+      "id": "i2-116",
+      "kind": "missing_interaction",
+      "page": "/dog-kennels",
+      "title": "Missing on Shopify: button \"Quick add K01 Dog Kennel — Extra Large to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/dog-kennels|missing on shopify: button \"quick add k# dog kennel — extra large to bag\" (main)"
+    },
+    {
+      "id": "i2-117",
+      "kind": "interaction_noop",
+      "page": "/dog-kennels",
+      "title": "\"Chapter 01: Frame\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: no visible effect",
+      "key": "interaction_noop|/dog-kennels|\"chapter #: frame\" behaves differently"
+    },
+    {
+      "id": "i2-118",
+      "kind": "interaction_noop",
+      "page": "/dog-kennels",
+      "title": "\"Chapter 02: Cabinet\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: no visible effect",
+      "key": "interaction_noop|/dog-kennels|\"chapter #: cabinet\" behaves differently"
+    },
+    {
+      "id": "i2-119",
+      "kind": "interaction_noop",
+      "page": "/dog-kennels",
+      "title": "\"Chapter 03: Top\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: no visible effect",
+      "key": "interaction_noop|/dog-kennels|\"chapter #: top\" behaves differently"
+    },
+    {
+      "id": "i2-120",
+      "kind": "missing_interaction",
+      "page": "/dog-kennels",
+      "title": "Missing on Shopify: button \"Dimensions\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/dog-kennels|missing on shopify: button \"dimensions\" (main)"
+    },
+    {
+      "id": "i2-121",
+      "kind": "missing_interaction",
+      "page": "/dog-kennels",
+      "title": "Missing on Shopify: button \"Close quick view\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/dog-kennels|missing on shopify: button \"close quick view\" (main)"
+    },
+    {
+      "id": "i2-122",
+      "kind": "missing_interaction",
+      "page": "/dog-kennels",
+      "title": "Missing on Shopify: button \"White Oak\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/dog-kennels|missing on shopify: button \"white oak\" (main)"
+    },
+    {
+      "id": "i2-123",
+      "kind": "missing_interaction",
+      "page": "/dog-kennels",
+      "title": "Missing on Shopify: button \"Black Walnut\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/dog-kennels|missing on shopify: button \"black walnut\" (main)"
+    },
+    {
+      "id": "i2-124",
+      "kind": "missing_interaction",
+      "page": "/dog-kennels",
+      "title": "Missing on Shopify: button \"Smoked Oak\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/dog-kennels|missing on shopify: button \"smoked oak\" (main)"
+    },
+    {
+      "id": "i2-125",
+      "kind": "missing_interaction",
+      "page": "/dog-kennels",
+      "title": "Missing on Shopify: button \"Hard Maple\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/dog-kennels|missing on shopify: button \"hard maple\" (main)"
+    },
+    {
+      "id": "i2-126",
+      "kind": "missing_interaction",
+      "page": "/dog-kennels",
+      "title": "Missing on Shopify: button \"American Cherry\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/dog-kennels|missing on shopify: button \"american cherry\" (main)"
+    },
+    {
+      "id": "i2-127",
+      "kind": "missing_interaction",
+      "page": "/dog-kennels",
+      "title": "Missing on Shopify: button \"Pale Ash\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/dog-kennels|missing on shopify: button \"pale ash\" (main)"
+    },
+    {
+      "id": "i2-128",
+      "kind": "missing_interaction",
+      "page": "/dog-kennels",
+      "title": "Missing on Shopify: button \"Spray Finish (Standard)\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/dog-kennels|missing on shopify: button \"spray finish (standard)\" (main)"
+    },
+    {
+      "id": "i2-129",
+      "kind": "missing_interaction",
+      "page": "/dog-kennels",
+      "title": "Missing on Shopify: button \"Rubio Monocoat with Ceramic Coating\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/dog-kennels|missing on shopify: button \"rubio monocoat with ceramic coating\" (main)"
+    },
+    {
+      "id": "i2-130",
+      "kind": "missing_interaction",
+      "page": "/dog-kennels",
+      "title": "Missing on Shopify: button \"Decrease quantity\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/dog-kennels|missing on shopify: button \"decrease quantity\" (main)"
+    },
+    {
+      "id": "i2-131",
+      "kind": "missing_interaction",
+      "page": "/dog-kennels",
+      "title": "Missing on Shopify: button \"Increase quantity\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/dog-kennels|missing on shopify: button \"increase quantity\" (main)"
+    },
+    {
+      "id": "i2-132",
+      "kind": "missing_interaction",
+      "page": "/dog-kennels",
+      "title": "Missing on Shopify: button \"Add to bag, $8,000\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/dog-kennels|missing on shopify: button \"add to bag, $#,#\" (main)"
+    },
+    {
+      "id": "i2-133",
+      "kind": "missing_interaction",
+      "page": "/dog-kennels",
+      "title": "Missing on Shopify: button \"Dimensions\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/dog-kennels|missing on shopify: button \"dimensions\" (main)"
+    },
+    {
+      "id": "i2-134",
+      "kind": "missing_interaction",
+      "page": "/dog-kennels",
+      "title": "Missing on Shopify: button \"Construction\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/dog-kennels|missing on shopify: button \"construction\" (main)"
+    },
+    {
+      "id": "i2-135",
+      "kind": "missing_interaction",
+      "page": "/dog-kennels",
+      "title": "Missing on Shopify: button \"Care\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/dog-kennels|missing on shopify: button \"care\" (main)"
+    },
+    {
+      "id": "i2-138",
+      "kind": "interaction_target",
+      "page": "/kitchen",
+      "title": "\"Quick view K01 Slab Cutting Board Set\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    2 × waiting for element to be vi · Shopify: opens overlay/modal",
+      "key": "interaction_target|/kitchen|\"quick view k# slab cutting board set\" behaves differently"
+    },
+    {
+      "id": "i2-139",
+      "kind": "missing_interaction",
+      "page": "/kitchen",
+      "title": "Missing on Shopify: button \"Favorite K01 Slab Cutting Board Set\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/kitchen|missing on shopify: button \"favorite k# slab cutting board set\" (main)"
+    },
+    {
+      "id": "i2-140",
+      "kind": "missing_interaction",
+      "page": "/kitchen",
+      "title": "Missing on Shopify: button \"Quick add K01 Slab Cutting Board Set to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/kitchen|missing on shopify: button \"quick add k# slab cutting board set to bag\" (main)"
+    },
+    {
+      "id": "i2-141",
+      "kind": "interaction_target",
+      "page": "/kitchen",
+      "title": "\"Quick view K02 Magnetic Knife Holder\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    2 × waiting for element to be vi · Shopify: opens overlay/modal",
+      "key": "interaction_target|/kitchen|\"quick view k# magnetic knife holder\" behaves differently"
+    },
+    {
+      "id": "i2-142",
+      "kind": "missing_interaction",
+      "page": "/kitchen",
+      "title": "Missing on Shopify: button \"Favorite K02 Magnetic Knife Holder\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/kitchen|missing on shopify: button \"favorite k# magnetic knife holder\" (main)"
+    },
+    {
+      "id": "i2-143",
+      "kind": "missing_interaction",
+      "page": "/kitchen",
+      "title": "Missing on Shopify: button \"Quick add K02 Magnetic Knife Holder to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/kitchen|missing on shopify: button \"quick add k# magnetic knife holder to bag\" (main)"
+    },
+    {
+      "id": "i2-144",
+      "kind": "interaction_target",
+      "page": "/kitchen",
+      "title": "\"Quick view K03 Coffee Pour-Over Stand\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    2 × waiting for element to be vi · Shopify: opens overlay/modal",
+      "key": "interaction_target|/kitchen|\"quick view k# coffee pour-over stand\" behaves differently"
+    },
+    {
+      "id": "i2-145",
+      "kind": "missing_interaction",
+      "page": "/kitchen",
+      "title": "Missing on Shopify: button \"Favorite K03 Coffee Pour-Over Stand\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/kitchen|missing on shopify: button \"favorite k# coffee pour-over stand\" (main)"
+    },
+    {
+      "id": "i2-146",
+      "kind": "missing_interaction",
+      "page": "/kitchen",
+      "title": "Missing on Shopify: button \"Quick add K03 Coffee Pour-Over Stand to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/kitchen|missing on shopify: button \"quick add k# coffee pour-over stand to bag\" (main)"
+    },
+    {
+      "id": "i2-147",
+      "kind": "interaction_target",
+      "page": "/kitchen",
+      "title": "\"Quick view K04 Kitchen Island Top\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    2 × waiting for element to be vi · Shopify: opens overlay/modal",
+      "key": "interaction_target|/kitchen|\"quick view k# kitchen island top\" behaves differently"
+    },
+    {
+      "id": "i2-148",
+      "kind": "missing_interaction",
+      "page": "/kitchen",
+      "title": "Missing on Shopify: button \"Favorite K04 Kitchen Island Top\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/kitchen|missing on shopify: button \"favorite k# kitchen island top\" (main)"
+    },
+    {
+      "id": "i2-149",
+      "kind": "interaction_target",
+      "page": "/kitchen",
+      "title": "\"Are the cutting boards dishwasher safe?\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    2 × waiting for element to be vi · Shopify: toggles expanded state",
+      "key": "interaction_target|/kitchen|\"are the cutting boards dishwasher safe?\" behaves differently"
+    },
+    {
+      "id": "i2-150",
+      "kind": "interaction_target",
+      "page": "/kitchen",
+      "title": "\"How strong is the magnetic knife holder?\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    2 × waiting for element to be vi · Shopify: toggles expanded state",
+      "key": "interaction_target|/kitchen|\"how strong is the magnetic knife holder?\" behaves differently"
+    },
+    {
+      "id": "i2-151",
+      "kind": "interaction_target",
+      "page": "/kitchen",
+      "title": "\"Can I order kitchen cabinets or a backsplash?\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    2 × waiting for element to be vi · Shopify: toggles expanded state",
+      "key": "interaction_target|/kitchen|\"can i order kitchen cabinets or a backsplash?\" behaves differently"
+    },
+    {
+      "id": "i2-152",
+      "kind": "interaction_target",
+      "page": "/kitchen",
+      "title": "\"How fast do kitchen pieces ship?\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    2 × waiting for element to be vi · Shopify: toggles expanded state",
+      "key": "interaction_target|/kitchen|\"how fast do kitchen pieces ship?\" behaves differently"
+    },
+    {
+      "id": "i2-153",
+      "kind": "missing_interaction",
+      "page": "/kitchen",
+      "title": "Missing on Shopify: button \"Dimensions\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/kitchen|missing on shopify: button \"dimensions\" (main)"
+    },
+    {
+      "id": "i2-154",
+      "kind": "missing_interaction",
+      "page": "/kitchen",
+      "title": "Missing on Shopify: button \"Close quick view\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/kitchen|missing on shopify: button \"close quick view\" (main)"
+    },
+    {
+      "id": "i2-155",
+      "kind": "missing_interaction",
+      "page": "/kitchen",
+      "title": "Missing on Shopify: button \"White Oak\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/kitchen|missing on shopify: button \"white oak\" (main)"
+    },
+    {
+      "id": "i2-156",
+      "kind": "missing_interaction",
+      "page": "/kitchen",
+      "title": "Missing on Shopify: button \"Black Walnut\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/kitchen|missing on shopify: button \"black walnut\" (main)"
+    },
+    {
+      "id": "i2-157",
+      "kind": "missing_interaction",
+      "page": "/kitchen",
+      "title": "Missing on Shopify: button \"Smoked Oak\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/kitchen|missing on shopify: button \"smoked oak\" (main)"
+    },
+    {
+      "id": "i2-158",
+      "kind": "missing_interaction",
+      "page": "/kitchen",
+      "title": "Missing on Shopify: button \"Hard Maple\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/kitchen|missing on shopify: button \"hard maple\" (main)"
+    },
+    {
+      "id": "i2-159",
+      "kind": "missing_interaction",
+      "page": "/kitchen",
+      "title": "Missing on Shopify: button \"American Cherry\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/kitchen|missing on shopify: button \"american cherry\" (main)"
+    },
+    {
+      "id": "i2-160",
+      "kind": "missing_interaction",
+      "page": "/kitchen",
+      "title": "Missing on Shopify: button \"Pale Ash\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/kitchen|missing on shopify: button \"pale ash\" (main)"
+    },
+    {
+      "id": "i2-161",
+      "kind": "missing_interaction",
+      "page": "/kitchen",
+      "title": "Missing on Shopify: button \"Spray Finish (Standard)\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/kitchen|missing on shopify: button \"spray finish (standard)\" (main)"
+    },
+    {
+      "id": "i2-162",
+      "kind": "missing_interaction",
+      "page": "/kitchen",
+      "title": "Missing on Shopify: button \"Rubio Monocoat with Ceramic Coating\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/kitchen|missing on shopify: button \"rubio monocoat with ceramic coating\" (main)"
+    },
+    {
+      "id": "i2-163",
+      "kind": "missing_interaction",
+      "page": "/kitchen",
+      "title": "Missing on Shopify: button \"Decrease quantity\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/kitchen|missing on shopify: button \"decrease quantity\" (main)"
+    },
+    {
+      "id": "i2-164",
+      "kind": "missing_interaction",
+      "page": "/kitchen",
+      "title": "Missing on Shopify: button \"Increase quantity\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/kitchen|missing on shopify: button \"increase quantity\" (main)"
+    },
+    {
+      "id": "i2-165",
+      "kind": "missing_interaction",
+      "page": "/kitchen",
+      "title": "Missing on Shopify: button \"Add to bag, $8,000\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/kitchen|missing on shopify: button \"add to bag, $#,#\" (main)"
+    },
+    {
+      "id": "i2-166",
+      "kind": "missing_interaction",
+      "page": "/kitchen",
+      "title": "Missing on Shopify: button \"Dimensions\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/kitchen|missing on shopify: button \"dimensions\" (main)"
+    },
+    {
+      "id": "i2-167",
+      "kind": "missing_interaction",
+      "page": "/kitchen",
+      "title": "Missing on Shopify: button \"Construction\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/kitchen|missing on shopify: button \"construction\" (main)"
+    },
+    {
+      "id": "i2-168",
+      "kind": "missing_interaction",
+      "page": "/kitchen",
+      "title": "Missing on Shopify: button \"Care\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/kitchen|missing on shopify: button \"care\" (main)"
+    },
+    {
+      "id": "i2-171",
+      "kind": "missing_interaction",
+      "page": "/seating",
+      "title": "Missing on Shopify: div \"Quick view S01 Slab Bench\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/seating|missing on shopify: div \"quick view s# slab bench\" (main)"
+    },
+    {
+      "id": "i2-172",
+      "kind": "missing_interaction",
+      "page": "/seating",
+      "title": "Missing on Shopify: button \"Favorite S01 Slab Bench\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/seating|missing on shopify: button \"favorite s# slab bench\" (main)"
+    },
+    {
+      "id": "i2-173",
+      "kind": "missing_interaction",
+      "page": "/seating",
+      "title": "Missing on Shopify: button \"Quick add S01 Slab Bench to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/seating|missing on shopify: button \"quick add s# slab bench to bag\" (main)"
+    },
+    {
+      "id": "i2-174",
+      "kind": "missing_interaction",
+      "page": "/seating",
+      "title": "Missing on Shopify: div \"Quick view S02 Mudroom Bench Cabinet\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/seating|missing on shopify: div \"quick view s# mudroom bench cabinet\" (main)"
+    },
+    {
+      "id": "i2-175",
+      "kind": "missing_interaction",
+      "page": "/seating",
+      "title": "Missing on Shopify: button \"Favorite S02 Mudroom Bench Cabinet\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/seating|missing on shopify: button \"favorite s# mudroom bench cabinet\" (main)"
+    },
+    {
+      "id": "i2-176",
+      "kind": "interaction_target",
+      "page": "/seating",
+      "title": "\"Why benches only?\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    2 × waiting for element to be vi · Shopify: toggles expanded state",
+      "key": "interaction_target|/seating|\"why benches only?\" behaves differently"
+    },
+    {
+      "id": "i2-177",
+      "kind": "interaction_target",
+      "page": "/seating",
+      "title": "\"Can a bench be sized to my table or entry?\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    2 × waiting for element to be vi · Shopify: toggles expanded state",
+      "key": "interaction_target|/seating|\"can a bench be sized to my table or entry?\" behaves differently"
+    },
+    {
+      "id": "i2-178",
+      "kind": "interaction_target",
+      "page": "/seating",
+      "title": "\"How does a slab bench stay level?\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    2 × waiting for element to be vi · Shopify: toggles expanded state",
+      "key": "interaction_target|/seating|\"how does a slab bench stay level?\" behaves differently"
+    },
+    {
+      "id": "i2-179",
+      "kind": "interaction_target",
+      "page": "/seating",
+      "title": "\"Care & repair\" behaves differently — on every page",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: navigates to /pages/collection#faq",
+      "key": "interaction_target|/seating|\"care & repair\" behaves differently — on every page"
+    },
+    {
+      "id": "i2-180",
+      "kind": "interaction_target",
+      "page": "/seating",
+      "title": "\"Contact the workshop\" behaves differently — on every page",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: navigates to /pages/woodsmiths#apply",
+      "key": "interaction_target|/seating|\"contact the workshop\" behaves differently — on every page"
+    },
+    {
+      "id": "i2-181",
+      "kind": "missing_interaction",
+      "page": "/seating",
+      "title": "Missing on Shopify: button \"Dimensions\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/seating|missing on shopify: button \"dimensions\" (main)"
+    },
+    {
+      "id": "i2-182",
+      "kind": "missing_interaction",
+      "page": "/seating",
+      "title": "Missing on Shopify: button \"Close quick view\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/seating|missing on shopify: button \"close quick view\" (main)"
+    },
+    {
+      "id": "i2-183",
+      "kind": "missing_interaction",
+      "page": "/seating",
+      "title": "Missing on Shopify: button \"White Oak\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/seating|missing on shopify: button \"white oak\" (main)"
+    },
+    {
+      "id": "i2-184",
+      "kind": "missing_interaction",
+      "page": "/seating",
+      "title": "Missing on Shopify: button \"Black Walnut\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/seating|missing on shopify: button \"black walnut\" (main)"
+    },
+    {
+      "id": "i2-185",
+      "kind": "missing_interaction",
+      "page": "/seating",
+      "title": "Missing on Shopify: button \"Smoked Oak\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/seating|missing on shopify: button \"smoked oak\" (main)"
+    },
+    {
+      "id": "i2-186",
+      "kind": "missing_interaction",
+      "page": "/seating",
+      "title": "Missing on Shopify: button \"Hard Maple\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/seating|missing on shopify: button \"hard maple\" (main)"
+    },
+    {
+      "id": "i2-187",
+      "kind": "missing_interaction",
+      "page": "/seating",
+      "title": "Missing on Shopify: button \"American Cherry\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/seating|missing on shopify: button \"american cherry\" (main)"
+    },
+    {
+      "id": "i2-188",
+      "kind": "missing_interaction",
+      "page": "/seating",
+      "title": "Missing on Shopify: button \"Pale Ash\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/seating|missing on shopify: button \"pale ash\" (main)"
+    },
+    {
+      "id": "i2-189",
+      "kind": "missing_interaction",
+      "page": "/seating",
+      "title": "Missing on Shopify: button \"Spray Finish (Standard)\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/seating|missing on shopify: button \"spray finish (standard)\" (main)"
+    },
+    {
+      "id": "i2-190",
+      "kind": "missing_interaction",
+      "page": "/seating",
+      "title": "Missing on Shopify: button \"Rubio Monocoat with Ceramic Coating\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/seating|missing on shopify: button \"rubio monocoat with ceramic coating\" (main)"
+    },
+    {
+      "id": "i2-191",
+      "kind": "missing_interaction",
+      "page": "/seating",
+      "title": "Missing on Shopify: button \"Decrease quantity\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/seating|missing on shopify: button \"decrease quantity\" (main)"
+    },
+    {
+      "id": "i2-192",
+      "kind": "missing_interaction",
+      "page": "/seating",
+      "title": "Missing on Shopify: button \"Increase quantity\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/seating|missing on shopify: button \"increase quantity\" (main)"
+    },
+    {
+      "id": "i2-193",
+      "kind": "missing_interaction",
+      "page": "/seating",
+      "title": "Missing on Shopify: button \"Add to bag, $8,000\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/seating|missing on shopify: button \"add to bag, $#,#\" (main)"
+    },
+    {
+      "id": "i2-194",
+      "kind": "missing_interaction",
+      "page": "/seating",
+      "title": "Missing on Shopify: button \"Dimensions\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/seating|missing on shopify: button \"dimensions\" (main)"
+    },
+    {
+      "id": "i2-195",
+      "kind": "missing_interaction",
+      "page": "/seating",
+      "title": "Missing on Shopify: button \"Construction\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/seating|missing on shopify: button \"construction\" (main)"
+    },
+    {
+      "id": "i2-196",
+      "kind": "missing_interaction",
+      "page": "/seating",
+      "title": "Missing on Shopify: button \"Care\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/seating|missing on shopify: button \"care\" (main)"
+    },
+    {
+      "id": "i2-199",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: div \"Quick view ST01 Wall Shelving\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: div \"quick view st# wall shelving\" (main)"
+    },
+    {
+      "id": "i2-200",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: button \"Favorite ST01 Wall Shelving\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: button \"favorite st# wall shelving\" (main)"
+    },
+    {
+      "id": "i2-201",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: button \"Quick add ST01 Wall Shelving to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: button \"quick add st# wall shelving to bag\" (main)"
+    },
+    {
+      "id": "i2-202",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: div \"Quick view ST02 Sideboard\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: div \"quick view st# sideboard\" (main)"
+    },
+    {
+      "id": "i2-203",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: button \"Favorite ST02 Sideboard\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: button \"favorite st# sideboard\" (main)"
+    },
+    {
+      "id": "i2-204",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: button \"Quick add ST02 Sideboard to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: button \"quick add st# sideboard to bag\" (main)"
+    },
+    {
+      "id": "i2-205",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: div \"Quick view ST03 Bookshelf\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: div \"quick view st# bookshelf\" (main)"
+    },
+    {
+      "id": "i2-206",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: button \"Favorite ST03 Bookshelf\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: button \"favorite st# bookshelf\" (main)"
+    },
+    {
+      "id": "i2-207",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: button \"Quick add ST03 Bookshelf to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: button \"quick add st# bookshelf to bag\" (main)"
+    },
+    {
+      "id": "i2-208",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: div \"Quick view ST04 Golf Bag Storage\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: div \"quick view st# golf bag storage\" (main)"
+    },
+    {
+      "id": "i2-209",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: button \"Favorite ST04 Golf Bag Storage\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: button \"favorite st# golf bag storage\" (main)"
+    },
+    {
+      "id": "i2-210",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: button \"Quick add ST04 Golf Bag Storage to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: button \"quick add st# golf bag storage to bag\" (main)"
+    },
+    {
+      "id": "i2-211",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: div \"Quick view ST05 Coat Rack\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: div \"quick view st# coat rack\" (main)"
+    },
+    {
+      "id": "i2-212",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: button \"Favorite ST05 Coat Rack\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: button \"favorite st# coat rack\" (main)"
+    },
+    {
+      "id": "i2-213",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: button \"Quick add ST05 Coat Rack to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: button \"quick add st# coat rack to bag\" (main)"
+    },
+    {
+      "id": "i2-214",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: button \"Dimensions\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: button \"dimensions\" (main)"
+    },
+    {
+      "id": "i2-215",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: button \"Close quick view\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: button \"close quick view\" (main)"
+    },
+    {
+      "id": "i2-216",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: button \"White Oak\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: button \"white oak\" (main)"
+    },
+    {
+      "id": "i2-217",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: button \"Black Walnut\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: button \"black walnut\" (main)"
+    },
+    {
+      "id": "i2-218",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: button \"Smoked Oak\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: button \"smoked oak\" (main)"
+    },
+    {
+      "id": "i2-219",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: button \"Hard Maple\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: button \"hard maple\" (main)"
+    },
+    {
+      "id": "i2-220",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: button \"American Cherry\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: button \"american cherry\" (main)"
+    },
+    {
+      "id": "i2-221",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: button \"Pale Ash\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: button \"pale ash\" (main)"
+    },
+    {
+      "id": "i2-222",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: button \"Spray Finish (Standard)\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: button \"spray finish (standard)\" (main)"
+    },
+    {
+      "id": "i2-223",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: button \"Rubio Monocoat with Ceramic Coating\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: button \"rubio monocoat with ceramic coating\" (main)"
+    },
+    {
+      "id": "i2-224",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: button \"Decrease quantity\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: button \"decrease quantity\" (main)"
+    },
+    {
+      "id": "i2-225",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: button \"Increase quantity\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: button \"increase quantity\" (main)"
+    },
+    {
+      "id": "i2-226",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: button \"Add to bag, $8,000\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: button \"add to bag, $#,#\" (main)"
+    },
+    {
+      "id": "i2-227",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: button \"Dimensions\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: button \"dimensions\" (main)"
+    },
+    {
+      "id": "i2-228",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: button \"Construction\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: button \"construction\" (main)"
+    },
+    {
+      "id": "i2-229",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: button \"Care\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: button \"care\" (main)"
+    },
+    {
+      "id": "i2-232",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: div \"Quick view T01 Dining Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: div \"quick view t# dining table\" (main)"
+    },
+    {
+      "id": "i2-233",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Favorite T01 Dining Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"favorite t# dining table\" (main)"
+    },
+    {
+      "id": "i2-234",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Quick add T01 Dining Table to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"quick add t# dining table to bag\" (main)"
+    },
+    {
+      "id": "i2-235",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: div \"Quick view T02 Dining Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: div \"quick view t# dining table\" (main)"
+    },
+    {
+      "id": "i2-236",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Favorite T02 Dining Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"favorite t# dining table\" (main)"
+    },
+    {
+      "id": "i2-237",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Quick add T02 Dining Table to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"quick add t# dining table to bag\" (main)"
+    },
+    {
+      "id": "i2-238",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: div \"Quick view T03 Coffee Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: div \"quick view t# coffee table\" (main)"
+    },
+    {
+      "id": "i2-239",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Favorite T03 Coffee Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"favorite t# coffee table\" (main)"
+    },
+    {
+      "id": "i2-240",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Quick add T03 Coffee Table to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"quick add t# coffee table to bag\" (main)"
+    },
+    {
+      "id": "i2-241",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: div \"Quick view T04 End Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: div \"quick view t# end table\" (main)"
+    },
+    {
+      "id": "i2-242",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Favorite T04 End Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"favorite t# end table\" (main)"
+    },
+    {
+      "id": "i2-243",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Quick add T04 End Table to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"quick add t# end table to bag\" (main)"
+    },
+    {
+      "id": "i2-244",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: div \"Quick view T05 Sofa Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: div \"quick view t# sofa table\" (main)"
+    },
+    {
+      "id": "i2-245",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Favorite T05 Sofa Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"favorite t# sofa table\" (main)"
+    },
+    {
+      "id": "i2-246",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Quick add T05 Sofa Table to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"quick add t# sofa table to bag\" (main)"
+    },
+    {
+      "id": "i2-247",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: div \"Quick view T06 Coffee Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: div \"quick view t# coffee table\" (main)"
+    },
+    {
+      "id": "i2-248",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Favorite T06 Coffee Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"favorite t# coffee table\" (main)"
+    },
+    {
+      "id": "i2-249",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Quick add T06 Coffee Table to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"quick add t# coffee table to bag\" (main)"
+    },
+    {
+      "id": "i2-250",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: div \"Quick view T07 Farmhouse Dining Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: div \"quick view t# farmhouse dining table\" (main)"
+    },
+    {
+      "id": "i2-251",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Favorite T07 Farmhouse Dining Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"favorite t# farmhouse dining table\" (main)"
+    },
+    {
+      "id": "i2-252",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Quick add T07 Farmhouse Dining Table to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"quick add t# farmhouse dining table to bag\" (main)"
+    },
+    {
+      "id": "i2-253",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: div \"Quick view T08 Trestle Dining Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: div \"quick view t# trestle dining table\" (main)"
+    },
+    {
+      "id": "i2-254",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Favorite T08 Trestle Dining Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"favorite t# trestle dining table\" (main)"
+    },
+    {
+      "id": "i2-255",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Quick add T08 Trestle Dining Table to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"quick add t# trestle dining table to bag\" (main)"
+    },
+    {
+      "id": "i2-256",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: div \"Quick view T09 Low Coffee Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: div \"quick view t# low coffee table\" (main)"
+    },
+    {
+      "id": "i2-257",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Favorite T09 Low Coffee Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"favorite t# low coffee table\" (main)"
+    },
+    {
+      "id": "i2-258",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Quick add T09 Low Coffee Table to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"quick add t# low coffee table to bag\" (main)"
+    },
+    {
+      "id": "i2-259",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Dimensions\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"dimensions\" (main)"
+    },
+    {
+      "id": "i2-260",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Close quick view\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"close quick view\" (main)"
+    },
+    {
+      "id": "i2-261",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"White Oak\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"white oak\" (main)"
+    },
+    {
+      "id": "i2-262",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Black Walnut\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"black walnut\" (main)"
+    },
+    {
+      "id": "i2-263",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Smoked Oak\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"smoked oak\" (main)"
+    },
+    {
+      "id": "i2-264",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Hard Maple\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"hard maple\" (main)"
+    },
+    {
+      "id": "i2-265",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"American Cherry\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"american cherry\" (main)"
+    },
+    {
+      "id": "i2-266",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Pale Ash\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"pale ash\" (main)"
+    },
+    {
+      "id": "i2-267",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Spray Finish (Standard)\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"spray finish (standard)\" (main)"
+    },
+    {
+      "id": "i2-268",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Rubio Monocoat with Ceramic Coating\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"rubio monocoat with ceramic coating\" (main)"
+    },
+    {
+      "id": "i2-269",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Decrease quantity\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"decrease quantity\" (main)"
+    },
+    {
+      "id": "i2-270",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Increase quantity\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"increase quantity\" (main)"
+    },
+    {
+      "id": "i2-271",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Add to bag, $8,000\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"add to bag, $#,#\" (main)"
+    },
+    {
+      "id": "i2-272",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Dimensions\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"dimensions\" (main)"
+    },
+    {
+      "id": "i2-273",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Construction\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"construction\" (main)"
+    },
+    {
+      "id": "i2-274",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Care\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"care\" (main)"
+    },
+    {
+      "id": "i2-277",
+      "kind": "interaction_target",
+      "page": "/woodsmiths",
+      "title": "\"What does the consignment split look like?\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    2 × waiting for element to be vi · Shopify: toggles expanded state",
+      "key": "interaction_target|/woodsmiths|\"what does the consignment split look like?\" behaves differently"
+    },
+    {
+      "id": "i2-278",
+      "kind": "interaction_target",
+      "page": "/woodsmiths",
+      "title": "\"Who pays for photography and delivery?\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    2 × waiting for element to be vi · Shopify: toggles expanded state",
+      "key": "interaction_target|/woodsmiths|\"who pays for photography and delivery?\" behaves differently"
+    },
+    {
+      "id": "i2-279",
+      "kind": "interaction_target",
+      "page": "/woodsmiths",
+      "title": "\"Do I have to use your timber sources?\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    2 × waiting for element to be vi · Shopify: toggles expanded state",
+      "key": "interaction_target|/woodsmiths|\"do i have to use your timber sources?\" behaves differently"
+    },
+    {
+      "id": "i2-280",
+      "kind": "interaction_target",
+      "page": "/woodsmiths",
+      "title": "\"What kinds of pieces are you looking for?\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    2 × waiting for element to be vi · Shopify: toggles expanded state",
+      "key": "interaction_target|/woodsmiths|\"what kinds of pieces are you looking for?\" behaves differently"
+    },
+    {
+      "id": "i2-281",
+      "kind": "interaction_target",
+      "page": "/woodsmiths",
+      "title": "\"What happens if a piece doesn't sell?\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    2 × waiting for element to be vi · Shopify: toggles expanded state",
+      "key": "interaction_target|/woodsmiths|\"what happens if a piece doesn't sell?\" behaves differently"
+    },
+    {
+      "id": "i2-282",
+      "kind": "interaction_noop",
+      "page": "/woodsmiths",
+      "title": "\"Your email\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: no visible effect",
+      "key": "interaction_noop|/woodsmiths|\"your email\" behaves differently"
+    },
+    {
+      "id": "i2-283",
+      "kind": "interaction_target",
+      "page": "/woodsmiths",
+      "title": "\"Back to the shop\" behaves differently",
+      "detail": "React: error: elementHandle.click: Timeout 4000ms exceeded.\nCall log:\n  - attempting click action\n    - waiting for element to be visi · Shopify: navigates to /",
+      "key": "interaction_target|/woodsmiths|\"back to the shop\" behaves differently"
+    },
+    {
+      "id": "i2-284",
+      "kind": "missing_interaction",
+      "page": "/woodsmiths",
+      "title": "Missing on Shopify: button \"Dimensions\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/woodsmiths|missing on shopify: button \"dimensions\" (main)"
+    },
+    {
+      "id": "i2-285",
+      "kind": "missing_interaction",
+      "page": "/woodsmiths",
+      "title": "Missing on Shopify: button \"Close quick view\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/woodsmiths|missing on shopify: button \"close quick view\" (main)"
+    },
+    {
+      "id": "i2-286",
+      "kind": "missing_interaction",
+      "page": "/woodsmiths",
+      "title": "Missing on Shopify: button \"White Oak\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/woodsmiths|missing on shopify: button \"white oak\" (main)"
+    },
+    {
+      "id": "i2-287",
+      "kind": "missing_interaction",
+      "page": "/woodsmiths",
+      "title": "Missing on Shopify: button \"Black Walnut\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/woodsmiths|missing on shopify: button \"black walnut\" (main)"
+    },
+    {
+      "id": "i2-288",
+      "kind": "missing_interaction",
+      "page": "/woodsmiths",
+      "title": "Missing on Shopify: button \"Smoked Oak\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/woodsmiths|missing on shopify: button \"smoked oak\" (main)"
+    },
+    {
+      "id": "i2-289",
+      "kind": "missing_interaction",
+      "page": "/woodsmiths",
+      "title": "Missing on Shopify: button \"Hard Maple\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/woodsmiths|missing on shopify: button \"hard maple\" (main)"
+    },
+    {
+      "id": "i2-290",
+      "kind": "missing_interaction",
+      "page": "/woodsmiths",
+      "title": "Missing on Shopify: button \"American Cherry\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/woodsmiths|missing on shopify: button \"american cherry\" (main)"
+    },
+    {
+      "id": "i2-291",
+      "kind": "missing_interaction",
+      "page": "/woodsmiths",
+      "title": "Missing on Shopify: button \"Pale Ash\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/woodsmiths|missing on shopify: button \"pale ash\" (main)"
+    },
+    {
+      "id": "i2-292",
+      "kind": "missing_interaction",
+      "page": "/woodsmiths",
+      "title": "Missing on Shopify: button \"Spray Finish (Standard)\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/woodsmiths|missing on shopify: button \"spray finish (standard)\" (main)"
+    },
+    {
+      "id": "i2-293",
+      "kind": "missing_interaction",
+      "page": "/woodsmiths",
+      "title": "Missing on Shopify: button \"Rubio Monocoat with Ceramic Coating\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/woodsmiths|missing on shopify: button \"rubio monocoat with ceramic coating\" (main)"
+    },
+    {
+      "id": "i2-294",
+      "kind": "missing_interaction",
+      "page": "/woodsmiths",
+      "title": "Missing on Shopify: button \"Decrease quantity\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/woodsmiths|missing on shopify: button \"decrease quantity\" (main)"
+    },
+    {
+      "id": "i2-295",
+      "kind": "missing_interaction",
+      "page": "/woodsmiths",
+      "title": "Missing on Shopify: button \"Increase quantity\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/woodsmiths|missing on shopify: button \"increase quantity\" (main)"
+    },
+    {
+      "id": "i2-296",
+      "kind": "missing_interaction",
+      "page": "/woodsmiths",
+      "title": "Missing on Shopify: button \"Add to bag, $8,000\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/woodsmiths|missing on shopify: button \"add to bag, $#,#\" (main)"
+    },
+    {
+      "id": "i2-297",
+      "kind": "missing_interaction",
+      "page": "/woodsmiths",
+      "title": "Missing on Shopify: button \"Dimensions\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/woodsmiths|missing on shopify: button \"dimensions\" (main)"
+    },
+    {
+      "id": "i2-298",
+      "kind": "missing_interaction",
+      "page": "/woodsmiths",
+      "title": "Missing on Shopify: button \"Construction\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/woodsmiths|missing on shopify: button \"construction\" (main)"
+    },
+    {
+      "id": "i2-299",
+      "kind": "missing_interaction",
+      "page": "/woodsmiths",
+      "title": "Missing on Shopify: button \"Care\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/woodsmiths|missing on shopify: button \"care\" (main)"
+    }
+  ],
+  "informational": [
+    {
+      "id": "i2-1",
+      "kind": "coverage_gap",
+      "page": "/",
+      "title": "38 interactive element(s) beyond the 15-click budget were not exercised",
+      "detail": "These elements are EXCLUDED from the interaction score (untested is not passed).",
+      "key": "coverage_gap|/|# interactive element(s) beyond the #-click budget were not exercised"
+    },
+    {
+      "id": "i2-23",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: a \"Skip to content\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: a \"skip to content\""
+    },
+    {
+      "id": "i2-24",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: a \"Sourcing · March 2026 · 6 min read What “downed tree” actually means Storm-felle\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: a \"sourcing · march # · # min read what “downed tree” actually means storm-felle\""
+    },
+    {
+      "id": "i2-25",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: a \"Materials · February 2026 · 4 min read Choosing timber by tone, not trend Oak, w\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: a \"materials · february # · # min read choosing timber by tone, not trend oak, w\""
+    },
+    {
+      "id": "i2-26",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: a \"Craft · January 2026 · 5 min read Why we build with mechanical joinery Mortise a\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: a \"craft · january # · # min read why we build with mechanical joinery mortise a\""
+    },
+    {
+      "id": "i2-27",
+      "kind": "coverage_gap",
+      "page": "/about",
+      "title": "2 interactive element(s) beyond the 15-click budget were not exercised",
+      "detail": "These elements are EXCLUDED from the interaction score (untested is not passed).",
+      "key": "coverage_gap|/about|# interactive element(s) beyond the #-click budget were not exercised"
+    },
+    {
+      "id": "i2-31",
+      "kind": "extra_interaction",
+      "page": "/about",
+      "title": "Extra on Shopify: a \"Skip to content\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/about|extra on shopify: a \"skip to content\""
+    },
+    {
+      "id": "i2-32",
+      "kind": "coverage_gap",
+      "page": "/collection",
+      "title": "34 interactive element(s) beyond the 15-click budget were not exercised",
+      "detail": "These elements are EXCLUDED from the interaction score (untested is not passed).",
+      "key": "coverage_gap|/collection|# interactive element(s) beyond the #-click budget were not exercised"
+    },
+    {
+      "id": "i2-63",
+      "kind": "extra_interaction",
+      "page": "/collection",
+      "title": "Extra on Shopify: a \"Skip to content\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/collection|extra on shopify: a \"skip to content\""
+    },
+    {
+      "id": "i2-64",
+      "kind": "extra_interaction",
+      "page": "/collection",
+      "title": "Extra on Shopify: a \"01Tables 7 pieces\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/collection|extra on shopify: a \"#tables # pieces\" — on every page"
+    },
+    {
+      "id": "i2-65",
+      "kind": "extra_interaction",
+      "page": "/collection",
+      "title": "Extra on Shopify: a \"02Bedroom 2 pieces\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/collection|extra on shopify: a \"#bedroom # pieces\" — on every page"
+    },
+    {
+      "id": "i2-66",
+      "kind": "extra_interaction",
+      "page": "/collection",
+      "title": "Extra on Shopify: a \"03Storage 4 pieces\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/collection|extra on shopify: a \"#storage # pieces\" — on every page"
+    },
+    {
+      "id": "i2-67",
+      "kind": "extra_interaction",
+      "page": "/collection",
+      "title": "Extra on Shopify: a \"04Kitchen 5 pieces\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/collection|extra on shopify: a \"#kitchen # pieces\" — on every page"
+    },
+    {
+      "id": "i2-68",
+      "kind": "extra_interaction",
+      "page": "/collection",
+      "title": "Extra on Shopify: a \"05Bedroom Coming soon · from $5,000\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/collection|extra on shopify: a \"#bedroom coming soon · from $#,#\" — on every page"
+    },
+    {
+      "id": "i2-69",
+      "kind": "extra_interaction",
+      "page": "/collection",
+      "title": "Extra on Shopify: a \"07Custom Furniture Configured to you\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/collection|extra on shopify: a \"#custom furniture configured to you\" — on every page"
+    },
+    {
+      "id": "i2-70",
+      "kind": "extra_interaction",
+      "page": "/collection",
+      "title": "Extra on Shopify: div \"Quick view ST03 Golf Bag Storage\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/collection|extra on shopify: div \"quick view st# golf bag storage\""
+    },
+    {
+      "id": "i2-71",
+      "kind": "extra_interaction",
+      "page": "/collection",
+      "title": "Extra on Shopify: div \"Quick view NS01 Nightstand\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/collection|extra on shopify: div \"quick view ns# nightstand\""
+    },
+    {
+      "id": "i2-72",
+      "kind": "extra_interaction",
+      "page": "/collection",
+      "title": "Extra on Shopify: div \"Quick view D03 Frame Mirror\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/collection|extra on shopify: div \"quick view d# frame mirror\""
+    },
+    {
+      "id": "i2-73",
+      "kind": "coverage_gap",
+      "page": "/custom-furniture",
+      "title": "56 interactive element(s) beyond the 15-click budget were not exercised",
+      "detail": "These elements are EXCLUDED from the interaction score (untested is not passed).",
+      "key": "coverage_gap|/custom-furniture|# interactive element(s) beyond the #-click budget were not exercised"
+    },
+    {
+      "id": "i2-103",
+      "kind": "extra_interaction",
+      "page": "/custom-furniture",
+      "title": "Extra on Shopify: a \"Skip to content\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/custom-furniture|extra on shopify: a \"skip to content\""
+    },
+    {
+      "id": "i2-104",
+      "kind": "coverage_gap",
+      "page": "/dog-kennels",
+      "title": "24 interactive element(s) beyond the 15-click budget were not exercised",
+      "detail": "These elements are EXCLUDED from the interaction score (untested is not passed).",
+      "key": "coverage_gap|/dog-kennels|# interactive element(s) beyond the #-click budget were not exercised"
+    },
+    {
+      "id": "i2-136",
+      "kind": "extra_interaction",
+      "page": "/dog-kennels",
+      "title": "Extra on Shopify: a \"Skip to content\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/dog-kennels|extra on shopify: a \"skip to content\""
+    },
+    {
+      "id": "i2-137",
+      "kind": "coverage_gap",
+      "page": "/kitchen",
+      "title": "17 interactive element(s) beyond the 15-click budget were not exercised",
+      "detail": "These elements are EXCLUDED from the interaction score (untested is not passed).",
+      "key": "coverage_gap|/kitchen|# interactive element(s) beyond the #-click budget were not exercised"
+    },
+    {
+      "id": "i2-169",
+      "kind": "extra_interaction",
+      "page": "/kitchen",
+      "title": "Extra on Shopify: a \"Skip to content\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/kitchen|extra on shopify: a \"skip to content\""
+    },
+    {
+      "id": "i2-170",
+      "kind": "coverage_gap",
+      "page": "/seating",
+      "title": "10 interactive element(s) beyond the 15-click budget were not exercised",
+      "detail": "These elements are EXCLUDED from the interaction score (untested is not passed).",
+      "key": "coverage_gap|/seating|# interactive element(s) beyond the #-click budget were not exercised"
+    },
+    {
+      "id": "i2-197",
+      "kind": "extra_interaction",
+      "page": "/seating",
+      "title": "Extra on Shopify: a \"Skip to content\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/seating|extra on shopify: a \"skip to content\""
+    },
+    {
+      "id": "i2-198",
+      "kind": "coverage_gap",
+      "page": "/storage",
+      "title": "19 interactive element(s) beyond the 15-click budget were not exercised",
+      "detail": "These elements are EXCLUDED from the interaction score (untested is not passed).",
+      "key": "coverage_gap|/storage|# interactive element(s) beyond the #-click budget were not exercised"
+    },
+    {
+      "id": "i2-230",
+      "kind": "extra_interaction",
+      "page": "/storage",
+      "title": "Extra on Shopify: a \"Skip to content\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/storage|extra on shopify: a \"skip to content\""
+    },
+    {
+      "id": "i2-231",
+      "kind": "coverage_gap",
+      "page": "/tables",
+      "title": "27 interactive element(s) beyond the 15-click budget were not exercised",
+      "detail": "These elements are EXCLUDED from the interaction score (untested is not passed).",
+      "key": "coverage_gap|/tables|# interactive element(s) beyond the #-click budget were not exercised"
+    },
+    {
+      "id": "i2-275",
+      "kind": "extra_interaction",
+      "page": "/tables",
+      "title": "Extra on Shopify: a \"Skip to content\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/tables|extra on shopify: a \"skip to content\""
+    },
+    {
+      "id": "i2-276",
+      "kind": "coverage_gap",
+      "page": "/woodsmiths",
+      "title": "7 interactive element(s) beyond the 15-click budget were not exercised",
+      "detail": "These elements are EXCLUDED from the interaction score (untested is not passed).",
+      "key": "coverage_gap|/woodsmiths|# interactive element(s) beyond the #-click budget were not exercised"
+    },
+    {
+      "id": "i2-300",
+      "kind": "extra_interaction",
+      "page": "/woodsmiths",
+      "title": "Extra on Shopify: a \"Skip to content\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/woodsmiths|extra on shopify: a \"skip to content\""
+    }
+  ],
+  "accepted": [],
+  "pages": [
+    {
+      "route": "/",
+      "elements": 55,
+      "tested": 23,
+      "same": 2,
+      "different": 13,
+      "missing": 8,
+      "clicked": 13,
+      "reused": 0,
+      "verifiedStatic": 2,
+      "untested": 32,
+      "skippedClicks": 38,
+      "seconds": 428
+    },
+    {
+      "route": "/about",
+      "elements": 32,
+      "tested": 30,
+      "same": 14,
+      "different": 16,
+      "missing": 0,
+      "clicked": 15,
+      "reused": 13,
+      "verifiedStatic": 2,
+      "untested": 2,
+      "skippedClicks": 2,
+      "seconds": 299
+    },
+    {
+      "route": "/collection",
+      "elements": 75,
+      "tested": 59,
+      "same": 13,
+      "different": 16,
+      "missing": 30,
+      "clicked": 3,
+      "reused": 22,
+      "verifiedStatic": 2,
+      "untested": 16,
+      "skippedClicks": 34,
+      "seconds": 22
+    },
+    {
+      "route": "/custom-furniture",
+      "elements": 99,
+      "tested": 56,
+      "same": 11,
+      "different": 29,
+      "missing": 16,
+      "clicked": 13,
+      "reused": 24,
+      "verifiedStatic": 3,
+      "untested": 43,
+      "skippedClicks": 56,
+      "seconds": 213
+    },
+    {
+      "route": "/dog-kennels",
+      "elements": 70,
+      "tested": 61,
+      "same": 14,
+      "different": 19,
+      "missing": 28,
+      "clicked": 3,
+      "reused": 26,
+      "verifiedStatic": 2,
+      "untested": 9,
+      "skippedClicks": 24,
+      "seconds": 39
+    },
+    {
+      "route": "/journal",
+      "elements": 0,
+      "tested": 0,
+      "same": 0,
+      "different": 0,
+      "missing": 0,
+      "clicked": 0,
+      "reused": 0,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "status": "missing_page"
+    },
+    {
+      "route": "/kitchen",
+      "elements": 63,
+      "tested": 61,
+      "same": 14,
+      "different": 24,
+      "missing": 23,
+      "clicked": 8,
+      "reused": 26,
+      "verifiedStatic": 2,
+      "untested": 2,
+      "skippedClicks": 17,
+      "seconds": 69
+    },
+    {
+      "route": "/seating",
+      "elements": 57,
+      "tested": 57,
+      "same": 15,
+      "different": 21,
+      "missing": 21,
+      "clicked": 5,
+      "reused": 26,
+      "verifiedStatic": 3,
+      "untested": 0,
+      "skippedClicks": 10,
+      "seconds": 43
+    },
+    {
+      "route": "/storage",
+      "elements": 67,
+      "tested": 63,
+      "same": 14,
+      "different": 18,
+      "missing": 31,
+      "clicked": 0,
+      "reused": 28,
+      "verifiedStatic": 2,
+      "untested": 4,
+      "skippedClicks": 19,
+      "seconds": 5
+    },
+    {
+      "route": "/tables",
+      "elements": 75,
+      "tested": 75,
+      "same": 14,
+      "different": 18,
+      "missing": 43,
+      "clicked": 0,
+      "reused": 28,
+      "verifiedStatic": 2,
+      "untested": 0,
+      "skippedClicks": 27,
+      "seconds": 6
+    },
+    {
+      "route": "/woodsmiths",
+      "elements": 54,
+      "tested": 54,
+      "same": 13,
+      "different": 25,
+      "missing": 16,
+      "clicked": 7,
+      "reused": 28,
+      "verifiedStatic": 3,
+      "untested": 0,
+      "skippedClicks": 7,
+      "seconds": 59
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+build,round,mode,models,steps,calls,input,output,cache_read,cache_write,cost_usd,context_per_call,minutes,findings_before,findings_after,fixed,added,score_before,score_after,clicks_before,clicks_after,text_before,text_after,usd_per_fixed,usd_per_score_point,checked_after
+3d furniture,1,single,opus-5-5,1,36,74,16740,2797972,142482,1.6071,81681,4.4,234,285,64,119,0.705,0.741,0.0474,0.2301,0.7603,0.7587,0.0251,0.4464,yes
+3d furniture,2,single,opus-5-5,1,157,574,150233,11840550,934015,10.0451,81370,25.5,285,46,236,3,0.741,,0.2301,0.5094,0.7587,0.7949,0.0426,,yes
+cinamtic flight,1,single,opus-5-5,1,72,275,44404,5217600,483443,4.3499,79185,10.3,83,58,25,0,0.8809999999999999,0.9390000000000001,0.8346,1,0.7955,0.7957,0.174,0.75,yes

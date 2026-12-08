@@ -39,9 +39,19 @@ export interface CloudConfig {
    * key); catalogErrors: entries left out, printed at start. allowTestMode: production applies
    * test-mode payments only with STRIPE_ALLOW_TEST_MODE=1 (dev always does). successUrl/cancelUrl:
    * where Checkout sends the buyer back. siteOrigins: pages allowed to call the billing API from a
-   * browser (CORS; default: the origins of those two URLs).
+   * browser (CORS; default: the origins of those two URLs). topups: in-app credit top-ups
+   * (billing/topups.ts): the preset amounts (STRIPE_TOPUP_PRESETS, whole dollars), the smallest and
+   * largest amount a customer may type (STRIPE_TOPUP_MIN_USD / STRIPE_TOPUP_MAX_USD), and tax:
+   * STRIPE_AUTOMATIC_TAX=1 turns on Stripe Tax in Checkout, STRIPE_TAX_CODE (txcd_…) names the
+   * product tax code (empty = the Stripe account's default). With a test key (sk_test_/rk_test_) the
+   * presets default to 10,25 and the largest amount to $25, and an account may buy at most
+   * STRIPE_TEST_CREDIT_LIMIT_USD (default $50) of test credits in all (pilot decision D1).
+   * Auto-recharge (billing/auto-recharge.ts): at most STRIPE_AUTO_RECHARGE_PER_DAY payments per
+   * account per UTC day (default 2) and STRIPE_AUTO_RECHARGE_MONTHLY_USD per calendar month (default $200).
+   * testNewAccounts: a test-mode purchase may create an account for a new email (STRIPE_TEST_NEW_ACCOUNTS=1;
+   * dev and tests only, production ignores it). Off: such a purchase is held for the admin (D4).
    */
-  stripe: { secretKey: string; webhookSecrets: string[]; catalog: Catalog; catalogErrors: string[]; allowTestMode: boolean; successUrl: string; cancelUrl: string; siteOrigins: string[] };
+  stripe: { secretKey: string; webhookSecrets: string[]; catalog: Catalog; catalogErrors: string[]; allowTestMode: boolean; testNewAccounts: boolean; successUrl: string; cancelUrl: string; siteOrigins: string[]; topups: TopupSettings };
   /**
    * Hosted mode (the Manasites web app run as a service, src/web.ts). serviceToken: the secret the
    * hosted app server presents on /v1/web/* (empty = those routes answer 503). signup: 'open' lets
@@ -97,6 +107,47 @@ function loadSigningKey(env: NodeJS.ProcessEnv, dataDir: string, production: boo
   const key = createPrivateKey(pem);
   if (key.asymmetricKeyType !== 'ed25519') throw new Error('CLOUD_SIGNING_KEY must be an Ed25519 private key.');
   return key;
+}
+
+export interface TopupSettings {
+  presetsUsd: number[]; minUsd: number; maxUsd: number; automaticTax: boolean; taxCode: string | null;
+  /** Test mode only (D1): the most test credits one account may buy, in all (whole dollars). */
+  testCreditLimitUsd: number;
+  /** Auto-recharge limits per account: payments per UTC day, dollars per calendar month. */
+  autoRecharge: { perDay: number; monthlyUsd: number };
+}
+
+/**
+ * In-app top-up amounts (whole dollars). Defaults: presets $25, $50, $100, $250; any amount from $10
+ * to $1,000 (owner decision 2026-12-05, `_deliverables/reports/Manasites credit top up plan.md`).
+ * `testKey` (STRIPE_SECRET_KEY is a test key): presets $10, $25 and at most $25 per top-up, unless
+ * the owner sets them (pilot decision D1, docs/launch-setup/11-stripe-test-pilot.md).
+ */
+export function parseTopups(env: NodeJS.ProcessEnv, errors: string[], testKey = false): TopupSettings {
+  const whole = (name: string, fallback: number) => {
+    const raw = value(env, name);
+    if (!raw) return fallback;
+    const n = Number(raw);
+    if (Number.isInteger(n) && n >= 1 && n <= 100_000) return n;
+    errors.push(`${name} must be a whole number of dollars from 1 to 100000; using ${fallback}`);
+    return fallback;
+  };
+  const minUsd = whole('STRIPE_TOPUP_MIN_USD', 10);
+  let maxUsd = whole('STRIPE_TOPUP_MAX_USD', testKey ? 25 : 1000);
+  if (maxUsd < minUsd) { errors.push(`STRIPE_TOPUP_MAX_USD is below STRIPE_TOPUP_MIN_USD; using ${minUsd}`); maxUsd = minUsd; }
+  const rawPresets = value(env, 'STRIPE_TOPUP_PRESETS');
+  const given = rawPresets ? rawPresets.split(/[\s,]+/).filter(Boolean).map(Number) : testKey ? [10, 25] : [25, 50, 100, 250];
+  const presetsUsd = [...new Set(given.filter((n) => Number.isInteger(n) && n >= minUsd && n <= maxUsd))].sort((a, b) => a - b).slice(0, 6);
+  if (rawPresets && presetsUsd.length !== given.length) errors.push(`STRIPE_TOPUP_PRESETS: amounts must be whole dollars from ${minUsd} to ${maxUsd} (at most 6); some were left out`);
+  const taxCode = value(env, 'STRIPE_TAX_CODE');
+  if (taxCode && !/^txcd_\d{8}$/.test(taxCode)) errors.push('STRIPE_TAX_CODE must look like txcd_12345678; left out');
+  return {
+    presetsUsd, minUsd, maxUsd,
+    automaticTax: ['1', 'true'].includes(value(env, 'STRIPE_AUTOMATIC_TAX').toLowerCase()),
+    taxCode: taxCode && /^txcd_\d{8}$/.test(taxCode) ? taxCode : null,
+    testCreditLimitUsd: whole('STRIPE_TEST_CREDIT_LIMIT_USD', 50),
+    autoRecharge: { perDay: whole('STRIPE_AUTO_RECHARGE_PER_DAY', 2), monthlyUsd: whole('STRIPE_AUTO_RECHARGE_MONTHLY_USD', 200) },
+  };
 }
 
 /** "12345:3,67890:10" → { '12345': 3, '67890': 10 } */
@@ -161,9 +212,11 @@ function loadStripe(env: NodeJS.ProcessEnv, production: boolean): CloudConfig['s
     catalog: parsed.catalog,
     catalogErrors,
     allowTestMode: ['1', 'true'].includes(value(env, 'STRIPE_ALLOW_TEST_MODE').toLowerCase()),
+    testNewAccounts: !production && ['1', 'true'].includes(value(env, 'STRIPE_TEST_NEW_ACCOUNTS').toLowerCase()),
     successUrl,
     cancelUrl,
     siteOrigins: [...new Set(siteOrigins)],
+    topups: parseTopups(env, catalogErrors, /^(sk|rk)_test_/.test(value(env, 'STRIPE_SECRET_KEY'))),
   };
 }
 
@@ -216,7 +269,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): CloudConfig {
       // `closed` has always let invite codes create accounts, so it reads as `invite`.
       signup: ['invite', 'closed'].includes(value(env, 'CLOUD_WEB_SIGNUP', 'open').toLowerCase()) ? 'invite' : 'open',
       signupCreditsUsd: Math.round(number('CLOUD_SIGNUP_CREDITS_USD', 0, 0, 1000) * 100) / 100,
-      markup: number('CLOUD_CREDIT_MARKUP', 2, 1, 20),
+      // ×3 since 2026-12-05 (owner decision; was ×2). The admin creditMarkup setting still wins.
+      markup: number('CLOUD_CREDIT_MARKUP', 3, 1, 20),
       sessionDays: Math.round(number('CLOUD_WEB_SESSION_DAYS', 30, 1, 365)),
       // "Keep me signed in on this device": a remembered session lasts this long and is renewed
       // while used (src/web.ts). An unticked box gets a 1-day session.

@@ -45,7 +45,7 @@ function packagedExecutables() {
     const dir = path.join(release, entry.name);
     if (/^win.*-unpacked$/.test(entry.name)) found.push(path.join(dir, 'Manasites.exe'));
     else if (/^mac/.test(entry.name)) found.push(...readdirSync(dir).filter((name) => name.endsWith('.app')).map((name) => path.join(dir, name)));
-    else if (/^linux.*-unpacked$/.test(entry.name)) found.push(...readdirSync(dir).filter((name) => /^(themebot(-desktop)?|manasites)$/i.test(name)).map((name) => path.join(dir, name)));
+    else if (/^linux.*-unpacked$/.test(entry.name)) found.push(...readdirSync(dir).filter((name) => /^manasites(-desktop)?$/i.test(name)).map((name) => path.join(dir, name)));
   }
   return found.filter((file) => existsSync(file));
 }

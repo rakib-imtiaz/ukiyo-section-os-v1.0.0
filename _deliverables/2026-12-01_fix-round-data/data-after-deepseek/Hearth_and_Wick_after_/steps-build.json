@@ -1,0 +1,260 @@
+{
+  "v": 1,
+  "buildId": "lbld_sOESlHd5JizI",
+  "createdAt": "2026-11-28T22:01:23.323Z",
+  "recipeVersion": "2026.11.24-steps.4",
+  "meta": {
+    "name": "Hearth and Wick (after)",
+    "prefix": "haw",
+    "storeHost": "manasites-build-3.myshopify.com",
+    "reactUrl": "https://site1.179-197-243-215.sslip.io",
+    "root": "/var/lib/vibeport-app/builds/accounts/acc__OQ1m0FdgGOz709i/hearth_and_wick_after_2",
+    "devThemeName": "Hearth and Wick (after) (Manasites draft)",
+    "qaEngine": "playwright",
+    "rebuiltRoutes": [],
+    "appVersion": null
+  },
+  "pages": [
+    {
+      "route": "/",
+      "slug": "home",
+      "file": "src/pages/Home.tsx",
+      "name": "Home",
+      "handle": "home",
+      "template": "index.json",
+      "bands": 5,
+      "model": "opus",
+      "type": null
+    },
+    {
+      "route": "/shop",
+      "slug": "shop",
+      "file": "src/pages/Shop.tsx",
+      "name": "Shop",
+      "handle": "all",
+      "template": "collection.json",
+      "bands": 2,
+      "model": "opus",
+      "type": "collection"
+    },
+    {
+      "route": "/product/cedar-and-smoke",
+      "slug": "product-cedar-and-smoke",
+      "file": "src/pages/ProductPage.tsx",
+      "name": "Product",
+      "handle": "cedar-and-smoke",
+      "template": "product.json",
+      "bands": 2,
+      "model": "opus",
+      "type": "product"
+    },
+    {
+      "route": "/about",
+      "slug": "about",
+      "file": "src/pages/About.tsx",
+      "name": "Our Story",
+      "handle": "about",
+      "template": "page.haw_about.json",
+      "bands": 3,
+      "model": "sonnet",
+      "type": null
+    },
+    {
+      "route": "/faq",
+      "slug": "faq",
+      "file": "src/pages/FAQ.tsx",
+      "name": "FAQ",
+      "handle": "faq",
+      "template": "page.haw_faq.json",
+      "bands": 1,
+      "model": "sonnet",
+      "type": null
+    },
+    {
+      "route": "/contact",
+      "slug": "contact",
+      "file": "src/pages/Contact.tsx",
+      "name": "Contact",
+      "handle": "contact",
+      "template": "page.haw_contact.json",
+      "bands": 2,
+      "model": "sonnet",
+      "type": null
+    }
+  ],
+  "status": "done",
+  "detail": null,
+  "stepsIssued": 17,
+  "rows": [
+    {
+      "step_id": "preflight",
+      "kind": "preflight",
+      "attempt": 1,
+      "session": "d9c15953-dd15-4b5b-bb9f-fd4a67d3c839",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-28T22:01:23.332Z",
+      "finished_at": "2026-11-28T22:02:02.963Z"
+    },
+    {
+      "step_id": "inventory",
+      "kind": "inventory",
+      "attempt": 1,
+      "session": "d9c15953-dd15-4b5b-bb9f-fd4a67d3c839",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-28T22:02:02.967Z",
+      "finished_at": "2026-11-28T22:02:38.241Z"
+    },
+    {
+      "step_id": "bootstrap",
+      "kind": "bootstrap",
+      "attempt": 1,
+      "session": "d9c15953-dd15-4b5b-bb9f-fd4a67d3c839",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-28T22:02:38.246Z",
+      "finished_at": "2026-11-28T22:04:33.367Z"
+    },
+    {
+      "step_id": "store-setup",
+      "kind": "store-setup",
+      "attempt": 1,
+      "session": "d9c15953-dd15-4b5b-bb9f-fd4a67d3c839",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-28T22:04:33.371Z",
+      "finished_at": "2026-11-28T22:05:58.639Z"
+    },
+    {
+      "step_id": "page:home",
+      "kind": "page",
+      "attempt": 1,
+      "session": "d9c15953-dd15-4b5b-bb9f-fd4a67d3c839",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-28T22:05:58.644Z",
+      "finished_at": "2026-11-28T22:07:18.604Z"
+    },
+    {
+      "step_id": "page:shop",
+      "kind": "page",
+      "attempt": 1,
+      "session": "d9c15953-dd15-4b5b-bb9f-fd4a67d3c839",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-28T22:05:58.658Z",
+      "finished_at": "2026-11-28T22:06:38.927Z"
+    },
+    {
+      "step_id": "verify:shop",
+      "kind": "verify",
+      "attempt": 1,
+      "session": "d9c15953-dd15-4b5b-bb9f-fd4a67d3c839",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-28T22:06:38.934Z",
+      "finished_at": "2026-11-28T22:07:19.205Z"
+    },
+    {
+      "step_id": "verify:home",
+      "kind": "verify",
+      "attempt": 1,
+      "session": "d9c15953-dd15-4b5b-bb9f-fd4a67d3c839",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-28T22:07:18.611Z",
+      "finished_at": "2026-11-28T22:07:32.230Z"
+    },
+    {
+      "step_id": "page:product-cedar-and-smoke",
+      "kind": "page",
+      "attempt": 1,
+      "session": "d9c15953-dd15-4b5b-bb9f-fd4a67d3c839",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-28T22:07:19.217Z",
+      "finished_at": "2026-11-28T22:08:09.488Z"
+    },
+    {
+      "step_id": "page:about",
+      "kind": "page",
+      "attempt": 1,
+      "session": "d9c15953-dd15-4b5b-bb9f-fd4a67d3c839",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-28T22:07:32.236Z",
+      "finished_at": "2026-11-28T22:08:12.505Z"
+    },
+    {
+      "step_id": "verify:product-cedar-and-smoke",
+      "kind": "verify",
+      "attempt": 1,
+      "session": "d9c15953-dd15-4b5b-bb9f-fd4a67d3c839",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-28T22:08:09.493Z",
+      "finished_at": "2026-11-28T22:08:44.762Z"
+    },
+    {
+      "step_id": "verify:about",
+      "kind": "verify",
+      "attempt": 1,
+      "session": "d9c15953-dd15-4b5b-bb9f-fd4a67d3c839",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-28T22:08:12.512Z",
+      "finished_at": "2026-11-28T22:08:22.773Z"
+    },
+    {
+      "step_id": "page:faq",
+      "kind": "page",
+      "attempt": 1,
+      "session": "d9c15953-dd15-4b5b-bb9f-fd4a67d3c839",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-28T22:08:22.779Z",
+      "finished_at": "2026-11-28T22:08:53.046Z"
+    },
+    {
+      "step_id": "page:contact",
+      "kind": "page",
+      "attempt": 1,
+      "session": "d9c15953-dd15-4b5b-bb9f-fd4a67d3c839",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-28T22:08:44.770Z",
+      "finished_at": "2026-11-28T22:09:30.038Z"
+    },
+    {
+      "step_id": "verify:faq",
+      "kind": "verify",
+      "attempt": 1,
+      "session": "d9c15953-dd15-4b5b-bb9f-fd4a67d3c839",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-28T22:08:53.053Z",
+      "finished_at": "2026-11-28T22:09:07.795Z"
+    },
+    {
+      "step_id": "verify:contact",
+      "kind": "verify",
+      "attempt": 1,
+      "session": "d9c15953-dd15-4b5b-bb9f-fd4a67d3c839",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-28T22:09:30.042Z",
+      "finished_at": "2026-11-28T22:09:45.305Z"
+    },
+    {
+      "step_id": "final",
+      "kind": "final",
+      "attempt": 1,
+      "session": "d9c15953-dd15-4b5b-bb9f-fd4a67d3c839",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-28T22:09:45.308Z",
+      "finished_at": "2026-11-28T22:10:05.571Z"
+    }
+  ]
+}

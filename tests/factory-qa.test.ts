@@ -113,6 +113,13 @@ describe('interaction diff classification', () => {
     expect(linkTargetMatches('mailto:hi@x.com', 'mailto:other@x.com')).toBe(false);
     expect(linkTargetMatches('/blog', '/blogs/journal', { '/blog': '/blogs/journal' })).toBe(true);
   });
+  it('reads a hash-routed address as its page ("#/tables" is "/tables")', () => {
+    expect(linkTargetMatches('#/custom-furniture', '/pages/custom-furniture')).toBe(true);
+    expect(linkTargetMatches('/#/tables', '/pages/tables')).toBe(true);
+    expect(linkTargetMatches('/#/tables', '/pages/seating')).toBe(false);
+    expect(effectsEquivalent({ navigatedTo: '/#/tables' }, { navigatedTo: '/pages/tables' })).toBe(true);
+    expect(linkTargetMatches('#faq', '/')).toBe(true);   // an on-page anchor is still the page itself
+  });
 });
 
 describe('compositeScore', () => {

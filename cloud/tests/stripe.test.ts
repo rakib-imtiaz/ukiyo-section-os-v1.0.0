@@ -3,6 +3,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { CloudContext } from '../src/context';
 import { parseCatalog, stripeSignatureHeader, stripeStartupWarnings, verifyStripeSignature } from '../src/billing';
+import { isOurStripeObject, isOurStripeTag, OLD_STRIPE_PRODUCT_TAGS, STRIPE_PRODUCT_TAG } from '../src/billing/stripe';
 import { CATALOG, DAY, ENV, FakeStripe, KEY, PERIOD_END, WHSEC, completed, disputeEvent, event, iso, refundEvent, sec, send, subscriptionEvent, type Obj } from './fake-stripe';
 import { MINUTE, START, startTestCloud, type TestCloud } from './helpers';
 
@@ -75,21 +76,24 @@ describe('checkout links', () => {
     expect(response.headers.get('location')).toBe(`https://checkout.stripe.com/c/pay/${[...stripe.sessions.keys()][0]}`);
     expect(fields).toMatchObject({
       mode: 'subscription', 'line_items[0][price]': 'price_SoloM', 'line_items[0][quantity]': '1', client_reference_id: 'solo-monthly',
-      'metadata[product]': 'vibeport', 'metadata[catalog_key]': 'solo-monthly', 'subscription_data[metadata][product]': 'vibeport',
+      'metadata[product]': 'manasites', 'metadata[catalog_key]': 'solo-monthly', 'subscription_data[metadata][product]': 'manasites',
       allow_promotion_codes: 'true', customer_email: 'buyer@example.com',
       success_url: 'http://127.0.0.1:5199/thanks.html?session_id={CHECKOUT_SESSION_ID}', cancel_url: 'http://127.0.0.1:5199/#pricing',
     });
     expect(fields['payment_intent_data[metadata][product]']).toBeUndefined();
   });
 
-  it('a credit pack and a one-time license open payment sessions; no email means no prefill', async () => {
-    expect((await open(t, 'starter')).status).toBe(303);
+  it('a one-time license opens a payment session (no email means no prefill); a credit pack is sold in the web app only (410)', async () => {
+    const pack = await open(t, 'starter');
+    expect(pack.status).toBe(410);
+    expect(await pack.json()).toMatchObject({ code: 'BUY_IN_APP', message: expect.stringMatching(/Settings → Credits/) });
+    expect(stripe.calls).toHaveLength(0);
     expect((await open(t, 'agency-license')).status).toBe(303);
-    const [pack, license] = stripe.calls.map((call) => Object.fromEntries(call.body.entries()));
-    expect(pack).toMatchObject({ mode: 'payment', 'line_items[0][price]': 'price_Starter', 'payment_intent_data[metadata][product]': 'vibeport', 'payment_intent_data[metadata][catalog_key]': 'starter', customer_creation: 'always' });
-    expect(pack.customer_email).toBeUndefined();
-    expect(pack['subscription_data[metadata][product]']).toBeUndefined();
-    expect(license).toMatchObject({ mode: 'payment', 'line_items[0][price]': 'price_AgencyLic', 'metadata[catalog_key]': 'agency-license' });
+    const [license] = stripe.calls.map((call) => Object.fromEntries(call.body.entries()));
+    expect(license).toMatchObject({ mode: 'payment', 'line_items[0][price]': 'price_AgencyLic', 'metadata[catalog_key]': 'agency-license', 'payment_intent_data[metadata][product]': 'manasites', customer_creation: 'always' });
+    expect(license.customer_email).toBeUndefined();
+    expect(license['subscription_data[metadata][product]']).toBeUndefined();
+    expect(stripe.calls[0].idempotencyKey).toMatch(/^manasites-/);
   });
 
   it('an unknown key is 404 (plain text for a browser); no key configured is 503; a Stripe error is 502', async () => {
@@ -101,9 +105,9 @@ describe('checkout links', () => {
     expect(browser.headers.get('content-type')).toMatch(/^text\/plain/);
     expect(await browser.text()).toMatch(/^That plan or pack is not on sale/);
     expect(stripe.calls).toHaveLength(0);
-    await withCloud({ ...ENV, STRIPE_SECRET_KEY: '' }, async (off) => { expect((await open(off, 'starter')).status).toBe(503); });
+    await withCloud({ ...ENV, STRIPE_SECRET_KEY: '' }, async (off) => { expect((await open(off, 'agency-license')).status).toBe(503); });
     await withCloud({ ...ENV, STRIPE_SECRET_KEY: 'sk_test_revoked' }, async (revoked) => {
-      const failed = await open(revoked, 'starter');
+      const failed = await open(revoked, 'agency-license');
       expect(failed.status).toBe(502);
       expect(await failed.json()).toMatchObject({ code: 'STRIPE_ERROR' });
     });
@@ -113,7 +117,10 @@ describe('checkout links', () => {
     const response = await fetch(`${t.base}/v1/billing/catalog`, { headers: { Origin: 'http://127.0.0.1:5199' } });
     expect(response.headers.get('access-control-allow-origin')).toBe('http://127.0.0.1:5199');
     const body = await response.json() as Obj;
-    expect(body).toMatchObject({ enabled: true, items: { 'solo-monthly': { kind: 'subscription', plan: 'desktop_solo', seats: 1 }, 'agency-license': { kind: 'license', days: 365 }, starter: { kind: 'credits', creditsUsd: 100 } } });
+    // testMode: the key is a test key, so the landing page keeps its prices hidden unless ?pilot=1 (D4).
+    expect(body).toMatchObject({ enabled: true, testMode: true, items: { 'solo-monthly': { kind: 'subscription', plan: 'desktop_solo', seats: 1 }, 'agency-license': { kind: 'license', days: 365 } } });
+    // Credit packs are sold in the web app only (billing/topups.ts).
+    expect(body.items.starter).toBeUndefined();
     expect(JSON.stringify(body)).not.toMatch(/price_/);
     const other = await fetch(`${t.base}/v1/billing/catalog`, { headers: { Origin: 'https://evil.example' } });
     expect(other.headers.get('access-control-allow-origin')).toBeNull();
@@ -122,7 +129,7 @@ describe('checkout links', () => {
     expect(preflight.headers.get('access-control-allow-origin')).toBe('http://localhost:5199');
     expect(preflight.headers.get('access-control-allow-methods')).toMatch(/POST/);
     await withCloud({ ...ENV, STRIPE_SECRET_KEY: '' }, async (off) => {
-      expect((await off.call('GET', '/v1/billing/catalog')).body).toEqual({ enabled: false, items: {} });
+      expect((await off.call('GET', '/v1/billing/catalog')).body).toEqual({ enabled: false, testMode: false, items: {} });
     });
   });
 });
@@ -193,6 +200,36 @@ describe('paid checkouts', () => {
 });
 
 describe('only Manasites objects count (shared Stripe account)', () => {
+  // The mark is "manasites" since 2026-12-06. Objects already in Stripe carry the old "vibeport" mark.
+  it('the mark: new objects get "manasites"; "manasites" and the old "vibeport" are ours, nothing else is', () => {
+    expect(STRIPE_PRODUCT_TAG).toBe('manasites');
+    expect(OLD_STRIPE_PRODUCT_TAGS).toEqual(['vibeport']);
+    for (const ours of ['manasites', 'vibeport']) expect(isOurStripeObject({ metadata: { product: ours } })).toBe(true);
+    for (const other of ['manahouse', 'Manasites', 'VIBEPORT', 'themebot', '', undefined, null, 1]) expect(isOurStripeTag(other)).toBe(false);
+    expect(isOurStripeObject({ metadata: {} })).toBe(false);
+    expect(isOurStripeObject(null)).toBe(false);
+  });
+
+  it('a session made before the new mark ("vibeport") still grants; a Manahouse session with the same price does not', async () => {
+    const old = stripe.checkout('starter', { metadata: { product: 'vibeport', catalog_key: 'starter' } });
+    expect((await send(t, completed(old))).body).toMatchObject({ ok: true, action: 'created' });
+    expect((await confirm(old.id)).body).toMatchObject({ status: 'paid', applied: true });
+    expect(await balance()).toBe(100);
+    const foreign = stripe.checkout('starter', { metadata: { product: 'manahouse', catalog_key: 'starter' }, email: 'mh@example.com' });
+    expect((await send(t, completed(foreign))).body).toMatchObject({ action: 'ignored', reason: 'not a Manasites object' });
+    expect((await confirm(foreign.id)).status).toBe(404);
+    expect(await account('mh@example.com')).toBeUndefined();
+  });
+
+  it('a subscription event with the old mark reads as ours (not linked yet); another product\'s does not', async () => {
+    const oldSub = event('customer.subscription.updated', { id: 'sub_oldmark', object: 'subscription', status: 'active', customer: 'cus_x', metadata: { product: 'vibeport' } });
+    expect((await send(t, oldSub)).body).toMatchObject({ action: 'ignored', reason: expect.stringMatching(/^a Manasites subscription not linked/) });
+    const newSub = event('customer.subscription.updated', { id: 'sub_newmark', object: 'subscription', status: 'active', customer: 'cus_y', metadata: { product: 'manasites' } });
+    expect((await send(t, newSub)).body).toMatchObject({ action: 'ignored', reason: expect.stringMatching(/^a Manasites subscription not linked/) });
+    const other = event('customer.subscription.updated', { id: 'sub_other', object: 'subscription', status: 'active', customer: 'cus_z', metadata: { product: 'manahouse' } });
+    expect((await send(t, other)).body).toMatchObject({ action: 'ignored', reason: 'not a Manasites object' });
+  });
+
   it('a foreign subscription.deleted, invoice.paid, charge.refunded and dispute change nothing and read nothing from Stripe', async () => {
     const session = stripe.checkout('solo-monthly');
     await send(t, completed(session));
@@ -232,8 +269,14 @@ describe('test mode', () => {
       expect((await confirm(session.id, live))).toMatchObject({ status: 409, body: { code: 'TEST_MODE' } });
       expect(await accountOf(live)).toBeUndefined();
     });
+    // With STRIPE_ALLOW_TEST_MODE=1 a test purchase applies, but never creates an account in
+    // production (D4, STRIPE_TEST_NEW_ACCOUNTS is ignored there): it is held until the email has one.
     await withCloud({ ...PRODUCTION, ...ENV, STRIPE_ALLOW_TEST_MODE: '1' }, async (live, fake) => {
-      expect((await send(live, completed(fake.checkout('starter')))).body.action).toBe('created');
+      const payload = completed(fake.checkout('starter'));
+      expect((await send(live, payload)).body).toMatchObject({ action: 'ignored', reason: expect.stringMatching(/no Manasites account; held for the admin/) });
+      expect(await accountOf(live)).toBeUndefined();
+      await live.admin('POST', '/accounts', { email: 'buyer@example.com', plan: 'web' });
+      expect((await send(live, payload)).body).toMatchObject({ action: 'updated', reason: 'credit pack +$100.00' });
     });
   });
 
@@ -324,24 +367,26 @@ describe('subscriptions', () => {
 });
 
 describe('refunds and disputes of one-time payments', () => {
-  it('a full refund takes a credit pack back once; a partial refund does not; a later dispute does not take it twice', async () => {
+  it('refunds take credits back in proportion (partial refunds too), once each; a later dispute takes nothing twice', async () => {
     const session = stripe.checkout('starter');
     await send(t, completed(session));
     const charge = stripe.chargeOf(session);
-    charge.amount_refunded = 2000;
-    expect((await send(t, refundEvent(charge))).body).toMatchObject({ action: 'ignored', reason: 'partial refund (nothing taken back)' });
-    expect(await balance()).toBe(100);
+    charge.amount_refunded = 2000; // $20.00 of $99.00 back → 100 × 20/99 = $20.20 of credits
+    expect((await send(t, refundEvent(charge))).body).toMatchObject({ action: 'updated', reason: 'credits refunded −$20.20' });
+    expect(await balance()).toBe(79.8);
+    expect((await send(t, refundEvent(charge))).body).toMatchObject({ action: 'ignored', reason: 'nothing left to take back' });
+    expect(await balance()).toBe(79.8);
     Object.assign(charge, { amount_refunded: charge.amount, refunded: true });
-    expect((await send(t, refundEvent(charge))).body).toMatchObject({ action: 'updated', reason: 'credit pack refunded −$100.00' });
+    expect((await send(t, refundEvent(charge))).body).toMatchObject({ action: 'updated', reason: 'credits refunded −$79.80' });
     expect(await balance()).toBe(0);
-    expect((await send(t, disputeEvent(charge))).body).toMatchObject({ action: 'ignored', reason: 'already taken back (refunded)' });
+    expect((await send(t, disputeEvent(charge))).body).toMatchObject({ action: 'updated', reason: 'nothing left to take back; top-ups and new builds are paused' });
     expect(await balance()).toBe(0);
   });
 
   it('a dispute takes a credit pack back', async () => {
     const session = stripe.checkout('growth');
     await send(t, completed(session));
-    expect((await send(t, disputeEvent(stripe.chargeOf(session)))).body).toMatchObject({ action: 'updated', reason: 'credit pack disputed −$330.00' });
+    expect((await send(t, disputeEvent(stripe.chargeOf(session)))).body).toMatchObject({ action: 'updated', reason: 'credits disputed −$330.00; top-ups and new builds are paused' });
     expect(await balance()).toBe(0);
   });
 

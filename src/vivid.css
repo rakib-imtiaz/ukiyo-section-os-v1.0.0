@@ -118,12 +118,12 @@
 .glass-main .stat-tile:hover { box-shadow: inset 0 3px 0 var(--v-accent, rgb(var(--v-blue))), var(--v-card-shadow-up); }
 
 /* admin key numbers: the same coloured top line per cell */
-.adm-facts__cell { position: relative; }
-.adm-facts__cell::before { content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--v-accent, rgb(var(--v-blue))); }
-.adm-facts__cell:nth-child(4n+2) { --v-accent: #2FA36B; }
-.adm-facts__cell:nth-child(4n+3) { --v-accent: rgb(var(--v-yellow)); }
-.adm-facts__cell:nth-child(4n+4) { --v-accent: #8B90A0; }
-.adm-facts__value { letter-spacing: -.02em; }
+.glass-main .adm-facts__cell { position: relative; }
+.glass-main .adm-facts__cell::before { content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--v-accent, rgb(var(--v-blue))); }
+.glass-main .adm-facts__cell:nth-child(4n+2) { --v-accent: #2FA36B; }
+.glass-main .adm-facts__cell:nth-child(4n+3) { --v-accent: rgb(var(--v-yellow)); }
+.glass-main .adm-facts__cell:nth-child(4n+4) { --v-accent: #8B90A0; }
+.glass-main .adm-facts__value { letter-spacing: -.02em; }
 
 /* build previews that have no picture yet: a blueprint, not a blank */
 .proj-thumb:not(.is-ready) {
@@ -136,12 +136,12 @@
 .proj-thumb.is-failed:not(.is-ready) { background-color: transparent; }
 
 /* rows: a blue wash slides in on hover */
-.adm-rows > * {
+.glass-main .adm-rows > * {
   background-image: linear-gradient(90deg, rgba(var(--v-blue), .06), rgba(var(--v-blue), 0));
   background-repeat: no-repeat; background-size: 0% 100%;
   transition: background-size var(--t-place) var(--ease-snap);
 }
-.adm-rows > *:hover { background-size: 100% 100%; }
+.glass-main .adm-rows > *:hover { background-size: 100% 100%; }
 
 /* ---------- 5. Buttons and links ---------- */
 .glass-shell .factory-root .bg-primary, .gbtn.gbtn--primary, .jd-btn--primary, .glass-main .button--accent, .ob-btn--accent,
@@ -239,10 +239,10 @@
 
 /* ---------- 8. Admin pages ---------- */
 /* panel titles get the same small tick as the side panel labels */
-.adm-h2 { display: flex; align-items: center; gap: 9px; }
-.adm-h2::before { content: ''; width: 4px; height: 16px; border-radius: 2px; background: linear-gradient(180deg, rgb(var(--v-blue)), rgb(var(--v-yellow))); }
+.glass-main .adm-h2 { display: flex; align-items: center; gap: 9px; }
+.glass-main .adm-h2::before { content: ''; width: 4px; height: 16px; border-radius: 2px; background: linear-gradient(180deg, rgb(var(--v-blue)), rgb(var(--v-yellow))); }
 /* the page head sits on a soft blueprint band */
-.adm-head {
+.glass-main .adm-head {
   position: relative; padding: 22px 24px; border-radius: 16px; border: 1px solid rgba(var(--v-blue), .14);
   background:
     linear-gradient(rgba(var(--v-blue), .05) 1px, transparent 1px) 0 0 / 22px 22px,
@@ -252,21 +252,21 @@
     var(--mm-surface);
   box-shadow: var(--v-card-shadow);
 }
-.adm-head .adm-h1 { font-size: clamp(24px, 3vw, 32px); }
+.glass-main .adm-head .adm-h1 { font-size: clamp(24px, 3vw, 32px); }
 /* key numbers: six accents in turn, values a little bigger */
-.adm-facts { box-shadow: var(--v-card-shadow); }
-.adm-facts__cell:nth-child(6n+5) { --v-accent: #E0A526; }
-.adm-facts__cell:nth-child(6n+6) { --v-accent: rgb(var(--v-blue)); }
-.adm-facts__value { font-size: 22px; }
-.adm-facts__cell { transition: background-color var(--t-hover) ease; }
-.adm-facts__cell:hover { background: rgba(var(--v-blue), .04); }
+.glass-main .adm-facts { box-shadow: var(--v-card-shadow); }
+.glass-main .adm-facts__cell:nth-child(6n+5) { --v-accent: #E0A526; }
+.glass-main .adm-facts__cell:nth-child(6n+6) { --v-accent: rgb(var(--v-blue)); }
+.glass-main .adm-facts__value { font-size: 22px; }
+.glass-main .adm-facts__cell { transition: background-color var(--t-hover) ease; }
+.glass-main .adm-facts__cell:hover { background: rgba(var(--v-blue), .04); }
 /* inputs: a blue focus glow */
 .glass-main :is(input, select, textarea):focus-visible { box-shadow: 0 0 0 4px rgba(var(--v-blue), .16) !important; border-color: rgb(var(--v-blue)) !important; }
 /* tables: a tinted head row */
-.glass-main table thead tr, .adm-table thead tr { background: linear-gradient(90deg, rgba(var(--v-blue), .07), rgba(var(--v-blue), .02)); }
+.glass-main table thead tr, .glass-main .adm-table thead tr { background: linear-gradient(90deg, rgba(var(--v-blue), .07), rgba(var(--v-blue), .02)); }
 .glass-main table tbody tr { transition: background-color var(--t-hover) ease; }
 .glass-main table tbody tr:hover { background: rgba(var(--v-blue), .04); }
-:root[data-app-theme='dark'] .adm-head { background:
+:root[data-app-theme='dark'] .glass-main .adm-head { background:
     linear-gradient(rgba(255, 255, 255, .03) 1px, transparent 1px) 0 0 / 22px 22px,
     linear-gradient(90deg, rgba(255, 255, 255, .03) 1px, transparent 1px) 0 0 / 22px 22px,
     radial-gradient(90% 140% at 100% 0%, rgba(var(--v-yellow), .10), transparent 60%),
@@ -299,3 +299,48 @@
 .usage-page .u-table-wrap td:not(.num):not(.font-semibold):not([title]):not(:first-child):not(:has(> .u-chip)) { overflow-wrap: anywhere; min-width: 130px; }
 .usage-page .u-chip { margin: 0 4px 0 0; padding: 2px 8px; border: 1px solid rgba(var(--v-blue), .16); background: rgba(var(--v-blue), .06); color: var(--mm-text); font-weight: 600; }
 .usage-page .u-chip:first-child { background: rgb(var(--v-blue)); border-color: transparent; color: #fff; }
+
+/* ---------- 10. Spacing (owner 2026-11-29: "need proper spacing") ----------
+   One scale for every admin page (4 px steps): 28 between blocks, 24-28 inside panels, 20 under a
+   panel head, 14-16 in table cells, 8-12 between small controls. Empty states are compact rows. */
+.glass-main .adm-page { gap: 28px; }
+.glass-main .adm-head { padding: 28px 32px; gap: 16px 28px; }
+.glass-main .adm-head .adm-h1 { line-height: 1.15; }
+.glass-main .adm-sentence { margin-top: 10px; font-size: 14.5px; line-height: 1.6; }
+.v-title::after { margin-top: 12px; }
+.glass-main .adm-panel { padding: 24px 28px; border-radius: 16px; }
+.glass-main .adm-panel__head { margin-bottom: 20px; gap: 12px 20px; }
+.glass-main .adm-h2 { font-size: 17px; }
+.glass-main .adm-panel__sub { margin-top: 6px; font-size: 13.5px; }
+.glass-main .adm-facts { border-radius: 16px; }
+.glass-main .adm-facts__cell { padding: 20px 22px; }
+.glass-main .adm-facts__value { margin-top: 8px; font-size: 26px; }
+.glass-main .adm-facts__sub { margin-top: 6px; }
+.glass-main .adm-toolbar { gap: 14px; margin-bottom: 18px; }
+.glass-main .adm-toolbar__row { gap: 10px; }
+.glass-main .adm-chips { gap: 8px; }
+.glass-main .adm-table thead th { height: 46px; padding: 0 16px; }
+.glass-main .adm-table td { height: 58px; padding: 14px 16px; }
+.glass-main .adm-table td:first-child, .glass-main .adm-table th:first-child { padding-left: 18px; }
+.glass-main .adm-table td:last-child, .glass-main .adm-table th:last-child { padding-right: 14px; }
+.glass-main .adm-table tr.adm-detail-row > td { padding: 0 18px 16px; }
+.glass-main .adm-table .is-sub { margin-top: 3px; }
+.glass-main .adm-scroll { border: 1px solid var(--mm-line); border-radius: 12px; }
+.glass-main .adm-rows > * { min-height: 52px; padding: 12px 4px; gap: 8px 16px; }
+/* empty states: one compact row, not a tall empty box */
+.glass-main .adm-empty { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 14px; row-gap: 2px; padding: 6px 0; }
+.glass-main .adm-empty__icon { width: 40px; height: 40px; margin: 0; border-radius: 12px; background: rgba(var(--v-blue), .08); color: rgb(var(--v-blue)); grid-row: span 2; }
+.glass-main .adm-empty > :not(.adm-empty__icon) { flex: 1 1 calc(100% - 60px); margin: 0; }
+.glass-main .adm-empty > .adm-empty__icon + * { flex-basis: calc(100% - 60px); }
+.glass-main .adm-empty > :nth-child(n+3) { margin-left: 54px; }
+/* workspace pages: same rhythm */
+.glass-page, .glass-main > .page-pad { gap: 28px; }
+.glass-main .settings-card { padding: 24px 28px; border-radius: 16px; }
+@media (max-width: 760px) {
+  .glass-main .adm-page { gap: 20px; }
+  .glass-main .adm-head { padding: 20px; }
+  .glass-main .adm-panel, .glass-main .settings-card { padding: 18px 16px; }
+  .glass-main .adm-facts__cell { padding: 16px; }
+  .glass-main .adm-facts__value { font-size: 22px; }
+  .glass-main .adm-table td { padding: 12px; }
+}

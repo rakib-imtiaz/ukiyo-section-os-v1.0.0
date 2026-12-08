@@ -101,7 +101,7 @@ export function createCreditRequestsRouter() {
 }
 
 /** Adds credits through the Cloud's admin API (POST /v1/admin/accounts/:id/credits), with a ledger note. */
-async function grantCredits(accountId: string, amountUsd: number, note: string, ownerEmail: string | null): Promise<{ credits?: CloudCredits }> {
+async function grantCredits(accountId: string, amountUsd: number, note: string, ownerEmail: string | null, ref: string): Promise<{ credits?: CloudCredits; duplicate?: boolean }> {
   const token = hostedConfig.adminToken;
   if (!token || !hostedConfig.cloudUrl) throw Object.assign(new Error('Credits can’t be added from here yet: the admin token is not set on this server (MANASITES_CLOUD_ADMIN_TOKEN).'), { status: 503, code: 'ADMIN_NOT_CONFIGURED' });
   let upstream: globalThis.Response;
@@ -109,11 +109,12 @@ async function grantCredits(accountId: string, amountUsd: number, note: string, 
     upstream = await fetch(`${hostedConfig.cloudUrl}/v1/admin/accounts/${encodeURIComponent(accountId)}/credits`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json', ...(ownerEmail ? { 'X-Admin-Email': ownerEmail } : {}) },
-      body: JSON.stringify({ amountUsd, note }),
+      // The ref makes a retried approve (a timeout after the Cloud wrote the grant) add nothing twice.
+      body: JSON.stringify({ amountUsd, note, ref }),
       signal: AbortSignal.timeout(15_000),
     });
   } catch { throw Object.assign(new Error('Manasites can’t reach its account service right now. The request is still waiting; try again.'), { status: 503, code: 'OFFLINE' }); }
-  const data = await upstream.json().catch(() => null) as { message?: string; credits?: CloudCredits } | null;
+  const data = await upstream.json().catch(() => null) as { message?: string; credits?: CloudCredits; duplicate?: boolean } | null;
   if (!upstream.ok) throw Object.assign(new Error(upstream.status === 401 ? 'The admin token is wrong: MANASITES_CLOUD_ADMIN_TOKEN must match the Cloud’s ADMIN_TOKEN.' : data?.message ?? `The account service answered ${upstream.status}.`), { status: upstream.status === 401 ? 503 : upstream.status, code: 'GRANT_FAILED' });
   return data ?? {};
 }
@@ -147,10 +148,10 @@ export function createAdminCreditRequestsRouter() {
       if (kind === 'approve') {
         granted = request.body?.amountUsd === undefined ? entry.amountUsd : amountOf(request.body.amountUsd);
         if (granted == null) { response.status(422).json({ error: `Approve between $1 and $${MAX_REQUEST_USD}.`, code: 'BAD_AMOUNT' }); return; }
-        // TODO(stripe): charge through Stripe here before granting (test mode first; the Checkout
-        // Session / PaymentIntent carries metadata.product = "vibeport"). Until then approving is free.
+        // Approving is a free grant from Manasites (goodwill, trials). Customers buy credits themselves
+        // with "Add credits" (Stripe top-ups, cloud/src/billing/topups.ts).
         try {
-          const answer = await grantCredits(entry.accountId, granted, `Credit request approved${reply ? `: ${reply}` : ''}`.slice(0, 200), owner);
+          const answer = await grantCredits(entry.accountId, granted, `Credit request approved${reply ? `: ${reply}` : ''}`.slice(0, 200), owner, `credit-request:${entry.id}`);
           if (answer.credits) rememberCredits(entry.accountId, answer.credits);
         } catch (error) { response.status(errorStatus(error)).json({ error: error instanceof Error ? error.message : 'Credits could not be added.', code: errorCode(error) }); return; }
       }

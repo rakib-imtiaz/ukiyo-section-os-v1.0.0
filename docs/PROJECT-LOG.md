@@ -4,6 +4,350 @@ Newest entries at the top. No passwords or keys in this file — those live in t
 
 ---
 
+## 2026-12-08 (late): build panel layout + black side rail (deployed, Update 34)
+
+- **Owner asked:** "why haven't you fixed this layout", "the borders not clear", and a side rail in "black or something ash".
+- **Built:** credits and the match check share one bar under the header; the steps and page bars moved into Overview; panel lines one step darker; tabs left-aligned and sticky, with one ink line under the open tab (the lime piece is gone app-wide); no jump on tab clicks; the chat box fits on screen; a black side rail on the white theme (ash shown as a second choice).
+- **Checked:** prototyped on the live panel in a Chrome tab first (only that tab); tsc clean; new test file; full suite only the 13 known browser tests; the built app loads with no page errors.
+- **Deploy:** the owner said "deploy". Three web-app releases, each after a DB backup: `20261208-162221` (layout + rail), `20261208-162634` (the tab jump was still there live: the panel box is full height, so holding its `offsetHeight` did nothing; it now holds `scrollHeight`), `20261208-163114` (the chat box now measures where it starts, so the message box and "Plan it" fit on screen).
+- **Live check (owner's Chrome):** the tab bar stays at the same place on every tab click, near the top and when stuck; the chat ends above the screen bottom; the rail is black.
+
+## 2026-12-08 (night): faster check and builds (deployed 13:20 UTC, Update 33)
+
+- **Measured on Omari Rose (old check):** build 14 min, check 26 min (sections 11 min for 34 pages, clicks 15 min). The build converged at 93.5% on the first check; no fix round.
+- **Why the check was slow:** it opened all 34 pages, but 30 of them use 3 layouts (20 journal posts, 6 blog and tag pages, 4 products). It also typed the store password on every page.
+- **Built:** full compare of 2 pages per layout plus a quick "does it load" test for the rest; password once per check; a time limit per page; stop early when the first pages all fail; no hang after the report; web builds build 3 pages at a time (was 2).
+- **Proof:** the real check script passes with the installed Chrome; a replay of the Omari Rose reports gives 92.7% with 10 pages against 93.1% with all 34 (same pass). Expected check: about 8 min.
+- **Deploy:** auto mode refused it twice while the owner slept, so nothing ran for about 2.5 hours. After the owner said "GO", it went live (`20261208-132032-61fec21`), and one Omari Rose rebuild started at 13:23 UTC to measure the gain.
+
+## 2026-12-08 (evening): live bug — every full check failed since 2026-12-07 (fixed, deployed)
+
+- **What the owner saw:** Omari Rose stuck at $7.28 and "Checking" for 1.5 hours, then "Failed", then checking again.
+- **Cause (server log):** a one-line mistake from the build chat work made the check script call itself on every page ("Maximum call stack size exceeded"). Each failed page left a browser window open, so the browser slowed down and crashed, and each of the 3 tries ran 30 minutes. No credits were used by the checks.
+- **Fix:** the line is corrected and the window is closed after an error. The real check script now passes on this PC with the installed Chrome, and a new test runs in every test run. **Deployed** the same evening with the motion queue and the per-build budget pop-up (`20261208-100112-61fec21`, 06-deploy Update 32).
+
+## 2026-12-08 (evening): each build gets its own budget (deployed, Update 32)
+
+- **Decision (owner, "go"):** "Budget per build" leaves Settings. Most customers never opened Settings, so every build used one global number. Now a **Cost and budget** pop-up opens when a build starts: the estimate, three budget buttons with a recommended one, what the free credits will be while it runs, and Add credits when they are short. The same pop-up raises a build's budget when it stops at its budget. Defaults chosen: a pop-up (not a wizard step), the "use as my starting budget" box unticked, no Quick/Standard/Thorough presets yet, the Build engine card removed from Settings.
+- **No database change:** each build's budget is one more settings row next to the credit holds. Builds made before use the account's starting budget.
+- **Also fixed:** the side rail's highlight sat too high on a first visit (measured before the web font loaded). Part of the motion release, not live yet.
+- **Status:** all tests pass (except the 13 known browser tests with no Chromium on this PC). It goes live with the motion queue when the owner says "deploy".
+
+## 2026-12-08 (later): side rail fold + Sign out live; "needs $45.00 and $45.00 is free" found again
+
+- **Live (web app `20261208-072107-61fec21`):** Sign out and Dark theme are their own rows in the side
+  rail; a handle on the rail's edge folds it to its icons (68 px) with a slide, and the app remembers it.
+- **Bug found again:** a build with a $45 budget and $45.00 free would not start. The account service shows
+  free credits rounded to the nearest cent but holds against the exact balance. Fix (ask one cent under
+  the shown figure) is LIVE (web app `20261208-075422-61fec21`). The same release shows every refused
+  start as an error: a red box on the build with the reason and the fix, a pop-up, and "Couldn't
+  start" on the card (owner: "the app need to show the proper errors").
+- **Pricing PDF** for Patrick: `_deliverables/2026-12-08_pricing/Manasites-Pricing-2026-12-08.pdf`.
+
+---
+
+## 2026-12-08: Builds home v2 deployed (web app)
+
+- **What:** the owner said the clean look was too plain: "where are the side bars gone? why there is no
+  animation here? … why thre casrds doesnt have site image". After the HTML mock-up, the owner said
+  "port and deploy".
+- **Now live:** the side rail is back on wide screens (with a credits card and the account), a headline
+  that says what needs the owner, a "Your builds" board (status bar, counts, every checked build on a
+  match line), filters + search + Cards/Rows, and build cards with a picture of each website's home page.
+  Motion on load; it turns off with the system's reduce-motion setting.
+- **Pictures:** made on our server, no AI cost. First choice: the latest check's picture of the home
+  page. Else one capture of the website through the safe proxy. Cached per build; deleted with the build.
+- **Also in this deploy:** the build chat tab is now named "Chat" (the owner could not find it as
+  "Changes"), and the Compare tab's selected "Desktop 1440" toggle is readable again (white on white before).
+- **Release:** web app `20261208-035451-61fec21`; database backup taken first. No database change.
+
+---
+
+## 2026-12-07: build chat built and deployed (web app)
+
+- **What:** the owner asked for the real build chat, not a mock-up ("not in mockup need it real onme").
+  A "Changes" tab on a build in the web app: point at a part of the draft theme's page, say what to
+  change, see the plan and its cost, Apply, Undo.
+- **How it stays safe:** two AI engine runs per change. The plan run can only read the theme folders.
+  The apply run can only write the files in the plan. The server checks the files, keeps a copy for
+  Undo, uploads only the changed files to the draft theme and checks that one page (free).
+- **Money:** each run has its own credit hold (cap × markup; plan cap $0.25 and apply cap $1.00 of AI)
+  and its own spend record, apart from the build's budget. Every AI call is on the Usage page
+  (`chat:plan`, `chat:apply`).
+- **Decision:** the chat history is stored as files per build, not in Postgres (the plan's default).
+  No migration is needed. The owner can still ask for the database.
+- **Deployed:** the owner said "deploy". Web app `20261207-161845-61fec21` (after a CSS fix release on top of `20261207-161512`). Seen live in the owner's Chrome. No migration, no Cloud change.
+- **Not done:** one real paid chat request (owner's OK); smaller page pictures (1.1 MB PNGs load slowly).
+
+---
+
+## 2026-12-07: web app deploy — clean look and all local web-app work
+
+- **What:** the owner said "deploy" after the sign-in alignment fix and chose "Web app only". The deploy
+  shipped every local web-app change since 2 Dec: the clean look, credit top-ups (hidden until the Cloud
+  deploy), the security fixes' app parts, the build map, and database migration 009 (two empty columns).
+- **Not done:** the Cloud and Caddy (each needs its own "deploy"). "Add credits" appears only after the Cloud deploy.
+- **Backup:** `vibeport-20261207-104912-before-clean-look-group-ab.dump` on the server. Record: `docs/launch-setup/06-deploy.md` (27).
+- **Cost:** none. No AI calls, no builds.
+
+---
+
+## 2026-12-07: promo video v3 from the new clean look (local only, not posted)
+
+- **What:** a new cut of the promo that films the new web app look (white + onyx, lime point) with sample
+  builds: Builds home and "Building now" page cells, rows with "Goal met", the row menu, New build, dark mode,
+  the phone view. Hook B opens all three films; the 9:16 cuts fill the whole frame.
+- **Files:** `_deliverables/2026-12-06_promo-video/` — `Manasites-Promo-2026-12-07-16x9-v3.mp4`,
+  `…-9x16-hookB-v3.mp4` (50.5 s), `Manasites-Promo-Teaser-2026-12-07-9x16-v3.mp4` (15 s), two voice-only copies,
+  `script-v3.md`, contact sheets in `qa-v3/`. v1 and v2 files unchanged.
+- **Cost:** none. Local voice (Kokoro) and local renders; no AI engine calls, no Shopify, nothing uploaded.
+- **Not shown:** the build chat (not built yet). That hook waits for a v4.
+
+---
+
+## 2026-12-07: clean look in the web app (local only, not deployed)
+
+- **Decision:** the owner dropped the ChatGPT redesign variants ("fuck all") and asked for one dark and one
+  white clean dashboard. Claude made an HTML mock-up (`_deliverables/redesign/html/home.html`); the owner
+  OK'd it ("ok i like that, implemeent this style"). It replaces the "Clear desk" plan of 2026-12-06.
+- **Look:** white = ink on white with black buttons; dark = onyx `#0b0b0c` with lime `#d9f24a` buttons.
+  Lime also marks "building now" and "goal met". No blue, grid backdrop, glow or card lift. Inter for text,
+  Sora for headings and numbers.
+- **Code:** `src/hosted/clean.css` (web app only: `<html data-ui="clean">`), top bar menu and account
+  button instead of the side rail on customer pages (Admin and Usage keep the rail), new Builds home
+  `src/factory/BuildsHome.tsx`. Every other screen only takes the new colours for now.
+- **Checks:** tsc passes; vitest: all pass except the 13 headless-browser tests (the Playwright browser
+  was cleared from this PC). Pictures at 1440/1024/768/390 in `_deliverables/redesign/2026-12-07-clean/`.
+- **This PC:** every `node_modules`, the npm cache and the Playwright browsers were gone (C: 94% full).
+  The app packages were reinstalled with the owner's OK (`npm ci --ignore-scripts`, 374 MB).
+- **Not done:** no deploy. The web app deploy waits for the owner's "deploy".
+
+---
+
+## 2026-12-06: security Group B part 1 built (local only, not deployed)
+
+- **What:** seven Group B fixes from `_deliverables/reports/Manasites build chat security plan.md`
+  (SEC-04 full, SEC-06, SEC-07, SEC-10, SEC-11, SEC-16, SEC-17), with the approved defaults. All
+  local. Nothing deployed; no live server, Admin, Stripe, Caddy or Shopify change. No AI calls.
+- **Links in a build's folder (SEC-06):** the server now reads build files through one helper
+  (`server/factory/safe-files.ts`). It refuses links, hard links and anything outside the folder.
+  The draft-theme push stops before it sends anything when a theme folder holds a link. The
+  reports, screenshots, code, log and activity answers treat a link as "not found". The theme
+  export writes its files without following links. The engine's Write tool sees a link with no
+  target as a link.
+- **The AI bill (SEC-04):** the engine no longer writes its own ledger or the usage log. It prints
+  what each AI response used (`manasites_cost` lines); the runner prices that again and writes
+  both. Online, the ledgers moved to `<data>/ledgers` (outside the builds folder); an old ledger is
+  carried over once. The engine gets what the build spent before (`--spent-usd`), and the runner
+  stops every session of a build when the build total reaches its cap.
+- **Draft theme (SEC-07):** the job keeps the draft theme id the server confirmed (migration 009).
+  A different id in `qa/state/theme.json` stops the push and the publish. A theme that is gone
+  from the store gives way to the build's new one; a move to another build store binds again.
+- **Secrets in outputs (SEC-11):** logs, activity, live status, code and reports hide the run's
+  mint key, the storefront password, the app secret and the store tokens the server minted, by
+  value. The pattern scrub knows more key types (Stripe, GitHub, Slack, AWS, Google, OpenRouter,
+  bearer tokens, private keys). A storefront password with a line break is refused.
+- **Permissions (SEC-10):** online, the engine gets its permission list from the server, never
+  from the build's `.claude/settings.json`. A missing or broken list stops the run.
+- **Free operations (SEC-16):** per account, one preview and one upload at a time, 30 previews and
+  20 uploads a day (`MANASITES_PREVIEWS_PER_DAY`, `MANASITES_UPLOADS_PER_DAY`). Uploads go to disk
+  as they arrive. Caddy allows a large body only on the upload route (4 MB elsewhere).
+- **Origin check (SEC-17):** a write with the session cookie needs an `Origin` header of this
+  app; `Origin: null` and `Sec-Fetch-Site: cross-site` are refused. Scripts without the cookie
+  (the token mint) are not affected.
+- **Notes for part 2 (SEC-02 sandbox, SEC-09, SEC-15):** the sandbox must mount only the build's
+  folder: not `<data>` (ledgers, database files), not `<builds>/.factory` (usage log, old
+  ledgers), not other builds. The engine's stdout must not be writable by build commands
+  (`/proc/<pid>/fd/1` as the same user): a forged cost line can only raise the bill, but a build
+  that kills the engine mid-request loses that request's cost (SIGKILL skips the flush). Run the
+  engine as a different user from the build's commands, or bill the open reservation when the
+  engine dies. Server writes into a build folder still follow links in some places (run logs,
+  events files, `sync.log`, the scaffold and the QA script copies, `TARGET_SITE_INFO.txt` in the
+  reference-URL change): move them to the safe write helper or out of the build folder. The
+  workspace `qa/snapshot.mjs` still runs on the server (SEC-20).
+- **Needs the owner's "deploy":** migration 009, Caddy (body limit per route) and the web app.
+
+## 2026-12-06: security Group A built (local only, not deployed)
+
+- **What:** the nine Group A fixes from `_deliverables/reports/Manasites build chat security plan.md`,
+  with the owner's approved defaults. All local. Nothing deployed; no live Admin, Stripe or Caddy change.
+- **Store keys:** the token mint now refuses a request that came through a proxy (Caddy adds
+  X-Forwarded-For to every request). The mint key is random per build run and ends with the run;
+  `job.json` no longer holds a key (older workspaces are cleaned at their next run). A download
+  build can mint, sync and export only while it holds its build store. When it gives the store
+  back, the job loses the store's address and keys.
+- **Customer links:** a new address check reads every IPv6 form (the old one let `[::ffff:7f00:1]`,
+  which is 127.0.0.1, through). The preview browser and the "does the site answer" check now go
+  through a small checking proxy: every request and every redirect is checked after DNS, and a
+  private address is refused.
+- **Money:** negative lines in a build's AI ledger no longer count, and the server keeps each
+  build's highest total, so a cut ledger cannot lower a charge. The hold record now keeps the
+  amount the Cloud really held. A failed read of the hold records stops the write (before, it
+  could wipe every other build's hold record). New daily AI cap per account: $25 of AI by default
+  (`MANASITES_AI_ACCOUNT_DAILY_CAP_USD`, 0 = off; owner accounts have none). Hosted start-up
+  prints a warning when no daily or monthly AI limit is set.
+- **Start-up guard:** hosted mode outside production needs `MANASITES_HOSTED_DEV=1`
+  (`npm run hosted:dev` sets it; the server unit already has `NODE_ENV=production`).
+- **CSV:** usage exports put a quote before a cell that starts with `=`, `+`, `-` or `@`.
+- **Needs the owner's "deploy":** Caddy (mint-token 404 on the web app; `/v1/admin` and `/v1/web`
+  only from the server itself on the Cloud's name), the Cloud (CSV fix) and the web app.
+- **Checks:** `npx tsc --noEmit` passes. `npx vitest run`: 1146 passed, 5 skipped, 13 failed (the
+  13 known `engine/tests/browser.test.ts` failures: no headless Chromium on this PC). New tests:
+  `tests/sec-*.test.ts` (93). The local demo started with the new flag, and the mint route answered
+  404 to a request with X-Forwarded-For.
+
+## 2026-12-06: Stripe test pilot, step 2: local test with the real test key (no money, no AI)
+
+- The owner put the test key and the webhook secret in the secrets file and started the local demo
+  with `scripts/hosted/dev-stripe-test.ps1` (new; it reads only the key line and refuses a live key).
+  The `manasites-cloud` webhook in Stripe is disabled until the Cloud deploy (owner's choice), so
+  local tests queue no events for the live Cloud. Enable it again at the deploy.
+- Claude tested in the owner's Chrome with Stripe test cards: top-ups (BDT and USD), a declined card,
+  3-D Secure, a saved card and auto-recharge ($17 off-session), the $50 test limit, Manage billing, a
+  Solo plan from the landing page, an admin refund of $4, a cancel in the portal and the clean-up dry
+  run. All worked. No AI ran (the build used the hold and settle calls only).
+- Found: no refund button in Admin (the route works); USD Checkout also offers bank debit and
+  pay-later; Checkout says "Ukiyo Productions" and shows BDT first. Details and screenshots:
+  `docs/launch-setup/11-stripe-test-pilot.md`, "Step 2", and
+  `_deliverables/2026-12-06_stripe-test-pilot/local-real-stripe/`.
+- Stripe test data left: customer `pilot-a@manasites.test` with a Solo test subscription that ends by
+  itself on 5 Jan 2027. Nothing deployed; Manahouse untouched.
+
+## 2026-12-06: rename to Manasites finished in the code (local only, not deployed)
+
+- **Decision (owner):** "Yes, rename all", "Change the desktop app id now", and the server move runs with the next Cloud deploy.
+- **Renamed, old values still read:**
+  - Stripe mark `metadata.product = "manasites"`. Objects with the old `"vibeport"` still count as ours. Any other mark (Manahouse shares the account) is ignored.
+  - Engine id `manasites`, log fields `manasites_*`, result block `manasites`. Old build logs, usage lines and saved settings with `themebot` still read correctly (`engine/src/engine-names.ts`).
+  - Extension port `manasites-connect` (extension 0.2.0). The extension answers both names. The web app tries the old name once if an old extension closes the new one.
+  - Desktop app id `com.manasites.desktop`, data folder `Manasites`, package name `manasites-desktop`. On the first start the app copies the old `ThemeBot` folder (settings, builds list, sign-in, keys) and leaves the old folder in place. If the copy fails, it uses the old folder for that run.
+  - Repo-run folders `~/.manasites` and `~/Manasites Builds`; a computer with the old folders keeps using them. The thumbnail cache `.themebot-thumbs` is renamed once.
+- **Old app's auto-update:** a new-id build in the old feed would make old apps install a second app into the same folder. So the Windows feed moved to `windows/`, and the upload receiver now refuses `win/`. Old apps find no update and keep working. Testers uninstall the old app once and install the new one (`docs/DESKTOP.md`, "App id change").
+- **Server move scripts:** checked against today's new pieces (Cloud migration 10, the Stripe lines in `cloud.env`, `MANASITES_QUOTE_AI_PER_PAGE_USD`). Nothing was missing. `push-stripe-test-env.ps1` got `-Layout auto|old|new`. Auto picks the new `cloud.env` when it exists and prints the matching restart command. It was tested on fake local folders only. `RENAME-SERVER.md` now has the order (Cloud deploy with migration 10 first) and step 9: install the new upload receiver.
+- **Kept on purpose:** Lemon Squeezy variant slugs, the repo folder, the watermark hash domain `themebot-wm1`, getvibeport.com addresses (domain still live), old server names until the move, and every old-name alias listed in `CLAUDE.md`.
+- **Checked:** tsc passes. Full vitest: 1,054 passed, 13 failed (the known browser tests: no headless Chromium on this PC), 4 skipped. New tests cover every alias: old Stripe mark, old log fields, old engine id from settings and usage log, old port name, data-folder copy, old default folders.
+- **No deploy, no SSH, no AI calls, no Stripe calls.** The owner's secrets file was not opened, moved or created.
+- **Owner steps:** commit; send testers the reinstall note with the first new installer; testers reload the extension (0.2.0); install the new upload receiver before the next desktop tag build; say "deploy" for the Cloud deploy plus the server move.
+
+## 2026-12-06: Stripe test mode set up for the pilot (Dashboard only, no keys)
+
+- **What:** with the owner's OK, Claude set up the non-secret parts in the Stripe Dashboard (test mode, shared "Ukiyo Productions" account) through the owner's Chrome.
+- **Done:** the 2 products renamed to Manasites Solo and Manasites Studio; yearly prices $756 and $1,908 added; webhook destination `manasites-cloud` created (15 events, API version 2024-06-20); customer portal checked (already set). Ids and the server catalog are in `docs/launch-setup/11-stripe-test-pilot.md`.
+- **Not done (owner):** the restricted key and the webhook signing secret. Claude never revealed or read either. The owner puts both in the secrets file and runs `deploy/push-stripe-test-env.ps1 -Check`.
+- **Manahouse:** untouched. Its own webhook and products stay as they were.
+
+## 2026-12-06: Stripe test pilot, step 1 built (local only, not deployed)
+
+- **What:** step 1 of `docs/launch-setup/11-stripe-test-pilot.md`, with the owner's default decisions D1–D6. Pilot users will test every payment function on the live site with Stripe test cards. No real money, no Stripe key used, no AI calls.
+- **Test-mode guards:** with a test key, top-ups are $10 or $25 (at most $25 each), and each account can buy at most $50 of test credits (`STRIPE_TEST_CREDIT_LIMIT_USD`), checked when Checkout starts and again when the payment applies. Test credits carry a "Test" mark in the ledger, Settings, the Admin console and the Usage report, and the receipt emails say "[Test]". Settings shows the test card (4242 4242 4242 4242). The landing page keeps "Card checkout soon" unless opened with `?pilot=1`. A test purchase never creates an account: one for an unknown email is held for the admin with the reason.
+- **Phase 2:** "Add credits" in place on the out-of-credits messages; a credit estimate on the new-build review (uploaded projects; credit amounts only, no AI prices); a run that ends "failed" costs nothing (audit `credits.waived`).
+- **Manage billing** (Stripe customer portal, back to Settings; desktop-plan subscribers use it in the web app) and **auto-recharge** (save the card at a top-up, a consent box with the amounts and limits, off-session payments with idempotency keys, limits per payment, day and month, a failed payment turns it off and emails). Three new webhook events: 15 in all.
+- **Go-live clean-up (D3):** an admin route; a dry run first, a draft email per pilot; the real run needs `confirm`. It removes only test credits, ends test plans and turns off auto-recharge.
+- **For the owner:** `deploy/push-stripe-test-env.ps1` copies only the two Stripe test lines from the secrets file to the server (stdin, masked output, live keys refused, no restart). Tested on fake files only; never run against the server.
+- **Database:** Cloud migration 10 (additive: a `test` column on the ledger, the auto-recharge tables). Its deploy needs the owner's "deploy".
+- **Checked:** tsc passes. Full vitest: 1,019 passed, 23 failed, 4 skipped; the failures are the 13 known browser tests (no headless Chromium on this PC) and 10 timeouts under load that pass when run alone. Stripe tests: 64 (`stripe`, `topups`, `stripe-pilot`). UI checked in the local demo with a fake Stripe (`HOSTED_DEV_FAKE_STRIPE=1 npm run hosted:dev`) at 1440 and 390 px: screenshots in `_deliverables/2026-12-06_stripe-test-pilot/`.
+- **Records:** `08-stripe.md`, `10-credit-terms-draft.md` (auto-recharge text for the lawyer), `11-stripe-test-pilot.md` (12 choices made), `docs/HOSTED.md`, `docs/UI_CONTEXT.md`, `TODO.md`.
+- **Not deployed.** Next: the owner's Stripe setup and the key script, then step 2 (a real test-mode run on this PC).
+
+---
+
+## 2026-12-06: build map in the build progress card (local only, not deployed)
+
+- **What:** the build progress card is now a live "build map", styled like the Claude Security scan panel, in Manasites' own colours (Precision Blue accent, Signal Yellow cursor, IBM Plex Mono). It shows the header (build name, store build or theme zip, status, timer), a stage rail with a time per stage, a braille map (one block per page, one row per section, plus theme files per folder), counters, a found › fixed funnel after a check, an "At work" list and a D1…Dn differences list. Everything the old card showed is still there.
+- **Real data only.** New server data: each build step now saves its start and end time (`startedAt`/`endedAt` in `factory/steps/progress.json`; older files still load, and times left open by a crash are dropped, not guessed). The live status counts finished helpers ("N finished"). The progress answer now includes each page's section names, so the map can mark the right rows. Unknown values stay empty.
+- **Limits, by design:** section rows turn green or amber only when the check saw as many sections as were planned (else only the page gets its D tags); the funnel reads the last 3 check rounds; files in `templates/` do not flash (the file list does not say which page they belong to); single-session builds have no step list, so their stage comes from the phase and their active page from recent section files; older builds have no stage times.
+- **Checked:** layout lab `/panel-lab.html?view=map` with five states (planning, building, checking, fixing, done) at 1440 and 390 px and in the dark theme; the real panel in `npm run hosted:dev` on the demo build "Golden Crumb Bakery" (no page errors, no sideways scroll). Screenshots: `_deliverables/2026-12-06_build-map/`. Tests: `tests/build-map.test.ts` (22 new), `tests/live-status.test.ts` and `tests/integration-e2e.test.ts` updated (the leak guard now allows the two time fields, numbers only).
+- **Not deployed.** It goes out with the next web-app deploy; the desktop app gets it with the next build.
+
+---
+
+## 2026-12-06: AI engine keeps every request under its model's price step (LIVE)
+
+- **Question from the owner:** does a model like Haiku cost 5× once the context gets long? **Yes, for two models only.** Claude Haiku 5.5 bills a whole request at 5× ($0.50 / $2.50 per million instead of $0.10 / $0.50) when its prompt is over 100,000 tokens. GPT-6.1 Terra (OpenRouter) bills 2× input and 1.5× output from 272,000 tokens. Claude Opus 5.5, Sonnet 5.5 and Fable 5.2, Gemini 4 and DeepSeek V4.1 bill one rate across their whole 1M window. Sources: Anthropic's pricing page ("Long context pricing") and OpenRouter's per-host price list, both checked today.
+- **Gaps found:** WebFetch sent up to 400,000 characters to Haiku in one request (up to ~133K tokens, over the step); OpenRouter routes had no compaction, so a long step could grow toward 1M tokens; the meter billed GPT-6.1 Terra at the short-prompt rate at any length.
+- **Fixed in the engine (`engine/src/context-guard.ts`, `models.ts`, `agent.ts`):** every model has a prompt limit (under its price step, or inside its context window). Each turn's new tool outputs are cut, longest first, so the next request stays under it; nothing already sent changes, so the prompt cache and thinking stay valid. WebFetch summaries read only what fits. OpenRouter routes clear their oldest tool outputs past 150K (the last 3 turns stay whole). The meter bills GPT-6.1 Terra's long card. Customers see only neutral notes ("Shortened 1 long tool output(s) to keep the next AI request small"), no model names or prices.
+- **Tests:** 14 new in `engine/tests/context-guard.test.ts`; engine suite 106/106; full suite 982 passed, 13 failed (engine browser tests: Playwright's headless Chromium is missing on this PC, unrelated).
+- **Deployed (owner: "DEPLOY"):** web app release `20261205-192502-61fec21-engine`, the 3 engine files only, on top of the live release; the rest of the local work was not shipped. DB backup first, smoke run with the fake model on the server, health 200, Admin pages checked in Chrome. Record: `docs/launch-setup/06-deploy.md` (26).
+
+---
+
+## 2026-12-05: credit top-ups, phase 1 built (local only, not deployed)
+
+- **Owner's decisions (all 12 suggested defaults):** dollar credits at AI cost × 3; presets $25 / $50 / $100 / $250 or any amount $10–$1,000; no bonus packs or promotion codes; only signed-in web accounts buy, in the app; paid credits never expire; refund unused credits within 14 days; no charge for builds that fail on our side (phase 2); auto-recharge later (phase 3); Managed Payments if Stripe accepts, else Stripe Tax; sell to businesses but run the EU/UK consumer flow; a dispute takes the credits back and pauses the account. Plan: `_deliverables/reports/Manasites credit top up plan.md`.
+- **Built (Cloud, web app server, web app):** **Add credits** in Settings → Credits and the credits button; Stripe Checkout bound to the signed-in account and its own Stripe customer; the amount set by the server; credits = the amount before tax; a "make these credits usable now" box that Pay needs; a confirmation email; partial refunds take back the same share; an admin refund of unused credits; disputes pause the account and a won dispute gives the credits back; an idempotency key on every Stripe call; a ref on admin grants, so an approved credit request adds credits once. Old credit-pack links now answer "buy in the app".
+- **Changed defaults:** credit markup ×2 → ×3 (`CLOUD_CREDIT_MARKUP`; the server's own setting still wins). The "= up to $X of AI work" lines are gone.
+- **Docs:** `docs/launch-setup/08-stripe.md` (top-up flow, new settings, three new webhook events), `docs/launch-setup/10-credit-terms-draft.md` (draft terms, consent and email text, questions for a lawyer).
+- **Not done:** no deploy (the Cloud needs the owner's "deploy"); no Stripe test key or webhook yet, so no real test-mode payment; the terms need a lawyer.
+
+## 2026-12-02 (evening): faster checks, new section finder, pricing direction
+
+- **New section finder is the default** (web app `20261201-212952`): free controls showed Hearth and Wick text 91.3% → 93.9% with the contact page read and the same findings; 3d furniture level; the same theme checked twice within 0.2 points.
+- **Checks reuse the React side** (sections and clicks, `20261202-130944`): a later check of a build opens only the Shopify pages. Same results, about 24% faster (508 s → 388 s on Hearth and Wick).
+- **Keep or undo each fix, log only:** each round record now says per fix step "keep", "would undo" or "unclear". Nothing is undone until real builds show the verdicts are right.
+- **Pricing direction (Patrick, WhatsApp chat):** charge higher for now; a membership for individuals plus an agency plan, each with an allowance of AI use. Exact prices and allowances are still open; this replaces the per-site price default in the Patrick update.
+
+## 2026-12-02 (later): decision review, check repairs and fonts live
+
+- **Fable decision review** (`_deliverables/2026-12-02_decision-review/Manasites-Decision-Review-2026-12-02.md`): agrees with 9 of Patrick's 14 cards; changed D4 (show prices now, sell later), D6 (a free trial by scope, not credit), D9 (fix the page instructions, then test again), D11 (a quote above 20 kinds or 25 products), D12 (ask Shopify before applying). It also caught a wrong line in the Patrick update ("pages read 5 → 0"); both Patrick PDFs were corrected before sending.
+- **Live (web app `20261201-205548`):** check repairs A2, A3, A6; fix-round wrap-up notice, "all" step tries every finding, the factory pushes what a step left unpushed, restore also writes the workspace; the site's web fonts copied into the theme by a script; the shared-template rule in the page instructions.
+- **Finder control:** on 3d furniture the new section finder is level with the old one (99.0% vs 98.0%); the earlier "15 → 8 findings" came from the home-page rule. The new finder stays off until the Hearth control says it helps.
+
+## 2026-12-02: Fable reviews, check repairs, QA layers, Haiku test M1, pricing evidence
+
+- **Fable review of the tests** (`_deliverables/2026-12-01_fix-round-data/Manasites-Next-Plan-After-Tests-2026-12-01.md`): T7's later scores were not valid (the click check lost 10 of 11 React pages after my "blank page first" change); the Opus step pushed nothing; my DeepSeek figures were wrong (building Home took 28 calls and $0.10, the rest was self-checking). Reports corrected.
+- **Live (web app `20261201-184413`):** click check fix, React route showing home = not checked, no Opus in the automatic fix loop (Sonnet second try), Haiku test switch, QA layers 1 and 3 behind flags (off).
+- **QA layers test (free):** the new finder read the 5 Hearth pages the old one could not; on 3d furniture presence 93.4% → 98.0% and findings 15 → 8. The pixel check found real defects the text check scored 100%: a black panel that is beige on React, and web fonts missing on Shopify (in both the Sonnet and the Haiku themes).
+- **Test M1 (Haiku pages, $0.63 for the whole build):** page steps $0.136 against $0.82 on Sonnet; check 90.5% against 90.7%; but it fails the quality rule: Haiku's product template shows one fixed product on every product page. Pages stay on Sonnet for now.
+- **Pricing evidence** (Fable, `_deliverables/2026-12-02_pricing/Manasites-Web-Pricing-Evidence-2026-12-02.md`): price per site $99 / $199 / $349 (margins 79–91%), AI cap $8 / $15 / $25; evidence thin (no Small build, no Large build at today's recipe); validation tests V1–V11 (caps $64). Owner decisions pending.
+
+## 2026-12-01 (afternoon): our AI meter against the Anthropic Console (T4)
+
+- **Days 2026-11-28 to 30 (UTC), key `manasites-server` only:** Console $48.25, our meter $50.65 (5% high). Days: $7.08 vs $8.24, $31.10 vs $32.50, $10.07 vs $9.91.
+- **Exact where nothing special happened:** Opus on 11-30 matches to the token; Sonnet output tokens on 11-28 match to the token.
+- **Why the meter is high:** it prices the compaction pass's cache writes in full, but the Console bills almost none of them (+$1.88 on 11-29 Opus, +$0.29 on 11-28 Sonnet). 11-28 also still had the old price error (+$0.90, fixed on 11-29).
+- **Why the meter is low:** a few dozen server-key calls never reached our log ($0.44 on 11-29, $0.16 on 11-30), most likely calls cut off by a stop or a service restart.
+- **Owner OK ("go all in parallel"), live in web app `20261201-155101`:** compaction cache writes are priced at the cache-read rate; cut-off calls are logged as `cut_off`; a stop signal writes running calls first.
+- **DeepSeek test:** "Hearth and Wick (DeepSeek pages test)" ran its page steps on DeepSeek V4.1 Flash (OpenRouter, zero-retention hosts) and everything else on Claude, through a per-build route that no customer build can get. A by-hand server check first: tools work, 3 calls for $0.0012.
+- **DeepSeek result: quality good, cost worse only because of self-checking.** Home 4 of 4 sections with 100% text; the shop views 94–98% text. Home cost $0.355 over 152 calls and 3 tries, but the building itself was 28 calls and $0.10 against $0.25 for Sonnet's Home (T6). The rest was self-checking. (Corrected 2026-12-02 after the Fable review.) Its first two Home tries hit the 36-turn limit while it re-checked its own work; routed page steps now get 90 turns. Stopped early at $1.36 once the answer was clear. **Decision for now:** pages stay on Sonnet.
+- **Also fixed:** a theme name over 50 characters made Shopify refuse the draft theme; the app shortens it now (web app `20261201-164149`). Owner budget per build back to $30.
+
+## 2026-12-01 (day): cost cuts tested
+
+- **T6 (paid, Hearth and Wick, 7 pages):** one fix round in 3 Sonnet steps cost $0.40 and lifted the score 90.7% → 98.4%; $0.011 per fixed finding against $0.174 for the old Opus round (−94%). Whole build $2.11.
+- **T7 (paid, 3d furniture, 10 pages, all cuts):** $7.80 in total (build stage $5.66, fix rounds $2.14), best 91.4%. The old build of the same site: $19.49 and 74.1%. An Opus round cost $1.36 and lowered the score 4 points; the stop rule ended the build and the best theme was kept.
+- **Spent on tests today:** $9.91 of AI (cap $14.50), no client credits.
+- **Report:** `_deliverables/2026-12-01_fix-round-data/Manasites-Cost-Cut-Results-2026-12-01.md`. Next: build-stage cuts (C6, C7), the Opus-escalation question, the QA upgrade from the research.
+
+## 2026-12-01 (morning): cost plan carried out, QA research
+
+- **Owner decision:** "do all" the Fable cost plan (`_deliverables/2026-12-01_fix-round-data/Manasites-Cost-Cut-Plan-2026-12-01.md`) with its default answers, and spend money on tests only when the result means something.
+- **Live (web app `20261130-215628`):** check scoring version 2 (true structure rule, capture-health guard), fix-round planner version 2 with per-step limits and stop rules, engine per-step limits and forgiving tool input, no AI verify step in web builds, turn limits on build steps, daily AI limit does not stop a build that carries on, the build form asks for the source zip, and a deploy guard.
+- **Free test T1:** the new planner on 8 saved checks: Hearth and Wick 7 → 3 steps (product pages in one), cinamtic flight 9 → 1 step (and 0 on its second check), no two steps share a template (`T1-planner-v2-replay.txt`).
+- **Research:** `_deliverables/2026-12-01_qa-research/reports/Website clone QA methods.md`: match elements and compare computed styles first, crop diffs per section (odiff), a vision judge only on flagged sections; no paid service fits.
+
+## 2026-12-01 (night): fresh test build, check bug, cost plan
+
+- **Fresh test:** "Hearth and Wick (fix steps test)" (owner account, 7 pages): build stage $1.71 of AI for 6 pages and 17 sections in 13 min. "3d furniture" (half-done client build) was paused instead of continued: the owner wants fresh results and no waste.
+- **Bugs found:** (1) the check scored 0 sections on every page of a theme that uses `display: contents` (fixed, web app `20261130-202622`); (2) the paid per-page verify steps cannot see pages behind the build store's password; (3) link-only builds always stop at "Getting ready" (the wizard says the files are optional); (4) customers see the AI's raw developer text when a build stops; (5) the text score can never pass 80% (the "structure" part matched 0 of 466 section pairs), so a perfect theme scores about 94%.
+- **Plan:** a Fable agent wrote `_deliverables/2026-12-01_fix-round-data/Manasites-Cost-Cut-Plan-2026-12-01.md` (ranked cuts, free tests first, 9 owner decisions). No fix round in short steps has run yet; the owner decides before any paid test.
+
+## 2026-12-01: fix rounds in short steps (test on "3d furniture")
+
+- **Why:** the build stage got cheap with short steps, but fix rounds were still ONE long Opus session. "3d furniture" fix round 2 cost $10.05 (157 calls, about 81k tokens re-read per call), half of that build's AI cost.
+- **Change (live, web app `20261130-194423`):** a fix round is split into short steps: one Sonnet session per page with many findings, small pages together, the shared parts (header, footer, missing pages, requests from page steps) last and alone. A page moves up to Opus only when Sonnet did not improve it in the round before. Turn limits per step. Switch back with `MANASITES_HOSTED_FIX_STEPS=off`.
+- **Data for analysis:** every round, step and round result goes to `fix-rounds.jsonl`; `scripts/hosted/fix-data-export.mjs` exports it with the usage log, check reports, step prompts and logs (README with every column).
+- **Test:** "3d furniture" resumed with budget per build $65 (was $45). Results: see the next entry or `_deliverables/2026-12-01_fix-round-data/`.
+
+## 2026-11-29: the AI engine hit its spending limit
+
+- **What happened:** from about 07:45 UTC the AI provider refused every call: "You have reached your specified API usage limits. You will regain access on 2026-12-01 at 00:00 UTC." Two builds ("cinamtic flight", "3d furniture") stopped at "Getting ready". Our usage log shows $10.35 for November, so the provider's monthly limit is low or the account also pays for other work.
+- **Owner action:** raise the monthly spend limit at the provider (Anthropic console → Settings → Limits), then press Resume on the two builds. Nothing was charged for the refused calls.
+- **Done:** the owner raised the limit from $20 to $200 a month (checked on the console's Spend limits page).
+- **Second problem found on Resume:** both builds blocked at their first page check because their draft themes had no `config/settings_schema.json`, so Shopify refused to preview them (422). The recipe never asks for that file. Fixed by hand on both draft themes, and the app now writes the theme's config files into every build (and adds them to a draft theme that lacks them when a run starts).
+- **Bug found:** on the web server every Resume and every server restart started a build over at step 1, because the database returns the start time as a date and the check that compares it dropped the milliseconds. Finished steps ran again and spent budget. Fixed and deployed.
+- **Deploy script:** the server could not reach Ubuntu's package servers, which made the deploy hang 15 minutes. The browser step now gives up after 5 minutes and installs the browser alone.
+- **App fix (web app, standing permission):** the app now recognises this error. The step stops at once (before: tried twice, then "Check qa/reports"), the build line says when the limit opens again, new builds wait in the queue, and the queue tries again by itself after 5 minutes. Customers see a plain pause line, not the vendor's error.
+
 ## 2026-11-29: admin role for Patrick, "Keep me signed in", email typo checks (local, not deployed)
 
 - **Decision (owner):** two console roles. **Super admin** = the owner's accounts (`MANASITES_ADMIN_EMAILS`), everything as before. **Admin** = Patrick (added on Admin → Settings → Team): only Purchases, Invite codes and Build stores; the other pages don't exist for him (same 404 as an unknown page, no links, no labels). Admins pay for builds like customers.

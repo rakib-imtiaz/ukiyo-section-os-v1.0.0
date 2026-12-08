@@ -20,6 +20,8 @@ export interface RunResult {
   detail?: string;
   /** What the session used on the AI (session-usage.ts); sent with Cloud step results. */
   usage?: SessionUsage;
+  /** Build chat runs only: the engine's final answer text (a plan run's JSON plan). */
+  resultText?: string;
 }
 
 /** One AI session's tokens and cost (its own total, or estimated from list prices). */
@@ -45,6 +47,10 @@ export interface JobIntake {
   qaMode?: 'sections' | 'interactions' | 'both';
   maxIterations?: number;
   scoreThreshold?: number;
+  /** Web app: this build's own budget in credits (the "Cost and budget" pop-up). Absent: the account's starting budget. */
+  budgetUsd?: number;
+  /** Web app: also save budgetUsd as the account's starting budget for new builds. */
+  rememberBudget?: boolean;
 }
 
 // Global factory settings persisted in app_settings under 'factory_settings'.
@@ -59,9 +65,11 @@ export type CollectionMethod = 'llm' | 'managed' | 'scripted' | 'bookmarklet' | 
 export const COLLECTION_METHODS: readonly CollectionMethod[] = ['manual', 'bookmarklet', 'scripted', 'llm', 'managed', 'partnerapi'];
 
 /** What runs build/fix sessions: the Claude Code CLI (default), or Manasites Engine (our own agent on
- *  the Claude API, paid with Manasites' key — engine/). Opt-in; MANASITES_BUILD_ENGINE overrides it. */
-export type BuildEngine = 'claude-code' | 'themebot';
-export const BUILD_ENGINES: readonly BuildEngine[] = ['claude-code', 'themebot'];
+ *  the Claude API, paid with Manasites' key — engine/). Opt-in; MANASITES_BUILD_ENGINE overrides it.
+ *  The engine's id is "manasites" since 2026-12-06; saved settings may still say "themebot", which
+ *  settings.ts reads as "manasites" (engine/src/engine-names.ts). */
+export type BuildEngine = 'claude-code' | 'manasites';
+export const BUILD_ENGINES: readonly BuildEngine[] = ['claude-code', 'manasites'];
 
 export interface FactorySettings {
   /** Which engine runs the build sessions. */

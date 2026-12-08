@@ -145,6 +145,16 @@
   // The Cloud says which catalog keys are on sale; each element with that data-checkout key becomes a
   // link to GET /v1/billing/checkout/<key>, which opens Stripe Checkout. No answer (Cloud down, billing
   // not set up) = the page stays as written ("Coming soon"; web prices open the app).
+  // Stripe test mode (the payment pilot, D4): the buttons stay "Coming soon" for everyone, except a
+  // pilot who opens the page with ?pilot=1 (remembered for this tab, so #pricing links keep working).
+  const PILOT_KEY = 'manasites-pilot';
+  function pilotOpen() {
+    try {
+      if (new URLSearchParams(location.search).get('pilot') === '1') sessionStorage.setItem(PILOT_KEY, '1');
+      return sessionStorage.getItem(PILOT_KEY) === '1';
+    } catch { return new URLSearchParams(location.search).get('pilot') === '1'; }
+  }
+
   async function enableCheckout() {
     const buttons = $$('[data-checkout]');
     if (!buttons.length || !apiUrl) return;
@@ -154,6 +164,7 @@
       if (!response.ok) return;
       catalog = await response.json();
     } catch { return; }
+    if (catalog && catalog.testMode && !pilotOpen()) return;
     const items = (catalog && catalog.enabled && catalog.items) || {};
     let desktop = false;
     let any = false;
@@ -173,7 +184,11 @@
     }
     if (any) {
       for (const node of $$('[data-soon-checkout]')) node.hidden = true;
-      for (const node of $$('[data-checkout-note]')) node.hidden = false;
+      for (const node of $$('[data-checkout-note]')) {
+        node.hidden = false;
+        // Pilots only (see pilotOpen): say plainly that no real money is taken, and which card to use.
+        if (catalog.testMode) node.textContent = 'Test mode: no real money is taken. Pay with the test card 4242 4242 4242 4242, any future date and any CVC.';
+      }
     }
   }
 

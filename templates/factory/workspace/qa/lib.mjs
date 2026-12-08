@@ -44,15 +44,19 @@ export function creds() {
 /**
  * Mint a fresh 24h shpat_ token and resolve the canonical shop host.
  * Preferred path (factory mode): POST the app's localhost-only mint endpoint, which decrypts the
- * job credentials in memory — no Shopify Client Secret ever touches the workspace disk.
+ * job credentials in memory — no Shopify Client Secret ever touches the workspace disk. The key
+ * belongs to the current run only: the app gives it in the FACTORY_MINT_KEY environment variable
+ * and it ends with the run. It is never written to a file.
  * Fallback (no job.json mint wiring): OAuth client_credentials straight from API.txt.
  */
 export async function mint() {
   const proj = project();
-  if (proj.mint_url && proj.mint_key) {
+  if (proj.mint_url) {
+    const key = process.env.FACTORY_MINT_KEY;
+    if (!key) throw new Error('No FACTORY_MINT_KEY: the Manasites app gives store tokens only to the processes of a running build.');
     const r = await fetch(proj.mint_url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-factory-mint-key': proj.mint_key },
+      headers: { 'Content-Type': 'application/json', 'x-factory-mint-key': key },
     });
     if (!r.ok) throw new Error(`mint endpoint HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`);
     const tok = JSON.parse(await r.text());

@@ -7,8 +7,8 @@ import { checkManifest, extensionIdFromKey, EXTERNAL_MATCHES } from '../scripts/
 import { ALLOWED_ORIGINS } from '../lib/protocol.js';
 import { REQUIRED_SCOPES } from '../lib/scopes.js';
 import { STEPS } from '../lib/progress.js';
-import { CONNECT_STEPS, DEV_EXTENSION_ID, PORT_NAME as APP_PORT_NAME } from '../../src/hosted/extensionConnect';
-import { PORT_NAME } from '../lib/protocol.js';
+import { CONNECT_STEPS, DEV_EXTENSION_ID, PORT_NAME as APP_PORT_NAME, PORT_NAMES as APP_PORT_NAMES } from '../../src/hosted/extensionConnect';
+import { PORT_NAME, PORT_NAMES } from '../lib/protocol.js';
 
 const extRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = path.join(extRoot, '..');
@@ -56,6 +56,8 @@ describe('kept in sync with the app', () => {
   it('progress steps and port name match src/hosted/extensionConnect.ts', () => {
     expect(CONNECT_STEPS.map((s) => ({ id: s.id, label: s.label }))).toEqual(STEPS.map((s) => ({ id: s.id, label: s.label })));
     expect(APP_PORT_NAME).toBe(PORT_NAME);
+    // Every name the web app may try (new first, then the old one) is one the extension answers.
+    expect([...APP_PORT_NAMES]).toEqual([...PORT_NAMES]);
   });
 });
 

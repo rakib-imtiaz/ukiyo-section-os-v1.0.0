@@ -1,11 +1,16 @@
 // The credits button in the top bar and what opens under it: what is free, what running builds hold
 // (and that a hold comes back minus what the build uses), the answer to the newest credit request,
-// and "Request credits". The same request form is on Settings → Credits.
+// and "Add credits" (card payment through Stripe; server/hosted/routes.ts /topups). When card
+// payments are off, "Request credits" asks Manasites instead. Both forms are on Settings → Credits too.
+// In Stripe test mode (the payment pilot) the form says so and names the test card (D2).
+// AddCreditsPrompt is the "Add credits" button on out-of-credits messages (wizard, build panel).
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Send, Wallet, X } from 'lucide-react';
+import { CreditCard, FlaskConical, Plus, Send, Wallet, X } from 'lucide-react';
+import { CountUp } from '../factory/countUp';
 import { Button, Field, Input, Spinner, ToastProvider, useToast } from '../factory/ui';
-import { hostedApi, type CreditRequest, type HostedCredits } from './api';
+import { hostedApi, type CreditRequest, type HostedCredits, type TopupOptions } from './api';
 import { money } from './mode';
+import { usePresence } from './usePresence';
 
 const plural = (count: number, one: string) => `${count} ${count === 1 ? one : `${one}s`}`;
 
@@ -17,10 +22,153 @@ export function holdText(holds: { count: number; usd: number } | null | undefine
   return `${money(usd)} held by ${count > 0 ? plural(count, 'running build') : 'running builds'} — you get back what ${count === 1 ? 'it doesn’t' : 'they don’t'} use.`;
 }
 
-/** "$40.00 of credits = up to $20.00 of AI work" (null when the markup is unknown). */
-export function budgetWorthText(budgetUsd: number, markup: number | null | undefined): string | null {
-  if (!Number.isFinite(budgetUsd) || !markup || markup <= 0) return null;
-  return `${money(budgetUsd)} of credits = up to ${money(budgetUsd / markup)} of AI work`;
+/** The "start now" consent (EU/UK consumer law; decision 11). Unticked by default; Pay needs it. */
+export const START_NOW_TEXT = 'Make these credits usable now. I understand that if I cancel within 14 days, I get a refund only for the credits I have not used.';
+
+/** The optional box under the amount: keep the card for auto-recharge (off by default; nothing is charged until auto-recharge is on). */
+export const SAVE_CARD_TEXT = 'Save this card for auto-recharge. Stripe keeps the card. We charge it only after you turn on auto-recharge in Settings → Credits. You can remove the card there at any time.';
+
+/** Stripe's test card: any future date and any CVC (docs/launch-setup/11-stripe-test-pilot.md). */
+export const TEST_CARD = '4242 4242 4242 4242';
+
+/** What is left of the test credit limit, or null outside test mode. */
+export function testCreditsLeft(options: Pick<TopupOptions, 'testMode' | 'testLimitUsd' | 'testBoughtUsd'>): number | null {
+  if (!options.testMode || options.testLimitUsd == null) return null;
+  return Math.max(0, options.testLimitUsd - (options.testBoughtUsd ?? 0));
+}
+
+/** The test-mode note on every "Add credits" form (D2): no real money, the test card, the limit. */
+export function TestModeNote({ options }: { options: TopupOptions }) {
+  if (!options.testMode) return null;
+  const left = testCreditsLeft(options);
+  return (
+    <div role="note" className="flex items-start gap-2.5 rounded-xl border border-warning/40 bg-warning/10 p-3 text-[13px] font-medium leading-5" data-testid="test-mode-note">
+      <FlaskConical className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+      <span>
+        <b>Test mode: no real money is taken.</b> Pay with the test card <b className="whitespace-nowrap tabular-nums">{TEST_CARD}</b>, any future date and any CVC.
+        {options.testLimitUsd != null && <> Each account can buy up to {money(options.testLimitUsd)} of test credits{left != null ? `; you can buy ${money(left)} more` : ''}.</>}
+      </span>
+    </div>
+  );
+}
+
+/** Where "Add credits" was pressed (a build, the wizard), so Settings can offer the way back after Stripe. */
+const RETURN_KEY = 'manasites-topup-return';
+export function rememberTopupReturn() {
+  try {
+    const hash = window.location.hash;
+    if (hash && hash !== '#settings') sessionStorage.setItem(RETURN_KEY, hash); else sessionStorage.removeItem(RETURN_KEY);
+  } catch { /* storage off: no way back link */ }
+}
+/** The page to go back to after a payment (once), or null. */
+export function takeTopupReturn(): string | null {
+  try {
+    const hash = sessionStorage.getItem(RETURN_KEY);
+    sessionStorage.removeItem(RETURN_KEY);
+    return hash && /^#[\w/?=&.-]{1,200}$/.test(hash) && hash !== '#settings' ? hash : null;
+  } catch { return null; }
+}
+
+/** The amount box: a whole number of dollars in [minUsd, maxUsd], or the reason it isn't. */
+export function topupProblem(raw: string, options: Pick<TopupOptions, 'minUsd' | 'maxUsd'>): string | null {
+  const value = Number(raw);
+  if (raw.trim() === '' || !Number.isFinite(value)) return 'Type an amount in dollars.';
+  if (!Number.isInteger(value)) return 'Use whole dollars.';
+  if (value < options.minUsd || value > options.maxUsd) return `From ${money(options.minUsd)} to ${money(options.maxUsd)}.`;
+  return null;
+}
+
+/** The card payment options once per page load (null = still loading or off). */
+let topupCache: Promise<TopupOptions | null> | null = null;
+/** Load the options again (after a payment: what was bought of the test limit, "Manage billing"). */
+export function refreshTopupOptions() { topupCache = null; }
+export function useTopupOptions(version = 0): TopupOptions | null | undefined {
+  const [options, setOptions] = useState<TopupOptions | null | undefined>(undefined);
+  useEffect(() => {
+    topupCache ??= hostedApi.topupOptions().then((value) => (value.enabled ? value : null)).catch(() => { topupCache = null; return null; });
+    let live = true;
+    void topupCache.then((value) => { if (live) setOptions(value); });
+    return () => { live = false; };
+  }, [version]);
+  return options;
+}
+
+/** Presets + any amount → Stripe Checkout (the browser leaves the app, and comes back to Settings). */
+export function AddCreditsForm({ options, compact }: { options: TopupOptions; compact?: boolean }) {
+  const toast = useToast();
+  const [amount, setAmount] = useState(String(options.presetsUsd[0] ?? options.minUsd));
+  const [busy, setBusy] = useState(false);
+  const [startNow, setStartNow] = useState(false);
+  const [saveCard, setSaveCard] = useState(false);
+  const left = testCreditsLeft(options);
+  // Test mode: never more than is left of the test credit limit (the server checks it too).
+  const problem = left === 0
+    ? 'You have bought all the test credits.'
+    : topupProblem(amount, options) ?? (left != null && Number(amount) > left ? `You can buy ${money(left)} more of test credits.` : null);
+  const pay = async (event: FormEvent) => {
+    event.preventDefault();
+    if (problem || busy || !startNow) return;
+    setBusy(true);
+    try {
+      const { url } = await hostedApi.startTopup(Number(amount), startNow, saveCard);
+      rememberTopupReturn();
+      window.location.assign(url);
+    } catch (error) {
+      toast.push({ title: 'Could not start the payment', detail: error instanceof Error ? error.message : undefined, variant: 'destructive' });
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="flex flex-col gap-3" onSubmit={(event) => void pay(event)} aria-label="Add credits">
+      <TestModeNote options={options} />
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Amounts">
+        {options.presetsUsd.map((usd) => (
+          <Button key={usd} type="button" size="sm" variant={Number(amount) === usd ? 'default' : 'outline'} aria-pressed={Number(amount) === usd} onClick={() => setAmount(String(usd))}>${usd.toLocaleString('en-US')}</Button>
+        ))}
+      </div>
+      <div className={compact ? '' : 'sm:w-48'}>
+        <Field label="Or any amount (USD)" error={amount === '' ? null : problem}>
+          <Input type="number" inputMode="numeric" min={options.minUsd} max={options.maxUsd} step={1} value={amount} onChange={(event) => setAmount(event.target.value)} aria-label="Amount of credits to buy" />
+        </Field>
+      </div>
+      {/* The consent comes before Pay, so it is read first. */}
+      <label className="flex items-start gap-2 text-[13px] font-medium">
+        <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-[hsl(var(--primary))]" checked={startNow} onChange={(event) => setStartNow(event.target.checked)} />
+        <span>{START_NOW_TEXT}</span>
+      </label>
+      <label className="flex items-start gap-2 text-[13px] font-medium">
+        <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-[hsl(var(--primary))]" checked={saveCard} onChange={(event) => setSaveCard(event.target.checked)} />
+        <span>{SAVE_CARD_TEXT} <span className="text-muted-foreground">(Optional.)</span></span>
+      </label>
+      <div>
+        <Button type="submit" className={compact ? 'w-full' : undefined} disabled={Boolean(problem) || busy || !startNow}>{busy ? <Spinner className="text-primary-foreground" /> : <CreditCard />} Pay {problem ? '' : money(Number(amount))} by card</Button>
+      </div>
+      <p className="text-[12px] font-medium text-muted-foreground">You pay on a secure Stripe page, then come back here. One dollar paid gives one dollar of credits; tax may be added where the law asks for it. Credits don’t expire, and you can ask for a refund of unused credits within 14 days.</p>
+    </form>
+  );
+}
+
+/**
+ * "Add credits" on an out-of-credits message (the wizard's review step, a build that stopped for
+ * credits): opens the card form in place. Card payments off: a link to Settings → Credits instead,
+ * where "Request credits" is. Stripe brings the buyer back to Settings, with a link back here.
+ */
+export function AddCreditsPrompt({ label = 'Add credits' }: { label?: string }) {
+  const topups = useTopupOptions();
+  const [open, setOpen] = useState(false);
+  if (topups === undefined) return null;
+  if (!topups) return <a href="#settings" className="inline-flex items-center gap-1 font-bold text-primary underline-offset-2 hover:underline"><Send className="size-3.5" /> Request credits in Settings</a>;
+  if (!open) return <div><Button type="button" size="sm" onClick={() => setOpen(true)}><CreditCard /> {label}</Button></div>;
+  return (
+    <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4 text-foreground">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[14px] font-bold">Add credits</p>
+        <button type="button" className="text-muted-foreground hover:text-foreground" onClick={() => setOpen(false)} aria-label="Close"><X size={16} /></button>
+      </div>
+      <AddCreditsForm options={topups} compact />
+      <p className="text-[12px] font-medium text-muted-foreground">After the payment you come back to Settings. Press “Back to your build” there; your build and its settings are kept.</p>
+    </div>
+  );
 }
 
 /** One line about a credit request, for the customer. */
@@ -67,12 +215,26 @@ export function RequestCreditsForm({ onSent, compact }: { onSent: (request: Cred
   );
 }
 
-export function CreditsPill({ credits, holds, request, dark, onOpenSettings, onChanged }: {
+/** The amount in the folded rail's 40 px: "$7.66", "$45", "$1.2k". Never rounded up. */
+export function shortMoney(usd: number | undefined) {
+  if (usd === undefined || !Number.isFinite(usd)) return '—';
+  if (usd < 10) return `$${(Math.floor(usd * 100) / 100).toFixed(2)}`;
+  if (usd < 1000) return `$${Math.floor(usd)}`;
+  if (usd < 10_000) return `$${(Math.floor(usd / 100) / 10).toFixed(1)}k`;
+  return `$${Math.floor(usd / 1000)}k`;
+}
+
+/** variant "card": the side rail's credits card (Builds home v2, 2026-12-07); the pop-up opens above it.
+ *  Both forms are always there; the folded rail (2026-12-08) shows the short one (clean.css cross-fades them). */
+export function CreditsPill({ credits, holds, request, dark, onOpenSettings, onChanged, variant = 'pill', compact = false }: {
   credits: HostedCredits | undefined; holds: { count: number; usd: number } | undefined; request: CreditRequest | null | undefined;
-  dark: boolean; onOpenSettings: () => void; onChanged: () => void;
+  dark: boolean; onOpenSettings: () => void; onChanged: () => void; variant?: 'pill' | 'card'; compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [buying, setBuying] = useState(false);
+  const topups = useTopupOptions();
+  const pop = usePresence(open);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -85,13 +247,26 @@ export function CreditsPill({ credits, holds, request, dark, onOpenSettings, onC
   const held = holdText(holds, credits?.heldUsd);
   const recent = request && (request.status === 'open' || (request.decidedAt && Date.now() - Date.parse(request.decidedAt) < 7 * 86_400_000)) ? request : null;
   return (
-    <div className="hosted-credits-wrap" ref={box}>
-      <button type="button" className="glass-pill hosted-credits" onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-haspopup="dialog" aria-label="Credits">
-        <Wallet size={15} /> <b>{money(credits?.availableUsd)}</b> credits{credits && credits.heldUsd > 0 ? <span className="hosted-held"> · {money(credits.heldUsd)} held</span> : null}
-        {recent && recent.status !== 'open' && <i className="hosted-credits-dot" aria-label="New answer to your credit request" />}
-      </button>
-      {open && (
-        <ToastProvider><div className="hosted-credits-pop factory-root" data-theme={dark ? 'dark' : 'light'} role="dialog" aria-label="Credits">
+    <div className={`hosted-credits-wrap${variant === 'card' ? ' is-card' : ''}`} ref={box}>
+      {variant === 'card' ? (
+        <button type="button" className="cs-wallet" onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-haspopup="dialog" aria-label={`Credits: ${money(credits?.availableUsd)} free`}
+          data-tip={compact ? `${money(credits?.availableUsd)} free` : undefined}>
+          <span className="cs-wallet__full"><span>
+            <span className="cs-wallet__top"><b>{credits ? <CountUp value={credits.availableUsd} ms={1100} format={(shown) => money(shown)} /> : money(undefined)}</b><small>credits</small></span>
+            <span className="cs-wallet__sub">{credits && credits.heldUsd > 0 ? `${money(credits.heldUsd)} held by running builds` : `free to start builds`}</span>
+            <span className="cs-wallet__add"><Plus aria-hidden /> Add credits</span>
+          </span></span>
+          <span className="cs-wallet__mini" aria-hidden><span><Wallet /><b>{shortMoney(credits?.availableUsd)}</b></span></span>
+          {recent && recent.status !== 'open' && <i className="hosted-credits-dot" aria-label="New answer to your credit request" />}
+        </button>
+      ) : (
+        <button type="button" className="glass-pill hosted-credits" onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-haspopup="dialog" aria-label="Credits">
+          <Wallet size={15} /> <b>{money(credits?.availableUsd)}</b> credits{credits && credits.heldUsd > 0 ? <span className="hosted-held"> · {money(credits.heldUsd)} held</span> : null}
+          {recent && recent.status !== 'open' && <i className="hosted-credits-dot" aria-label="New answer to your credit request" />}
+        </button>
+      )}
+      {pop.mounted && (
+        <ToastProvider><div className="hosted-credits-pop factory-root cs-pop" data-state={pop.state} data-theme={dark ? 'dark' : 'light'} role="dialog" aria-label="Credits">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="hosted-credits-pop__big">{money(credits?.availableUsd)}</p>
@@ -100,16 +275,20 @@ export function CreditsPill({ credits, holds, request, dark, onOpenSettings, onC
             <button type="button" className="hosted-credits-pop__close" onClick={() => setOpen(false)} aria-label="Close"><X size={16} /></button>
           </div>
           {held && <p className="hosted-credits-pop__line">{held}</p>}
-          <p className="hosted-credits-pop__hint">A build holds its whole budget while it runs. When it ends, you pay only what it used and the rest is free again. A build that waits in the queue holds nothing until it starts.</p>
+          <p className="hosted-credits-pop__hint">A build holds its whole budget while it runs. When it ends, you pay only what it used and the rest is free again. A build that waits in the queue holds nothing until it starts. A run that fails because of a problem on our side costs nothing.</p>
           {recent && <p className="hosted-credits-pop__line" data-status={recent.status}>{requestText(recent)}</p>}
-          {asking
-            ? <RequestCreditsForm compact onSent={() => { setAsking(false); onChanged(); }} />
-            : (
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" onClick={() => setAsking(true)} disabled={recent?.status === 'open'}><Send /> Request credits</Button>
-                <Button size="sm" variant="outline" onClick={() => { setOpen(false); onOpenSettings(); }}>Credit history</Button>
-              </div>
-            )}
+          {buying && topups
+            ? <AddCreditsForm compact options={topups} />
+            : asking
+              ? <RequestCreditsForm compact onSent={() => { setAsking(false); onChanged(); }} />
+              : (
+                <div className="flex flex-wrap gap-2">
+                  {topups
+                    ? <Button size="sm" onClick={() => setBuying(true)}><CreditCard /> Add credits</Button>
+                    : <Button size="sm" onClick={() => setAsking(true)} disabled={recent?.status === 'open' || topups === undefined}><Send /> Request credits</Button>}
+                  <Button size="sm" variant="outline" onClick={() => { setOpen(false); onOpenSettings(); }}>Credit history</Button>
+                </div>
+              )}
         </div></ToastProvider>
       )}
     </div>

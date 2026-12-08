@@ -28,6 +28,16 @@ would contact a store (connection test, theme sync, token mint, check runs) answ
 instead. Checking a build against the website is off in the demo for the same reason. Data lives in
 `.hosted-dev/` (gitignored) — delete it to start fresh; Ctrl+C stops everything.
 
+**Card payments in the demo (dev only, 2026-12-06):** `HOSTED_DEV_FAKE_STRIPE=1 npm run hosted:dev`
+starts the Cloud with the test suite's fake Stripe API and a fake test key
+(`scripts/hosted/cloud-fake-stripe.ts`). Stripe's Checkout and customer portal pages become stand-in
+pages on the Cloud port (`/dev/fake-checkout/<id>`, `/dev/fake-portal/<id>`: "Pay" or "Cancel", then
+back to the app). Then the payment-pilot screens can be clicked through with no Stripe account and
+no network: the test-mode note, Add credits, "Save this card", auto-recharge, Manage billing and the
+"Test" marks. The pilot limits are on ($10 and $25, at most $25 a top-up, $50 of test credits per
+account). It refuses to run with `NODE_ENV=production`. `HOSTED_DEV_DIR=<folder>` puts the demo data
+in another folder (default `.hosted-dev/`).
+
 `npm run hosted:qa` clicks through the whole flow in headless Chromium on a fresh data folder
 (sign in, connect a store, budget, build from the demo website, live progress and cost, sign out,
 a second account that sees nothing) and saves screenshots plus `results.json` to `_qa/hosted/`.
@@ -43,7 +53,7 @@ a second account that sees nothing) and saves screenshots plus `results.json` to
 | New build | The existing wizard: name, website link and/or project `.zip`, the "is this your website?" picture, then **"How do you want the theme?"**: **Download a theme zip** (default, no store needed: straight to review, `delivery: 'download'`, no store fields sent) or **Send it to my Shopify store** (pick a connected store, its keys, review). Review, start. |
 | Build page (download build) | No Storefront / Admin / Themes links (its store is a Manasites build store), the header reads "website → theme zip", and the finish box leads with **Download theme (.zip)** + the setup pack, then the Shopify import steps. While no build store is free the build waits as "Waiting to start · All build slots are busy right now". |
 | Builds | The existing build list and build panel: live activity, live code, progress — plus **cost so far** against the budget. |
-| Settings | Build engine (always Manasites Engine online), **Budget per build**, credits and their history. |
+| Settings | Credits and their history (since 2026-12-08 no Build engine card and no budget card: one line shows the starting budget for new builds), **Add credits** by card, **Auto-recharge** (with a saved card), **Billing** → "Manage billing" (Stripe's customer portal). In Stripe test mode: a test-mode note and "Test" on test credit lines. |
 
 Hidden or switched off online: the terminal, the built-in browser, developer mode, local folder
 pickers, Easy-mode store creation and the key-fetching bots (they drive the server's own Chrome and
@@ -84,7 +94,9 @@ self-test. These routes don't exist in hosted mode (404), whatever the UI shows.
 - Links are fetched from our servers, so links to this machine or a private network are refused
   (`MANASITES_HOSTED_ALLOW_PRIVATE_URLS=1` allows them for local demos only; ignored in production).
   The "is this your website?" picture uses a throw-away headless browser, never the operator's
-  signed-in profile.
+  signed-in profile. That browser and the "does it answer?" check go through a checking proxy
+  (`server/hosted/safe-net.ts`): every request and every redirect is checked after DNS, and a private
+  address is refused (SEC-08).
 - No live link (2026-11-29): a build may compare against its uploaded files instead
   (`server/factory/local-reference.ts`). A plain HTML/CSS zip is served as it is on 127.0.0.1 for
   the build; no customer code runs. A JS project (React, Vite …) is built only inside bubblewrap
@@ -112,8 +124,15 @@ self-test. These routes don't exist in hosted mode (404), whatever the UI shows.
   build or run is refused (402 `INSUFFICIENT_CREDITS`, "Ask Manasites support to add credits").
 - **The owner changes an account's credits** in Admin → Customers → the customer → Credits (add or
   remove, with a note the customer sees). Works for web accounts (tests/hosted-signup.test.ts).
-- **Budget per build** (Settings, default `MANASITES_HOSTED_BUDGET_USD` = $10) is the most one build
-  may charge. Queueing a run (new build, Start, Resume, Rebuild, Fix) only **checks** the credits
+- **Each build has its own budget** (since 2026-12-08): the **Cost and budget** pop-up
+  (`src/hosted/BudgetDialog.tsx`) opens on Start building, on a Draft's Start, on "stopped at its
+  budget", on "could not start" and on the cost meter. `POST /api/factory/jobs` takes `budgetUsd`
+  (+ `rememberBudget`); `PUT /api/hosted/jobs/:id/budget` changes it (a running run keeps its hold;
+  the new budget applies from the next run). Budgets live in the settings row `hosted_budgets` (job id
+  → credits; no database change). Builds without one, made before, use the account's **starting
+  budget** (default `MANASITES_HOSTED_BUDGET_USD` = $10; the pop-up's "Use as my starting budget" box
+  changes it). `GET /api/hosted/quote` without `pages` gives the range of a typical 5–8 page site.
+  The budget is the most one build may charge. Queueing a run (new build, Start, Resume, Rebuild, Fix) only **checks** the credits
   (402 `INSUFFICIENT_CREDITS` when less than $1 is free, before anything is created). When the run
   **starts**, it places a **hold** in the Cloud for the budget minus what the build was already
   charged (never more than is free). A build waiting in the queue holds nothing. If the credits are
@@ -124,12 +143,34 @@ self-test. These routes don't exist in hosted mode (404), whatever the UI shows.
   web credits 1, owner/admin 3), the server runs fewer than its number (3), and a build store is free
   (download builds). The card of a waiting build says why: "Waiting — your plan runs 1 build at a
   time" or "Waiting for a free build slot (2nd in line)".
-- When the run ends (done, blocked, paused, cancelled, failed) the Cloud charges **engine cost ×
+- When the run ends (done, blocked, paused, cancelled) the Cloud charges **engine cost ×
   markup** (`CLOUD_CREDIT_MARKUP`, default 2; admin `creditMarkup` wins), never more than the hold,
-  and frees the rest. "Check" runs use no AI and hold nothing. A sweep every minute settles anything
+  and frees the rest. **A run that ends as `failed` costs nothing** (since 2026-12-06): the app
+  settles it with `waive: "platform_failure"` (server/hosted/billing.ts `waiveFor`), the Cloud
+  charges $0, frees the hold and writes the audit line `credits.waived` with the engine cost (the AI
+  usage still shows on the Usage page). A run that stops at its budget, or that the customer stops,
+  is charged as before. "Check" runs use no AI and hold nothing. A sweep every minute settles anything
   missed; holds left open by a dead server stop counting after 48 hours (not charged).
 - The build list and the progress card show each build's cost so far (charged runs + the running
   run at the markup), updated live.
+- **Card top-ups** (docs/launch-setup/08-stripe.md): Settings → Credits and the credits button in the
+  header have **Add credits** (Stripe Checkout, then back to Settings). A top-up started from a build
+  or the new-build wizard remembers that page for the browser tab; Settings then offers "Back to your
+  build". The out-of-credits messages (review step, start error, a build blocked for credits) show
+  an **Add credits** form in place (or "Request credits in Settings" while card payments are off).
+- **Credit estimate** on the new-build review (`GET /api/hosted/quote?pages=N`,
+  server/hosted/quote.ts): "$X to $Y of credits for N pages, from past builds", and lines for "one
+  run stops at the budget" and "less free credit than the estimate" (with Add credits). It shows only
+  when the page count is known (an uploaded project). Only credit amounts reach the browser: the AI
+  cost per page (`MANASITES_QUOTE_AI_PER_PAGE_USD`) and the markup stay on the server.
+- **Auto-recharge** (Settings → Credits): after a run settles, if the free credits are below the
+  customer's low mark, the Cloud charges the saved card off-session to bring them up to the refill
+  amount (limits per payment, per day and per month). A failed payment turns it off and emails.
+- **Manage billing**: `POST /api/hosted/billing-portal` → the Cloud opens a Stripe customer-portal
+  session that returns to `APP_URL/#settings`. Shown once the account has a Stripe customer.
+- Web routes added 2026-12-06 (all need a signed-in session): `POST /api/hosted/billing-portal`,
+  `GET` and `PUT /api/hosted/auto-recharge` (`enabled`, `lowUsd`, `targetUsd`, `consent`,
+  `removeCard`), `GET /api/hosted/quote?pages=N`; `POST /api/hosted/topups` takes `saveCard`.
 
 ```bash
 A="Authorization: Bearer $ADMIN_TOKEN"; C=http://127.0.0.1:8810
@@ -139,12 +180,45 @@ curl -H "$A" $C/v1/admin/accounts/<id>/credits                                  
 curl -H "$A" -H 'Content-Type: application/json' -d '{"creditMarkup":2.5,"variantCredits":{"12345":25}}' $C/v1/admin/settings
 ```
 
+### Build chat credits
+
+- Each chat request is two AI engine runs: a plan (cap $0.25 of AI) and, after **Apply**, the change
+  (cap $1.00 of AI). Each run holds cap × markup from the account's free credits (never more than is
+  free), and is settled when it ends. A run that fails with no AI cost is not charged. Owner accounts
+  hold nothing.
+- The chat has its own spend record per build (`<build id>-chat`), so it never uses the build's budget.
+  The Usage page shows the calls as `chat:plan` and `chat:apply`.
+- The chat history, the Undo copies and the run logs are files in `<builds>/.factory/chat/<build id>/`
+  (outside the build folder, so the AI engine cannot change them).
+
+### Build card pictures (since 2026-12-08)
+
+- `GET /api/factory/jobs/:id/thumb` returns a 720 px JPEG of the website's home page (owner of the
+  build only, like every `/jobs/:id` route). Code: `server/factory/thumbs.ts`.
+- **Source 1:** the newest check picture of the home page (`qa/screenshots/factory/<round>/_home/react-desktop.png`),
+  scaled down. No network.
+- **Source 2:** when no check ran yet, one capture of the website (1440 px wide, top 2600 px) through
+  the safe proxy (SEC-08). Never for uploaded files or local addresses.
+- Cache: `<builds>/.factory/thumbs/<build id>.jpg`. A failed try writes `<build id>.fail` and is not
+  retried for 1 hour. One picture is made at a time. Deleting the build deletes its picture.
+- No AI cost. The browser is the same one the checks use (`QA_BROWSER_CHANNEL` picks an installed
+  Chrome, for example on a PC without Playwright's Chromium).
+
 ## Settings
 
 Setting names are `MANASITES_*` since 2026-11-29. The old `THEMEBOT_*` (and `VIBEPORT_*`) names
 still work as a fallback; when both are set, the `MANASITES_*` value wins (even an empty one).
 The web app sends `X-Manasites-Session` / `X-Manasites-Client-IP` to the Cloud; the Cloud also
 accepts the old `X-ThemeBot-*` headers.
+
+Since 2026-12-06 the stored and sent ids say Manasites too. Old values are still read:
+- the engine id `manasites` (was `themebot`): the build-engine setting, the API's `engine` field, usage
+  log lines. A saved setting `themebot` reads as `manasites`.
+- the engine's log fields `manasites_*` and its result block `manasites` (were `themebot_*` /
+  `themebot`). Build logs from before still show correctly (`engine/src/engine-names.ts`).
+- the Stripe mark `metadata.product = "manasites"` (was `"vibeport"`; both count as ours).
+- the extension port `manasites-connect` (was `vibeport-connect`; the extension answers both, and the
+  web app tries the old name once when an old extension closes the new one).
 
 Server paths: today the web app uses `/etc/vibeport-app/app.env`. After the server move
 (`deploy/RENAME-SERVER.md`) it is `/etc/manasites-app/app.env`.
@@ -159,7 +233,9 @@ App server (hosted):
 | `MANASITES_ENGINE_API_KEY` | Manasites' Anthropic key — the only key hosted builds bill (never one saved in an operator screen). |
 | `MANASITES_HOSTED_BUDGET_USD` | Default "Budget per build" for accounts that never set their own (10). The admin Settings page overrides it (stored in `app_settings` as `hosted_default_budget`). |
 | `MANASITES_HOSTED_DEMO=1` | Local demo: no store contact, checking off. Refused in production. |
+| `MANASITES_CHAT_FAKE_AI=1` | Build chat: a scripted AI engine plans and applies (no AI call, no credits). Tests and the local demo only; ignored in production. |
 | `MANASITES_HOSTED_ALLOW_PRIVATE_URLS=1` | Local demo: allow localhost/private links. Ignored in production. |
+| `MANASITES_HOSTED_DEV=1` | Required to run hosted mode when `NODE_ENV` is not `production` (local demos and tests; `npm run hosted:dev` sets it). Without it the server does not start (SEC-14). |
 | `MANASITES_HOSTED_UNSANDBOXED_BUILDS=1` | **Unsafe, local testing only.** Builds uploaded JS projects without bubblewrap: the customer's build script runs as the app user and could read the app's secrets. Default off. Ignored in production. |
 | `MANASITES_HOSTED_ORIGINS` | Extra browser origins allowed to send changes (comma-separated). |
 | `MANASITES_ADMIN_EMAILS` | **Super admins** (the owner): the **Usage** page (`#usage`) and the whole **Admin** console (`#admin`), and their builds are owner builds (no credits, owner build slots). Everyone else gets the unknown-route 404. |
@@ -168,9 +244,14 @@ App server (hosted):
 | `MANASITES_BUILD_MODEL`, `MANASITES_FIX_MODEL` | `opus`, `sonnet` or `haiku`: the highest model the build steps / the fix rounds may use. Online the defaults are `sonnet` (every page; helpers pick Haiku themselves) and `opus` (fix rounds only). A step that asks for more gets the cap. |
 | `MANASITES_HOSTED_STEP_BUILDS` | On by default: a build runs as short AI sessions, one per step (getting ready, planning, theme setup, store setup, one per page, one check per page, wrap-up), from the recipe in `cloud/recipe` in this process (`server/factory/step-service.ts`; step history in `factory/steps-build.json`). At most 2 steps run side by side. `off` goes back to one long `/clone-theme` session. A build that started as one session before this was on stays on it until a Rebuild. |
 | `MANASITES_AI_DAILY_CAP_USD`, `MANASITES_AI_MONTHLY_CAP_USD` | Starting spend limits for the whole service (the admin Settings page overrides them). At the limit, new build runs are refused (429 `SPEND_LIMIT`) until the next UTC day/month. |
+| `MANASITES_AI_ACCOUNT_DAILY_CAP_USD` | AI dollars one account's builds may use per UTC day (default 25; `0` = no cap). Over it, new builds of that account are refused (429 `SPEND_LIMIT`); a build that carries on still runs. Owner accounts have no account cap (SEC-12). Hosted start-up warns when no daily or monthly service limit is set. |
 | `FACTORY_CONCURRENCY` | The default for builds the whole server runs at the same time (no value: 3). Admin → AI engine → **Builds at the same time** overrides it, together with the number per plan (`server/hosted/build-slots.ts`). |
-| `MANASITES_ENGINE_USAGE_LOG` | The AI usage log (default `<FACTORY_WORKSPACE_ROOT>/.factory/ai-usage.jsonl`): one line per priced AI response, tagged with build / step / model. |
+| `MANASITES_ENGINE_USAGE_LOG` | The AI usage log (default `<FACTORY_WORKSPACE_ROOT>/.factory/ai-usage.jsonl`): one line per priced AI response, tagged with build / step / model. Since SEC-04 (2026-12-06) the runner writes it from the engine's `manasites_cost` lines; the engine never gets this setting. |
+| `MANASITES_LEDGER_DIR` | Where each build's AI ledger is kept (SEC-04). Default online: `<MANASITES_DATA_DIR>/ledgers`, outside the builds folder; the runner writes it, never the engine. A build with a ledger in the old place (`<FACTORY_WORKSPACE_ROOT>/.factory/engine-ledger`) has its total carried over once. |
+| `MANASITES_PREVIEWS_PER_DAY`, `MANASITES_UPLOADS_PER_DAY` | Link previews and project uploads one account may start per UTC day (defaults 30 and 20; `0` = no daily count). One preview and one upload at a time per account. Over a limit: 429 in plain words (SEC-16, `server/hosted/limits.ts`). The counts are in memory and start again at a restart. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | "Continue with Google" (server/hosted/google.ts). Both unset = no button, and `/api/hosted/auth/google/*` answers 404. In `/etc/vibeport-app/app.env`, never in the repo. Redirect URI to register at Google: `https://app.manasites.com/api/hosted/auth/google/callback` (built from `APP_URL`). |
+| `MANASITES_QUOTE_AI_PER_PAGE_USD` | The AI cost per page for the credit estimate on the new-build review, as `low,high` in US dollars (default `0.30,0.78`, from the T6/T7 test builds). The estimate is this × the credit markup × the page count, rounded up to whole dollars. A bad value falls back to the default. Never sent to a browser. |
+| `HOSTED_DEV_FAKE_STRIPE=1`, `HOSTED_DEV_DIR` | `npm run hosted:dev` only (dev): the fake Stripe Cloud with stand-in Checkout and portal pages, and the demo data folder. See "Run it locally". |
 | `MANASITES_SUPPORT_EMAIL` | The address the welcome card gives for "more credit" (none = no address shown). manasites.com has no mail (MX) records yet, so set it only once that mailbox receives mail. |
 | `GOOGLE_OAUTH_AUTH_URL`, `GOOGLE_OAUTH_TOKEN_URL` | Tests and local demos only (a fake Google); ignored in production. |
 | `APP_URL`, `DATABASE_URL`, `APP_ENCRYPTION_KEY`, `SESSION_SECRET`, `API_KEY_PEPPER` | As before (production requires them; the Shopify OAuth app variables are not needed in hosted mode). |
@@ -193,7 +274,7 @@ Env values are the defaults; a value saved on the page wins. Nothing on the page
 | Minimum app version | Cloud `minAppVersion` | `MIN_APP_VERSION` (0.0.0) | like 1.2.3 |
 | Web sign-up | Cloud `webSignup` | `CLOUD_WEB_SIGNUP` (open) | open, invite, closed |
 | Free credits, new web accounts | Cloud `signupCreditsUsd` | `CLOUD_SIGNUP_CREDITS_USD` (0) | $0–100 |
-| Credit markup | Cloud `creditMarkup` | `CLOUD_CREDIT_MARKUP` (2) | 1–20 |
+| Credit markup | Cloud `creditMarkup` | `CLOUD_CREDIT_MARKUP` (3 since 2026-12-05; was 2) | 1–20 |
 | Default budget per build | app `hosted_default_budget` | `MANASITES_HOSTED_BUDGET_USD` (10) | $1–500 |
 | AI cap per day / month | app `hosted_spend_limits` | `MANASITES_AI_*_CAP_USD` (none) | > $0 or none |
 | Builds at the same time: server, Solo, Studio, Agency, web, owner (Admin → AI engine) | app `hosted_build_slots` | `FACTORY_CONCURRENCY` (3), then 1 / 2 / 3 / 1 / 3 | 1–10 |

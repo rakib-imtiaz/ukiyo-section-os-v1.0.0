@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  CONNECT_STEPS, DEV_EXTENSION_ID, ExtensionConnectError, PORT_NAME, connectWithExtension, detectExtension,
+  CONNECT_STEPS, DEV_EXTENSION_ID, ExtensionConnectError, PORT_NAME, PORT_NAMES, connectWithExtension, detectExtension,
   getExtensionId, normalizeShopDomain, type ConnectProgress,
 } from '../src/hosted/extensionConnect';
 
@@ -120,6 +120,37 @@ describe('connectWithExtension', () => {
     expect(runtime.ports[0].name).toBe(PORT_NAME);
     expect(runtime.ports[0].extensionId).toBe(DEV_EXTENSION_ID);
     expect(runtime.ports[0].disconnected).toBe(true);
+  });
+
+  // 2026-12-06: the port is "manasites-connect". An extension installed before answers only
+  // "vibeport-connect" and closes any other port at once (no message, no error).
+  it('opens the new port name first; an old extension gets one more try with the old name', async () => {
+    expect(PORT_NAME).toBe('manasites-connect');
+    expect(PORT_NAMES).toEqual(['manasites-connect', 'vibeport-connect']);
+    const runtime = fakeRuntime({
+      onConnect: (port) => {
+        if (port.name !== 'vibeport-connect') { port.fireDisconnect(); return; } // what the old extension does
+        port.onPageMessage(() => port.send({ type: 'result', ok: true, clientId: ID, clientSecret: SECRET, shop: SHOP }));
+      },
+    });
+    setChrome(runtime);
+    await expect(connectWithExtension(SHOP)).resolves.toEqual({ clientId: ID, clientSecret: SECRET, shop: SHOP });
+    expect(runtime.ports.map((port) => port.name)).toEqual(['manasites-connect', 'vibeport-connect']);
+    expect(runtime.ports[1].posted[0]).toEqual({ type: 'connect', shop: SHOP });
+  });
+
+  it('a new extension answers on the new name: one port only', async () => {
+    const runtime = fakeRuntime({ onConnect: (port) => port.onPageMessage(() => port.send({ type: 'result', ok: true, clientId: ID, clientSecret: SECRET, shop: SHOP })) });
+    setChrome(runtime);
+    await connectWithExtension(SHOP);
+    expect(runtime.ports.map((port) => port.name)).toEqual(['manasites-connect']);
+  });
+
+  it('an extension that closes both names is DISCONNECTED after the second try (no endless retries)', async () => {
+    const runtime = fakeRuntime({ onConnect: (port) => port.fireDisconnect() });
+    setChrome(runtime);
+    await expect(connectWithExtension(SHOP)).rejects.toMatchObject({ code: 'DISCONNECTED' });
+    expect(runtime.ports).toHaveLength(2);
   });
 
   it('passes an app name when given', async () => {

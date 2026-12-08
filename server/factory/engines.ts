@@ -12,10 +12,12 @@ import path from 'node:path';
 import { config } from '../config';
 import { db } from '../db';
 import { decrypt, encrypt } from '../security';
+import { normalizeEngineId } from '../../engine/src/engine-names';
 
-// 'themebot' = Manasites Engine (engine/), our own agent on the Claude API. It is chosen per build by the
-// factory setting `buildEngine` (not by setActiveEngine) and appears here only as a usage label.
-export type EngineId = 'claude' | 'themebot' | 'openrouter' | 'openai' | 'gemini' | 'kimi' | 'glm' | 'meta' | 'deepseek' | 'qwen' | 'mistral';
+// 'manasites' = Manasites Engine (engine/), our own agent on the Claude API. It is chosen per build by the
+// factory setting `buildEngine` (not by setActiveEngine) and appears here only as a usage label. Usage
+// lines written before 2026-12-06 say 'themebot': readUsage reads them as 'manasites'.
+export type EngineId = 'claude' | 'manasites' | 'openrouter' | 'openai' | 'gemini' | 'kimi' | 'glm' | 'meta' | 'deepseek' | 'qwen' | 'mistral';
 
 export interface EngineInfo {
   id: EngineId;
@@ -317,7 +319,8 @@ async function readRaw(): Promise<Array<UsageEntry | LegacyEntry>> {
 }
 export async function readUsage(): Promise<UsageEntry[]> {
   return (await readRaw()).map((entry): UsageEntry => {
-    if ('v' in entry) return entry;
+    // Lines written before 2026-12-06 name Manasites Engine "themebot".
+    if ('v' in entry) return entry.type === 'session' ? { ...entry, engine: normalizeEngineId(entry.engine) as EngineId } : entry;
     const legacy = entry as LegacyEntry;
     return { v: 2, type: 'session', at: legacy.at, engine: 'claude', kind: legacy.kind, modelSetting: legacy.model, jobId: legacy.jobId, jobName: legacy.jobName, sessionId: null,
       inputTokens: legacy.inputTokens, outputTokens: legacy.outputTokens, cacheReadTokens: legacy.cacheTokens, cacheWriteTokens: 0, models: {},

@@ -16,12 +16,16 @@
 // Env: REACT_BASE, SHOPIFY_BASE, STORE_PASSWORD, ITER, PW_ROOT, QA_BROWSER_CHANNEL
 // Reads: qa/state/handles.json, qa/state/theme.json, qa/state/accepted-keys.json
 // Writes: qa/reports/factory/interactions-<iter>.{json,md}, qa/state/check-progress.json
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import path from 'node:path';
 import {
+  ROOT, SCORING_VERSION,
   loadPlaywright, launchBrowser, settle, gotoRoute, openShopify, dismissOverlays, handlePassword,
   discoverRoutes, computeShopifyPath, isCatalogPath, loadHandles, shopifyState, withPreview,
   diceSimilarity, writeJsonReport, writeMdReport, writeProgress, loadAcceptedKeys, issueKey, isAcceptedIssue,
   templateGroups, mergeTemplateIssues,
   effectSummary, effectsEquivalent, isDenylistedClick, linkTargetMatches as linkTargetMatchesShared,
+  reactSourceStamp, loadReactCache,
 } from './qa-shared.mjs';
 
 const REACT_BASE = process.env.REACT_BASE;
@@ -58,7 +62,9 @@ async function inventory(page) {
       if (!accessibleName && el.tagName !== 'A') continue;
       const tag = el.tagName.toLowerCase();
       const isLink = tag === 'a' && el.getAttribute('href');
-      const baseKey = `${tag}|${accessibleName.toLowerCase()}`;
+      // Names are compared without spaces: React gave "01The NileDawn departure" and the theme
+      // "01 The Nile Dawn departure" for the same control (8 of 25 findings of cinamtic flight).
+      const baseKey = `${tag}|${accessibleName.toLowerCase().replace(/\s+/g, '')}`;
       const ordinal = (seen.get(baseKey) ?? 0) + 1;
       seen.set(baseKey, ordinal);
       const type = (el.getAttribute('type') || '').toLowerCase();
@@ -159,15 +165,40 @@ const previewRoute = (shopifyPath) => (previewSuffix ? `${shopifyPath}${shopifyP
 
 // ---------- main ----------
 
-const discovery = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-const routes = await discoverRoutes(discovery, REACT_BASE, handles);
-await discovery.close();
+// The React side of the click test is saved too (plan I8, 2026-12-02): each page's controls and the
+// effect of each React click. Later checks of the build reuse them and click only on Shopify. A click
+// whose React effect is missing (or errored) is clicked again. QA_REACT_CACHE=0 turns it off.
+const CLICK_CACHE = path.join(ROOT, 'qa', 'state', 'react-cache', 'clicks.json');
+const clickStamp = reactSourceStamp(`clicks|1|${REACT_BASE}|${SCORING_VERSION}`);
+const clickCache = loadReactCache(CLICK_CACHE, clickStamp);
+const freshClicks = { stamp: clickStamp, savedAt: clickCache?.savedAt ?? new Date().toISOString(), routes: [], byRoute: {} };
+let routes;
+if (clickCache?.routes?.length) {
+  routes = clickCache.routes;
+  console.log(`React side: reusing the clicks saved ${clickCache.savedAt}`);
+} else {
+  const discovery = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  routes = await discoverRoutes(discovery, REACT_BASE, handles);
+  await discovery.close();
+}
+freshClicks.routes = routes;
 console.log(`click-verifying ${routes.length} route(s)`);
 const groups = templateGroups(routes.map((route) => ({ route, shopifyPath: computeShopifyPath(route, handles) })));
 writeProgress('clicks', 0, routes.length);
 
 const rawIssues = [];
 const acceptedIssues = [];
+// Pages the section check of this iteration could not read (it runs first and writes sections-N.json).
+const unreadPages = (() => {
+  try {
+    const report = JSON.parse(readFileSync(path.join(ROOT, 'qa', 'reports', 'factory', `sections-${ITER}.json`), 'utf8'));
+    // Skipped: the draft theme could not be read, or the React page is "not found" / almost empty. A
+    // React page that renders but has no bands the splitter finds is still clicked. A quick-test page
+    // (same layout as a page compared and clicked in full) is not clicked either.
+    return new Map((report.pages || []).filter((page) => page.status === 'capture_failed' || page.status === 'quick_checked' || (page.status === 'not_checked' && page.unreadable !== false)).map((page) => [page.route, { status: page.status, reason: page.reason }]));
+  } catch { return new Map(); }
+})();
+
 const pages = [];
 let totalTested = 0;
 let totalSame = 0;
@@ -210,11 +241,19 @@ for (const [routeIndex, route] of routes.entries()) {
   };
   const pass = () => { pageResult.same++; totalSame++; };
 
+  // A page the section check could not read (React page not readable, or the draft theme showed the
+  // password form / the home page / no bands) is not clicked either: no findings, not scored.
+  const unread = unreadPages.get(route);
+  if (unread) { pageResult.status = unread.status; pageResult.reason = unread.reason; pages.push(pageResult); writeProgress('clicks', routeIndex + 1, routes.length); continue; }
+
   try {
-    const reactNav = await gotoRoute(reactPage, REACT_BASE, route, {});
-    if (!reactNav.ok) { pageResult.status = 'unreachable'; pages.push(pageResult); writeProgress('clicks', routeIndex + 1, routes.length); continue; }
-    await dismissOverlays(reactPage);
-    await settle(reactPage, { quietMs: 600 });
+    const savedRoute = clickCache?.byRoute?.[route] ?? null;
+    if (!savedRoute) {
+      const reactNav = await gotoRoute(reactPage, REACT_BASE, route, {});
+      if (!reactNav.ok) { pageResult.status = 'unreachable'; pages.push(pageResult); writeProgress('clicks', routeIndex + 1, routes.length); continue; }
+      await dismissOverlays(reactPage);
+      await settle(reactPage, { quietMs: 600 });
+    }
     const shopifyUrl = withPreview(SHOPIFY_BASE, shopifyPath, previewSuffix);
     // openShopify opens the page again after the password (Shopify lands on home after it).
     const nav = await openShopify(shopifyPage, shopifyUrl, shopifyOpts.password);
@@ -222,18 +261,25 @@ for (const [routeIndex, route] of routes.entries()) {
     await dismissOverlays(shopifyPage);
     await settle(shopifyPage, { quietMs: 600 });
 
-    const reactItems = (await inventory(reactPage)).filter((item) => item.visible);
+    const reactItems = savedRoute ? savedRoute.items : (await inventory(reactPage)).filter((item) => item.visible);
+    const savedEffects = { ...(savedRoute?.effects ?? {}) };
+    freshClicks.byRoute[route] = { items: reactItems, effects: savedEffects };
     const shopifyItems = (await inventory(shopifyPage)).filter((item) => item.visible);
     pageResult.elements = reactItems.length;
     const shopifyByKey = new Map(shopifyItems.map((item) => [item.key, item]));
     const fuzzyFind = (reactItem) => {
-      let best = null; let bestScore = 0;
-      for (const candidate of shopifyItems) {
-        if (candidate.kind !== reactItem.kind) continue;
-        const score = diceSimilarity(reactItem.name, candidate.name);
-        if (score > bestScore) { best = candidate; bestScore = score; }
-      }
-      return bestScore >= 0.8 ? best : null;
+      const bestOf = (allowed) => {
+        let best = null; let bestScore = 0;
+        for (const candidate of shopifyItems) {
+          if (!allowed(candidate)) continue;
+          const score = diceSimilarity(reactItem.name, candidate.name);
+          if (score > bestScore) { best = candidate; bestScore = score; }
+        }
+        return bestScore >= 0.8 ? best : null;
+      };
+      // Same kind first. Then a React button may be a Shopify link: a single-page app draws its menus
+      // and cards as buttons, the theme as links (2026-11-29: 196 controls reported "missing").
+      return bestOf((candidate) => candidate.kind === reactItem.kind) ?? (reactItem.kind === 'action' ? bestOf((candidate) => candidate.kind === 'link') : null);
     };
 
     // Links: static target verification. Commerce/destructive actions (add-to-cart, buy, checkout,
@@ -252,6 +298,7 @@ for (const [routeIndex, route] of routes.entries()) {
         : `${pageResult.skippedClicks} interactive element(s) beyond the ${MAX_CLICKS_PER_ROUTE}-click budget were not exercised`, detail: 'These elements are EXCLUDED from the interaction score (untested is not passed).' });
     }
 
+    const reactUnclickable = [];
     for (const item of reactItems) {
       const match = shopifyByKey.get(item.key) ?? fuzzyFind(item);
       if (!match) {
@@ -281,10 +328,22 @@ for (const [routeIndex, route] of routes.entries()) {
       else if (!clickBudget.has(item)) { pageResult.untested++; totalUntested++; continue; } // not clicked: NOT scored, flagged via coverage_gap
       else {
         pageResult.clicked++;
-        const reactEffect = await recordClickEffect(reactPage, REACT_BASE, route, item, {});
+        let reactEffect = savedEffects[item.key] ?? null;
+        if (!reactEffect) {
+          reactEffect = await recordClickEffect(reactPage, REACT_BASE, route, item, {});
+          if (!reactEffect?.error) savedEffects[item.key] = reactEffect;
+        }
         const shopifyEffect = await recordClickEffect(shopifyPage, SHOPIFY_BASE, previewRoute(shopifyPath), match, shopifyOpts);
         result = { reactEffect, shopifyEffect, same: equivalent(reactEffect, shopifyEffect) };
         if (id) sharedClicks.set(id, result);
+      }
+      // The React original's own control could not be clicked (a timeout, something covering it):
+      // nothing the clone can fix, so it is not scored; one note per page. (2026-11-29: 49 header and
+      // card clicks timed out on a React site and counted against a theme whose links worked.)
+      if (result.reactEffect?.error && !result.reactEffect?.refused) {
+        pageResult.untested++; totalUntested++;
+        reactUnclickable.push(item.name);
+        continue;
       }
       pageResult.tested++; totalTested++;
       if (result.same) { pass(); continue; }
@@ -293,6 +352,7 @@ for (const [routeIndex, route] of routes.entries()) {
       const issue = { kind, page: route, title: `"${item.name}" behaves differently`, detail: `React: ${effectSummary(reactEffect)} · Shopify: ${effectSummary(shopifyEffect)}${shopifyEffect?.consoleErrors?.length ? `\nShopify console errors: ${shopifyEffect.consoleErrors.join(' | ')}` : ''}` };
       if (finding(issue, item) === 'accepted') pass(); else pageResult.different++;
     }
+    if (reactUnclickable.length) rawIssues.push({ kind: 'coverage_gap', page: route, title: `${reactUnclickable.length} control(s) could not be clicked on the React site`, detail: `Not scored (the original itself did not respond to the click): ${reactUnclickable.slice(0, 8).join(', ')}${reactUnclickable.length > 8 ? ', …' : ''}.` });
     for (const item of shopifyItems) {
       if (!reactItems.some((reactItem) => reactItem.key === item.key || diceSimilarity(reactItem.name, item.name) >= 0.8)) {
         const issue = { kind: 'extra_interaction', page: route, title: `Extra on Shopify: ${item.tag} "${item.name || item.href}"`, detail: 'Not present in the React original (informational).' };
@@ -311,7 +371,13 @@ for (const [routeIndex, route] of routes.entries()) {
   writeProgress('clicks', routeIndex + 1, routes.length);
 }
 
-await browser.close();
+// A browser that crashed can hang on close: wait 15 s at most.
+await Promise.race([browser.close().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 15_000))]);
+
+// Save the React side of the clicks for the next checks of this build.
+if (process.env.QA_REACT_CACHE !== '0' && Object.keys(freshClicks.byRoute).length) {
+  try { mkdirSync(path.dirname(CLICK_CACHE), { recursive: true }); writeFileSync(CLICK_CACHE, JSON.stringify(freshClicks)); } catch { /* next check clicks again */ }
+}
 
 // Score = tested-equivalent / tested-total. "Tested" means clicked, reused from an identical
 // control (header/footer, same template) or statically verified (links, commerce-denylisted
@@ -322,7 +388,15 @@ const allIssues = mergeTemplateIssues(rawIssues, groups).map((issue) => ({ id: `
 const acceptedList = acceptedIssues.map((issue) => ({ id: `i${ITER}-${++issueSeq}`, ...issue }));
 // extra_interaction and coverage_gap are informational: excluded from the fixer's FIX-THESE scoring issues
 const scoringIssues = allIssues.filter((issue) => issue.kind !== 'extra_interaction' && issue.kind !== 'coverage_gap');
-writeJsonReport(`interactions-${ITER}.json`, { interaction: Number(interaction.toFixed(4)), tested: totalTested, same: totalSame, untested: totalUntested, reused: totalReused, issues: scoringIssues, informational: allIssues.filter((issue) => !scoringIssues.includes(issue)), accepted: acceptedList, pages });
+// Coverage guard (plan A2): when the click test could not open more than 20% of the pages it should
+// have clicked, its score is not valid (T7: 10 of 11 pages lost, the theme "fell" 4 points). The app
+// then gives the check no score and starts no paid fix round on it.
+const clickable = pages.filter((page) => !['catalog_unseeded', 'missing_page', 'not_checked', 'capture_failed', 'skipped', 'quick_checked'].includes(page.status));
+const lost = clickable.filter((page) => page.status === 'error' || page.status === 'unreachable');
+const captureFailed = clickable.length && lost.length / clickable.length > 0.2
+  ? { reason: `the click test could not open ${lost.length} of ${clickable.length} pages (${lost[0].route}: ${String(lost[0].reason || lost[0].status).slice(0, 80)})`, pages: lost.map((page) => page.route) }
+  : null;
+writeJsonReport(`interactions-${ITER}.json`, { scoringVersion: SCORING_VERSION, interaction: Number(interaction.toFixed(4)), tested: totalTested, same: totalSame, untested: totalUntested, reused: totalReused, captureFailed, issues: scoringIssues, informational: allIssues.filter((issue) => !scoringIssues.includes(issue)), accepted: acceptedList, pages });
 
 const md = [
   `# Interaction verification — iteration ${ITER}`, '',
@@ -345,3 +419,7 @@ const md = [
 ].join('\n');
 writeMdReport(`interactions-${ITER}.md`, md);
 console.log(`interaction=${interaction.toFixed(3)} issues=${scoringIssues.length}`);
+
+// The report is written: leave, even when a browser handle keeps the process alive (a hang like this
+// held each failed Omari Rose check try until the server's 30-minute limit, 2026-12-08).
+setTimeout(() => process.exit(0), 2000).unref();

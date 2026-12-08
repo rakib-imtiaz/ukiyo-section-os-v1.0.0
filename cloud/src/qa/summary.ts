@@ -17,7 +17,11 @@ export function compositeScore(subscores: QaSubscores, weights: ScoreWeights = D
 }
 
 /** Identity of an issue across iterations (ids are per-iteration, so they can't be used). */
-export function issueKey(issue: Pick<QaIssue, 'kind' | 'page' | 'title'>): string { return `${issue.kind}|${issue.page}|${issue.title}`; }
+/** A finding's key between checks: "(56% match)" and "(band 2 of 5)" change from round to round (plan A6). */
+export function issueKey(issue: Pick<QaIssue, 'kind' | 'page' | 'title'>): string {
+  const title = String(issue.title || '').replace(/\s*\(\d+(?:\.\d+)?% match\)/g, '').replace(/\s*\(band \d+ of \d+\)/g, '').replace(/\s+/g, ' ').trim();
+  return `${issue.kind}|${issue.page}|${title}`;
+}
 
 /** FIX THESE ordering: what to fix first. */
 export const ISSUE_PRIORITY: Record<string, number> = { missing_section: 0, missing_page: 1, structure_drift: 2, text_drift: 3, missing_interaction: 4, interaction_noop: 5, interaction_target: 6, extra_section: 7 };

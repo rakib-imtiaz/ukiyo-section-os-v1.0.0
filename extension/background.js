@@ -2,7 +2,7 @@
 // in manifest.json, re-checked here by isAllowedSender), runs one connect flow at a time, and hands
 // the two keys back to the page that asked — nowhere else. Nothing is stored and nothing is
 // logged: the keys live in memory for the few milliseconds it takes to post them.
-import { PORT_NAME, ERROR_CODES as E, FlowError, isAllowedSender, validateRequest, errorResult, successResult } from './lib/protocol.js';
+import { ERROR_CODES as E, FlowError, isAllowedSender, isOurPortName, validateRequest, errorResult, successResult } from './lib/protocol.js';
 import { createProgress } from './lib/progress.js';
 import { runConnectFlow } from './lib/flow.js';
 import { createChromeBrowser } from './lib/chrome-browser.js';
@@ -71,8 +71,10 @@ chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => 
 });
 
 // --- Long-lived port with progress: chrome.runtime.connect(EXTENSION_ID, { name: PORT_NAME }) ---
+// PORT_NAME is "manasites-connect"; the old "vibeport-connect" (web app pages from before 2026-12-06)
+// is answered too (PORT_NAMES in lib/protocol.js).
 chrome.runtime.onConnectExternal.addListener((port) => {
-  if (port.name !== PORT_NAME || !isAllowedSender(port.sender)) { port.disconnect(); return; }
+  if (!isOurPortName(port.name) || !isAllowedSender(port.sender)) { port.disconnect(); return; }
   let started = false;
   let open = true;
   const post = (message) => { if (!open) return; try { port.postMessage(message); } catch { open = false; } };

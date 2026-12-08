@@ -17,17 +17,26 @@
 //                         availableUsd and buildBudgetUsd: what one build may really use (never more than is free)
 //   GET  /admin/usage, /admin/usage.csv, PUT /admin/limits   the owner's Usage page (see below)
 //   GET  /admin/app-settings, PUT /admin/app-settings { defaultBudgetUsd }   the admin Settings page's web-app part
+//   GET  /topups, POST /topups { amountUsd, startNow, saveCard? }, POST /topups/confirm { sessionId }   Add credits
+//                         (GET also says testMode, testLimitUsd, testBoughtUsd and billing for this account)
+//   POST /billing-portal                   → { url }  "Manage billing": Stripe's customer portal (409 NO_BILLING
+//                         when the account never paid by card)
+//   GET  /auto-recharge, PUT /auto-recharge { enabled, lowUsd, targetUsd, consent, removeCard }   auto-recharge
+//   GET  /quote?pages=N                    → the credit estimate on the review step (quote.ts)
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { MAX_BUDGET_USD, hostedConfig } from './config';
 import { HostedCloudError, hostedCloud } from './cloud';
-import { MIN_RUN_USD, defaultBudget, effectiveBudget, hostedSettings, saveDefaultBudget, saveHostedSettings } from './accounts';
+import { MIN_RUN_USD, defaultBudget, effectiveBudget, hostedSettings, saveDefaultBudget, saveHostedSettings, startingBudgetChosen } from './accounts';
 import { buildSlotsView } from './build-slots';
 import { clearSessionCookie, clientIp, currentAccount, forgetSession, rememberCredits, rememberOf, rememberSession, requireHostedAccount, resolveSession, sessionToken, setSessionCookie } from './session';
 import type { CloudCredits } from './cloud';
 import { customerView, latestRequest, openRequestCount } from './credit-requests';
-import { readHolds } from './holds';
+import { holdFor, readCharges, readHolds, writeBudget } from './holds';
+import { jobBudget } from './billing';
+import { db } from '../db';
 import { saveSpendLimits, spendLimitsView, usageCsv, usageDashboard, usageWindow } from './usage';
 import { isSuperAdminEmail, notAvailable, roleOf } from './roles';
+import { TYPICAL_PAGES, buildQuote } from './quote';
 
 type AsyncHandler = (request: Request, response: Response, next: NextFunction) => Promise<unknown>;
 const handle = (handler: AsyncHandler) => (request: Request, response: Response, next: NextFunction) => handler(request, response, next).catch(next);
@@ -63,10 +72,12 @@ async function holdsOf(accountId: string): Promise<{ count: number; usd: number 
 }
 
 const settingsView = async (accountId: string, credits: CloudCredits | undefined) => {
-  const settings = await hostedSettings(accountId);
+  const [settings, chosen] = await Promise.all([hostedSettings(accountId), startingBudgetChosen(accountId)]);
   const build = effectiveBudget(settings.budgetUsd, credits?.availableUsd);
   return {
-    ...settings, maxBudgetUsd: MAX_BUDGET_USD, markup: credits?.markup ?? null, engine: 'themebot' as const,
+    ...settings, maxBudgetUsd: MAX_BUDGET_USD, markup: credits?.markup ?? null, engine: 'manasites' as const,
+    /** The owner of the account chose the starting budget (Settings before 2026-12-08, or the pop-up's box). */
+    budgetChosen: chosen,
     /** What one build may really use now: the budget, or the free credits when they are less. */
     availableUsd: credits?.availableUsd ?? null, buildBudgetUsd: build.usd, budgetLimitedByCredits: build.clamped, minRunUsd: MIN_RUN_USD,
   };
@@ -152,19 +163,118 @@ export function createHostedRouter() {
     } catch (error) { cloudAnswer(response, error); }
   }));
 
+  // Add credits (Stripe top-ups through the Cloud, cloud/src/billing/topups.ts). The Cloud binds the
+  // purchase to the signed-in session, so the account can't be chosen here or in the browser.
+  router.get('/topups', requireHostedAccount, handle(async (request, response) => {
+    response.setHeader('Cache-Control', 'no-store');
+    try { response.json(await hostedCloud.topupOptions(sessionToken(request))); } catch (error) { cloudAnswer(response, error); }
+  }));
+
+  router.post('/topups', requireHostedAccount, handle(async (request, response) => {
+    const token = sessionToken(request);
+    if (!token) { response.status(401).json({ error: 'You are signed out. Sign in again.', code: 'SIGNED_OUT' }); return; }
+    const amountUsd = Number(request.body?.amountUsd);
+    try { response.json(await hostedCloud.startTopup(token, amountUsd, request.body?.startNow === true, clientIp(request), request.body?.saveCard === true)); } catch (error) { cloudAnswer(response, error); }
+  }));
+
+  router.post('/topups/confirm', requireHostedAccount, handle(async (request, response) => {
+    const account = currentAccount(response)!;
+    const token = sessionToken(request);
+    const sessionId = typeof request.body?.sessionId === 'string' ? request.body.sessionId : '';
+    if (!token) { response.status(401).json({ error: 'You are signed out. Sign in again.', code: 'SIGNED_OUT' }); return; }
+    try {
+      const answer = await hostedCloud.confirmTopup(token, sessionId, clientIp(request));
+      rememberCredits(account.id, answer.credits); // the credits pill shows the new balance at once
+      response.json(answer);
+    } catch (error) { cloudAnswer(response, error); }
+  }));
+
+  // "Manage billing" (Settings): Stripe's customer portal for cards, invoices and plans, back to
+  // Settings. Desktop-plan subscribers reach it here too: they sign in with the email they paid with.
+  router.post('/billing-portal', requireHostedAccount, handle(async (request, response) => {
+    const token = sessionToken(request);
+    if (!token) { response.status(401).json({ error: 'You are signed out. Sign in again.', code: 'SIGNED_OUT' }); return; }
+    try { response.json(await hostedCloud.billingPortal(token, clientIp(request))); } catch (error) { cloudAnswer(response, error); }
+  }));
+
+  // Auto-recharge (Settings → Credits): the card saved with a top-up pays when free credits fall
+  // below the low mark after a build (cloud/src/billing/auto-recharge.ts).
+  router.get('/auto-recharge', requireHostedAccount, handle(async (request, response) => {
+    const token = sessionToken(request);
+    response.setHeader('Cache-Control', 'no-store');
+    if (!token) { response.status(401).json({ error: 'You are signed out. Sign in again.', code: 'SIGNED_OUT' }); return; }
+    try { response.json(await hostedCloud.autoRecharge(token)); } catch (error) { cloudAnswer(response, error); }
+  }));
+
+  router.put('/auto-recharge', requireHostedAccount, handle(async (request, response) => {
+    const token = sessionToken(request);
+    if (!token) { response.status(401).json({ error: 'You are signed out. Sign in again.', code: 'SIGNED_OUT' }); return; }
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    const pick = {
+      ...(typeof body.enabled === 'boolean' ? { enabled: body.enabled } : {}),
+      ...(body.lowUsd !== undefined ? { lowUsd: Number(body.lowUsd) } : {}),
+      ...(body.targetUsd !== undefined ? { targetUsd: Number(body.targetUsd) } : {}),
+      ...(body.consent === true ? { consent: true } : {}),
+      ...(body.removeCard === true ? { removeCard: true } : {}),
+    };
+    try { response.json(await hostedCloud.saveAutoRecharge(token, pick, clientIp(request))); } catch (error) { cloudAnswer(response, error); }
+  }));
+
+  // The credit estimate before "Start build" (quote.ts): credits only, never AI prices.
+  router.get('/quote', requireHostedAccount, handle(async (request, response) => {
+    const account = currentAccount(response)!;
+    // No page count yet (a link-only build): the range of a typical site (quote.ts TYPICAL_PAGES).
+    const typical = request.query.pages === undefined || request.query.pages === '';
+    const pages = Number(request.query.pages);
+    if (!typical && (!Number.isFinite(pages) || pages < 1)) { response.status(400).json({ error: 'Say how many pages the website has.', code: 'BAD_REQUEST' }); return; }
+    const credits = response.locals.credits as CloudCredits | undefined;
+    const view = await settingsView(account.id, credits);
+    // The "Cost and budget" pop-up asks about the budget it shows (?budget=), else the starting budget.
+    const asked = Number(request.query.budget);
+    const runBudget = Number.isFinite(asked) && asked >= 1 && asked <= MAX_BUDGET_USD ? effectiveBudget(asked, credits?.availableUsd).usd : view.buildBudgetUsd;
+    const markup = credits?.markup ?? 3;
+    response.setHeader('Cache-Control', 'no-store');
+    if (!typical) { response.json(buildQuote(pages, markup, runBudget, view.availableUsd)); return; }
+    const low = buildQuote(TYPICAL_PAGES[0], markup, runBudget, view.availableUsd);
+    const high = buildQuote(TYPICAL_PAGES[1], markup, runBudget, view.availableUsd);
+    response.json({ ...high, pages: 0, lowUsd: low.lowUsd, shortOfCredits: low.shortOfCredits, typical: { fromPages: TYPICAL_PAGES[0], toPages: TYPICAL_PAGES[1] } });
+  }));
+
   // The welcome card on Builds, for an account on the free web plan that never bought credits:
-  // its welcome credits (from its own ledger), what is free now, and where to ask for more.
+  // its welcome credits (from its own ledger), what is free now, and where to get more (canBuy: card
+  // payments are on).
   router.get('/welcome', requireHostedAccount, handle(async (_request, response) => {
     const account = currentAccount(response)!;
     response.setHeader('Cache-Control', 'no-store');
     try {
-      const answer = await hostedCloud.credits(account.id, 100);
+      const [answer, topups] = await Promise.all([hostedCloud.credits(account.id, 100), hostedCloud.topupOptions().catch(() => null)]);
       rememberCredits(account.id, answer.credits);
       const bought = answer.ledger.some((entry) => entry.kind === 'purchase');
       const welcome = answer.ledger.filter((entry) => entry.kind === 'signup').reduce((sum, entry) => sum + entry.amountUsd, 0);
       const paidPlan = account.plan != null && account.plan !== 'web';
-      response.json({ show: !bought && !paidPlan, welcomeCreditsUsd: welcome > 0 ? Math.round(welcome * 100) / 100 : null, availableUsd: answer.credits.availableUsd, supportEmail: hostedConfig.supportEmail });
+      response.json({ show: !bought && !paidPlan, welcomeCreditsUsd: welcome > 0 ? Math.round(welcome * 100) / 100 : null, availableUsd: answer.credits.availableUsd, supportEmail: hostedConfig.supportEmail, canBuy: topups?.enabled === true });
     } catch (error) { cloudAnswer(response, error); }
+  }));
+
+  // A build's own budget (the "Cost and budget" pop-up on a Draft's Start, on "stopped at its budget",
+  // on "could not start" and on the cost meter). While a run holds credits, that run keeps its hold:
+  // the new budget applies from the next run (appliesNextRun).
+  router.put('/jobs/:id/budget', requireHostedAccount, handle(async (request, response) => {
+    const account = currentAccount(response)!;
+    const job = await db.getFactoryJob(String(request.params.id));
+    if (!job || job.account_id !== account.id) { response.status(404).json({ error: 'No such build.', code: 'NOT_FOUND' }); return; }
+    const budget = Number(request.body?.budgetUsd);
+    if (!Number.isFinite(budget) || budget < 1 || budget > MAX_BUDGET_USD) { response.status(422).json({ error: `A build's budget must be between $1 and $${MAX_BUDGET_USD}.`, code: 'BAD_BUDGET' }); return; }
+    const running = Boolean(await holdFor(job.id));
+    const charged = (await readCharges())[job.id]?.totalUsd ?? 0;
+    const rounded = Math.round(budget * 100) / 100;
+    if (rounded - charged < MIN_RUN_USD) {
+      response.status(422).json({ error: `This build has used $${charged.toFixed(2)}. Pick at least $${(Math.ceil((charged + MIN_RUN_USD) * 100) / 100).toFixed(2)} so it can carry on.`, code: 'BUDGET_TOO_LOW', chargedUsd: charged });
+      return;
+    }
+    await writeBudget(job.id, rounded);
+    if (request.body?.rememberBudget === true) await saveHostedSettings(account.id, { budgetUsd: rounded });
+    response.json({ budgetUsd: await jobBudget(job), chargedUsd: charged, leftUsd: Math.round((rounded - charged) * 100) / 100, appliesNextRun: running });
   }));
 
   router.get('/settings', requireHostedAccount, handle(async (_request, response) => {

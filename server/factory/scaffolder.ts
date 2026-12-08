@@ -3,20 +3,14 @@ import { cp, mkdir, readFile, readdir, rename, rm, stat, writeFile, access } fro
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { config } from '../config';
-import { hmac } from '../security';
 import type { FactoryJobRecord } from '../db';
 import { resourcePath } from '../runtime-paths';
 import { cloudRequired } from '../cloud-client';
 import { DESKTOP_ZIP_LIMITS, HOSTED_ZIP_LIMITS, ZipError, extractZipSafe, removeLinks } from './safe-unzip';
+import { MINT_KEY_ENV } from './mint-keys';
 
-/**
- * Per-job capability key for the localhost-only token-mint endpoint. Deterministically derived
- * from the job id under the app session secret, so the server can recompute it and the workspace
- * scripts can carry it without any reusable Shopify secret ever touching disk. This is NOT a
- * Shopify credential: it only authorizes minting a short-lived shpat_ token for THIS job, and
- * only from loopback while the app is running.
- */
-export function mintKeyFor(jobId: string) { return hmac(`factory-mint:${jobId}`); }
+// The token mint's key (SEC-01, 2026-12-06): a random key per run, made by the scheduler and given to
+// the run's processes in FACTORY_MINT_KEY (mint-keys.ts). Nothing of it is written into the workspace.
 
 export const TEMPLATES_ROOT = resourcePath('templates', 'factory');
 
@@ -28,7 +22,8 @@ export function slugify(name: string) {
 
 export function derivePrefix(name: string) {
   const words = name.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
-  const prefix = words.length >= 2 ? words.slice(0, 3).map((word) => word[0]).join('') : (words[0] ?? 'xx').slice(0, 3);
+  // A prefix must start with a letter (a name like "3d furniture" gave "3ff").
+  const prefix = (words.length >= 2 ? words.slice(0, 4).map((word) => word[0]).join('') : (words[0] ?? 'xx')).replace(/^[0-9]+/, '');
   return prefix.padEnd(2, 'x').slice(0, 3);
 }
 
@@ -193,7 +188,7 @@ export type RecipeSource = 'cloud' | 'local';
 export const defaultRecipeSource = (): RecipeSource => (cloudRequired ? 'cloud' : 'local');
 
 /** Scoring scripts the local recipe copies into qa/factory/ (and a Cloud workspace must not hold). */
-const LOCAL_QA_SCRIPTS = ['calibrate.mjs', 'interaction-verify.mjs', 'qa-shared.mjs', 'section-compare.mjs'];
+const LOCAL_QA_SCRIPTS = ['calibrate.mjs', 'interaction-verify.mjs', 'qa-shared.mjs', 'qa-visual.mjs', 'section-compare.mjs'];
 
 export interface ScaffoldInput { job: FactoryJobRecord; clientId: string; clientSecret: string; reactFilesPath?: string; storefrontPassword?: string; extraAllow?: string[]; recipe?: RecipeSource; }
 
@@ -234,6 +229,25 @@ export function trustWorkspace(workspacePath: string) {
  * .claude/settings.json allowlist. Idempotent for retries: existing files are only written
  * when missing, except job inputs which are always refreshed from the job record.
  */
+/**
+ * SEC-10 (2026-12-06): the build's permission policy, made by the server from the template and the
+ * job record (its website and store hosts). Hosted builds get it through the runner, so a build that
+ * edits its own .claude/settings.json gains nothing. Throws when the template is missing or broken:
+ * then no session starts. `job` null (a run with no build): the per-build hosts stay out.
+ */
+export async function serverPermissionPolicy(job: Pick<FactoryJobRecord, 'react_url' | 'store_url'> | null, extraAllow: string[] = []): Promise<{ allow: string[]; deny: string[] }> {
+  const template = await readFile(path.join(TEMPLATES_ROOT, 'workspace/.claude/settings.json.tpl'), 'utf8');
+  const host = (value: string | null | undefined) => { try { return value ? hostOf(value) : ''; } catch { return ''; } };
+  const filled = template.replaceAll('{{REACT_HOST}}', host(job?.react_url)).replaceAll('{{SHOP_HOST}}', host(job?.store_url));
+  const parsed = JSON.parse(filled) as { permissions?: { allow?: unknown; deny?: unknown } };
+  const list = (value: unknown) => (Array.isArray(value) && value.every((entry) => typeof entry === 'string') ? [...value as string[]] : null);
+  const allow = list(parsed.permissions?.allow);
+  const deny = list(parsed.permissions?.deny);
+  if (!allow?.length || !deny) throw new Error('The permission template has no allow and deny lists.');
+  // A host that could not be read leaves "WebFetch(domain:)": drop it rather than allow an empty host.
+  return { allow: [...allow.filter((rule) => rule !== 'WebFetch(domain:)'), ...extraAllow], deny };
+}
+
 export async function scaffoldWorkspace(input: ScaffoldInput) {
   // clientSecret is accepted for API compatibility but deliberately never persisted to disk.
   const { job, clientId, reactFilesPath, storefrontPassword, extraAllow = [] } = input;
@@ -256,8 +270,9 @@ export async function scaffoldWorkspace(input: ScaffoldInput) {
     `target site:\n\n${job.react_url}\n\nshopify store:\n\n${job.store_url}/\n\nstore pass:\n\n${storefrontPassword ?? ''}\n`);
   // SECURITY: the Client Secret is NEVER written to disk. It stays encrypted in the job record;
   // workspace scripts fetch a short-lived shpat_ token from the localhost-only mint endpoint
-  // (see qa/lib.mjs `mint()` + POST /api/factory/jobs/:id/mint-token). The Client ID is a public
-  // app identifier (not a secret) and is kept only as non-sensitive target info for reference.
+  // (see qa/lib.mjs `mint()` + POST /api/factory/jobs/:id/mint-token), with the run's key from
+  // FACTORY_MINT_KEY. The Client ID is a public app identifier (not a secret) and is kept only as
+  // non-sensitive target info for reference.
   await writeFile(path.join(root, 'API.txt'),
     `# Shopify custom-app info for ${job.name}.\n` +
     `# NOTE: the Client Secret is intentionally NOT stored here. Workspace scripts mint a fresh,\n` +
@@ -267,10 +282,10 @@ export async function scaffoldWorkspace(input: ScaffoldInput) {
   await writeFile(path.join(root, 'job.json'), JSON.stringify({
     factory: true, approved: true, name: job.name, react_url: job.react_url, store_url: job.store_url,
     autoswap: job.autoswap, prefix: job.prefix, dev_theme_name: job.dev_theme_name,
-    // Token-mint wiring for workspace scripts (no Shopify secret on disk — see API.txt note).
+    // Token-mint wiring for workspace scripts (no Shopify secret on disk — see API.txt note). The
+    // key is not here: each run gets its own in FACTORY_MINT_KEY (SEC-01).
     job_id: job.id,
     mint_url: `http://127.0.0.1:${config.port}/api/factory/jobs/${job.id}/mint-token`,
-    mint_key: mintKeyFor(job.id),
   }, null, 2) + '\n');
 
   // Six pre-placed headless scaffold files (contract: use as-is, do not regenerate).
@@ -286,12 +301,18 @@ export async function scaffoldWorkspace(input: ScaffoldInput) {
     if (!(await exists(destination))) await cp(path.join(TEMPLATES_ROOT, source), destination);
   }
 
+  await ensureThemeConfig(root, job.name);
+
   // qa/snapshot.mjs — keep-BEST save/restore contract used by convergence.ts
   // (`node qa/snapshot.mjs save|restore <iter>`). Factory-owned, so ALWAYS refreshed
   // (unlike the six use-as-is scaffold files above); tolerated as missing so scaffolding
   // keeps working until the workspace template ships it.
   const snapshotTemplate = path.join(TEMPLATES_ROOT, 'workspace/qa/snapshot.mjs');
   if (await exists(snapshotTemplate)) await cp(snapshotTemplate, path.join(root, 'qa/snapshot.mjs'));
+  // qa/fonts.mjs (copies the site's web fonts into the theme and uploads them itself, 2026-12-02):
+  // factory-owned, ALWAYS refreshed, so a build that resumes gets it too. push.mjs stays use-as-is.
+  const fontsTemplate = path.join(TEMPLATES_ROOT, 'workspace/qa/fonts.mjs');
+  if (await exists(fontsTemplate)) await cp(fontsTemplate, path.join(root, 'qa/fonts.mjs'));
 
   const conventionsPath = path.join(root, 'seed/CONVENTIONS.md');
   if (recipe === 'local') {
@@ -322,9 +343,8 @@ export async function scaffoldWorkspace(input: ScaffoldInput) {
   }
 
   // Scoped permission allowlist — the sandbox for headless runs. Always refreshed.
-  const template = await readFile(path.join(TEMPLATES_ROOT, 'workspace/.claude/settings.json.tpl'), 'utf8');
-  const settings = JSON.parse(template.replaceAll('{{REACT_HOST}}', hostOf(job.react_url)).replaceAll('{{SHOP_HOST}}', hostOf(job.store_url)));
-  if (extraAllow.length) settings.permissions.allow.push(...extraAllow);
+  // Hosted builds do not use this file: the runner gives the engine serverPermissionPolicy (SEC-10).
+  const settings = { permissions: await serverPermissionPolicy(job, extraAllow) };
   await writeFile(path.join(root, '.claude/settings.json'), JSON.stringify(settings, null, 2) + '\n');
 
   await trustWorkspace(root);
@@ -340,6 +360,55 @@ export async function scaffoldWorkspace(input: ScaffoldInput) {
   }
 
   return { root, adopted: adopting };
+}
+
+/**
+ * The theme's config files, when the build has none. Shopify refuses to preview a theme without
+ * config/settings_schema.json (422 "missing … config/settings_schema.json"), and the recipe's bootstrap
+ * step never asked for it: on 2026-11-29 two builds were blocked at their first page check. Never
+ * written over a file the build made. push.mjs sends config/ with the skeleton. Returns what it wrote.
+ */
+export async function ensureThemeConfig(root: string, themeName: string): Promise<string[]> {
+  const files: Array<[string, unknown]> = [
+    ['config/settings_schema.json', [{ name: 'theme_info', theme_name: themeName, theme_version: '1.0.0', theme_author: 'Manasites', theme_documentation_url: 'https://manasites.com', theme_support_url: 'https://manasites.com' }]],
+    ['config/settings_data.json', { current: {} }],
+  ];
+  const written: string[] = [];
+  for (const [file, body] of files) {
+    const target = path.join(root, file);
+    if (await exists(target)) continue;
+    await mkdir(path.dirname(target), { recursive: true });
+    await writeFile(target, `${JSON.stringify(body, null, 2)}\n`);
+    written.push(file);
+  }
+  return written;
+}
+
+/**
+ * SEC-01 (2026-12-06): called at the start of every run. A workspace made before the change still has
+ * the old permanent key in job.json and a qa/lib.mjs that reads it. This removes the key from job.json
+ * and replaces such a qa/lib.mjs with the current one, which reads the run's key from FACTORY_MINT_KEY.
+ * A missing folder or file is not an error (the run reports its own problems).
+ */
+export async function refreshMintWiring(root: string): Promise<{ jobJson: boolean; lib: boolean }> {
+  const done = { jobJson: false, lib: false };
+  const jobFile = path.join(root, 'job.json');
+  try {
+    const parsed = JSON.parse(await readFile(jobFile, 'utf8')) as Record<string, unknown>;
+    if (parsed && typeof parsed === 'object' && 'mint_key' in parsed) {
+      delete parsed.mint_key;
+      await writeFile(jobFile, JSON.stringify(parsed, null, 2) + '\n');
+      done.jobJson = true;
+    }
+  } catch { /* no job.json (yet) */ }
+  const lib = path.join(root, 'qa', 'lib.mjs');
+  try {
+    if (!(await readFile(lib, 'utf8')).includes(MINT_KEY_ENV)) {
+      await cp(path.join(TEMPLATES_ROOT, 'workspace/qa/lib.mjs'), lib);
+      done.lib = true;
+    }
+  } catch { /* no qa/lib.mjs (yet): the scaffold places the current one */ }
+  return done;
 }
 
 /** Ensure the parent workspace root exists on app boot (shopify_folder_init's Dest). */

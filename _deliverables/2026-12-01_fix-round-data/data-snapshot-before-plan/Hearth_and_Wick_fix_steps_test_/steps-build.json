@@ -1,0 +1,180 @@
+{
+  "v": 1,
+  "buildId": "lbld_h_TfbiWTLoCZ",
+  "createdAt": "2026-11-30T20:07:47.107Z",
+  "recipeVersion": "2026.12.01-steps.7",
+  "meta": {
+    "name": "Hearth and Wick (fix steps test)",
+    "prefix": "haw",
+    "storeHost": "manasites-build-3.myshopify.com",
+    "reactUrl": "https://site1.179-197-243-215.sslip.io",
+    "root": "/var/lib/vibeport-app/builds/accounts/acc__OQ1m0FdgGOz709i/hearth_and_wick_fix_steps_test",
+    "devThemeName": "Hearth and Wick (fix steps test) (Manasites draft)",
+    "qaEngine": "playwright",
+    "rebuiltRoutes": [],
+    "appVersion": null
+  },
+  "pages": [
+    {
+      "route": "/",
+      "slug": "home",
+      "file": "src/pages/Home.tsx",
+      "name": "Home",
+      "handle": "home",
+      "template": "index.json",
+      "bands": 5,
+      "model": "opus",
+      "type": null
+    },
+    {
+      "route": "/shop",
+      "slug": "shop",
+      "file": "src/pages/Shop.tsx",
+      "name": "Shop",
+      "handle": "all",
+      "template": "collection.json",
+      "bands": 3,
+      "model": "opus",
+      "type": "collection"
+    },
+    {
+      "route": "/product/:slug",
+      "slug": "product-slug",
+      "file": "src/pages/ProductPage.tsx",
+      "name": "Product",
+      "handle": "cedar-and-smoke",
+      "template": "product.json",
+      "bands": 4,
+      "model": "opus",
+      "type": "product"
+    },
+    {
+      "route": "/about",
+      "slug": "about",
+      "file": "src/pages/About.tsx",
+      "name": "Our Story",
+      "handle": "about",
+      "template": "page.haw_about.json",
+      "bands": 3,
+      "model": "sonnet",
+      "type": null
+    },
+    {
+      "route": "/faq",
+      "slug": "faq",
+      "file": "src/pages/FAQ.tsx",
+      "name": "FAQ",
+      "handle": "faq",
+      "template": "page.haw_faq.json",
+      "bands": 1,
+      "model": "opus",
+      "type": null
+    },
+    {
+      "route": "/contact",
+      "slug": "contact",
+      "file": "src/pages/Contact.tsx",
+      "name": "Contact",
+      "handle": "contact",
+      "template": "page.haw_contact.json",
+      "bands": 1,
+      "model": "opus",
+      "type": null
+    }
+  ],
+  "status": "running",
+  "detail": null,
+  "stepsIssued": 9,
+  "rows": [
+    {
+      "step_id": "preflight",
+      "kind": "preflight",
+      "attempt": 1,
+      "session": "f79dc2df-b107-485c-9b6a-92182cb08153",
+      "status": "blocked",
+      "detail": "# BLOCKED: React source missing | `react_files/` exists but is completely empty (no `src/`, no `pages/*.tsx`). Without it, routes can't be enumerated (step 0.3) and the source of truth is missing. | Fix: place the React source tree (containing `src/pages/*.tsx` and the router config) in `react_files/` and resume.",
+      "issued_at": "2026-11-30T20:07:47.133Z",
+      "finished_at": "2026-11-30T20:08:02.435Z"
+    },
+    {
+      "step_id": "preflight",
+      "kind": "preflight",
+      "attempt": 2,
+      "session": "b5acf177-9a9a-4849-9783-8fbbee6bf372",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-30T20:11:33.068Z",
+      "finished_at": "2026-11-30T20:11:53.337Z"
+    },
+    {
+      "step_id": "inventory",
+      "kind": "inventory",
+      "attempt": 1,
+      "session": "b5acf177-9a9a-4849-9783-8fbbee6bf372",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-30T20:11:53.342Z",
+      "finished_at": "2026-11-30T20:12:23.627Z"
+    },
+    {
+      "step_id": "bootstrap",
+      "kind": "bootstrap",
+      "attempt": 1,
+      "session": "7dde6ba7-1b97-484e-b519-0622f3d98195",
+      "status": "killed",
+      "detail": "reported later by the app",
+      "issued_at": "2026-11-30T20:12:23.635Z",
+      "finished_at": "2026-11-30T20:12:46.632Z"
+    },
+    {
+      "step_id": "bootstrap",
+      "kind": "bootstrap",
+      "attempt": 2,
+      "session": "7dde6ba7-1b97-484e-b519-0622f3d98195",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-30T20:12:46.633Z",
+      "finished_at": "2026-11-30T20:14:11.942Z"
+    },
+    {
+      "step_id": "store-setup",
+      "kind": "store-setup",
+      "attempt": 1,
+      "session": "7dde6ba7-1b97-484e-b519-0622f3d98195",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-30T20:14:11.945Z",
+      "finished_at": "2026-11-30T20:16:12.251Z"
+    },
+    {
+      "step_id": "page:home",
+      "kind": "page",
+      "attempt": 1,
+      "session": "7dde6ba7-1b97-484e-b519-0622f3d98195",
+      "status": "issued",
+      "detail": null,
+      "issued_at": "2026-11-30T20:16:12.254Z",
+      "finished_at": null
+    },
+    {
+      "step_id": "page:shop",
+      "kind": "page",
+      "attempt": 1,
+      "session": "7dde6ba7-1b97-484e-b519-0622f3d98195",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-30T20:16:12.263Z",
+      "finished_at": "2026-11-30T20:16:57.560Z"
+    },
+    {
+      "step_id": "verify:shop",
+      "kind": "verify",
+      "attempt": 1,
+      "session": "7dde6ba7-1b97-484e-b519-0622f3d98195",
+      "status": "issued",
+      "detail": null,
+      "issued_at": "2026-11-30T20:16:57.568Z",
+      "finished_at": null
+    }
+  ]
+}

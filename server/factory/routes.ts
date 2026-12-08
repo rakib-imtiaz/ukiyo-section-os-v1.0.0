@@ -1,14 +1,17 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { access, mkdir, readdir, readFile, realpath, rename, rm, stat, open, writeFile } from 'node:fs/promises';
+import { access, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { NextFunction, Request, Response } from 'express';
-import { Router, raw as rawBody } from 'express';
+import { Router } from 'express';
 import { config } from '../config';
 import { detectEngines, resolveExtensions } from '../browser';
 import { centeredWindowArgs, chromeProfileInUse, prepareFreshWindow } from '../window-placement';
 import { db, type FactoryJobRecord } from '../db';
 import { decrypt, encrypt, newSecret, normalizeShop, rateLimit, secureEqual } from '../security';
-import { TEMPLATES_ROOT, containsSiteFiles, derivePrefix, isZipPath, mintKeyFor, resolveWorkspacePath, scaffoldWorkspace, slugify, trustWorkspace } from './scaffolder';
+import { TEMPLATES_ROOT, containsSiteFiles, derivePrefix, isZipPath, resolveWorkspacePath, scaffoldWorkspace, slugify, trustWorkspace } from './scaffolder';
+import { checkMintKey } from './mint-keys';
+import { forgetLedgerHigh } from './ledger-guard';
+import { csvCell } from '../csv';
 import { factoryScheduler } from './scheduler';
 import { getFactorySettings, lockedFields, updateFactorySettings } from './settings';
 import { buildSpawnEnv, scrubSecrets } from './runner';
@@ -21,9 +24,12 @@ import { aiNow, registerAcceptedIssues } from './accepted-issues';
 import { checkProgressOf } from './qa';
 import { syncStatus, uploadToDraft } from './theme-sync';
 import { downloadName, exportState, savedExport, setupZipPath, startExport } from './theme-export';
-import { PENDING_STORE_URL, forgetDownloadBuild } from './build-stores';
+import { PENDING_STORE_URL, forgetDownloadBuild, leaseProblem } from './build-stores';
+import { ChatError, applyProposal, askForChange, cancelProposal, chatBusy, chatView, forgetChat, undoChange } from './chat';
+import { buildThumb, forgetThumb } from './thumbs';
 import { KEY_SPECS, accountStatuses, activeEngine, clearLimit, keyStatuses, linkAccount, listEngines, readUsage, recordUsage, removeProviderKey, setActiveEngine, setProviderKey, usageSummary, type AccountProvider, type EngineId, type KeyProvider } from './engines';
-import { awaitPreview, checkShopifyLogin, forgetLoginStatus, getPreview, ingestUpload, inspectProject, openShopifySignIn, publicPreview, startPreview, stopPreview } from './intake';
+import { INTAKE_ROOT, UploadTooLarge, awaitPreview, checkShopifyLogin, forgetLoginStatus, getPreview, ingestUpload, inspectProject, openShopifySignIn, previewRunningFor, publicPreview, receiveUpload, startPreview, stopPreview } from './intake';
+import { claimPreview, claimUpload } from '../hosted/limits';
 import { killTree, ownProcessGroup } from '../platform/proc';
 import { LOCAL_REFERENCE_PENDING_URL, REFERENCE_LABEL, chooseReactSource, isLocalReferenceUrl, markLocalReference, referenceProblem, stopLocalReference } from './local-reference';
 import { buildsBlockedReason, cloudRequired } from '../cloud-client';
@@ -32,15 +38,30 @@ import { ledgerTotal } from '../../engine/src/cost';
 import { engineLedgerPath } from './runner';
 import { hostedConfig } from '../hosted/config';
 import { currentAccount, requireHostedAccount, type HostedAccount } from '../hosted/session';
-import { accountIntakeRoot, accountKey, accountRoot, hostedSettings, realInside } from '../hosted/accounts';
+import { accountIntakeRoot, accountKey, accountRoot, hostedSettings, realInside, saveHostedSettings } from '../hosted/accounts';
 import { publicUrlProblem } from '../hosted/urls';
 import { billingAnswer, checkRunAllowed, jobCosts, precheckCredits, settleRun, type JobCost } from '../hosted/billing';
-import { forgetJob, hostedEngineCap } from '../hosted/holds';
+import { forgetJob, hostedEngineCap, writeBudget } from '../hosted/holds';
+import { MAX_BUDGET_USD } from '../hosted/config';
 import { dedupeActivity, hostedActivityText, hostedDetail } from './customer-text';
 import { liveSnapshot } from './live-status';
+import { checkWorkspaceFile, listWorkspaceDir, readWorkspaceText, sendWorkspaceFile, tailWorkspaceText, writeWorkspaceFile } from './safe-files';
+import { jobRedactor, redactStrings, rememberJobToken } from './redact';
 
 type AsyncHandler = (request: Request, response: Response, next: NextFunction) => Promise<unknown>;
 const handle = (handler: AsyncHandler) => (request: Request, response: Response, next: NextFunction) => handler(request, response, next).catch(next);
+
+/** Shopify refuses a theme name over 50 characters (HTTP 422, seen 2026-12-01 with
+ *  "Hearth and Wick (DeepSeek pages test) (Manasites draft)"). Shortens the name part and keeps a short
+ *  ending in brackets, such as " (Manasites draft)". */
+export const THEME_NAME_MAX = 50;
+export function fitThemeName(value: string): string {
+  const clean = value.replace(/\s+/g, ' ').trim();
+  if (clean.length <= THEME_NAME_MAX) return clean;
+  const ending = / \([^()]{1,24}\)$/.exec(clean)?.[0] ?? '';
+  const head = clean.slice(0, clean.length - ending.length).slice(0, THEME_NAME_MAX - ending.length).trimEnd();
+  return `${head}${ending}`;
+}
 
 export function requireFactoryEnabled(_request: Request, response: Response, next: NextFunction) {
   if (!config.factory.enabled) { response.status(404).json({ error: 'The clone factory is disabled on this deployment.' }); return; }
@@ -70,8 +91,11 @@ const HOSTED_ROUTES: Array<[string, RegExp]> = [
   ['GET', /^\/jobs$/], ['POST', /^\/jobs$/],
   ['GET', /^\/jobs\/[^/]+$/], ['DELETE', /^\/jobs\/[^/]+$/],
   ['POST', /^\/jobs\/[^/]+\/(rebuild|check|fix|retry|start|pause|cancel|storefront-password|sync|export)$/],
-  ['GET', /^\/jobs\/[^/]+\/(sync|progress|code|activity|screenshots|export|theme\.zip|setup\.zip|accepted-issues)$/],
+  ['GET', /^\/jobs\/[^/]+\/(sync|progress|code|activity|screenshots|thumb|export|theme\.zip|setup\.zip|accepted-issues)$/],
   ['POST', /^\/jobs\/[^/]+\/accepted-issues$/],
+  // Build chat (chat.ts).
+  ['GET', /^\/jobs\/[^/]+\/chat$/], ['POST', /^\/jobs\/[^/]+\/chat\/messages$/],
+  ['POST', /^\/jobs\/[^/]+\/chat\/proposals\/[^/]+\/(apply|cancel)$/], ['POST', /^\/jobs\/[^/]+\/chat\/changes\/[^/]+\/undo$/],
   ['GET', /^\/jobs\/[^/]+\/(reports|screenshots)\/.+$/],
   ['GET', /^\/settings$/],
   ['GET', /^\/stores$/], ['POST', /^\/stores$/], ['DELETE', /^\/stores\/[^/]+$/], ['POST', /^\/stores\/[^/]+\/test$/],
@@ -109,32 +133,27 @@ function isLoopback(request: Request) {
   return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
 }
 
+/** Headers a reverse proxy adds. Caddy adds X-Forwarded-For, -Host and -Proto to every request it
+ *  passes on. A build's own call to 127.0.0.1 has none of them. */
+const PROXY_HEADERS = ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'forwarded', 'x-real-ip', 'via'];
+/** SEC-01: true when the request came through a proxy. Behind Caddy the socket address is 127.0.0.1
+ *  for every request from the internet, so isLoopback alone proves nothing there. */
+export function cameThroughProxy(request: Pick<Request, 'headers'>): boolean {
+  return PROXY_HEADERS.some((name) => request.headers[name] !== undefined);
+}
+
 function requireLoopback(request: Request, response: Response, next: NextFunction) {
   if (!isLoopback(request)) { response.status(403).json({ error: 'The factory API is available on localhost only.' }); return; }
   next();
 }
 
-/** Resolve a workspace-relative file while refusing traversal outside the allowed prefix. */
+/** Resolve a workspace-relative file while refusing traversal outside the allowed prefix. A text
+ *  check only: reads then go through safe-files.ts, which refuses links (SEC-06). */
 function safeResolve(root: string, prefix: string, name: string) {
   const resolved = path.resolve(root, prefix, name);
   const boundary = path.resolve(root, prefix) + path.sep;
   if (!resolved.startsWith(boundary)) throw new Error('Invalid path.');
   return resolved;
-}
-
-async function tailFile(target: string, lines: number) {
-  const info = await stat(target);
-  const size = 128 * 1024;
-  const start = Math.max(0, info.size - size);
-  const handleFile = await open(target, 'r');
-  try {
-    const buffer = Buffer.alloc(Math.min(size, info.size));
-    await handleFile.read(buffer, 0, buffer.length, start);
-    const text = buffer.toString('utf8');
-    return text.split(/\r?\n/).slice(-lines).join('\n');
-  } finally {
-    await handleFile.close();
-  }
 }
 
 const REQUIRED_SCOPES = ['write_themes', 'read_themes'];
@@ -202,6 +221,13 @@ export function createFactoryRouter() {
     const job = await db.getFactoryJob(String(request.params.id));
     if (!job || (config.hosted && job.account_id !== (accountOf(response)?.id ?? null))) { response.status(404).json({ error: 'Job not found.' }); return null; }
     return job;
+  };
+
+  /** The build chat is changing this build's files (chat.ts): a build, check, fix or upload waits. */
+  const chatInTheWay = (job: FactoryJobRecord, response: Response): boolean => {
+    if (!chatBusy(job.id)) return false;
+    response.status(409).json({ error: 'The build chat is working on a change. Wait until it is done, then try again.', code: 'CHAT_BUSY' });
+    return true;
   };
 
   /** Hosted mode: would this run's credit hold be allowed (402 when short)? Answers and returns false on
@@ -300,7 +326,7 @@ export function createFactoryRouter() {
       name, slug, workspace_path: workspacePath, react_url: reactUrl, store_url: storeUrl,
       client_id_cipher: encrypt(clientId), client_secret_cipher: encrypt(clientSecret),
       storefront_password_cipher: storefrontPassword ? encrypt(storefrontPassword) : null,
-      prefix, dev_theme_name: String(body.devThemeName ?? '').trim() || `${name} Clone (dev)`,
+      prefix, dev_theme_name: fitThemeName(String(body.devThemeName ?? '').trim() || `${name} Clone (dev)`),
       autoswap, auto_qa: autoQa,
       qa_mode: ['sections', 'interactions', 'both'].includes(String(body.qaMode)) ? String(body.qaMode) : 'both',
       // 'playwright' = quiet headless check; 'headed' = same, in a visible window; 'chrome' =
@@ -315,6 +341,11 @@ export function createFactoryRouter() {
     // Born 'draft' (not launchable) so a concurrent scheduler tick can't grab it and spawn
     // the CLI in a workspace that doesn't exist yet. Promoted to 'queued' only after scaffold.
     }, 'draft');
+    // Web app: the budget chosen in the "Cost and budget" pop-up belongs to this build (checked by POST /jobs).
+    if (account) {
+      const own = budgetOf(body);
+      if (own != null) await writeBudget(job.id, own);
+    }
     // Register the clone as a first-class project right away (kind='clone', shop_id NULL,
     // linked by factory_job_id) so it appears in the library from the moment it exists.
     // Best-effort: the project mirror must never block job intake.
@@ -348,6 +379,13 @@ export function createFactoryRouter() {
     return { status: 201, payload: { job: publicJob((await db.getFactoryJob(job.id))!) } };
   };
 
+  /** A build's own budget from the request: null when none was sent; NaN when it is out of range. */
+  const budgetOf = (body: { budgetUsd?: unknown } | undefined): number | null => {
+    if (body?.budgetUsd === undefined || body.budgetUsd === null || body.budgetUsd === '') return null;
+    const usd = Number(body.budgetUsd);
+    return Number.isFinite(usd) && usd >= 1 && usd <= MAX_BUDGET_USD ? Math.round(usd * 100) / 100 : Number.NaN;
+  };
+
   // Customer builds need the "I own this site / have permission" confirmation, kept as a record.
   const rightsMissing = (body: { rightsConfirmed?: unknown } | undefined) => (config.edition === 'customer' || config.hosted) && body?.rightsConfirmed !== true;
   const recordRights = (site: string, store: string) => db.audit(null, 'build.rights_confirmed', 'user', { site, store, at: new Date().toISOString() }).catch(() => {});
@@ -363,8 +401,12 @@ export function createFactoryRouter() {
     if (passMissing(response)) return;
     if (rightsMissing(request.body)) { response.status(422).json({ error: "Confirm that you own this website or have the owner's permission before building." }); return; }
     const account = accountOf(response);
+    const ownBudget = account ? budgetOf(request.body) : null;
+    if (ownBudget != null && Number.isNaN(ownBudget)) { response.status(422).json({ error: `A build's budget must be between $1 and $${MAX_BUDGET_USD}.`, code: 'BAD_BUDGET' }); return; }
     // Hosted: refuse at once (nothing created) when the free balance can't cover one build's budget.
-    if (account) { try { await precheckCredits(account.id); } catch (error) { const answer = billingAnswer(error); response.status(answer.status).json(answer.payload); return; } }
+    if (account) { try { await precheckCredits(account.id, ownBudget ?? undefined); } catch (error) { const answer = billingAnswer(error); response.status(answer.status).json(answer.payload); return; } }
+    // "Use as my starting budget next time" (the pop-up's box).
+    if (account && ownBudget != null && request.body?.rememberBudget === true) await saveHostedSettings(account.id, { budgetUsd: ownBudget }).catch(() => {});
     void recordRights(String(request.body?.reactUrl ?? request.body?.reactFilesPath ?? ''), String(request.body?.storeUrl ?? ''));
     const result = await intakeJob(request.body as JobIntake, account);
     response.status(result.status).json(result.payload);
@@ -407,18 +449,28 @@ export function createFactoryRouter() {
 
   // Mint a short-lived shpat_ token for a job's workspace scripts WITHOUT ever writing the
   // Shopify Client Secret to disk. Decrypts the job's stored creds in memory, performs the OAuth
-  // client_credentials mint server-side, and returns only the resulting token. Localhost-only +
-  // per-job capability key (mintKeyFor) so it cannot be reached off-box or from another job.
+  // client_credentials mint server-side, and returns only the resulting token.
+  // Who may call it (SEC-01, 2026-12-06): a process of a RUNNING build of this job, on this machine,
+  // never through the proxy. The key is random per run and ends with the run (mint-keys.ts); the
+  // scheduler hands it to the run's processes in FACTORY_MINT_KEY. Caddy also answers 404 for this path
+  // (deploy/app/manasites.caddy).
   router.post('/jobs/:id/mint-token', handle(async (request, response) => {
     // Hosted builds run on the server in production too, so their scripts need it there (still
-    // this machine only, still the per-job key).
+    // this machine only, still the run's key).
     if (config.production && !config.hosted) { response.status(404).json({ error: 'Token minting is disabled in production.' }); return; }
+    // Through the proxy = from the internet: the route does not exist there.
+    if (cameThroughProxy(request)) { response.status(404).json({ error: 'Not available.' }); return; }
     if (!isLoopback(request)) { response.status(403).json({ error: 'Token minting is available on localhost only.' }); return; }
     const job = await db.getFactoryJob(String(request.params.id));
     if (!job) { response.status(404).json({ error: 'Job not found.' }); return; }
     const provided = String(request.headers['x-factory-mint-key'] ?? '');
-    if (!provided || !secureEqual(provided, mintKeyFor(job.id))) { response.status(401).json({ error: 'Invalid or missing mint key.' }); return; }
+    const check = factoryScheduler.isRunning(job.id) ? checkMintKey(job.id, provided) : 'no-run';
+    if (check === 'no-run') { response.status(404).json({ error: 'No run of this build is active.' }); return; }
+    if (check !== 'ok') { response.status(401).json({ error: 'Invalid or missing mint key.' }); return; }
     if (config.hosted && hostedConfig.demo) { response.status(503).json({ error: DEMO_STORE }); return; }
+    // SEC-05: a download build may use its build store's keys only while it holds that store.
+    const lease = await leaseProblem(job);
+    if (lease) { response.status(409).json({ error: lease }); return; }
 
     let clientId: string;
     let clientSecret: string;
@@ -434,6 +486,8 @@ export function createFactoryRouter() {
       });
       if (!mintResponse.ok) { response.status(502).json({ error: `Token mint failed: HTTP ${mintResponse.status}. Check that the custom app is still installed and its credentials are current.` }); return; }
       minted = await mintResponse.json() as { access_token: string; scope?: string };
+      // SEC-11: the build's logs and outputs hide this token by its value from now on.
+      if (typeof minted.access_token === 'string') rememberJobToken(job.id, minted.access_token);
     } catch (error) {
       response.status(502).json({ error: `Token mint request failed: ${error instanceof Error ? error.message : 'unknown error'}` });
       return;
@@ -453,6 +507,7 @@ export function createFactoryRouter() {
     if (passMissing(response)) return;
     const target = await jobFor(request, response);
     if (!target) return;
+    if (chatInTheWay(target, response)) return;
     if (factoryScheduler.isRunning(target.id)) { response.status(409).json({ error: 'Job is currently running.' }); return; }
     if (!(await holdRun(target, response))) return;
     // Pages already built in an earlier run are listed for the AI so it doesn't pay to write them again.
@@ -468,6 +523,7 @@ export function createFactoryRouter() {
     if (passMissing(response)) return;
     const job = await jobFor(request, response);
     if (!job) return;
+    if (chatInTheWay(job, response)) return;
     if (config.hosted && hostedConfig.demo) { response.status(409).json({ error: DEMO_STORE }); return; }
     try { await factoryScheduler.runMode(job.id, { kind: 'check' }); }
     catch (error) { response.status(409).json({ error: error instanceof Error ? error.message : 'Could not start the check.' }); return; }
@@ -477,6 +533,7 @@ export function createFactoryRouter() {
     if (passMissing(response)) return;
     const job = await jobFor(request, response);
     if (!job) return;
+    if (chatInTheWay(job, response)) return;
     if (config.hosted && hostedConfig.demo) { response.status(409).json({ error: DEMO_STORE }); return; }
     if (factoryScheduler.isRunning(job.id) || ['queued', 'scaffolding', 'cloning', 'qa_running', 'fixing'].includes(job.status)) { response.status(409).json({ error: 'This build is busy — stop it first.' }); return; }
     const rounds = Math.min(10, Math.max(1, Math.round(Number(request.body?.rounds ?? 1)) || 1));
@@ -487,17 +544,23 @@ export function createFactoryRouter() {
   }));
   // Draft-theme sync: which theme files on disk are missing from / different on the store's
   // unpublished draft theme, and upload just those (never the live theme).
+  // SEC-05: a download build reaches its build store only while it holds the store (leaseProblem).
   router.get('/jobs/:id/sync', handle(async (request, response) => {
     const job = await jobFor(request, response);
     if (!job) return;
     if (config.hosted && hostedConfig.demo) { response.json({ ok: false, error: DEMO_STORE, themeId: null, missing: [], changed: [], total: 0 }); return; }
+    const lease = await leaseProblem(job);
+    if (lease) { response.status(409).json({ ok: false, error: lease, themeId: null, missing: [], changed: [], total: 0 }); return; }
     response.json(await syncStatus(job, request.query.force === '1'));
   }));
   router.post('/jobs/:id/sync', handle(async (request, response) => {
     const job = await jobFor(request, response);
     if (!job) return;
+    if (chatInTheWay(job, response)) return;
     if (config.hosted && hostedConfig.demo) { response.status(409).json({ error: DEMO_STORE }); return; }
     if (factoryScheduler.isRunning(job.id)) { response.status(409).json({ error: 'The build is running — its own uploads are in progress.' }); return; }
+    const lease = await leaseProblem(job);
+    if (lease) { response.status(409).json({ error: lease }); return; }
     try { response.json(await uploadToDraft(job)); }
     catch (error) { response.status(409).json({ error: error instanceof Error ? error.message : 'Could not upload.' }); }
   }));
@@ -517,6 +580,9 @@ export function createFactoryRouter() {
     if (!job) return;
     if (config.hosted && hostedConfig.demo) { response.status(409).json({ error: DEMO_STORE }); return; }
     if ((await exportState(job)).state === 'running') { response.status(202).json({ state: 'running' }); return; }
+    // SEC-05: the export reads the draft theme from the store, so a download build needs its lease.
+    const lease = await leaseProblem(job);
+    if (lease) { response.status(409).json({ error: lease }); return; }
     startExport(job);
     response.status(202).json({ state: 'running' });
   }));
@@ -524,23 +590,25 @@ export function createFactoryRouter() {
     const job = await jobFor(request, response);
     if (!job) return;
     const saved = await savedExport(job);
-    if (!saved) { response.status(404).json({ error: 'The theme zip is not ready yet. Press "Prepare download" first.' }); return; }
-    response.setHeader('Cache-Control', 'no-store');
-    response.download(saved.file, downloadName(job));
+    const notReady = 'The theme zip is not ready yet. Press "Prepare download" first.';
+    if (!saved) { response.status(404).json({ error: notReady }); return; }
+    // SEC-06: streamed from the checked file (a link in the export folder answers 404).
+    await sendWorkspaceFile(response, job.workspace_path, 'export/theme.zip', { type: 'application/zip', download: downloadName(job), notFound: notReady, noStore: true });
   }));
   router.get('/jobs/:id/setup.zip', handle(async (request, response) => {
     const job = await jobFor(request, response);
     if (!job) return;
     const saved = await savedExport(job);
-    if (!saved?.setup || !(await fileExists(setupZipPath(job)))) { response.status(404).json({ error: 'The setup pack is not ready yet. Press "Prepare download" first.' }); return; }
-    response.setHeader('Cache-Control', 'no-store');
-    response.download(setupZipPath(job), downloadName(job).replace(/-theme\.zip$/, '-setup.zip'));
+    const notReady = 'The setup pack is not ready yet. Press "Prepare download" first.';
+    if (!saved?.setup) { response.status(404).json({ error: notReady }); return; }
+    await sendWorkspaceFile(response, job.workspace_path, path.relative(job.workspace_path, setupZipPath(job)), { type: 'application/zip', download: downloadName(job).replace(/-theme\.zip$/, '-setup.zip'), notFound: notReady, noStore: true });
   }));
 
   router.post('/jobs/:id/retry', handle(async (request, response) => {
     if (passMissing(response)) return;
     const job = await jobFor(request, response);
     if (!job) return;
+    if (chatInTheWay(job, response)) return;
     if (factoryScheduler.isRunning(job.id) || !['blocked', 'paused', 'exhausted', 'failed', 'aborted'].includes(job.status)) { response.status(409).json({ error: `Cannot retry a job in status '${job.status}'.` }); return; }
     if (!(await holdRun(job, response))) return;
     try { await factoryScheduler.retry(job.id); }
@@ -553,6 +621,7 @@ export function createFactoryRouter() {
     if (passMissing(response)) return;
     const job = await jobFor(request, response);
     if (!job) return;
+    if (chatInTheWay(job, response)) return;
     if (job.status !== 'draft' && job.status !== 'paused') { response.status(409).json({ error: 'Only draft or paused jobs can be started — use Retry for blocked/failed jobs.' }); return; }
     if (!(await holdRun(job, response))) return;
     await db.updateFactoryJob(job.id, { status: 'queued', status_detail: null });
@@ -566,14 +635,18 @@ export function createFactoryRouter() {
     if (!job) return;
     const password = String(request.body?.password ?? '').trim();
     if (!password || password.length > 100) { response.status(422).json({ error: 'A storefront password is required.' }); return; }
+    // SEC-11: the password goes on one line of TARGET_SITE_INFO.txt, and the browser policy reads
+    // addresses from every line of that file. A line break could add an address: refused.
+    if ([...password].some((char) => { const code = char.charCodeAt(0); return code < 0x20 || code === 0x7f || code === 0x85 || code === 0x2028 || code === 0x2029; })) { response.status(422).json({ error: 'The storefront password cannot contain line breaks or other control characters.' }); return; }
     await db.updateFactoryJob(job.id, { storefront_password_cipher: encrypt(password) });
     const shop = normalizeShop(job.store_url);
     const saved = shop ? (await db.listFactoryStores(storeScope(response))).find((store) => store.shop_domain === shop) : null;
     if (saved) await db.upsertFactoryStore({ label: saved.label, shop_domain: saved.shop_domain, client_id: saved.client_id, client_secret_cipher: saved.client_secret_cipher, storefront_password_cipher: encrypt(password), account_id: saved.account_id });
-    const infoPath = path.join(job.workspace_path, 'TARGET_SITE_INFO.txt');
+    // SEC-06: read and write the workspace file without following links. (A function as the
+    // replacement: a "$&" in the password stays as typed.)
     try {
-      const info = await readFile(infoPath, 'utf8');
-      await writeFile(infoPath, /store pass:\s*\n\s*\n?[^\n]*/i.test(info) ? info.replace(/store pass:\s*\n\s*\n?[^\n]*/i, `store pass:\n\n${password}`) : `${info.trimEnd()}\n\nstore pass:\n\n${password}\n`);
+      const info = await readWorkspaceText(job.workspace_path, 'TARGET_SITE_INFO.txt', { maxBytes: 1024 * 1024 });
+      await writeWorkspaceFile(job.workspace_path, 'TARGET_SITE_INFO.txt', /store pass:\s*\n\s*\n?[^\n]*/i.test(info) ? info.replace(/store pass:\s*\n\s*\n?[^\n]*/i, () => `store pass:\n\n${password}`) : `${info.trimEnd()}\n\nstore pass:\n\n${password}\n`);
     } catch { /* no info file */ }
     response.json({ ok: true });
   }));
@@ -627,6 +700,7 @@ export function createFactoryRouter() {
     const job = await jobFor(request, response);
     if (!job) return;
     if (!TERMINAL_STATUSES.includes(job.status as typeof TERMINAL_STATUSES[number]) && job.status !== 'paused') { response.status(409).json({ error: 'Cancel the job before deleting it.' }); return; }
+    if (chatInTheWay(job, response)) return;
     // Hosted: charge (or free) whatever the last run still holds before the build disappears.
     if (config.hosted) await settleRun(job.id, { force: true });
     if (request.query.purgeWorkspace === '1') {
@@ -640,7 +714,10 @@ export function createFactoryRouter() {
     await stopLocalReference(job.id).catch(() => false);
     await db.deleteFactoryJob(job.id);
     if (config.hosted) await forgetJob(job.id).catch(() => {});
+    await forgetLedgerHigh(job.id).catch(() => {});
     if (job.delivery === 'download') await forgetDownloadBuild(job.id).catch(() => {});
+    await forgetChat(job.id).catch(() => {});
+    await forgetThumb(job.id);
     response.status(204).end();
   }));
 
@@ -679,7 +756,7 @@ export function createFactoryRouter() {
       step = job.status === 'cloning' ? cloudSteps.step : null;
     } else {
       try {
-        const events = await tailFile(path.join(job.workspace_path, 'factory', 'logs', 'clone-0.events.jsonl'), 600);
+        const events = await tailWorkspaceText(job.workspace_path, 'factory/logs/clone-0.events.jsonl');
         const matches = [...events.matchAll(/Phase (\d)(?:\.\d+)?/g)];
         const n = matches.length ? matches[matches.length - 1][1] : null;
         if (n) step = { n, label: STEP_LABELS[n] ?? `Phase ${n}` };
@@ -696,14 +773,16 @@ export function createFactoryRouter() {
     } else {
       const spent = await ledgerTotal(engineLedgerPath(job.id));
       const settings = await getFactorySettings();
-      if (spent > 0 || settings.buildEngine === 'themebot') cost = { kind: 'engine', usd: Math.round(spent * 100) / 100, budgetUsd: settings.engineBudgetUsd, live: factoryScheduler.isRunning(job.id) };
+      if (spent > 0 || settings.buildEngine === 'manasites') cost = { kind: 'engine', usd: Math.round(spent * 100) / 100, budgetUsd: settings.engineBudgetUsd, live: factoryScheduler.isRunning(job.id) };
     }
 
     response.json({
       cost,
-      // What it is doing or waiting on right now (null when no session runs).
-      live: liveFor(job.id),
-      step, planned, pages: pages.map(({ sections: _sections, template: _template, ...page }) => page),
+      // What it is doing or waiting on right now (null when no session runs). SEC-11: secret values hidden.
+      live: redactStrings(liveFor(job.id), await jobRedactor(job)),
+      // `sections`: the section files each page uses, in template order (names only, as Live code shows
+      // them) — the build map lights the row of a section whose file just changed.
+      step, planned, pages: pages.map(({ template: _template, ...page }) => page),
       // A build that isn't building right now (paused, blocked, crashed mid-step) runs no step, whatever
       // the last saved list says.
       ...(cloudSteps ? { steps: job.status === 'cloning' ? cloudSteps.steps : cloudSteps.steps.map((entry) => (entry.status === 'running' ? { ...entry, status: 'pending' as const } : entry)), stepTotals: { done: cloudSteps.done, total: cloudSteps.total } } : {}),
@@ -722,33 +801,34 @@ export function createFactoryRouter() {
     if (!job) return;
     const since = Math.max(Number(request.query.since ?? 0) || 0, new Date(job.created_at).getTime() - 60_000);
     const found: Array<{ path: string; mtime: number; size: number }> = [];
+    // SEC-06: links are not listed, not walked and not read (safe-files.ts); SEC-11: the build's
+    // secret values are hidden in what is shown.
+    const redact = await jobRedactor(job);
     const walk = async (relative: string, depth: number) => {
-      let entries: import('node:fs').Dirent[] = [];
-      try { entries = await readdir(path.join(job.workspace_path, relative), { withFileTypes: true }); } catch { return; }
-      for (const entry of entries) {
+      for (const entry of await listWorkspaceDir(job.workspace_path, relative)) {
         const rel = `${relative}/${entry.name}`;
         if (entry.isDirectory()) { if (depth > 0) await walk(rel, depth - 1); continue; }
-        if (!CODE_EXT.test(entry.name)) continue;
-        try { const info = await stat(path.join(job.workspace_path, rel)); found.push({ path: rel, mtime: info.mtimeMs, size: info.size }); } catch { /* vanished */ }
+        if (!entry.isFile() || !CODE_EXT.test(entry.name)) continue;
+        try { const { stats: info } = await checkWorkspaceFile(job.workspace_path, rel); found.push({ path: rel, mtime: info.mtimeMs, size: info.size }); } catch { /* vanished or refused */ }
       }
     };
     for (const dir of THEME_DIRS) await walk(dir, 2);
     found.sort((a, b) => a.mtime - b.mtime);
+    const readCode = (rel: string) => readWorkspaceText(job.workspace_path, rel, { maxBytes: 400_000 }).catch(() => '');
     // ?file= — one file the user clicked in the list (must be one of the theme files found above).
     const wanted = typeof request.query.file === 'string' ? found.find((file) => file.path === request.query.file) : null;
     if (typeof request.query.file === 'string') {
       if (!wanted) { response.status(404).json({ error: 'File not found.' }); return; }
-      const content = wanted.size <= 400_000 ? await readFile(path.join(job.workspace_path, wanted.path), 'utf8').catch(() => '') : '';
-      response.json({ files: [{ ...wanted, content: scrubSecrets(content.slice(0, 40_000)), truncated: content.length > 40_000 }], recent: [], total: found.length, now: Date.now() });
+      const content = wanted.size <= 400_000 ? await readCode(wanted.path) : '';
+      response.json({ files: [{ ...wanted, content: redact(content.slice(0, 40_000)), truncated: content.length > 40_000 }], recent: [], total: found.length, now: Date.now() });
       return;
     }
     const recent = found.slice(-400);
     const changed = found.filter((file) => file.mtime > since).slice(-12);
     const files = await Promise.all(changed.map(async (file) => {
-      let content = '';
-      if (file.size <= 400_000) { try { content = await readFile(path.join(job.workspace_path, file.path), 'utf8'); } catch { /* locked mid-write */ } }
+      const content = file.size <= 400_000 ? await readCode(file.path) : '';
       const truncated = content.length > 40_000;
-      return { ...file, content: scrubSecrets(truncated ? content.slice(0, 40_000) : content), truncated };
+      return { ...file, content: redact(truncated ? content.slice(0, 40_000) : content), truncated };
     }));
     response.json({ files, recent, total: found.length, now: Date.now() });
   }));
@@ -760,20 +840,18 @@ export function createFactoryRouter() {
     if (!job) return;
     const since = new Date(job.started_at ?? job.created_at).getTime() - 5000;
     const events: Array<{ at: number; kind: string; text: string }> = [];
-    const logsDir = path.join(job.workspace_path, 'factory', 'logs');
     let streaming = false;
-    try {
-      for (const name of (await readdir(logsDir)).filter((entry) => entry.endsWith('.events.jsonl'))) {
-        streaming = true;
-        for (const line of (await tailFile(path.join(logsDir, name), 400)).split('\n')) {
-          try { const parsed = JSON.parse(line) as { at: number; kind: string; text: string }; if (parsed.at >= since) events.push(parsed); } catch { /* skip */ }
-        }
+    // SEC-06: the logs are read without following links; SEC-11: secret values hidden below.
+    for (const entry of await listWorkspaceDir(job.workspace_path, 'factory/logs')) {
+      if (!entry.isFile() || !entry.name.endsWith('.events.jsonl')) continue;
+      streaming = true;
+      const text = await tailWorkspaceText(job.workspace_path, `factory/logs/${entry.name}`).catch(() => '');
+      for (const line of text.split(/\r?\n/).slice(-400)) {
+        try { const parsed = JSON.parse(line) as { at: number; kind: string; text: string }; if (parsed.at >= since) events.push(parsed); } catch { /* skip */ }
       }
-    } catch { /* no logs yet */ }
+    }
     const walk = async (relative: string, depth: number) => {
-      let entries: import('node:fs').Dirent[] = [];
-      try { entries = await readdir(path.join(job.workspace_path, relative), { withFileTypes: true }); } catch { return; }
-      for (const entry of entries) {
+      for (const entry of await listWorkspaceDir(job.workspace_path, relative)) {
         const rel = `${relative}/${entry.name}`;
         if (entry.isDirectory()) { if (depth > 0) await walk(rel, depth - 1); continue; }
         try {
@@ -797,7 +875,8 @@ export function createFactoryRouter() {
       })
       : events;
     // Identical lines in the same second ("Saved build notes" ×7) show once.
-    response.json({ events: dedupeActivity(shown).slice(-300).map((entry) => ({ ...entry, text: scrubSecrets(entry.text) })), streaming });
+    const redact = await jobRedactor(job);
+    response.json({ events: dedupeActivity(shown).slice(-300).map((entry) => ({ ...entry, text: redact(entry.text) })), streaming });
   }));
 
   router.get('/jobs/:id/log', handle(async (request, response) => {
@@ -806,9 +885,12 @@ export function createFactoryRouter() {
     const kind = ['clone', 'fix', 'qa'].includes(String(request.query.kind)) ? String(request.query.kind) : 'clone';
     const iter = Math.max(0, Number(request.query.iter) || 0);
     const lines = Math.min(2000, Math.max(10, Number(request.query.tail) || 200));
-    const logPath = safeResolve(job.workspace_path, 'factory/logs', `${kind}-${iter}.log`);
-    if (!(await fileExists(logPath))) { response.json({ log: '', exists: false }); return; }
-    response.json({ log: scrubSecrets(await tailFile(logPath, lines)), exists: true });
+    // SEC-06: a log that is a link reads as missing; SEC-11: the build's secret values are hidden.
+    let text: string;
+    try { text = await tailWorkspaceText(job.workspace_path, `factory/logs/${kind}-${iter}.log`); }
+    catch { response.json({ log: '', exists: false }); return; }
+    const redact = await jobRedactor(job);
+    response.json({ log: redact(text.split(/\r?\n/).slice(-lines).join('\n')), exists: true });
   }));
 
   // Express 5 named wildcard: params.name is an array of path segments.
@@ -821,8 +903,13 @@ export function createFactoryRouter() {
     const job = await jobFor(request, response);
     if (!job) return;
     const target = safeResolve(job.workspace_path, 'qa/reports', wildcardName(request));
-    if (!(await fileExists(target))) { response.status(404).json({ error: 'Report not found.' }); return; }
-    response.type('text/markdown').send(scrubSecrets(await readFile(target, 'utf8')));
+    // SEC-06: read with the safe helper (a link answers 404); SEC-11: secret values hidden.
+    let text: string;
+    try { text = await readWorkspaceText(job.workspace_path, path.relative(job.workspace_path, target), { maxBytes: 5 * 1024 * 1024 }); }
+    catch { response.status(404).json({ error: 'Report not found.' }); return; }
+    const redact = await jobRedactor(job);
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.type('text/markdown').send(redact(text));
   }));
 
   // List available QA screenshots (relative paths) so the UI can render a gallery.
@@ -849,8 +936,63 @@ export function createFactoryRouter() {
     const job = await jobFor(request, response);
     if (!job) return;
     const target = safeResolve(job.workspace_path, 'qa/screenshots', wildcardName(request));
-    if (!(await fileExists(target)) || !/\.(png|jpg|jpeg|webp)$/i.test(target)) { response.status(404).json({ error: 'Screenshot not found.' }); return; }
-    response.sendFile(target);
+    const type = /\.png$/i.test(target) ? 'image/png' : /\.jpe?g$/i.test(target) ? 'image/jpeg' : /\.webp$/i.test(target) ? 'image/webp' : null;
+    if (!type) { response.status(404).json({ error: 'Screenshot not found.' }); return; }
+    // SEC-06: streamed from the checked file; a link answers 404.
+    await sendWorkspaceFile(response, job.workspace_path, path.relative(job.workspace_path, target), { type, notFound: 'Screenshot not found.' });
+  }));
+
+  // The build's picture on the Builds home (thumbs.ts): the website's home page, 720 px wide JPEG.
+  router.get('/jobs/:id/thumb', handle(async (request, response) => {
+    const job = await jobFor(request, response);
+    if (!job) return;
+    const file = await buildThumb(job);
+    if (!file) { response.status(404).json({ error: 'No picture for this build yet.' }); return; }
+    response.setHeader('Cache-Control', 'private, max-age=86400');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    // dotfiles: the picture lives under <workspaceRoot>/.factory/, which send() refuses by default.
+    response.type('image/jpeg').sendFile(file, { dotfiles: 'allow' });
+  }));
+
+  // --- Build chat (chat.ts): ask for a change, see the plan and its cost, Apply, Undo ---
+  const chatError = (response: Response, error: unknown) => {
+    if (error instanceof ChatError) { response.status(error.status).json({ error: error.message, code: error.code }); return; }
+    const answer = billingAnswer(error);
+    response.status(answer.status).json(answer.payload);
+  };
+  router.get('/jobs/:id/chat', handle(async (request, response) => {
+    const job = await jobFor(request, response);
+    if (!job) return;
+    response.json(await chatView(job, { pages: request.query.pages === '1' }));
+  }));
+  router.post('/jobs/:id/chat/messages', handle(async (request, response) => {
+    if (passMissing(response)) return;
+    const job = await jobFor(request, response);
+    if (!job) return;
+    try {
+      const body = (request.body ?? {}) as Record<string, unknown>;
+      await askForChange(job, { text: body.text, page: body.page, pageName: body.pageName, part: body.part });
+      response.status(202).json(await chatView(job));
+    } catch (error) { chatError(response, error); }
+  }));
+  router.post('/jobs/:id/chat/proposals/:proposalId/apply', handle(async (request, response) => {
+    if (passMissing(response)) return;
+    const job = await jobFor(request, response);
+    if (!job) return;
+    try { await applyProposal(job, String(request.params.proposalId)); response.status(202).json(await chatView(job)); }
+    catch (error) { chatError(response, error); }
+  }));
+  router.post('/jobs/:id/chat/proposals/:proposalId/cancel', handle(async (request, response) => {
+    const job = await jobFor(request, response);
+    if (!job) return;
+    try { await cancelProposal(job, String(request.params.proposalId)); response.json(await chatView(job)); }
+    catch (error) { chatError(response, error); }
+  }));
+  router.post('/jobs/:id/chat/changes/:changeId/undo', handle(async (request, response) => {
+    const job = await jobFor(request, response);
+    if (!job) return;
+    try { await undoChange(job, String(request.params.changeId)); response.json(await chatView(job)); }
+    catch (error) { chatError(response, error); }
   }));
 
   // --- Settings ---
@@ -862,7 +1004,7 @@ export function createFactoryRouter() {
       const settings = await getFactorySettings();
       const locked = Object.fromEntries(Object.keys(settings).map((key) => [key, true]));
       const jobs = await db.listFactoryJobsForAccount(account.id);
-      response.json({ settings: { ...settings, buildEngine: 'themebot', extraAllow: [] }, locked, scheduler: schedulerFor(jobs), hosted: { budgetUsd: (await hostedSettings(account.id)).budgetUsd } });
+      response.json({ settings: { ...settings, buildEngine: 'manasites', extraAllow: [] }, locked, scheduler: schedulerFor(jobs), hosted: { budgetUsd: (await hostedSettings(account.id)).budgetUsd } });
       return;
     }
     response.json({ settings: await getFactorySettings(), locked: lockedFields(), scheduler: factoryScheduler.status, paths: { workspaceRoot: config.factory.workspaceRoot, claudePath: config.factory.claudePath, playwrightRoot: config.factory.playwrightRoot } });
@@ -997,8 +1139,8 @@ export function createFactoryRouter() {
   router.get('/engines/usage.csv', handle(async (_request, response) => {
     const rows = (await readUsage()).filter((entry) => entry.type === 'session');
     const header = 'when,build,kind,models,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,reported_usd,estimated_usd,duration_s,api_s,turns,error';
-    const esc = (value: unknown) => { const text = String(value ?? ''); return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text; };
-    const lines = rows.map((e) => e.type === 'session' ? [new Date(e.at).toISOString(), e.jobName, e.kind, Object.keys(e.models).join(' ') || e.modelSetting, e.inputTokens, e.outputTokens, e.cacheReadTokens, e.cacheWriteTokens, e.costUsd ?? '', e.estUsd?.toFixed(4) ?? '', e.durationMs ? Math.round(e.durationMs / 1000) : '', e.apiMs ? Math.round(e.apiMs / 1000) : '', e.turns ?? '', e.isError ? 'yes' : ''].map(esc).join(',') : '');
+    // csvCell: a build name that starts with "=" must not run as a formula in a spreadsheet (SEC-19).
+    const lines = rows.map((e) => e.type === 'session' ? [new Date(e.at).toISOString(), e.jobName, e.kind, Object.keys(e.models).join(' ') || e.modelSetting, e.inputTokens, e.outputTokens, e.cacheReadTokens, e.cacheWriteTokens, e.costUsd ?? '', e.estUsd?.toFixed(4) ?? '', e.durationMs ? Math.round(e.durationMs / 1000) : '', e.apiMs ? Math.round(e.apiMs / 1000) : '', e.turns ?? '', e.isError ? 'yes' : ''].map(csvCell).join(',') : '');
     response.setHeader('Content-Type', 'text/csv; charset=utf-8');
     response.setHeader('Content-Disposition', 'attachment; filename="manasites-usage.csv"');
     response.send([header, ...lines].join('\n'));
@@ -1801,18 +1943,37 @@ export function createFactoryRouter() {
   }));
 
   // --- Project intake (zip upload / folder inspect / preview) ---
-  router.post('/intake/upload', rawBody({ type: () => true, limit: config.hosted ? '200mb' : '800mb' }), handle(async (request, response) => {
-    const buffer = request.body as Buffer;
-    if (!Buffer.isBuffer(buffer) || buffer.length === 0) { response.status(422).json({ error: 'No file received.' }); return; }
+  // SEC-16 (2026-12-06): the zip goes to disk as it arrives (never all of it in memory), with a size
+  // limit, one upload at a time and a count per day for each web account (hosted/limits.ts).
+  router.post('/intake/upload', handle(async (request, response) => {
     const name = String(request.query.name ?? 'upload.zip');
-    if (!/\.zip$/i.test(name)) { response.status(422).json({ error: 'Please upload a .zip file of your project.' }); return; }
+    const tooLarge = (maxBytes: number) => { response.setHeader('Connection', 'close'); response.status(413).json({ error: `The zip is too large: the limit is ${Math.round(maxBytes / (1024 * 1024))} MB.` }); };
+    const maxBytes = (config.hosted ? 200 : 800) * 1024 * 1024;
+    if (!/\.zip$/i.test(name)) { response.setHeader('Connection', 'close'); response.status(422).json({ error: 'Please upload a .zip file of your project.' }); return; }
+    const declared = Number(request.headers['content-length']);
+    if (Number.isFinite(declared) && declared > maxBytes) { tooLarge(maxBytes); return; }
     const account = accountOf(response);
+    const slot = account ? claimUpload(account.id) : null;
+    if (slot && 'refusal' in slot) { response.setHeader('Connection', 'close'); response.status(slot.refusal.status).json({ error: slot.refusal.error }); return; }
     try {
       // Hosted: into the account's own folder — the only place its builds may take a project from.
-      const result = await ingestUpload(buffer, name, account ? accountIntakeRoot(account.id) : undefined);
-      response.status(201).json({ intakeId: result.intakeId, reactFilesPath: result.reactFilesPath, info: result.info });
-    } catch (error) {
-      response.status(422).json({ error: error instanceof Error ? error.message : 'The zip could not be read.' });
+      const root = account ? accountIntakeRoot(account.id) : INTAKE_ROOT();
+      let received: { file: string };
+      try { received = await receiveUpload(request, root, maxBytes); }
+      catch (error) {
+        if (error instanceof UploadTooLarge) { tooLarge(maxBytes); return; }
+        response.status(422).json({ error: error instanceof Error ? error.message : 'No file received.' });
+        return;
+      }
+      try {
+        const result = await ingestUpload(received, name, root);
+        response.status(201).json({ intakeId: result.intakeId, reactFilesPath: result.reactFilesPath, info: result.info });
+      } catch (error) {
+        await rm(received.file, { force: true }).catch(() => {});
+        response.status(422).json({ error: error instanceof Error ? error.message : 'The zip could not be read.' });
+      }
+    } finally {
+      if (slot && 'release' in slot) slot.release();
     }
   }));
   router.post('/intake/inspect', handle(async (request, response) => {
@@ -1836,6 +1997,8 @@ export function createFactoryRouter() {
     if (!sourcePath && !url) { response.status(422).json({ error: 'Give a website link or upload a project first.' }); return; }
     // Hosted: a locked-down build works next to the upload (inside the account's own folder).
     const source = sourcePath && account ? { path: sourcePath, reference: true, workDir: path.join(path.dirname(sourcePath), 'reference') } : { path: sourcePath, url };
+    // SEC-16: one preview at a time and a count per day for each web account (hosted/limits.ts).
+    if (account) { const refusal = claimPreview(account.id, previewRunningFor(account.id)); if (refusal) { response.status(refusal.status).json({ error: refusal.error }); return; } }
     response.status(202).json({ preview: publicPreview(startPreview(source, false, account?.id ?? null)) });
   }));
   /** A preview run this caller may see (hosted: only the account's own). */

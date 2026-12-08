@@ -135,6 +135,7 @@ const ordinal = (count: number) => {
 
 /** The line a waiting build's card shows (src/factory/types.ts plainDetail keeps it as it is). */
 export function waitText(wait: WaitReason): string {
+  if (wait.kind === 'paused') return 'Waiting — the AI engine is paused for now. This build starts by itself when it is back.';
   if (wait.kind === 'account') {
     const who = wait.owner ? 'your account runs' : 'your plan runs';
     return `Waiting — ${who} ${wait.limit} build${wait.limit === 1 ? '' : 's'} at a time. It starts when ${wait.limit === 1 ? 'your other build ends' : 'one of your other builds ends'}.`;
@@ -157,7 +158,9 @@ export async function holdAtLaunch(job: FactoryJobRecord, mode: RunMode | undefi
     // Where it goes: a hand-started fix run keeps the build's last result; a build that never ran
     // goes back to draft (Start); anything else waits for you (Resume).
     const status = mode ? 'checked' : job.started_at ? 'blocked' : 'draft';
-    const moved = await db.updateFactoryJob(job.id, { status, status_detail: mode ? `Fix rounds not started — ${message}` : message });
+    // "Could not start: " marks the refusal: the build panel shows it as an error with what to do,
+    // the card says "Couldn't start" (src/factory/panelModel.ts startRefusal).
+    const moved = await db.updateFactoryJob(job.id, { status, status_detail: mode ? `Fix rounds not started — ${message}` : `Could not start: ${message}` });
     if (moved) await db.syncCloneProjectFromJob(moved).catch(() => {});
     return 'refused';
   }

@@ -54,8 +54,16 @@ export interface ModelSpec {
   compactionTrigger: number;
   /** Prompts shorter than this are silently not cached. */
   minCacheTokens: number;
-  /** A second rate card for long prompts (input + cache reads + cache writes of one request). */
+  /**
+   * The price step: a request whose prompt (input + cache reads + cache writes) is over `over` tokens
+   * bills at `rates` instead. null = one rate card at any length. context-guard.ts keeps requests under it.
+   */
   longPrompt: { over: number; rates: Rates } | null;
+  /**
+   * Models with no server-side compaction: once a prompt passes this many tokens, the oldest tool outputs
+   * are cleared client-side (context-guard.ts). null = server compaction holds the size (Claude).
+   */
+  contextTrimAt: number | null;
 }
 
 export const MODELS: Record<Tier, ModelSpec> = {
@@ -67,7 +75,7 @@ export const MODELS: Record<Tier, ModelSpec> = {
     // intelligence-sensitive work is `high`. Tune with MANASITES_ENGINE_EFFORT_OPUS.
     thinking: 'adaptive', effort: 'high',
     fallbacks: 'default', progressUpdates: true, compaction: true, compactionTrigger: 150_000, minCacheTokens: 512,
-    longPrompt: null,
+    longPrompt: null, contextTrimAt: null,
   },
   sonnet: {
     tier: 'sonnet', id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5',
@@ -76,7 +84,7 @@ export const MODELS: Record<Tier, ModelSpec> = {
     // `medium` is the documented starting point for agentic coding and multistep tool use on Sonnet 5.5.
     thinking: 'adaptive', effort: 'medium',
     fallbacks: 'default', progressUpdates: true, compaction: true, compactionTrigger: 150_000, minCacheTokens: 512,
-    longPrompt: null,
+    longPrompt: null, contextTrimAt: null,
   },
   haiku: {
     tier: 'haiku', id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5',
@@ -89,6 +97,7 @@ export const MODELS: Record<Tier, ModelSpec> = {
     // Compact before the 100K long-prompt card: above it every Haiku token costs 5x.
     fallbacks: null, progressUpdates: false, compaction: true, compactionTrigger: 90_000, minCacheTokens: 512,
     longPrompt: { over: 100_000, rates: { input: 0.5, output: 2.5, cacheRead: 0.05, cacheWrite5m: 0.625, cacheWrite1h: 1 } },
+    contextTrimAt: null,
   },
 };
 
@@ -97,15 +106,22 @@ export const MODELS: Record<Tier, ModelSpec> = {
  * ("maker/model"); a Claude id never does. Rates are the dearest zero-data-retention host we route to
  * (checked 2026-11-29 on openrouter.ai/api/v1/models + /endpoints/zdr), so the meter never under-counts.
  * OpenRouter lists no separate cache-write price for these hosts: writes are billed as input.
+ * Price steps (rechecked 2026-12-06 on /models/<id>/endpoints `overrides[].min_prompt_tokens`): only
+ * GPT-6.1 Terra has one. DeepSeek's peak-hour overrides on some hosts stay under the Vertex rates below.
  *   deepseek/deepseek-v4.1-flash-1017  Fireworks $0.15 / $0.60, Google Vertex $0.30 / $1.20, cached $0.006
- *   openai/gpt-6.1-terra               $1 / $5, cached $0.05, write $1.25
+ *   openai/gpt-6.1-terra               $1 / $5, cached $0.05, write $1.25; from 272,000 prompt tokens
+ *                                      $2 / $7.50, cached $0.10, write $2.50 (every host; rechecked 2026-12-06)
  *   google/gemini-4-hydrogen           $1.50 / $7.50, cached $0.075
  *   google/gemini-4-neon               $3 / $15, cached $0.15
  * Route a tier to one with MANASITES_ENGINE_ROUTE_<TIER>=<id> (resolveModel).
  */
-export const OPENROUTER_MODELS: Record<string, { name: string; rates: Rates; contextWindow: number; requestMaxTokens: number }> = {
+export const OPENROUTER_MODELS: Record<string, { name: string; rates: Rates; contextWindow: number; requestMaxTokens: number; longPrompt?: { over: number; rates: Rates } }> = {
   'deepseek/deepseek-v4.1-flash-1017': { name: 'DeepSeek V4.1 Flash', rates: { input: 0.3, output: 1.2, cacheRead: 0.006, cacheWrite5m: 0.3, cacheWrite1h: 0.3 }, contextWindow: 1_048_576, requestMaxTokens: 32_000 },
-  'openai/gpt-6.1-terra': { name: 'GPT-6.1 Terra', rates: { input: 1, output: 5, cacheRead: 0.05, cacheWrite5m: 1.25, cacheWrite1h: 1.25 }, contextWindow: 1_050_000, requestMaxTokens: 32_000 },
+  'openai/gpt-6.1-terra': {
+    name: 'GPT-6.1 Terra', rates: { input: 1, output: 5, cacheRead: 0.05, cacheWrite5m: 1.25, cacheWrite1h: 1.25 }, contextWindow: 1_050_000, requestMaxTokens: 32_000,
+    // OpenRouter's step is `min_prompt_tokens: 272000` (272,000 and up); `over` means "more than".
+    longPrompt: { over: 271_999, rates: { input: 2, output: 7.5, cacheRead: 0.1, cacheWrite5m: 2.5, cacheWrite1h: 2.5 } },
+  },
   'google/gemini-4-hydrogen': { name: 'Gemini 4 Hydrogen', rates: { input: 1.5, output: 7.5, cacheRead: 0.075, cacheWrite5m: 1.5, cacheWrite1h: 1.5 }, contextWindow: 1_048_576, requestMaxTokens: 32_000 },
   'google/gemini-4-neon': { name: 'Gemini 4 Neon', rates: { input: 3, output: 15, cacheRead: 0.15, cacheWrite5m: 3, cacheWrite1h: 3 }, contextWindow: 1_048_576, requestMaxTokens: 32_000 },
 };
@@ -154,13 +170,13 @@ export const BETAS = {
  */
 export function ratesFor(modelId: string, promptTokens = 0): { rates: Rates; known: boolean } {
   const id = modelId.trim().toLowerCase();
-  const card = (spec: ModelSpec) => (spec.longPrompt && promptTokens > spec.longPrompt.over ? spec.longPrompt.rates : spec.rates);
+  const card = (spec: Pick<ModelSpec, 'rates' | 'longPrompt'>) => (spec.longPrompt && promptTokens > spec.longPrompt.over ? spec.longPrompt.rates : spec.rates);
   for (const spec of Object.values(MODELS)) if (id === spec.id) return { rates: card(spec), known: true };
-  if (OPENROUTER_MODELS[id]) return { rates: OPENROUTER_MODELS[id].rates, known: true };
+  if (OPENROUTER_MODELS[id]) return { rates: card({ longPrompt: null, ...OPENROUTER_MODELS[id] }), known: true };
   // OpenRouter can answer with the host's dated id ("deepseek/deepseek-v4.1-flash-20261017").
   if (isOpenRouterModel(id)) {
     const routed = Object.keys(OPENROUTER_MODELS).filter((known) => id.startsWith(known.replace(/-\d{4}$/, ''))).sort((a, b) => b.length - a.length)[0];
-    return routed ? { rates: OPENROUTER_MODELS[routed].rates, known: true } : { rates: UNKNOWN_RATES, known: false };
+    return routed ? { rates: card({ longPrompt: null, ...OPENROUTER_MODELS[routed] }), known: true } : { rates: UNKNOWN_RATES, known: false };
   }
   if (BILLED_ONLY[id]) return { rates: BILLED_ONLY[id], known: true };
   // Dated snapshots of a known id (e.g. claude-opus-5-20260101) — longest known prefix wins.
@@ -175,6 +191,22 @@ export function worstCaseRates(spec: ModelSpec): Rates {
   const all = [...cardsOf(spec), ...targets];
   const max = (key: keyof Rates) => Math.max(...all.map((rates) => rates[key]));
   return { input: max('input'), output: max('output'), cacheRead: max('cacheRead'), cacheWrite5m: max('cacheWrite5m'), cacheWrite1h: max('cacheWrite1h') };
+}
+
+/** Tokens kept free under a price step: room for the estimate's error and a short reply. */
+export const STEP_HEADROOM = 4_000;
+/** Where a model without server compaction clears old tool outputs (where Opus and Sonnet compact). */
+export const CLIENT_TRIM_AT = 150_000;
+
+/** The prompt size (tokens) above which this model bills at a dearer card; null = one card at any length. */
+export function priceStep(spec: Pick<ModelSpec, 'longPrompt'>): number | null {
+  return spec.longPrompt ? spec.longPrompt.over : null;
+}
+
+/** The largest prompt the engine lets one request carry: under the price step, else inside the context window. */
+export function promptLimit(spec: Pick<ModelSpec, 'longPrompt' | 'contextWindow' | 'requestMaxTokens'>): number {
+  const step = priceStep(spec);
+  return step != null ? step - STEP_HEADROOM : spec.contextWindow - spec.requestMaxTokens - STEP_HEADROOM;
 }
 
 export function isTier(value: unknown): value is Tier {
@@ -217,17 +249,21 @@ export function resolveModel(tier: Tier, env: NodeJS.ProcessEnv = process.env): 
 /**
  * The spec for a tier routed to an OpenRouter model. It keeps the tier (so sub-agent caps still work)
  * and drops every Anthropic-only feature: no thinking/effort fields, no refusal fallback, no progress
- * notes, no server-side compaction (keep these sessions short instead). An id missing from
+ * notes, no server-side compaction: the oldest tool outputs are cleared client-side instead, at
+ * CLIENT_TRIM_AT or below the model's price step, whichever is lower. An id missing from
  * OPENROUTER_MODELS is billed at the dearest rates the engine knows.
  */
 export function openRouterSpec(tier: Tier, id: string): ModelSpec {
   const known = OPENROUTER_MODELS[id];
   const maxTokens = known?.requestMaxTokens ?? 32_000;
+  const longPrompt = known?.longPrompt ? { over: known.longPrompt.over, rates: { ...known.longPrompt.rates } } : null;
+  const step = priceStep({ longPrompt });
   return {
     tier, id, name: known?.name ?? id,
     rates: { ...(known?.rates ?? UNKNOWN_RATES) },
     contextWindow: known?.contextWindow ?? 1_000_000, maxOutput: maxTokens, requestMaxTokens: maxTokens,
     thinking: 'off', effort: null, fallbacks: null, progressUpdates: false, compaction: false, compactionTrigger: Number.MAX_SAFE_INTEGER,
-    minCacheTokens: 0, longPrompt: null,
+    minCacheTokens: 0, longPrompt,
+    contextTrimAt: Math.min(CLIENT_TRIM_AT, step != null ? step - STEP_HEADROOM : Number.POSITIVE_INFINITY),
   };
 }

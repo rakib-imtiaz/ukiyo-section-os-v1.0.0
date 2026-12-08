@@ -109,22 +109,25 @@ describe('a web build in steps', () => {
     // The step list the build page shows.
     const steps = await progress.readStepProgress(job.workspace_path);
     expect(steps).toMatchObject({ state: 'done' });
-    expect(steps!.steps.map((entry) => `${entry.id}:${entry.status}`)).toEqual(['preflight', 'inventory', 'bootstrap', 'store-setup', 'page:home', 'verify:home', 'page:about', 'verify:about', 'final'].map((id) => `${id}:done`));
+    // Web builds have no AI check step after each page (cost plan C5): the free check runs after the build.
+    expect(steps!.steps.map((entry) => `${entry.id}:${entry.status}`)).toEqual(['preflight', 'inventory', 'bootstrap', 'store-setup', 'page:home', 'page:about', 'final'].map((id) => `${id}:done`));
     expect(steps!.buildId).toMatch(/^lbld_/);
     // The step history in the workspace: every step done once, no Cloud build.
     const state = (await stepService.readStepState(job.workspace_path))!;
     expect(state.status).toBe('done');
-    expect(new Set(state.rows.filter((row) => row.status === 'done').map((row) => row.step_id)).size).toBe(9);
+    expect(new Set(state.rows.filter((row) => row.status === 'done').map((row) => row.step_id)).size).toBe(7);
+    expect(state.meta.verifySteps).toBe(false);
 
     // Each step was its own engine session, tagged with its step kind; all spend from one ledger.
     const lines = await usageLines(job.id);
     const purposes = new Set(lines.map((line) => line.purpose));
-    for (const kind of ['preflight', 'inventory', 'bootstrap', 'store-setup', 'page', 'verify', 'final']) expect(purposes, kind).toContain(`build:${kind}`);
-    expect(new Set(lines.map((line) => line.session)).size).toBeGreaterThanOrEqual(9);
+    for (const kind of ['preflight', 'inventory', 'bootstrap', 'store-setup', 'page', 'final']) expect(purposes, kind).toContain(`build:${kind}`);
+    expect(purposes.has('build:verify')).toBe(false);
+    expect(new Set(lines.map((line) => line.session)).size).toBeGreaterThanOrEqual(7);
     const ledger = await (await import('../engine/src/cost')).ledgerTotal(runner.engineLedgerPath(job.id));
     expect(ledger).toBeCloseTo(lines.reduce((sum, line) => sum + line.usd, 0), 6);
     const events = await readFile(path.join(job.workspace_path, 'factory', 'logs', 'clone-0.events.jsonl'), 'utf8');
-    expect(events.match(/Session started \(AI engine\)/g)?.length ?? 0).toBeGreaterThanOrEqual(9);
+    expect(events.match(/Session started \(AI engine\)/g)?.length ?? 0).toBeGreaterThanOrEqual(7);
     // No single /clone-theme session ran.
     expect(await readFile(path.join(job.workspace_path, 'factory', 'logs', 'clone-0.log'), 'utf8')).not.toContain('/clone-theme');
 

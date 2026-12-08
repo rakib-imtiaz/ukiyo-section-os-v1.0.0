@@ -1,79 +1,84 @@
-// Hosted settings: the build engine (always Manasites Engine online, shown as "the Manasites AI engine"),
-// "Budget per build", and the account's credits with their history.
+// Hosted settings: the account's credits with their history. Since 2026-12-08 there is no "Budget per
+// build" card (each build gets its own budget in the "Cost and budget" pop-up, BudgetDialog.tsx) and no
+// "Build engine" card (nothing to set): one line shows the starting budget for new builds. "Add credits" (card payment) comes
+// back here from Stripe with ?topup=<session id> (or ?topup=cancelled); this page confirms it once,
+// and offers "Back to your build" when "Add credits" was pressed on a build or the new-build review.
+// Auto-recharge and "Manage billing" (Stripe's customer portal, which returns here) are in Credits.
+// Stripe test-mode entries carry a "Test" badge in the credit history.
 import { useEffect, useState } from 'react';
-import { Bot, Coins, Gauge, Save, Wallet } from 'lucide-react';
-import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Field, Input, Spinner, useToast } from '../factory/ui';
+import { ArrowLeft, Coins, Wallet } from 'lucide-react';
+import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Spinner, useToast } from '../factory/ui';
 import { hostedApi, type CreditRequest, type HostedCredits, type HostedSettings, type LedgerEntry } from './api';
-import { RequestCreditsForm, budgetWorthText, holdText, requestText } from './CreditsPill';
+import { AddCreditsForm, RequestCreditsForm, holdText, refreshTopupOptions, requestText, takeTopupReturn, useTopupOptions } from './CreditsPill';
+import { AutoRechargeCard, ManageBilling } from './AutoRecharge';
 import { money } from './mode';
 
-const KIND_LABEL: Record<string, string> = { grant: 'Added by Manasites', adjust: 'Adjusted by Manasites', signup: 'Welcome credits', purchase: 'Credit pack', refund: 'Credit pack refunded', charge: 'Build' };
+const KIND_LABEL: Record<string, string> = { grant: 'Added by Manasites', adjust: 'Adjusted by Manasites', signup: 'Welcome credits', purchase: 'Credits bought', refund: 'Credits refunded', charge: 'Build' };
+
+/** The ?topup= value Stripe sent the buyer back with (a Checkout Session id, or "cancelled"), once. */
+export function topupReturn(search: string): string | null {
+  const value = new URLSearchParams(search).get('topup');
+  return value && (value === 'cancelled' || /^cs_(test|live)_[A-Za-z0-9_]{1,200}$/.test(value)) ? value : null;
+}
 
 export function HostedSettingsPage({ onChanged }: { onChanged: () => void }) {
   const toast = useToast();
   const [settings, setSettings] = useState<HostedSettings | null>(null);
-  const [budget, setBudget] = useState('');
   const [credits, setCredits] = useState<HostedCredits | null>(null);
   const [ledger, setLedger] = useState<LedgerEntry[]>([]);
-  const [saving, setSaving] = useState(false);
   const [holds, setHolds] = useState<{ count: number; usd: number } | null>(null);
   const [requests, setRequests] = useState<CreditRequest[] | null>(null);
+  const [topupVersion, setTopupVersion] = useState(0);
+  const topups = useTopupOptions(topupVersion);
+  // Back from Stripe after "Add credits" on a build: the way back to it (read once).
+  const [backTo, setBackTo] = useState<string | null>(() => (topupReturn(window.location.search) ? takeTopupReturn() : null));
   const loadRequests = () => { void hostedApi.creditRequests().then((value) => setRequests(value.requests)).catch(() => {}); };
+  const loadCredits = () => { void hostedApi.credits().then((value) => { setCredits(value.credits); setLedger(value.ledger); }).catch(() => {}); };
 
   useEffect(() => {
-    void hostedApi.settings().then((value) => { setSettings(value); setBudget(value.budgetUsd.toFixed(2)); }).catch(() => {});
-    void hostedApi.credits().then((value) => { setCredits(value.credits); setLedger(value.ledger); }).catch(() => {});
+    void hostedApi.settings().then(setSettings).catch(() => {});
+    loadCredits();
     void hostedApi.me().then((value) => setHolds(value.holds ?? null)).catch(() => {});
     loadRequests();
+    // Back from Stripe: confirm the payment once, then take ?topup= out of the address.
+    const back = topupReturn(window.location.search);
+    if (!back) return;
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.hash || '#settings'}`);
+    if (back === 'cancelled') { toast.push({ title: 'Payment cancelled', detail: 'Nothing was charged.', variant: 'default' }); return; }
+    void hostedApi.confirmTopup(back).then((answer) => {
+      if (answer.status === 'paid' && answer.applied) toast.push({ title: 'Credits added', detail: `${money(answer.creditsUsd ?? 0)} of credits are on your account now.`, variant: 'success' });
+      else if (answer.status === 'pending') toast.push({ title: 'Payment in progress', detail: 'Your bank is still confirming it. The credits appear here when it is done.', variant: 'warning' });
+      else if (answer.status === 'expired') toast.push({ title: 'Payment not finished', detail: 'The payment page closed before paying. Nothing was charged.', variant: 'default' });
+      setCredits(answer.credits);
+      loadCredits();
+      refreshTopupOptions(); setTopupVersion((value) => value + 1); // test credits bought, "Manage billing"
+      onChanged();
+    }).catch((error) => toast.push({ title: 'Could not check the payment', detail: error instanceof Error ? error.message : undefined, variant: 'destructive' }));
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on open
   }, []);
 
-  const amount = Number(budget);
-  const valid = Number.isFinite(amount) && amount >= 1 && amount <= (settings?.maxBudgetUsd ?? 500);
-  const save = async () => {
-    if (!valid) return;
-    setSaving(true);
-    try { const next = await hostedApi.saveSettings(Math.round(amount * 100) / 100); setSettings(next); setBudget(next.budgetUsd.toFixed(2)); toast.push({ title: 'Saved', detail: `Each build can use up to ${money(next.budgetUsd)} of credits.`, variant: 'success' }); onChanged(); }
-    catch (error) { toast.push({ title: 'Could not save', detail: error instanceof Error ? error.message : undefined, variant: 'destructive' }); }
-    finally { setSaving(false); }
-  };
-
   if (!settings) return <div className="flex justify-center py-20"><Spinner className="size-7" /></div>;
-  const worth = valid ? budgetWorthText(amount, settings.markup) : null;
   const held = holdText(holds, credits?.heldUsd);
   const waiting = requests?.some((entry) => entry.status === 'open') ?? false;
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 pb-16">
-      <Card className="rise-in">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2"><Bot className="size-5" /> Build engine</CardTitle>
-          <CardDescription>Every build runs on the Manasites AI engine. You don’t need an AI account of your own; builds are paid with credits.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-muted/40 p-4">
-            <div><p className="text-[14.5px] font-bold">Manasites AI engine</p><p className="text-[12.5px] font-medium text-muted-foreground">Built in. There is nothing to set up.</p></div>
-            <Badge variant="success" className="shrink-0 whitespace-nowrap">In use</Badge>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card className="rise-in">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2"><Gauge className="size-5" /> Budget per build</CardTitle>
-          <CardDescription>The most one build may use, in credits. While a build runs, its whole budget is held. When it ends, it is charged only what it used and the rest is free again. A build that reaches its budget stops and keeps everything it built.</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <Field label="Budget per build (USD)" error={!valid ? `Between $1 and ${money(settings.maxBudgetUsd)}.` : null} help={worth ? `${worth}.` : undefined}>
-            <Input type="number" min={1} max={settings.maxBudgetUsd} step={0.5} value={budget} onChange={(event) => setBudget(event.target.value)} aria-label="Budget per build" />
-          </Field>
-          <div><Button onClick={() => void save()} disabled={saving || !valid || Math.abs(amount - settings.budgetUsd) < 0.005}>{saving ? <Spinner className="text-primary-foreground" /> : <Save />} Save</Button></div>
-        </CardContent>
-      </Card>
-
+      {backTo && (
+        <div role="status" className="rise-in flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 text-[13.5px] font-semibold">
+          {/* A build's page (#builds/<id>) or the new-build wizard (#new): "your build". Anywhere else: "where you were". */}
+          <span>{/^#(builds\/|new)/.test(backTo) ? 'Your build is waiting. Go back to it to start or resume it.' : 'Credits added. Go back to where you were.'}</span>
+          <span className="flex gap-2">
+            <Button size="sm" onClick={() => { const target = backTo; setBackTo(null); window.location.hash = target; }}><ArrowLeft /> {/^#(builds\/|new)/.test(backTo) ? 'Back to your build' : 'Go back'}</Button>
+            <Button size="sm" variant="ghost" onClick={() => setBackTo(null)}>Stay here</Button>
+          </span>
+        </div>
+      )}
       <Card className="rise-in">
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><Wallet className="size-5" /> Credits</CardTitle>
-          <CardDescription>Credits pay for builds. You can’t buy credits in the app yet: ask for more below and Manasites adds them. A lower “Budget per build” (above) needs less free credit to start a build.</CardDescription>
+          <CardDescription>{topups
+            ? <>Credits pay for builds. Buy more below by card. You choose each build’s budget when you start it, and it is charged only what it uses.</>
+            : <>Credits pay for builds. Ask for more below and Manasites adds them. You choose each build’s budget when you start it, and it is charged only what it uses.</>}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {credits ? (
@@ -87,6 +92,18 @@ export function HostedSettingsPage({ onChanged }: { onChanged: () => void }) {
             </div>
           ) : <Spinner />}
           {held && <p className="text-[13.5px] font-semibold">{held}</p>}
+          <p className="text-[13px] font-medium text-muted-foreground" data-testid="starting-budget">
+            Starting budget for new builds: <b className="text-foreground tabular-nums">{money(settings.budgetUsd)}</b>. You change it when you start a build: tick “Use as my starting budget” in the budget pop-up.
+          </p>
+          {topups && (
+            <div className="flex flex-col gap-2 rounded-xl border border-border p-4">
+              <p className="text-[14px] font-bold">Add credits</p>
+              <AddCreditsForm options={topups} />
+            </div>
+          )}
+          {topups && <AutoRechargeCard />}
+          {topups && <ManageBilling options={topups} />}
+          {topups === null && (
           <div className="flex flex-col gap-2 rounded-xl border border-border p-4">
             <p className="text-[14px] font-bold">Request credits</p>
             {waiting
@@ -98,12 +115,20 @@ export function HostedSettingsPage({ onChanged }: { onChanged: () => void }) {
               </ul>
             )}
           </div>
+          )}
           {ledger.length > 0 && (
-            <ul className="flex flex-col divide-y divide-border rounded-xl border border-border" aria-label="Credit history">
+            <ul className="m-0 flex list-none flex-col divide-y divide-border rounded-xl border border-border p-0" aria-label="Credit history">
               {ledger.map((entry) => (
                 <li key={entry.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-[13px]">
-                  <span className="flex min-w-0 items-center gap-2"><Coins className="size-4 shrink-0 text-muted-foreground" /><span className="truncate font-semibold">{entry.kind === 'charge' ? `Build: ${entry.note ?? ''}` : entry.note ?? KIND_LABEL[entry.kind] ?? entry.kind}</span></span>
-                  <span className="flex shrink-0 items-center gap-3"><span className="text-muted-foreground">{entry.at ? new Date(entry.at).toLocaleDateString() : ''}</span><b className={`tabular-nums ${entry.amountUsd < 0 ? '' : 'text-success'}`}>{entry.amountUsd < 0 ? `−${money(-entry.amountUsd)}` : `+${money(entry.amountUsd)}`}</b></span>
+                  {/* On a phone the date goes under the line, so the line itself has room. */}
+                  <span className="flex min-w-0 items-center gap-2">
+                    <Coins className="size-4 shrink-0 text-muted-foreground" />
+                    <span className="flex min-w-0 flex-col">
+                      <span className="flex min-w-0 items-center gap-2"><span className="truncate font-semibold">{entry.kind === 'charge' ? `Build: ${entry.note ?? ''}` : entry.note ?? KIND_LABEL[entry.kind] ?? entry.kind}</span>{entry.test && <Badge variant="warning" className="shrink-0">Test</Badge>}</span>
+                      <span className="text-[12px] text-muted-foreground sm:hidden">{entry.at ? new Date(entry.at).toLocaleDateString() : ''}</span>
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-3"><span className="hidden text-muted-foreground sm:inline">{entry.at ? new Date(entry.at).toLocaleDateString() : ''}</span><b className={`tabular-nums ${entry.amountUsd < 0 ? '' : 'text-success'}`}>{entry.amountUsd < 0 ? `−${money(-entry.amountUsd)}` : `+${money(entry.amountUsd)}`}</b></span>
                 </li>
               ))}
             </ul>

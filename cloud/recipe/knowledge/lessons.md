@@ -25,3 +25,7 @@ decides which steps receive which lessons. Text before the first fragment marker
 - **Liquid output tags can't do comparisons.** `{{ a == b }}` renders `a`, not a boolean. Use `{% if %}` + `assign`.
 <!-- @fragment lesson-dead-media -->
 - Source React apps often reference **dead external image/video URLs**. Verify every asset returns 200 and swap dead ones; don't ship broken media.
+<!-- @fragment lesson-hidden-text -->
+- **Closed accordion, tab and modal text must really be hidden.** Give closed panels the `hidden` attribute (or `display:none` / `visibility:hidden`), not only `max-height:0` or `opacity:0`. The check reads each page's visible text (`innerText`): text that is only squeezed or faded still counts, and every closed panel then shows as text that differs from the React page.
+<!-- @fragment lesson-shared-template -->
+- **A shared template shows every item, so it must read the item from Shopify.** A `product`, `collection`, `article` or `blog` template is one file for all items: take the title, price, description, images and options from the `product` (or `collection`, `article`) object, never from section settings seeded with the first item's text. A product template that hard-codes one product shows that product on every product URL (2026-12-02 test). Before pushing, `grep` the item's name in its sections and template: it must not be there as a fixed string.

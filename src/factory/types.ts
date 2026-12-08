@@ -124,8 +124,11 @@ export const FRAMEWORK_LABEL: Record<Framework, string> = {
   next: 'Next.js', vite: 'Vite + React', cra: 'Create React App', remix: 'Remix', gatsby: 'Gatsby', astro: 'Astro', html: 'plain HTML and CSS', unknown: 'a JavaScript project',
 };
 
-/** What runs the builds: the Claude Code CLI, or Manasites Engine (our agent on the Claude API). */
-export type BuildEngine = 'claude-code' | 'themebot';
+/** What runs the builds: the Claude Code CLI, or Manasites Engine (our agent on the Claude API). Its id
+ *  is "manasites" since 2026-12-06 (it was "themebot"; the server reads saved settings in either). */
+export type BuildEngine = 'claude-code' | 'manasites';
+/** Manasites Engine in either spelling (an app server from before 2026-12-06 sends "themebot"). */
+export const isManasitesEngine = (value: string | null | undefined) => value === 'manasites' || value === 'themebot';
 
 export interface FactorySettings {
   /** Which engine builds (hosted mode: always Manasites Engine). */
@@ -317,9 +320,9 @@ export const isDeveloperMode = () => { if (isHosted()) return false; try { retur
 
 /** "Check in a real browser" needs the one-time Claude-in-Chrome setup only on Claude Code: Manasites
  *  Engine (and so every hosted build) brings its own headless browser. */
-export const chromeSetupNeeded = (settings: FactorySettings | null | undefined) => (isHosted() || settings?.buildEngine === 'themebot' ? false : !settings?.browserQaSetup?.done);
+export const chromeSetupNeeded = (settings: FactorySettings | null | undefined) => (isHosted() || isManasitesEngine(settings?.buildEngine) ? false : !settings?.browserQaSetup?.done);
 /** True when the "check in a browser" option runs on Manasites Engine's own browser. */
-export const engineHasBrowser = (settings: FactorySettings | null | undefined) => isHosted() || settings?.buildEngine === 'themebot';
+export const engineHasBrowser = (settings: FactorySettings | null | undefined) => isHosted() || isManasitesEngine(settings?.buildEngine);
 
 /** Live code: theme files the build changed (see GET /jobs/:id/code). */
 export interface LiveCodeFile { path: string; mtime: number; size: number; content: string; truncated: boolean }
@@ -329,7 +332,8 @@ export interface LiveCodeResponse { files: LiveCodeFile[]; recent: Array<{ path:
 export interface BuildProgress {
   step: { n: string; label: string } | null;
   planned: boolean;
-  pages: Array<{ route: string; name: string; planned: number; built: number; hasTemplate: boolean }>;
+  /** `sections`: the section files the page's template uses that exist, in order (newer servers). */
+  pages: Array<{ route: string; name: string; planned: number; built: number; hasTemplate: boolean; sections?: string[] }>;
   totals: { pagesPlanned: number; pagesStarted: number; pagesDone: number; sectionsPlanned: number; sectionsBuilt: number; changedThisRun: number };
   files: Record<string, number>;
   startedAt: number; elapsedMs: number; etaMs: number | null;
@@ -348,6 +352,8 @@ export interface LiveTask { id: string; kind: 'helper' | 'command'; label: strin
 export interface LiveStatus {
   state: LiveState; since: number; lastActivityAt: number; sessions: number;
   tasks: LiveTask[];
+  /** Helpers and jobs that finished in the sessions still running (newer servers). */
+  tasksDone?: number;
   command: { label: string; since: number } | null;
   aiLimit: { status: string; window: string | null; utilization: number | null; resetsAt: number | null } | null;
   shopify: { since: number; lastAt: number; count: number } | null;
@@ -387,7 +393,8 @@ export function liveSentence(live: LiveStatus, now = Date.now()): { text: string
 }
 
 export type BuildStepStatus = 'pending' | 'running' | 'done' | 'failed' | 'skipped';
-export interface BuildStep { id: string; kind: string; title: string; status: BuildStepStatus; page?: string }
+/** `startedAt` / `endedAt`: the server's clock (ms) when the step last started and ended (newer servers). */
+export interface BuildStep { id: string; kind: string; title: string; status: BuildStepStatus; page?: string; startedAt?: number; endedAt?: number }
 
 /** GET /api/factory/jobs/:id/export — the theme zip for Shopify's "Upload zip file". */
 export type ThemeExportState =

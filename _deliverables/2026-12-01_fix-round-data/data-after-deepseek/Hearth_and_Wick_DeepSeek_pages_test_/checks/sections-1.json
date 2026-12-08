@@ -1,0 +1,563 @@
+{
+  "scoringVersion": 2,
+  "presence": 0.5556,
+  "text": 0.9135,
+  "catalogUnseeded": [
+    "/product/amber-hour",
+    "/product/cedar-and-smoke",
+    "/product/citrus-grove-spray",
+    "/product/fig-leaf",
+    "/product/linen-room-spray",
+    "/product/meadow-reed-diffuser",
+    "/product/salt-and-sage",
+    "/product/the-cabin-trio",
+    "/product/the-slow-sunday-set",
+    "/product/winter-orchard-diffuser"
+  ],
+  "templates": [
+    "product (10 pages)",
+    "collection (5 pages)"
+  ],
+  "notChecked": [
+    {
+      "route": "/contact",
+      "reason": "the React page shows no content bands"
+    }
+  ],
+  "captureProblems": [],
+  "captureFailed": null,
+  "pages": [
+    {
+      "route": "/",
+      "shopifyPath": "/",
+      "status": "ok",
+      "reactSections": 4,
+      "matched": 4,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 1,
+      "sections": [
+        {
+          "react": "Light something slow.",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 1,
+          "structureMatch": false,
+          "counts": {
+            "react": [
+              6,
+              2,
+              1
+            ],
+            "shopify": [
+              1,
+              2,
+              1
+            ]
+          }
+        },
+        {
+          "react": "Bestsellers",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              8,
+              5,
+              5
+            ],
+            "shopify": [
+              8,
+              5,
+              5
+            ]
+          }
+        },
+        {
+          "react": "Poured in a boatyard, ten candles at a time.",
+          "order": [
+            2,
+            2
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              1,
+              1,
+              1
+            ],
+            "shopify": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "react": "cedar smoke fills the whole flat without being",
+          "order": [
+            3,
+            3
+          ],
+          "textScore": 1,
+          "structureMatch": false,
+          "counts": {
+            "react": [
+              5,
+              0,
+              0
+            ],
+            "shopify": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "route": "/about",
+      "shopifyPath": "/pages/about",
+      "status": "missing_page",
+      "reactSections": 3,
+      "matched": 0,
+      "missing": 3,
+      "extra": 0,
+      "textScore": null
+    },
+    {
+      "route": "/contact",
+      "shopifyPath": "/pages/contact",
+      "status": "not_checked",
+      "reactSections": 0,
+      "matched": 0,
+      "missing": 0,
+      "extra": 0,
+      "textScore": null,
+      "reason": "the React page shows no content bands",
+      "unreadable": true
+    },
+    {
+      "route": "/faq",
+      "shopifyPath": "/pages/faq",
+      "status": "missing_page",
+      "reactSections": 1,
+      "matched": 0,
+      "missing": 1,
+      "extra": 0,
+      "textScore": null
+    },
+    {
+      "route": "/product/amber-hour",
+      "shopifyPath": "/products/amber-hour",
+      "status": "catalog_unseeded",
+      "reactSections": 2,
+      "matched": 0,
+      "missing": 0,
+      "extra": 0,
+      "textScore": null,
+      "template": "product",
+      "reason": "HTTP 404 — product/collection not seeded"
+    },
+    {
+      "route": "/product/cedar-and-smoke",
+      "shopifyPath": "/products/cedar-and-smoke",
+      "status": "catalog_unseeded",
+      "reactSections": 2,
+      "matched": 0,
+      "missing": 0,
+      "extra": 0,
+      "textScore": null,
+      "template": "product",
+      "reason": "HTTP 404 — product/collection not seeded"
+    },
+    {
+      "route": "/product/citrus-grove-spray",
+      "shopifyPath": "/products/citrus-grove-spray",
+      "status": "catalog_unseeded",
+      "reactSections": 2,
+      "matched": 0,
+      "missing": 0,
+      "extra": 0,
+      "textScore": null,
+      "template": "product",
+      "reason": "HTTP 404 — product/collection not seeded"
+    },
+    {
+      "route": "/product/fig-leaf",
+      "shopifyPath": "/products/fig-leaf",
+      "status": "catalog_unseeded",
+      "reactSections": 2,
+      "matched": 0,
+      "missing": 0,
+      "extra": 0,
+      "textScore": null,
+      "template": "product",
+      "reason": "HTTP 404 — product/collection not seeded"
+    },
+    {
+      "route": "/product/linen-room-spray",
+      "shopifyPath": "/products/linen-room-spray",
+      "status": "catalog_unseeded",
+      "reactSections": 2,
+      "matched": 0,
+      "missing": 0,
+      "extra": 0,
+      "textScore": null,
+      "template": "product",
+      "reason": "HTTP 404 — product/collection not seeded"
+    },
+    {
+      "route": "/product/meadow-reed-diffuser",
+      "shopifyPath": "/products/meadow-reed-diffuser",
+      "status": "catalog_unseeded",
+      "reactSections": 2,
+      "matched": 0,
+      "missing": 0,
+      "extra": 0,
+      "textScore": null,
+      "template": "product",
+      "reason": "HTTP 404 — product/collection not seeded"
+    },
+    {
+      "route": "/product/salt-and-sage",
+      "shopifyPath": "/products/salt-and-sage",
+      "status": "catalog_unseeded",
+      "reactSections": 2,
+      "matched": 0,
+      "missing": 0,
+      "extra": 0,
+      "textScore": null,
+      "template": "product",
+      "reason": "HTTP 404 — product/collection not seeded"
+    },
+    {
+      "route": "/product/the-cabin-trio",
+      "shopifyPath": "/products/the-cabin-trio",
+      "status": "catalog_unseeded",
+      "reactSections": 2,
+      "matched": 0,
+      "missing": 0,
+      "extra": 0,
+      "textScore": null,
+      "template": "product",
+      "reason": "HTTP 404 — product/collection not seeded"
+    },
+    {
+      "route": "/product/the-slow-sunday-set",
+      "shopifyPath": "/products/the-slow-sunday-set",
+      "status": "catalog_unseeded",
+      "reactSections": 2,
+      "matched": 0,
+      "missing": 0,
+      "extra": 0,
+      "textScore": null,
+      "template": "product",
+      "reason": "HTTP 404 — product/collection not seeded"
+    },
+    {
+      "route": "/product/winter-orchard-diffuser",
+      "shopifyPath": "/products/winter-orchard-diffuser",
+      "status": "catalog_unseeded",
+      "reactSections": 2,
+      "matched": 0,
+      "missing": 0,
+      "extra": 0,
+      "textScore": null,
+      "template": "product",
+      "reason": "HTTP 404 — product/collection not seeded"
+    },
+    {
+      "route": "/shop",
+      "shopifyPath": "/collections/all",
+      "status": "ok",
+      "reactSections": 1,
+      "matched": 1,
+      "missing": 0,
+      "extra": 1,
+      "textScore": 0.975,
+      "template": "collection",
+      "sections": [
+        {
+          "react": "Cedar & Smoke",
+          "order": [
+            0,
+            1
+          ],
+          "textScore": 0.975,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              20,
+              10,
+              10
+            ],
+            "shopify": [
+              20,
+              10,
+              10
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "route": "/shop?cat=Candles",
+      "shopifyPath": "/collections/candles",
+      "status": "ok",
+      "reactSections": 1,
+      "matched": 1,
+      "missing": 0,
+      "extra": 1,
+      "textScore": 0.968,
+      "template": "collection",
+      "sections": [
+        {
+          "react": "Cedar & Smoke",
+          "order": [
+            0,
+            1
+          ],
+          "textScore": 0.968,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              8,
+              4,
+              4
+            ],
+            "shopify": [
+              8,
+              4,
+              4
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "route": "/shop?cat=Diffusers",
+      "shopifyPath": "/collections/diffusers",
+      "status": "ok",
+      "reactSections": 1,
+      "matched": 1,
+      "missing": 0,
+      "extra": 1,
+      "textScore": 0.952,
+      "template": "collection",
+      "sections": [
+        {
+          "react": "Meadow Reed Diffuser",
+          "order": [
+            0,
+            1
+          ],
+          "textScore": 0.952,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              4,
+              2,
+              2
+            ],
+            "shopify": [
+              4,
+              2,
+              2
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "route": "/shop?cat=Gift%20Sets",
+      "shopifyPath": "/collections/gift-sets",
+      "status": "ok",
+      "reactSections": 1,
+      "matched": 1,
+      "missing": 0,
+      "extra": 1,
+      "textScore": 0.96,
+      "template": "collection",
+      "sections": [
+        {
+          "react": "The Slow Sunday Set",
+          "order": [
+            0,
+            1
+          ],
+          "textScore": 0.96,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              4,
+              2,
+              2
+            ],
+            "shopify": [
+              4,
+              2,
+              2
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "route": "/shop?cat=Room%20Sprays",
+      "shopifyPath": "/collections/room-sprays",
+      "status": "ok",
+      "reactSections": 1,
+      "matched": 1,
+      "missing": 0,
+      "extra": 1,
+      "textScore": 0.941,
+      "template": "collection",
+      "sections": [
+        {
+          "react": "Linen Room Spray",
+          "order": [
+            0,
+            1
+          ],
+          "textScore": 0.941,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              4,
+              2,
+              2
+            ],
+            "shopify": [
+              4,
+              2,
+              2
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "issues": [
+    {
+      "id": "s1-1",
+      "kind": "missing_page",
+      "page": "/about",
+      "title": "Shopify page /pages/about does not exist (HTTP 404)",
+      "detail": "React route /about (3 sections) has no working Shopify counterpart at /pages/about.",
+      "key": "missing_page|/about|shopify page /pages/about does not exist (http #)"
+    },
+    {
+      "id": "s1-2",
+      "kind": "missing_page",
+      "page": "/faq",
+      "title": "Shopify page /pages/faq does not exist (HTTP 404)",
+      "detail": "React route /faq (1 sections) has no working Shopify counterpart at /pages/faq.",
+      "key": "missing_page|/faq|shopify page /pages/faq does not exist (http #)"
+    },
+    {
+      "id": "s1-3",
+      "kind": "catalog_unseeded",
+      "page": "/product/amber-hour",
+      "title": "Catalog route /products/amber-hour does not exist on the store (HTTP 404)",
+      "detail": "The product/collection behind React route /product/amber-hour does not exist on the store — seed the catalog (productCreate/collectionCreate + publish to the Online Store channel) and record the mapping in qa/state/handles.json. This route is excluded from the presence score until seeded.",
+      "key": "catalog_unseeded|/product/amber-hour|catalog route /products/amber-hour does not exist on the store (http #)"
+    },
+    {
+      "id": "s1-4",
+      "kind": "catalog_unseeded",
+      "page": "/product/cedar-and-smoke",
+      "title": "Catalog route /products/cedar-and-smoke does not exist on the store (HTTP 404)",
+      "detail": "The product/collection behind React route /product/cedar-and-smoke does not exist on the store — seed the catalog (productCreate/collectionCreate + publish to the Online Store channel) and record the mapping in qa/state/handles.json. This route is excluded from the presence score until seeded.",
+      "key": "catalog_unseeded|/product/cedar-and-smoke|catalog route /products/cedar-and-smoke does not exist on the store (http #)"
+    },
+    {
+      "id": "s1-5",
+      "kind": "catalog_unseeded",
+      "page": "/product/citrus-grove-spray",
+      "title": "Catalog route /products/citrus-grove-spray does not exist on the store (HTTP 404)",
+      "detail": "The product/collection behind React route /product/citrus-grove-spray does not exist on the store — seed the catalog (productCreate/collectionCreate + publish to the Online Store channel) and record the mapping in qa/state/handles.json. This route is excluded from the presence score until seeded.",
+      "key": "catalog_unseeded|/product/citrus-grove-spray|catalog route /products/citrus-grove-spray does not exist on the store (http #)"
+    },
+    {
+      "id": "s1-6",
+      "kind": "catalog_unseeded",
+      "page": "/product/fig-leaf",
+      "title": "Catalog route /products/fig-leaf does not exist on the store (HTTP 404)",
+      "detail": "The product/collection behind React route /product/fig-leaf does not exist on the store — seed the catalog (productCreate/collectionCreate + publish to the Online Store channel) and record the mapping in qa/state/handles.json. This route is excluded from the presence score until seeded.",
+      "key": "catalog_unseeded|/product/fig-leaf|catalog route /products/fig-leaf does not exist on the store (http #)"
+    },
+    {
+      "id": "s1-7",
+      "kind": "catalog_unseeded",
+      "page": "/product/linen-room-spray",
+      "title": "Catalog route /products/linen-room-spray does not exist on the store (HTTP 404)",
+      "detail": "The product/collection behind React route /product/linen-room-spray does not exist on the store — seed the catalog (productCreate/collectionCreate + publish to the Online Store channel) and record the mapping in qa/state/handles.json. This route is excluded from the presence score until seeded.",
+      "key": "catalog_unseeded|/product/linen-room-spray|catalog route /products/linen-room-spray does not exist on the store (http #)"
+    },
+    {
+      "id": "s1-8",
+      "kind": "catalog_unseeded",
+      "page": "/product/meadow-reed-diffuser",
+      "title": "Catalog route /products/meadow-reed-diffuser does not exist on the store (HTTP 404)",
+      "detail": "The product/collection behind React route /product/meadow-reed-diffuser does not exist on the store — seed the catalog (productCreate/collectionCreate + publish to the Online Store channel) and record the mapping in qa/state/handles.json. This route is excluded from the presence score until seeded.",
+      "key": "catalog_unseeded|/product/meadow-reed-diffuser|catalog route /products/meadow-reed-diffuser does not exist on the store (http #)"
+    },
+    {
+      "id": "s1-9",
+      "kind": "catalog_unseeded",
+      "page": "/product/salt-and-sage",
+      "title": "Catalog route /products/salt-and-sage does not exist on the store (HTTP 404)",
+      "detail": "The product/collection behind React route /product/salt-and-sage does not exist on the store — seed the catalog (productCreate/collectionCreate + publish to the Online Store channel) and record the mapping in qa/state/handles.json. This route is excluded from the presence score until seeded.",
+      "key": "catalog_unseeded|/product/salt-and-sage|catalog route /products/salt-and-sage does not exist on the store (http #)"
+    },
+    {
+      "id": "s1-10",
+      "kind": "catalog_unseeded",
+      "page": "/product/the-cabin-trio",
+      "title": "Catalog route /products/the-cabin-trio does not exist on the store (HTTP 404)",
+      "detail": "The product/collection behind React route /product/the-cabin-trio does not exist on the store — seed the catalog (productCreate/collectionCreate + publish to the Online Store channel) and record the mapping in qa/state/handles.json. This route is excluded from the presence score until seeded.",
+      "key": "catalog_unseeded|/product/the-cabin-trio|catalog route /products/the-cabin-trio does not exist on the store (http #)"
+    },
+    {
+      "id": "s1-11",
+      "kind": "catalog_unseeded",
+      "page": "/product/the-slow-sunday-set",
+      "title": "Catalog route /products/the-slow-sunday-set does not exist on the store (HTTP 404)",
+      "detail": "The product/collection behind React route /product/the-slow-sunday-set does not exist on the store — seed the catalog (productCreate/collectionCreate + publish to the Online Store channel) and record the mapping in qa/state/handles.json. This route is excluded from the presence score until seeded.",
+      "key": "catalog_unseeded|/product/the-slow-sunday-set|catalog route /products/the-slow-sunday-set does not exist on the store (http #)"
+    },
+    {
+      "id": "s1-12",
+      "kind": "catalog_unseeded",
+      "page": "/product/winter-orchard-diffuser",
+      "title": "Catalog route /products/winter-orchard-diffuser does not exist on the store (HTTP 404)",
+      "detail": "The product/collection behind React route /product/winter-orchard-diffuser does not exist on the store — seed the catalog (productCreate/collectionCreate + publish to the Online Store channel) and record the mapping in qa/state/handles.json. This route is excluded from the presence score until seeded.",
+      "key": "catalog_unseeded|/product/winter-orchard-diffuser|catalog route /products/winter-orchard-diffuser does not exist on the store (http #)"
+    },
+    {
+      "id": "s1-13",
+      "kind": "extra_section",
+      "page": "/shop",
+      "title": "Extra Shopify section not in React: \"Shop\" — on 5 collection pages",
+      "detail": "Excerpt: THE COLLECTION Shop Every product is poured to order in Portland, Maine. Orders ship within two working days. All Candles Diffusers Room Sprays Gift Sets Sort b",
+      "key": "extra_section|/shop|extra shopify section not in react: \"shop\" — on # collection pages",
+      "pages": [
+        "/shop",
+        "/shop?cat=Candles",
+        "/shop?cat=Diffusers",
+        "/shop?cat=Gift%20Sets",
+        "/shop?cat=Room%20Sprays"
+      ]
+    }
+  ],
+  "accepted": []
+}

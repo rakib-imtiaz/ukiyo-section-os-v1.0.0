@@ -161,16 +161,40 @@ export function costView(job: Pick<Job, 'cost' | 'running'> & { ai?: JobAi | nul
 /** A build the budget stopped (not the owner, not an error). */
 export const isBudgetStop = (job: Pick<Job, 'status' | 'status_detail'>) => ['blocked', 'aborted', 'failed', 'paused'].includes(job.status) && /budget/i.test(job.status_detail ?? '');
 
-export type PanelTab = 'timeline' | 'compare' | 'issues' | 'code' | 'log' | 'reports';
+/** What can fix a refused start. */
+export type StartFix = 'credits' | 'budget' | 'wait' | 'support';
+
+/**
+ * A start the server refused when the build was about to run (server/hosted/build-slots.ts
+ * holdAtLaunch): the build went back to Draft (or kept its result, for fix rounds). The reason and
+ * what fixes it, or null. Refusals saved before the "Could not start: " mark are still found.
+ */
+export function startRefusal(job: Pick<Job, 'status' | 'status_detail'>): { reason: string; fix: StartFix } | null {
+  const detail = (job.status_detail ?? '').trim();
+  let reason: string | null = null;
+  if (job.status === 'draft' && detail.startsWith('Could not start: ')) reason = detail.slice('Could not start: '.length);
+  else if (job.status === 'checked' && detail.startsWith('Fix rounds not started — ')) reason = detail.slice('Fix rounds not started — '.length);
+  else if (job.status === 'draft' && /credit|budget|AI limit|paused/i.test(detail)) reason = detail;
+  if (!reason) return null;
+  const fix: StartFix = /disputed|support/i.test(reason) && !/credit/i.test(reason) ? 'support'
+    : /AI limit|AI engine limit|tomorrow/i.test(reason) ? 'wait'
+    : /used its whole budget|of its budget left/i.test(reason) ? 'budget'
+    : 'credits';
+  return { reason, fix };
+}
+
+export type PanelTab = 'timeline' | 'chat' | 'compare' | 'issues' | 'code' | 'log' | 'reports';
 
 /**
  * Tabs show only when they have something: while it copies, the main view and Live code; Compare once
- * a check has taken its first pictures; What's still different after the first check result.
+ * a check has taken its first pictures; What's still different after the first check result. Changes
+ * (the build chat, web app only) once the theme has been checked: it points at the check's pictures.
  */
-export function visibleTabs(input: { status: Job['status']; lastScore: number | null; reports: string[]; developer: boolean }): PanelTab[] {
+export function visibleTabs(input: { status: Job['status']; lastScore: number | null; reports: string[]; developer: boolean; chat?: boolean }): PanelTab[] {
   const checked = input.reports.some((name) => /^factory\/(sections|interactions)-\d+\.json$/.test(name));
   const checking = input.status === 'qa_running' || input.status === 'fixing';
   const tabs: PanelTab[] = ['timeline'];
+  if (input.chat && (checked || input.lastScore != null)) tabs.push('chat');
   if (checked || checking || input.lastScore != null) tabs.push('compare');
   if (checked) tabs.push('issues');
   tabs.push('code');

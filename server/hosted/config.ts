@@ -21,7 +21,11 @@
 //   GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET   "Continue with Google" (google.ts). Both unset = no button,
 //                                    and the Google routes answer 404
 //   MANASITES_SUPPORT_EMAIL           the address new users are told to write to for more credit (none =
-//                                    the welcome card says payments are coming soon, without an address)
+//                                    the welcome card says card payments are coming soon, without an address)
+//   MANASITES_HOSTED_DEV=1            required to run hosted mode outside production (local demos and tests).
+//                                    Without it, hosted mode with NODE_ENV other than production does not start.
+//   MANASITES_AI_ACCOUNT_DAILY_CAP_USD   AI dollars one account may use per UTC day (usage.ts; default 25,
+//                                    0 = no cap). Owner accounts have no account cap.
 import { config } from '../config';
 import { cloudBaseUrl } from '../cloud-client';
 import { envAny } from '../../engine/src/env-names';
@@ -71,5 +75,9 @@ export function validateHostedConfig() {
   if (!hostedConfig.serviceToken) problems.push('MANASITES_HOSTED_SERVICE_TOKEN (the Cloud\'s HOSTED_SERVICE_TOKEN) is required in hosted mode.');
   if (config.production && hostedConfig.cloudUrl && !hostedConfig.cloudUrl.startsWith('https://')) problems.push('MANASITES_CLOUD_URL must use https:// in production.');
   if (config.production && hostedConfig.demo) problems.push('MANASITES_HOSTED_DEMO is for local demos only.');
+  // SEC-14 (2026-12-06): outside production, hosted mode turns on local-only helpers (private links,
+  // fake sign-in endpoints, detailed errors). A server that forgot NODE_ENV=production must not run
+  // like that by accident, so it needs the development flag (npm run hosted:dev and the tests set it).
+  if (!config.production && env('MANASITES_HOSTED_DEV') !== '1') problems.push('Hosted mode outside production needs MANASITES_HOSTED_DEV=1 (local demos and tests only). On the server, set NODE_ENV=production.');
   if (problems.length) throw new Error(`Hosted mode is not configured: ${problems.join(' ')}`);
 }

@@ -14,6 +14,21 @@ export const SECTION_RULES = {
   textWeight: 0.8,
 } as const;
 
+/** Images, links and headings of a band. */
+const countsOf = (section: { imgCount?: number; linkCount?: number; headings?: string[] }): [number, number, number] => [section.imgCount || 0, section.linkCount || 0, (section.headings || []).length];
+const nearCount = (a: number, b: number) => Math.abs(a - b) <= Math.max(1, Math.round(0.25 * Math.max(a, b)));
+
+/**
+ * The structure part of a pair's score (scoring version 2, 2026-12-01): about the same number of
+ * images, links and headings. The old rule compared HTML tag fingerprints, which React and Liquid
+ * never share, so a perfect theme scored about 94%. Same rule as templates/factory/qa/qa-shared.mjs.
+ */
+export function structureAlike(a: { imgCount?: number; linkCount?: number; headings?: string[] }, b: { imgCount?: number; linkCount?: number; headings?: string[] }): boolean {
+  const [ai, al, ah] = countsOf(a);
+  const [bi, bl, bh] = countsOf(b);
+  return nearCount(ai, bi) && nearCount(al, bl) && nearCount(ah, bh);
+}
+
 export interface SectionsInput { iter: number; reactBase: string; shopifyBase: string; routes: SectionsCaptureRoute[] }
 
 export function scoreSections(input: SectionsInput): { report: SectionsReport; markdown: string } {
@@ -80,7 +95,7 @@ export function scoreSections(input: SectionsInput): { report: SectionsReport; m
       const reactSection = reactSections[pair.a];
       const shopifySection = shopifySections[pair.b];
       const textScore = diceSimilarity(reactSection.text, shopifySection.text);
-      const structureMatch = reactSection.shapeHash === shopifySection.shapeHash;
+      const structureMatch = structureAlike(reactSection, shopifySection);
       // Per-pair score folds in a modest structure component: 0.8*text + 0.2*(structure ? 1 : 0).
       pairTextScores.push(SECTION_RULES.textWeight * textScore + (1 - SECTION_RULES.textWeight) * (structureMatch ? 1 : 0));
       perSection.push({ react: sectionTitle(reactSection), order: [pair.a, pair.b], textScore: Number(textScore.toFixed(3)), structureMatch });
@@ -145,9 +160,9 @@ function sectionsMarkdown(input: SectionsInput, report: SectionsReport, totalMat
     `# Section comparison — iteration ${iter}`,
     '',
     `React (truth): ${input.reactBase}`, `Shopify (clone): ${input.shopifyBase}`, '',
-    `> Scoring note: the text subscore blends per-section text similarity with DOM structure:`,
-    `> pairScore = 0.8 x textScore + 0.2 x (structureMatch ? 1 : 0). The per-section \`textScore\``,
-    `> column below stays pure text similarity; \`structureMatch\` shows the structure signal.`, '',
+    `> Scoring note (version 2): the text subscore blends per-section text similarity with structure:`,
+    `> pairScore = 0.8 x textScore + 0.2 x (structureMatch ? 1 : 0), where structureMatch = about the same number`,
+    `> of images, links and headings. The per-section \`textScore\` column below stays pure text similarity.`, '',
     ...(unseeded.length ? [
       `> **WARNING — CATALOG NOT SEEDED:** ${unseeded.length} catalog route(s) 404 on Shopify and are`,
       `> EXCLUDED from the presence score: ${unseeded.map((page) => page.route).join(', ')}.`,

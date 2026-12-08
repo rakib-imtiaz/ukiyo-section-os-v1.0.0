@@ -1,0 +1,291 @@
+{
+  "scoringVersion": 2,
+  "interaction": 0.7368,
+  "tested": 19,
+  "same": 14,
+  "untested": 61,
+  "reused": 13,
+  "issues": [
+    {
+      "id": "i3-2",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"Explore the collection\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"explore the collection\" (main)"
+    },
+    {
+      "id": "i3-3",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"Watch the room take shape\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"watch the room take shape\" (main)"
+    },
+    {
+      "id": "i3-4",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"S01 Slab Bench · $1,450\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"s# slab bench · $#,#\" (main)"
+    },
+    {
+      "id": "i3-5",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"Explore Bedroom, 3 pieces\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"explore bedroom, # pieces\" (main)"
+    },
+    {
+      "id": "i3-14",
+      "kind": "interaction_target",
+      "page": "/about",
+      "title": "\"About\" behaves differently — on every page",
+      "detail": "React: no visible effect · Shopify: opens overlay/modal",
+      "key": "interaction_target|/about|\"about\" behaves differently — on every page"
+    }
+  ],
+  "informational": [
+    {
+      "id": "i3-1",
+      "kind": "coverage_gap",
+      "page": "/",
+      "title": "37 interactive element(s) beyond the 15-click budget were not exercised",
+      "detail": "These elements are EXCLUDED from the interaction score (untested is not passed).",
+      "key": "coverage_gap|/|# interactive element(s) beyond the #-click budget were not exercised"
+    },
+    {
+      "id": "i3-6",
+      "kind": "coverage_gap",
+      "page": "/",
+      "title": "15 control(s) could not be clicked on the React site",
+      "detail": "Not scored (the original itself did not respond to the click): Vior Woodworks, Tables, Seating, Storage, Kitchen, Collection, Kennels, Custom Furniture, ….",
+      "key": "coverage_gap|/|# control(s) could not be clicked on the react site"
+    },
+    {
+      "id": "i3-7",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: a \"Skip to content\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: a \"skip to content\""
+    },
+    {
+      "id": "i3-8",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: button \"Shop the room\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: button \"shop the room\""
+    },
+    {
+      "id": "i3-9",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: button \"Design a custom piece\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: button \"design a custom piece\""
+    },
+    {
+      "id": "i3-10",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: button \"View T05 Sofa Table\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: button \"view t# sofa table\""
+    },
+    {
+      "id": "i3-11",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: a \"Instagram\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: a \"instagram\" — on every page"
+    },
+    {
+      "id": "i3-12",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: a \"Pinterest\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: a \"pinterest\" — on every page"
+    },
+    {
+      "id": "i3-13",
+      "kind": "coverage_gap",
+      "page": "/about",
+      "title": "2 interactive element(s) beyond the 15-click budget were not exercised",
+      "detail": "These elements are EXCLUDED from the interaction score (untested is not passed).",
+      "key": "coverage_gap|/about|# interactive element(s) beyond the #-click budget were not exercised"
+    }
+  ],
+  "accepted": [],
+  "pages": [
+    {
+      "route": "/",
+      "elements": 54,
+      "tested": 6,
+      "same": 2,
+      "different": 0,
+      "missing": 4,
+      "clicked": 15,
+      "reused": 0,
+      "verifiedStatic": 2,
+      "untested": 48,
+      "skippedClicks": 37,
+      "seconds": 344
+    },
+    {
+      "route": "/about",
+      "elements": 32,
+      "tested": 13,
+      "same": 12,
+      "different": 1,
+      "missing": 0,
+      "clicked": 12,
+      "reused": 13,
+      "verifiedStatic": 2,
+      "untested": 13,
+      "skippedClicks": 2,
+      "status": "error",
+      "reason": "page.goto: Navigation to \"https://zapjjhodwyqyk.kimi.page/#/about\" is interrupted by another navigation to \"about:blank\"\nCall log:\n  - navigating to \"https://zapjjhodwyqyk.kimi.page/#/about\", waiting "
+    },
+    {
+      "route": "/collection",
+      "elements": 0,
+      "tested": 0,
+      "same": 0,
+      "different": 0,
+      "missing": 0,
+      "clicked": 0,
+      "reused": 0,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "status": "error",
+      "reason": "page.goto: Navigation to \"https://zapjjhodwyqyk.kimi.page/#/collection\" is interrupted by another navigation to \"about:blank\"\nCall log:\n  - navigating to \"https://zapjjhodwyqyk.kimi.page/#/collection\""
+    },
+    {
+      "route": "/custom-furniture",
+      "elements": 0,
+      "tested": 0,
+      "same": 0,
+      "different": 0,
+      "missing": 0,
+      "clicked": 0,
+      "reused": 0,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "status": "error",
+      "reason": "page.goto: Navigation to \"https://zapjjhodwyqyk.kimi.page/#/custom-furniture\" is interrupted by another navigation to \"about:blank\"\nCall log:\n  - navigating to \"https://zapjjhodwyqyk.kimi.page/#/custo"
+    },
+    {
+      "route": "/dog-kennels",
+      "elements": 0,
+      "tested": 0,
+      "same": 0,
+      "different": 0,
+      "missing": 0,
+      "clicked": 0,
+      "reused": 0,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "status": "error",
+      "reason": "page.goto: Navigation to \"https://zapjjhodwyqyk.kimi.page/#/dog-kennels\" is interrupted by another navigation to \"about:blank\"\nCall log:\n  - navigating to \"https://zapjjhodwyqyk.kimi.page/#/dog-kennel"
+    },
+    {
+      "route": "/journal",
+      "elements": 0,
+      "tested": 0,
+      "same": 0,
+      "different": 0,
+      "missing": 0,
+      "clicked": 0,
+      "reused": 0,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "status": "error",
+      "reason": "page.goto: Navigation to \"https://zapjjhodwyqyk.kimi.page/#/journal\" is interrupted by another navigation to \"about:blank\"\nCall log:\n  - navigating to \"https://zapjjhodwyqyk.kimi.page/#/journal\", wait"
+    },
+    {
+      "route": "/kitchen",
+      "elements": 0,
+      "tested": 0,
+      "same": 0,
+      "different": 0,
+      "missing": 0,
+      "clicked": 0,
+      "reused": 0,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "status": "error",
+      "reason": "page.goto: Navigation to \"https://zapjjhodwyqyk.kimi.page/#/kitchen\" is interrupted by another navigation to \"about:blank\"\nCall log:\n  - navigating to \"https://zapjjhodwyqyk.kimi.page/#/kitchen\", wait"
+    },
+    {
+      "route": "/seating",
+      "elements": 0,
+      "tested": 0,
+      "same": 0,
+      "different": 0,
+      "missing": 0,
+      "clicked": 0,
+      "reused": 0,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "status": "error",
+      "reason": "page.goto: Navigation to \"https://zapjjhodwyqyk.kimi.page/#/seating\" is interrupted by another navigation to \"about:blank\"\nCall log:\n  - navigating to \"https://zapjjhodwyqyk.kimi.page/#/seating\", wait"
+    },
+    {
+      "route": "/storage",
+      "elements": 0,
+      "tested": 0,
+      "same": 0,
+      "different": 0,
+      "missing": 0,
+      "clicked": 0,
+      "reused": 0,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "status": "error",
+      "reason": "page.goto: Navigation to \"https://zapjjhodwyqyk.kimi.page/#/storage\" is interrupted by another navigation to \"about:blank\"\nCall log:\n  - navigating to \"https://zapjjhodwyqyk.kimi.page/#/storage\", wait"
+    },
+    {
+      "route": "/tables",
+      "elements": 0,
+      "tested": 0,
+      "same": 0,
+      "different": 0,
+      "missing": 0,
+      "clicked": 0,
+      "reused": 0,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "status": "error",
+      "reason": "page.goto: Navigation to \"https://zapjjhodwyqyk.kimi.page/#/tables\" is interrupted by another navigation to \"about:blank\"\nCall log:\n  - navigating to \"https://zapjjhodwyqyk.kimi.page/#/tables\", waitin"
+    },
+    {
+      "route": "/woodsmiths",
+      "elements": 0,
+      "tested": 0,
+      "same": 0,
+      "different": 0,
+      "missing": 0,
+      "clicked": 0,
+      "reused": 0,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "status": "error",
+      "reason": "page.goto: Navigation to \"https://zapjjhodwyqyk.kimi.page/#/woodsmiths\" is interrupted by another navigation to \"about:blank\"\nCall log:\n  - navigating to \"https://zapjjhodwyqyk.kimi.page/#/woodsmiths\""
+    }
+  ]
+}

@@ -24,6 +24,8 @@ export interface BuildMeta {
   /** Routes a Rebuild found already built (their page steps verify instead of rewriting). */
   rebuiltRoutes: string[];
   appVersion: string | null;
+  /** false: no AI check step after each page (web builds). Missing = true (older builds, desktop). */
+  verifySteps?: boolean;
 }
 
 /** Outcomes the app reports for a step. 'done' = its signal file appeared. */
@@ -59,6 +61,7 @@ export function parseMeta(body: Record<string, unknown>): BuildMeta {
     qaEngine: ['playwright', 'headed', 'chrome'].includes(text(body.qaEngine, 20)) ? text(body.qaEngine, 20) : 'playwright',
     rebuiltRoutes,
     appVersion: text(body.appVersion, 40) || null,
+    ...(body.verifySteps === false ? { verifySteps: false } : {}),
   };
 }
 
@@ -151,7 +154,7 @@ export const stepTitles = (recipe: Recipe, meta: BuildMeta) => (step: PlannedSte
 
 /** The plan as the app shows it (ids, titles, states — never prompts). */
 export function planOf(recipe: Recipe, build: StepBuild, ledger: StepLedger, session: string | null, running = new Set<string>()) {
-  const plan = planSteps(build.pages);
+  const plan = planSteps(build.pages, { verify: build.meta.verifySteps !== false });
   const records = ledger.records(session);
   const titles = stepTitles(recipe, build.meta);
   const { skipped } = decideNext(plan, records, running, titles);
@@ -190,7 +193,7 @@ export function answerNext(recipe: Recipe, build: StepBuild, ledger: StepLedger,
   const session = text(body.session, 64);
   if (!SESSION.test(session)) throw bad('session must be 8-64 letters, digits, _ or -.');
   const running = new Set((Array.isArray(body.running) ? body.running : []).map((id) => text(id, 80)).filter((id) => STEP_ID.test(id)).slice(0, 20));
-  const plan = planSteps(build.pages);
+  const plan = planSteps(build.pages, { verify: build.meta.verifySteps !== false });
   const known = new Set(plan.map((step) => step.id));
 
   // Results the app couldn't deliver earlier (offline for a moment) arrive here. The app sends at
@@ -246,7 +249,7 @@ export function answerResult(recipe: Recipe, build: StepBuild, ledger: StepLedge
   const outcome = text(body.outcome, 20) as StepOutcome;
   if (!STEP_ID.test(stepId)) throw bad('stepId is not a step of this build.');
   if (!STEP_OUTCOMES.includes(outcome)) throw bad(`outcome must be one of ${STEP_OUTCOMES.join(', ')}.`);
-  const plan = planSteps(build.pages);
+  const plan = planSteps(build.pages, { verify: build.meta.verifySteps !== false });
   const step = plan.find((candidate) => candidate.id === stepId);
   if (!step && !stepId.startsWith('fix:')) throw bad('stepId is not a step of this build.');
   const session = SESSION.test(text(body.session, 64)) ? text(body.session, 64) : null;

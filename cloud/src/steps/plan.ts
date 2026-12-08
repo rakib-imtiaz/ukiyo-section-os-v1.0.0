@@ -96,10 +96,16 @@ export function normalizePages(input: unknown): BuildPage[] {
   return pages;
 }
 
-export function planSteps(pages: BuildPage[]): PlannedStep[] {
+/**
+ * The build's steps. `verify: false` (web builds, 2026-12-01): no AI check step after each page. On a
+ * build store it could not open the pages (storefront password), 27 of 30 changed nothing, and the
+ * free Playwright check compares every page right after the build anyway.
+ */
+export function planSteps(pages: BuildPage[], options: { verify?: boolean } = {}): PlannedStep[] {
+  const verify = options.verify !== false;
   return [
     ...CORE_STEPS.map((kind) => ({ id: kind, kind } as PlannedStep)),
-    ...pages.flatMap((page) => [{ id: `page:${page.slug}`, kind: 'page' as const, page }, { id: `verify:${page.slug}`, kind: 'verify' as const, page }]),
+    ...pages.flatMap((page) => [{ id: `page:${page.slug}`, kind: 'page' as const, page }, ...(verify ? [{ id: `verify:${page.slug}`, kind: 'verify' as const, page }] : [])]),
     { id: 'final', kind: 'final' },
   ];
 }
@@ -165,14 +171,14 @@ export function decideNext(plan: PlannedStep[], records: Map<string, StepRecord>
   const candidates: PlannedStep[] = [];
   for (const build of pageSteps) {
     const verifyId = `verify:${build.page!.slug}`;
-    const verify = plan.find((step) => step.id === verifyId)!;
+    const verify = plan.find((step) => step.id === verifyId);
     if (!record(records, build.id).done) {
       if (running.has(build.id)) continue;
       if (exhausted(build.id)) { skipped.add(build.id); skipped.add(verifyId); continue; }
       candidates.push(build);
       continue;
     }
-    if (record(records, verifyId).done || running.has(verifyId)) continue;
+    if (!verify || record(records, verifyId).done || running.has(verifyId)) continue;
     if (exhausted(verifyId)) { skipped.add(verifyId); continue; }
     candidates.push(verify);
   }

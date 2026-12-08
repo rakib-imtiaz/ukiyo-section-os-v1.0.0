@@ -3,6 +3,7 @@ dist/
 *.log
 .browser-profile/
 .themebot/
+.manasites/
 coverage/
 build/
 release/

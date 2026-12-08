@@ -1,0 +1,1207 @@
+{
+  "presence": 1,
+  "text": 0.7957,
+  "catalogUnseeded": [],
+  "templates": [],
+  "pages": [
+    {
+      "route": "/",
+      "shopifyPath": "/",
+      "status": "ok",
+      "reactSections": 2,
+      "matched": 2,
+      "missing": 0,
+      "extra": 3,
+      "textScore": 0.96,
+      "sections": [
+        {
+          "react": "Wake on the Nile.",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "On 2 August 2027, the Sun goes out over Luxor. For six minutes and twenty-three seconds, we look up together.",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 0.92,
+          "structureMatch": false,
+          "joined": {
+            "react": [
+              1
+            ],
+            "shopify": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "route": "/contact",
+      "shopifyPath": "/pages/contact",
+      "status": "ok",
+      "reactSections": 9,
+      "matched": 9,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.994,
+      "sections": [
+        {
+          "react": "Marhaba. Say hello.",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "email direct answers whatsapp community chat isis her",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "marhaba email whatsapp isis community marhaba email whatsapp",
+          "order": [
+            2,
+            2
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Write directly",
+          "order": [
+            3,
+            3
+          ],
+          "textScore": 0.948,
+          "structureMatch": false
+        },
+        {
+          "react": "in frames from the flight 01 the temples",
+          "order": [
+            4,
+            4
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "the channels in numbers tap to explore the",
+          "order": [
+            5,
+            5
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Step by step.",
+          "order": [
+            6,
+            6
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Questions, answered.",
+          "order": [
+            7,
+            7
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Find your place in the journey.",
+          "order": [
+            8,
+            8
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        }
+      ]
+    },
+    {
+      "route": "/faq",
+      "shopifyPath": "/pages/faq",
+      "status": "ok",
+      "reactSections": 6,
+      "matched": 6,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 1,
+      "sections": [
+        {
+          "react": "Frequently asked questions",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "when where glasses payments heat deposit when where",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "in frames from the flight 01 the nile",
+          "order": [
+            2,
+            2
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "the essentials in numbers tap to explore the",
+          "order": [
+            3,
+            3
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Everything you asked.",
+          "order": [
+            4,
+            4
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "See which pathway fits.",
+          "order": [
+            5,
+            5
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        }
+      ]
+    },
+    {
+      "route": "/giveaway-rules",
+      "shopifyPath": "/pages/giveaway-rules",
+      "status": "ok",
+      "reactSections": 9,
+      "matched": 9,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 1,
+      "sections": [
+        {
+          "react": "Giveaway Rules",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "official rules apply entry eligibility prizes selection",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "eligibility entry selection prizes official eligibility entry selection",
+          "order": [
+            2,
+            2
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Official rules govern",
+          "order": [
+            3,
+            3
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "in frames from the flight 01 balloons over",
+          "order": [
+            4,
+            4
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "the rules in numbers tap to explore the",
+          "order": [
+            5,
+            5
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Step by step.",
+          "order": [
+            6,
+            6
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Questions, answered.",
+          "order": [
+            7,
+            7
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Review the official document.",
+          "order": [
+            8,
+            8
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        }
+      ]
+    },
+    {
+      "route": "/pathways",
+      "shopifyPath": "/pages/pathways",
+      "status": "ok",
+      "reactSections": 9,
+      "matched": 9,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.992,
+      "sections": [
+        {
+          "react": "Find your way in.",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "06 ways to stay 02 aug totality day",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "river courtyard domes gathering plateau sphinx river courtyard",
+          "order": [
+            2,
+            2
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "The river route",
+          "order": [
+            3,
+            3
+          ],
+          "textScore": 0.931,
+          "structureMatch": false
+        },
+        {
+          "react": "in frames from the flight 01 the nile",
+          "order": [
+            4,
+            4
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "the pathways in numbers tap to explore the",
+          "order": [
+            5,
+            5
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Step by step.",
+          "order": [
+            6,
+            6
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Questions, answered.",
+          "order": [
+            7,
+            7
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Find your place in the journey.",
+          "order": [
+            8,
+            8
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        }
+      ]
+    },
+    {
+      "route": "/pathways/gathering",
+      "shopifyPath": "/pages/gathering",
+      "status": "ok",
+      "reactSections": 0,
+      "matched": 0,
+      "missing": 0,
+      "extra": 9,
+      "textScore": null,
+      "sections": []
+    },
+    {
+      "route": "/pathways/giza",
+      "shopifyPath": "/pages/giza",
+      "status": "ok",
+      "reactSections": 0,
+      "matched": 0,
+      "missing": 0,
+      "extra": 10,
+      "textScore": null,
+      "sections": []
+    },
+    {
+      "route": "/pathways/lions-gate",
+      "shopifyPath": "/pages/lions-gate",
+      "status": "ok",
+      "reactSections": 0,
+      "matched": 0,
+      "missing": 0,
+      "extra": 9,
+      "textScore": null,
+      "sections": []
+    },
+    {
+      "route": "/pathways/marsam",
+      "shopifyPath": "/pages/marsam",
+      "status": "ok",
+      "reactSections": 0,
+      "matched": 0,
+      "missing": 0,
+      "extra": 9,
+      "textScore": null,
+      "sections": []
+    },
+    {
+      "route": "/pathways/nile-cruise",
+      "shopifyPath": "/pages/nile-cruise",
+      "status": "ok",
+      "reactSections": 0,
+      "matched": 0,
+      "missing": 0,
+      "extra": 9,
+      "textScore": null,
+      "sections": []
+    },
+    {
+      "route": "/pathways/omda",
+      "shopifyPath": "/pages/omda",
+      "status": "ok",
+      "reactSections": 0,
+      "matched": 0,
+      "missing": 0,
+      "extra": 9,
+      "textScore": null,
+      "sections": []
+    },
+    {
+      "route": "/terms-and-conditions",
+      "shopifyPath": "/pages/terms-and-conditions",
+      "status": "ok",
+      "reactSections": 9,
+      "matched": 9,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.994,
+      "sections": [
+        {
+          "react": "Terms and Conditions",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "v3 current version 13 oct 2026 last updated",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "booking payments cancellations coverage official booking payments cancellations",
+          "order": [
+            2,
+            2
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "What applies",
+          "order": [
+            3,
+            3
+          ],
+          "textScore": 0.945,
+          "structureMatch": false
+        },
+        {
+          "react": "in frames from the flight 01 the pyramids",
+          "order": [
+            4,
+            4
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "the terms in numbers tap to explore the",
+          "order": [
+            5,
+            5
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Step by step.",
+          "order": [
+            6,
+            6
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Questions, answered.",
+          "order": [
+            7,
+            7
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Review the official document.",
+          "order": [
+            8,
+            8
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        }
+      ]
+    },
+    {
+      "route": "/totality",
+      "shopifyPath": "/pages/totality",
+      "status": "ok",
+      "reactSections": 9,
+      "matched": 9,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.996,
+      "sections": [
+        {
+          "react": "Totality over Luxor",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "23 totality 13 01 local time 2114 next",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "six minutes centre line corona 13 01 clear",
+          "order": [
+            2,
+            2
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Why Luxor",
+          "order": [
+            3,
+            3
+          ],
+          "textScore": 0.963,
+          "structureMatch": false
+        },
+        {
+          "react": "in frames from the flight 01 the nile",
+          "order": [
+            4,
+            4
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "the shadow in numbers tap to explore the",
+          "order": [
+            5,
+            5
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Step by step.",
+          "order": [
+            6,
+            6
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Questions, answered.",
+          "order": [
+            7,
+            7
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Find your place in the journey.",
+          "order": [
+            8,
+            8
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        }
+      ]
+    },
+    {
+      "route": "/trilogy",
+      "shopifyPath": "/pages/trilogy",
+      "status": "ok",
+      "reactSections": 9,
+      "matched": 9,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.996,
+      "sections": [
+        {
+          "react": "Three summers, three eclipses",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "2026 iceland 2027 egypt 2028 australasia",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "iceland 2026 egypt 2027 australasia 2028 the saga",
+          "order": [
+            2,
+            2
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "What happened under the glacier",
+          "order": [
+            3,
+            3
+          ],
+          "textScore": 0.961,
+          "structureMatch": false
+        },
+        {
+          "react": "in frames from the flight 01 the river",
+          "order": [
+            4,
+            4
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "the arc in numbers tap to explore the",
+          "order": [
+            5,
+            5
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Step by step.",
+          "order": [
+            6,
+            6
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Questions, answered.",
+          "order": [
+            7,
+            7
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Find your place in the journey.",
+          "order": [
+            8,
+            8
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        }
+      ]
+    }
+  ],
+  "issues": [
+    {
+      "id": "s2-1",
+      "kind": "extra_section",
+      "page": "/",
+      "title": "Extra Shopify section not in React: \"egypt eclipse minutes 23 seconds egypt eclipse minutes\"",
+      "detail": "Excerpt: egypt eclipse 6 MINUTES · 23 SECONDS egypt eclipse 6 MINUTES · 23 SECONDS egypt eclipse 6 MINUTES · 23 SECONDS egypt eclipse 6 MINUTES · 23 SECONDS",
+      "key": "extra_section|/|extra shopify section not in react: \"egypt eclipse minutes # seconds egypt eclipse minutes\""
+    },
+    {
+      "id": "s2-2",
+      "kind": "extra_section",
+      "page": "/",
+      "title": "Extra Shopify section not in React: \"23 minutes of totality 06 pathways in 01\"",
+      "detail": "Excerpt: 6:23 MINUTES OF TOTALITY 06 PATHWAYS IN 01 SHARED JOURNEY",
+      "key": "extra_section|/|extra shopify section not in react: \"# minutes of totality # pathways in #\""
+    },
+    {
+      "id": "s2-3",
+      "kind": "extra_section",
+      "page": "/",
+      "title": "Extra Shopify section not in React: \"Meet herunder the Sun.\"",
+      "detail": "Excerpt: YOUR WAY INTO EGYPT ECLIPSE SHARED BY ISIS INDRIYA Meet her under the Sun. Isis has returned to Egypt again and again. Now she is sharing this journey with the ",
+      "key": "extra_section|/|extra shopify section not in react: \"meet herunder the sun.\""
+    },
+    {
+      "id": "s2-4",
+      "kind": "extra_section",
+      "page": "/pathways/gathering",
+      "title": "Extra Shopify section not in React: \"Luxor Eclipse Gathering\"",
+      "detail": "Excerpt: PATHWAY 04 Luxor Eclipse Gathering About thirty-six hours around totality for those with their own place to stay in Luxor. Continue through Isis PATHWAY 04 SCRO",
+      "key": "extra_section|/pathways/gathering|extra shopify section not in react: \"luxor eclipse gathering\""
+    },
+    {
+      "id": "s2-5",
+      "kind": "extra_section",
+      "page": "/pathways/gathering",
+      "title": "Extra Shopify section not in React: \"36 hours aug west bank 13 01 totality\"",
+      "detail": "Excerpt: 36 HOURS 1 - 3 AUG WEST BANK 13:01 TOTALITY BEGINS",
+      "key": "extra_section|/pathways/gathering|extra shopify section not in react: \"# hours aug west bank # # totality\""
+    },
+    {
+      "id": "s2-6",
+      "kind": "extra_section",
+      "page": "/pathways/gathering",
+      "title": "Extra Shopify section not in React: \"The heart of every pathway\"",
+      "detail": "Excerpt: THE SHAPE OF IT 01 The heart of every pathway The cruise, the hotels, and independent travelers meet on the same private ground near the Colossi of Memnon. 02 H",
+      "key": "extra_section|/pathways/gathering|extra shopify section not in react: \"the heart of every pathway\""
+    },
+    {
+      "id": "s2-7",
+      "kind": "extra_section",
+      "page": "/pathways/gathering",
+      "title": "Extra Shopify section not in React: \"in frames from the flight 01 torchlight on\"",
+      "detail": "Excerpt: IN FRAMES FROM THE FLIGHT 01 Torchlight on the ground 02 The approach 03 The hall 04 The pyramids beyond",
+      "key": "extra_section|/pathways/gathering|extra shopify section not in react: \"in frames from the flight # torchlight on\""
+    },
+    {
+      "id": "s2-8",
+      "kind": "extra_section",
+      "page": "/pathways/gathering",
+      "title": "Extra Shopify section not in React: \"Thirty-six hours at the centre.\"",
+      "detail": "Excerpt: THE GATHERING IN NUMBERS TAP TO EXPLORE THE NUMBERS Thirty-six hours at the centre. One shared arc, from the New Moon ceremony to the send-off brunch. Open the ",
+      "key": "extra_section|/pathways/gathering|extra shopify section not in react: \"thirty-six hours at the centre.\""
+    },
+    {
+      "id": "s2-9",
+      "kind": "extra_section",
+      "page": "/pathways/gathering",
+      "title": "Extra Shopify section not in React: \"Step by step.\"",
+      "detail": "Excerpt: THE ARC HOW IT UNFOLDS Step by step. 1 AUG · DUSK The New Moon ceremony Every pathway converges on private ground near the Colossi of Memnon as the light soften",
+      "key": "extra_section|/pathways/gathering|extra shopify section not in react: \"step by step.\""
+    },
+    {
+      "id": "s2-10",
+      "kind": "extra_section",
+      "page": "/pathways/gathering",
+      "title": "Extra Shopify section not in React: \"compare pathways every path includes the gathering pathway\"",
+      "detail": "Excerpt: COMPARE PATHWAYS EVERY PATH INCLUDES THE GATHERING PATHWAY 01 Nile River Cruise PATHWAY 02 Marsam Historic Hotel PATHWAY 03 Omda Wellness Retreat PATHWAY 05 Giz",
+      "key": "extra_section|/pathways/gathering|extra shopify section not in react: \"compare pathways every path includes the gathering pathway\""
+    },
+    {
+      "id": "s2-11",
+      "kind": "extra_section",
+      "page": "/pathways/gathering",
+      "title": "Extra Shopify section not in React: \"Questions, answered.\"",
+      "detail": "Excerpt: GOOD TO KNOW 3 ANSWERS Questions, answered. Who is the Gathering pass for? For travelers with their own place to stay in Luxor. You get the full arc: ceremony, ",
+      "key": "extra_section|/pathways/gathering|extra shopify section not in react: \"questions, answered.\""
+    },
+    {
+      "id": "s2-12",
+      "kind": "extra_section",
+      "page": "/pathways/gathering",
+      "title": "Extra Shopify section not in React: \"Find your place in the journey.\"",
+      "detail": "Excerpt: EGYPT ECLIPSE · SHARED BY ISIS INDRIYA Find your place in the journey. See the pathways with Isis",
+      "key": "extra_section|/pathways/gathering|extra shopify section not in react: \"find your place in the journey.\""
+    },
+    {
+      "id": "s2-13",
+      "kind": "extra_section",
+      "page": "/pathways/giza",
+      "title": "Extra Shopify section not in React: \"Giza Activation\"",
+      "detail": "Excerpt: AFTER LUXOR Giza Activation An optional three-night extension at the plateau, closing the odyssey beside the Pyramids and the Sphinx. CONTINUE THROUGH ISIS AFTE",
+      "key": "extra_section|/pathways/giza|extra shopify section not in react: \"giza activation\""
+    },
+    {
+      "id": "s2-14",
+      "kind": "extra_section",
+      "page": "/pathways/giza",
+      "title": "Extra Shopify section not in React: \"nights aug giza aug lion gate\"",
+      "detail": "Excerpt: 3 NIGHTS 6 - 9 AUG GIZA 8 AUG LION’S GATE",
+      "key": "extra_section|/pathways/giza|extra shopify section not in react: \"nights aug giza aug lion gate\""
+    },
+    {
+      "id": "s2-15",
+      "kind": "extra_section",
+      "page": "/pathways/giza",
+      "title": "Extra Shopify section not in React: \"plateau museum first light sphinx lion gate plateau\"",
+      "detail": "Excerpt: Plateau ✦ Museum ✦ First Light ✦ Sphinx ✦ Lion’s Gate ✦ Plateau ✦ Museum ✦ First Light ✦ Sphinx ✦ Lion’s Gate ✦ Plateau ✦ Museum ✦ First Light ✦ Sphinx ✦ Lion’s",
+      "key": "extra_section|/pathways/giza|extra shopify section not in react: \"plateau museum first light sphinx lion gate plateau\""
+    },
+    {
+      "id": "s2-16",
+      "kind": "extra_section",
+      "page": "/pathways/giza",
+      "title": "Extra Shopify section not in React: \"The oldest edge of the story\"",
+      "detail": "Excerpt: THE SHAPE OF IT 01 The oldest edge of the story After Luxor, the architecture still holds its alignment with the sky. The last nights unfold at the plateau. 02 ",
+      "key": "extra_section|/pathways/giza|extra shopify section not in react: \"the oldest edge of the story\""
+    },
+    {
+      "id": "s2-17",
+      "kind": "extra_section",
+      "page": "/pathways/giza",
+      "title": "Extra Shopify section not in React: \"in frames from the flight 01 cairo on\"",
+      "detail": "Excerpt: IN FRAMES FROM THE FLIGHT 01 Cairo on the approach 02 The plateau from above 03 The pyramids 04 Final approach",
+      "key": "extra_section|/pathways/giza|extra shopify section not in react: \"in frames from the flight # cairo on\""
+    },
+    {
+      "id": "s2-18",
+      "kind": "extra_section",
+      "page": "/pathways/giza",
+      "title": "Extra Shopify section not in React: \"Three nights at the oldest edge.\"",
+      "detail": "Excerpt: THE EXTENSION IN NUMBERS TAP TO EXPLORE THE NUMBERS Three nights at the oldest edge. The final chapter of the odyssey, measured in mornings and one last night. ",
+      "key": "extra_section|/pathways/giza|extra shopify section not in react: \"three nights at the oldest edge.\""
+    },
+    {
+      "id": "s2-19",
+      "kind": "extra_section",
+      "page": "/pathways/giza",
+      "title": "Extra Shopify section not in React: \"Step by step.\"",
+      "detail": "Excerpt: THE ARC HOW IT UNFOLDS Step by step. 6 AUG North to the plateau After Luxor, three nights at Giza begin. Dinner facing the pyramids. 7 AUG The Grand Egyptian Mu",
+      "key": "extra_section|/pathways/giza|extra shopify section not in react: \"step by step.\""
+    },
+    {
+      "id": "s2-20",
+      "kind": "extra_section",
+      "page": "/pathways/giza",
+      "title": "Extra Shopify section not in React: \"compare pathways every path includes the gathering pathway\"",
+      "detail": "Excerpt: COMPARE PATHWAYS EVERY PATH INCLUDES THE GATHERING PATHWAY 01 Nile River Cruise PATHWAY 02 Marsam Historic Hotel PATHWAY 03 Omda Wellness Retreat PATHWAY 04 Lux",
+      "key": "extra_section|/pathways/giza|extra shopify section not in react: \"compare pathways every path includes the gathering pathway\""
+    },
+    {
+      "id": "s2-21",
+      "kind": "extra_section",
+      "page": "/pathways/giza",
+      "title": "Extra Shopify section not in React: \"Questions, answered.\"",
+      "detail": "Excerpt: GOOD TO KNOW 3 ANSWERS Questions, answered. What is included with Giza Activation? Three nights at Giza, museum and plateau visits, dinner facing the pyramids, ",
+      "key": "extra_section|/pathways/giza|extra shopify section not in react: \"questions, answered.\""
+    },
+    {
+      "id": "s2-22",
+      "kind": "extra_section",
+      "page": "/pathways/giza",
+      "title": "Extra Shopify section not in React: \"Find your place in the journey.\"",
+      "detail": "Excerpt: EGYPT ECLIPSE · SHARED BY ISIS INDRIYA Find your place in the journey. See the pathways with Isis",
+      "key": "extra_section|/pathways/giza|extra shopify section not in react: \"find your place in the journey.\""
+    },
+    {
+      "id": "s2-23",
+      "kind": "extra_section",
+      "page": "/pathways/lions-gate",
+      "title": "Extra Shopify section not in React: \"Lion’s Gate Celebration\"",
+      "detail": "Excerpt: FINAL CELEBRATION Lion’s Gate Celebration One evening near the Sphinx and pyramids on 8 August, open on its own or included with the Giza Activation. Continue t",
+      "key": "extra_section|/pathways/lions-gate|extra shopify section not in react: \"lion’s gate celebration\""
+    },
+    {
+      "id": "s2-24",
+      "kind": "extra_section",
+      "page": "/pathways/lions-gate",
+      "title": "Extra Shopify section not in React: \"aug one evening giza near the sphinx open\"",
+      "detail": "Excerpt: 8 AUG ONE EVENING GIZA NEAR THE SPHINX OPEN TO ALL",
+      "key": "extra_section|/pathways/lions-gate|extra shopify section not in react: \"aug one evening giza near the sphinx open\""
+    },
+    {
+      "id": "s2-25",
+      "kind": "extra_section",
+      "page": "/pathways/lions-gate",
+      "title": "Extra Shopify section not in React: \"The final shared night\"",
+      "detail": "Excerpt: THE SHAPE OF IT 01 The final shared night On 8/8, the date tied to the rising of Sirius, the community gathers near the Sphinx and pyramids. 02 Included with Gi",
+      "key": "extra_section|/pathways/lions-gate|extra shopify section not in react: \"the final shared night\""
+    },
+    {
+      "id": "s2-26",
+      "kind": "extra_section",
+      "page": "/pathways/lions-gate",
+      "title": "Extra Shopify section not in React: \"in frames from the flight 01 the pyramids\"",
+      "detail": "Excerpt: IN FRAMES FROM THE FLIGHT 01 The pyramids at dusk 02 The Sphinx approach 03 Cairo beyond 04 Torchlight",
+      "key": "extra_section|/pathways/lions-gate|extra shopify section not in react: \"in frames from the flight # the pyramids\""
+    },
+    {
+      "id": "s2-27",
+      "kind": "extra_section",
+      "page": "/pathways/lions-gate",
+      "title": "Extra Shopify section not in React: \"One night, the whole arc.\"",
+      "detail": "Excerpt: THE EVENING IN NUMBERS TAP TO EXPLORE THE NUMBERS One night, the whole arc. A single evening that closes ten days of river, temples, and shadow. Open the infogr",
+      "key": "extra_section|/pathways/lions-gate|extra shopify section not in react: \"one night, the whole arc.\""
+    },
+    {
+      "id": "s2-28",
+      "kind": "extra_section",
+      "page": "/pathways/lions-gate",
+      "title": "Extra Shopify section not in React: \"Step by step.\"",
+      "detail": "Excerpt: THE ARC HOW IT UNFOLDS Step by step. 8 AUG · AFTERNOON Arrive at the plateau The community gathers near the Sphinx and pyramids as the heat leaves the stone. 8 ",
+      "key": "extra_section|/pathways/lions-gate|extra shopify section not in react: \"step by step.\""
+    },
+    {
+      "id": "s2-29",
+      "kind": "extra_section",
+      "page": "/pathways/lions-gate",
+      "title": "Extra Shopify section not in React: \"compare pathways every path includes the gathering pathway\"",
+      "detail": "Excerpt: COMPARE PATHWAYS EVERY PATH INCLUDES THE GATHERING PATHWAY 01 Nile River Cruise PATHWAY 02 Marsam Historic Hotel PATHWAY 03 Omda Wellness Retreat PATHWAY 04 Lux",
+      "key": "extra_section|/pathways/lions-gate|extra shopify section not in react: \"compare pathways every path includes the gathering pathway\""
+    },
+    {
+      "id": "s2-30",
+      "kind": "extra_section",
+      "page": "/pathways/lions-gate",
+      "title": "Extra Shopify section not in React: \"Questions, answered.\"",
+      "detail": "Excerpt: GOOD TO KNOW 3 ANSWERS Questions, answered. Can I join Lion’s Gate without Giza? Yes. The evening is open separately to travelers staying elsewhere, and it is a",
+      "key": "extra_section|/pathways/lions-gate|extra shopify section not in react: \"questions, answered.\""
+    },
+    {
+      "id": "s2-31",
+      "kind": "extra_section",
+      "page": "/pathways/lions-gate",
+      "title": "Extra Shopify section not in React: \"Find your place in the journey.\"",
+      "detail": "Excerpt: EGYPT ECLIPSE · SHARED BY ISIS INDRIYA Find your place in the journey. See the pathways with Isis",
+      "key": "extra_section|/pathways/lions-gate|extra shopify section not in react: \"find your place in the journey.\""
+    },
+    {
+      "id": "s2-32",
+      "kind": "extra_section",
+      "page": "/pathways/marsam",
+      "title": "Extra Shopify section not in React: \"Marsam Historic Hotel\"",
+      "detail": "Excerpt: PATHWAY 02 Marsam Historic Hotel Five nights inside a century-old dig house on the West Bank, the closest stay to the Gathering grounds. Continue through Isis P",
+      "key": "extra_section|/pathways/marsam|extra shopify section not in react: \"marsam historic hotel\""
+    },
+    {
+      "id": "s2-33",
+      "kind": "extra_section",
+      "page": "/pathways/marsam",
+      "title": "Extra Shopify section not in React: \"nights aug arrive aug depart\"",
+      "detail": "Excerpt: 5 NIGHTS 1 AUG ARRIVE 6 AUG DEPART",
+      "key": "extra_section|/pathways/marsam|extra shopify section not in react: \"nights aug arrive aug depart\""
+    },
+    {
+      "id": "s2-34",
+      "kind": "extra_section",
+      "page": "/pathways/marsam",
+      "title": "Extra Shopify section not in React: \"The archaeologists’ house\"",
+      "detail": "Excerpt: THE SHAPE OF IT 01 The archaeologists’ house Low mud-brick walls, a garden courtyard, and the Theban hills behind. The Marsam still carries the feeling of a wor",
+      "key": "extra_section|/pathways/marsam|extra shopify section not in react: \"the archaeologists’ house\""
+    },
+    {
+      "id": "s2-35",
+      "kind": "extra_section",
+      "page": "/pathways/marsam",
+      "title": "Extra Shopify section not in React: \"in frames from the flight 01 karnak at\"",
+      "detail": "Excerpt: IN FRAMES FROM THE FLIGHT 01 Karnak at first light 02 The tomb valley 03 Torchlight near the West Bank 04 The Nile nearby",
+      "key": "extra_section|/pathways/marsam|extra shopify section not in react: \"in frames from the flight # karnak at\""
+    },
+    {
+      "id": "s2-36",
+      "kind": "extra_section",
+      "page": "/pathways/marsam",
+      "title": "Extra Shopify section not in React: \"A century of dig house history.\"",
+      "detail": "Excerpt: THE STAY IN NUMBERS TAP TO EXPLORE THE NUMBERS A century of dig house history. Why the Marsam is the most immediate way to meet the week. Open the infographic 5",
+      "key": "extra_section|/pathways/marsam|extra shopify section not in react: \"a century of dig house history.\""
+    },
+    {
+      "id": "s2-37",
+      "kind": "extra_section",
+      "page": "/pathways/marsam",
+      "title": "Extra Shopify section not in React: \"Step by step.\"",
+      "detail": "Excerpt: THE ARC HOW IT UNFOLDS Step by step. 1 AUG Arrive at the house Check in beneath the Theban hills. First shared meal in the garden courtyard. 2 AUG Walk to total",
+      "key": "extra_section|/pathways/marsam|extra shopify section not in react: \"step by step.\""
+    },
+    {
+      "id": "s2-38",
+      "kind": "extra_section",
+      "page": "/pathways/marsam",
+      "title": "Extra Shopify section not in React: \"compare pathways every path includes the gathering pathway\"",
+      "detail": "Excerpt: COMPARE PATHWAYS EVERY PATH INCLUDES THE GATHERING PATHWAY 01 Nile River Cruise PATHWAY 03 Omda Wellness Retreat PATHWAY 04 Luxor Eclipse Gathering AFTER LUXOR ",
+      "key": "extra_section|/pathways/marsam|extra shopify section not in react: \"compare pathways every path includes the gathering pathway\""
+    },
+    {
+      "id": "s2-39",
+      "kind": "extra_section",
+      "page": "/pathways/marsam",
+      "title": "Extra Shopify section not in React: \"Questions, answered.\"",
+      "detail": "Excerpt: GOOD TO KNOW 3 ANSWERS Questions, answered. How close is Marsam to the Gathering? It is the closest stay to the Gathering grounds. You walk from the garden cour",
+      "key": "extra_section|/pathways/marsam|extra shopify section not in react: \"questions, answered.\""
+    },
+    {
+      "id": "s2-40",
+      "kind": "extra_section",
+      "page": "/pathways/marsam",
+      "title": "Extra Shopify section not in React: \"Find your place in the journey.\"",
+      "detail": "Excerpt: EGYPT ECLIPSE · SHARED BY ISIS INDRIYA Find your place in the journey. See the pathways with Isis",
+      "key": "extra_section|/pathways/marsam|extra shopify section not in react: \"find your place in the journey.\""
+    },
+    {
+      "id": "s2-41",
+      "kind": "extra_section",
+      "page": "/pathways/nile-cruise",
+      "title": "Extra Shopify section not in React: \"Nile River Cruise\"",
+      "detail": "Excerpt: PATHWAY 01 Nile River Cruise Seven nights from Aswan to Luxor and back, with temples by morning, the river by afternoon, and the Gathering held at the heart of ",
+      "key": "extra_section|/pathways/nile-cruise|extra shopify section not in react: \"nile river cruise\""
+    },
+    {
+      "id": "s2-42",
+      "kind": "extra_section",
+      "page": "/pathways/nile-cruise",
+      "title": "Extra Shopify section not in React: \"nights 30 jul departs aswan aug returns south\"",
+      "detail": "Excerpt: 7 NIGHTS 30 JUL DEPARTS ASWAN 6 AUG RETURNS SOUTH",
+      "key": "extra_section|/pathways/nile-cruise|extra shopify section not in react: \"nights # jul departs aswan aug returns south\""
+    },
+    {
+      "id": "s2-43",
+      "kind": "extra_section",
+      "page": "/pathways/nile-cruise",
+      "title": "Extra Shopify section not in React: \"Eight days on the river\"",
+      "detail": "Excerpt: THE SHAPE OF IT 01 Eight days on the river Cruise north through Edfu and the Esna lock to Luxor, then return by Edfu, Kom Ombo, Abu Simbel, and Philae. 02 A flo",
+      "key": "extra_section|/pathways/nile-cruise|extra shopify section not in react: \"eight days on the river\""
+    },
+    {
+      "id": "s2-44",
+      "kind": "extra_section",
+      "page": "/pathways/nile-cruise",
+      "title": "Extra Shopify section not in React: \"in frames from the flight 01 dawn departure\"",
+      "detail": "Excerpt: IN FRAMES FROM THE FLIGHT 01 Dawn departure on the Nile 02 Low over the water 03 Karnak passing north 04 The hall of columns",
+      "key": "extra_section|/pathways/nile-cruise|extra shopify section not in react: \"in frames from the flight # dawn departure\""
+    },
+    {
+      "id": "s2-45",
+      "kind": "extra_section",
+      "page": "/pathways/nile-cruise",
+      "title": "Extra Shopify section not in React: \"Eight days, one river.\"",
+      "detail": "Excerpt: THE ROUTE IN NUMBERS TAP TO EXPLORE THE NUMBERS Eight days, one river. The distance each chapter holds in the week, from temples at dawn to the longest night. O",
+      "key": "extra_section|/pathways/nile-cruise|extra shopify section not in react: \"eight days, one river.\""
+    },
+    {
+      "id": "s2-46",
+      "kind": "extra_section",
+      "page": "/pathways/nile-cruise",
+      "title": "Extra Shopify section not in React: \"Step by step.\"",
+      "detail": "Excerpt: THE ARC HOW IT UNFOLDS Step by step. 30 JUL Aswan, all aboard The Jaz Crown Prince casts off north. First evening on deck as the river widens. 31 JUL - 1 AUG Te",
+      "key": "extra_section|/pathways/nile-cruise|extra shopify section not in react: \"step by step.\""
+    },
+    {
+      "id": "s2-47",
+      "kind": "extra_section",
+      "page": "/pathways/nile-cruise",
+      "title": "Extra Shopify section not in React: \"compare pathways every path includes the gathering pathway\"",
+      "detail": "Excerpt: COMPARE PATHWAYS EVERY PATH INCLUDES THE GATHERING PATHWAY 02 Marsam Historic Hotel PATHWAY 03 Omda Wellness Retreat PATHWAY 04 The Gathering PATHWAY 05 Giza Ac",
+      "key": "extra_section|/pathways/nile-cruise|extra shopify section not in react: \"compare pathways every path includes the gathering pathway\""
+    },
+    {
+      "id": "s2-48",
+      "kind": "extra_section",
+      "page": "/pathways/nile-cruise",
+      "title": "Extra Shopify section not in React: \"Questions, answered.\"",
+      "detail": "Excerpt: GOOD TO KNOW 3 ANSWERS Questions, answered. What ship is the cruise on? The chartered Jaz Crown Prince, sailing Aswan to Luxor and back over seven nights, with ",
+      "key": "extra_section|/pathways/nile-cruise|extra shopify section not in react: \"questions, answered.\""
+    },
+    {
+      "id": "s2-49",
+      "kind": "extra_section",
+      "page": "/pathways/nile-cruise",
+      "title": "Extra Shopify section not in React: \"Find your place in the journey.\"",
+      "detail": "Excerpt: EGYPT ECLIPSE · SHARED BY ISIS INDRIYA Find your place in the journey. See the pathways with Isis",
+      "key": "extra_section|/pathways/nile-cruise|extra shopify section not in react: \"find your place in the journey.\""
+    },
+    {
+      "id": "s2-50",
+      "kind": "extra_section",
+      "page": "/pathways/omda",
+      "title": "Extra Shopify section not in React: \"Omda Wellness Retreat\"",
+      "detail": "Excerpt: PATHWAY 03 Omda Wellness Retreat Seven nights around a pool and garden among the domes, at a gentler pace on Luxor’s West Bank. Continue through Isis PATHWAY 03",
+      "key": "extra_section|/pathways/omda|extra shopify section not in react: \"omda wellness retreat\""
+    },
+    {
+      "id": "s2-51",
+      "kind": "extra_section",
+      "page": "/pathways/omda",
+      "title": "Extra Shopify section not in React: \"nights 10 min to the grounds 30 jul\"",
+      "detail": "Excerpt: 7 NIGHTS 10 MIN TO THE GROUNDS 30 JUL TO 6 AUGUST",
+      "key": "extra_section|/pathways/omda|extra shopify section not in react: \"nights # min to the grounds # jul\""
+    },
+    {
+      "id": "s2-52",
+      "kind": "extra_section",
+      "page": "/pathways/omda",
+      "title": "Extra Shopify section not in React: \"A gentler pace\"",
+      "detail": "Excerpt: THE SHAPE OF IT 01 A gentler pace Omda is built around rest: mornings at the pool, quiet paths through the village, and space to return to yourself between shar",
+      "key": "extra_section|/pathways/omda|extra shopify section not in react: \"a gentler pace\""
+    },
+    {
+      "id": "s2-53",
+      "kind": "extra_section",
+      "page": "/pathways/omda",
+      "title": "Extra Shopify section not in React: \"in frames from the flight 01 sunrise over\"",
+      "detail": "Excerpt: IN FRAMES FROM THE FLIGHT 01 Sunrise over the West Bank 02 Temple mornings 03 The valley nearby 04 The quiet approach",
+      "key": "extra_section|/pathways/omda|extra shopify section not in react: \"in frames from the flight # sunrise over\""
+    },
+    {
+      "id": "s2-54",
+      "kind": "extra_section",
+      "page": "/pathways/omda",
+      "title": "Extra Shopify section not in React: \"Rest is the itinerary.\"",
+      "detail": "Excerpt: THE RETREAT IN NUMBERS TAP TO EXPLORE THE NUMBERS Rest is the itinerary. How a week at Omda balances stillness and ceremony. Open the infographic 7 10 3+ Most",
+      "key": "extra_section|/pathways/omda|extra shopify section not in react: \"rest is the itinerary.\""
+    },
+    {
+      "id": "s2-55",
+      "kind": "extra_section",
+      "page": "/pathways/omda",
+      "title": "Extra Shopify section not in React: \"Step by step.\"",
+      "detail": "Excerpt: THE ARC HOW IT UNFOLDS Step by step. 30 JUL Arrive and exhale Seven nights begin among the domes. The pool, the garden, and nothing on the schedule. 31 JUL - 1 ",
+      "key": "extra_section|/pathways/omda|extra shopify section not in react: \"step by step.\""
+    },
+    {
+      "id": "s2-56",
+      "kind": "extra_section",
+      "page": "/pathways/omda",
+      "title": "Extra Shopify section not in React: \"compare pathways every path includes the gathering pathway\"",
+      "detail": "Excerpt: COMPARE PATHWAYS EVERY PATH INCLUDES THE GATHERING PATHWAY 01 Nile River Cruise PATHWAY 02 Marsam Historic Hotel PATHWAY 04 The Gathering PATHWAY 05 Giza Activa",
+      "key": "extra_section|/pathways/omda|extra shopify section not in react: \"compare pathways every path includes the gathering pathway\""
+    },
+    {
+      "id": "s2-57",
+      "kind": "extra_section",
+      "page": "/pathways/omda",
+      "title": "Extra Shopify section not in React: \"Questions, answered.\"",
+      "detail": "Excerpt: GOOD TO KNOW 3 ANSWERS Questions, answered. What makes Omda different? Pace. Omda is built around rest: the pool, the garden, village paths, and space between s",
+      "key": "extra_section|/pathways/omda|extra shopify section not in react: \"questions, answered.\""
+    },
+    {
+      "id": "s2-58",
+      "kind": "extra_section",
+      "page": "/pathways/omda",
+      "title": "Extra Shopify section not in React: \"Find your place in the journey.\"",
+      "detail": "Excerpt: EGYPT ECLIPSE · SHARED BY ISIS INDRIYA Find your place in the journey. See the pathways with Isis",
+      "key": "extra_section|/pathways/omda|extra shopify section not in react: \"find your place in the journey.\""
+    }
+  ],
+  "accepted": []
+}

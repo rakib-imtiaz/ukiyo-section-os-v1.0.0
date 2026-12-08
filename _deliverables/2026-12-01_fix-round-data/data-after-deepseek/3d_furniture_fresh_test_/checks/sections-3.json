@@ -1,0 +1,2351 @@
+{
+  "scoringVersion": 2,
+  "presence": 0.9434,
+  "text": 0.9539,
+  "catalogUnseeded": [],
+  "templates": [],
+  "notChecked": [],
+  "captureProblems": [],
+  "captureFailed": null,
+  "pages": [
+    {
+      "route": "/",
+      "shopifyPath": "/",
+      "status": "ok",
+      "reactSections": 7,
+      "matched": 7,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.932,
+      "sections": [
+        {
+          "react": "Furniture with a past worth preserving.",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 0.538,
+          "structureMatch": false,
+          "counts": {
+            "react": [
+              3,
+              0,
+              3
+            ],
+            "shopify": [
+              4,
+              0,
+              6
+            ]
+          }
+        },
+        {
+          "react": "from fallen trees to heirloom furniture every piece",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              0,
+              0
+            ],
+            "shopify": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "react": "Solid wood, nothing else.",
+          "order": [
+            2,
+            2
+          ],
+          "textScore": 0.984,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              10,
+              0,
+              1
+            ],
+            "shopify": [
+              8,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "Every piece carriesthe tree it came fromand the hands that shaped it.",
+          "order": [
+            3,
+            3
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              7,
+              0,
+              8
+            ],
+            "shopify": [
+              7,
+              0,
+              8
+            ]
+          }
+        },
+        {
+          "react": "Local hardwoods, from Northern California to Oregon.",
+          "order": [
+            4,
+            4
+          ],
+          "textScore": 1,
+          "structureMatch": false,
+          "counts": {
+            "react": [
+              2,
+              0,
+              1
+            ],
+            "shopify": [
+              2,
+              2,
+              1
+            ]
+          }
+        },
+        {
+          "react": "Showcase your craft.We handle the rest.",
+          "order": [
+            5,
+            5
+          ],
+          "textScore": 1,
+          "structureMatch": false,
+          "counts": {
+            "react": [
+              2,
+              0,
+              1
+            ],
+            "shopify": [
+              2,
+              2,
+              1
+            ]
+          }
+        },
+        {
+          "react": "The journal",
+          "order": [
+            6,
+            6
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              7,
+              0,
+              4
+            ],
+            "shopify": [
+              7,
+              1,
+              4
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "route": "/about",
+      "shopifyPath": "/pages/about",
+      "status": "ok",
+      "reactSections": 9,
+      "matched": 9,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.998,
+      "sections": [
+        {
+          "react": "Furniture should tell a story,not just fill a room.",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              2,
+              0,
+              1
+            ],
+            "shopify": [
+              2,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "Not a furniture store.A showroom and consignment platform.",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              0,
+              1
+            ],
+            "shopify": [
+              0,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "We're a startup.And we're honest about it.",
+          "order": [
+            2,
+            2
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              1,
+              0,
+              1
+            ],
+            "shopify": [
+              1,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "2026 founded in grass valley california founder at",
+          "order": [
+            3,
+            3
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              0,
+              0
+            ],
+            "shopify": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "react": "From fallen trees to heirloom furniture.",
+          "order": [
+            4,
+            4
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              0,
+              5
+            ],
+            "shopify": [
+              0,
+              0,
+              5
+            ]
+          }
+        },
+        {
+          "react": "good trees make good rooms good woodsmiths make",
+          "order": [
+            5,
+            5
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              1,
+              0,
+              0
+            ],
+            "shopify": [
+              1,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "react": "What owners say.",
+          "order": [
+            6,
+            6
+          ],
+          "textScore": 0.986,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              4,
+              0,
+              1
+            ],
+            "shopify": [
+              4,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "visit the workshop come touch the grain photos",
+          "order": [
+            7,
+            7
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              2,
+              0,
+              0
+            ],
+            "shopify": [
+              2,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "react": "Browse the collection.",
+          "order": [
+            8,
+            8
+          ],
+          "textScore": 1,
+          "structureMatch": false,
+          "counts": {
+            "react": [
+              2,
+              0,
+              2
+            ],
+            "shopify": [
+              2,
+              2,
+              2
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "route": "/collection",
+      "shopifyPath": "/pages/collection",
+      "status": "ok",
+      "reactSections": 12,
+      "matched": 12,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.97,
+      "sections": [
+        {
+          "react": "Every piece,every maker,every tree.",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 0.942,
+          "structureMatch": false,
+          "counts": {
+            "react": [
+              10,
+              0,
+              1
+            ],
+            "shopify": [
+              16,
+              8,
+              1
+            ]
+          }
+        },
+        {
+          "react": "New in the shop.",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 0.829,
+          "structureMatch": false,
+          "counts": {
+            "react": [
+              12,
+              0,
+              5
+            ],
+            "shopify": [
+              12,
+              3,
+              7
+            ]
+          }
+        },
+        {
+          "react": "The kitchen edit.",
+          "order": [
+            2,
+            2
+          ],
+          "textScore": 0.989,
+          "structureMatch": false,
+          "counts": {
+            "react": [
+              11,
+              0,
+              5
+            ],
+            "shopify": [
+              16,
+              4,
+              9
+            ]
+          }
+        },
+        {
+          "react": "For the bedroom.",
+          "order": [
+            3,
+            3
+          ],
+          "textScore": 0.875,
+          "structureMatch": false,
+          "counts": {
+            "react": [
+              8,
+              0,
+              4
+            ],
+            "shopify": [
+              12,
+              3,
+              7
+            ]
+          }
+        },
+        {
+          "react": "six species standard on every piece white oak",
+          "order": [
+            4,
+            4
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              0,
+              0
+            ],
+            "shopify": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "react": "How the collection works.",
+          "order": [
+            5,
+            5
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              4,
+              0,
+              5
+            ],
+            "shopify": [
+              4,
+              0,
+              5
+            ]
+          }
+        },
+        {
+          "react": "You'll know the maker and the tree.",
+          "order": [
+            6,
+            6
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              1,
+              0,
+              1
+            ],
+            "shopify": [
+              1,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "guests ask about the table before they ask",
+          "order": [
+            7,
+            7
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              1,
+              0,
+              0
+            ],
+            "shopify": [
+              1,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "react": "who makes your furniture right now everything you",
+          "order": [
+            8,
+            8
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              0,
+              0
+            ],
+            "shopify": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "react": "What owners say.",
+          "order": [
+            9,
+            9
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              4,
+              0,
+              1
+            ],
+            "shopify": [
+              4,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "Fair questions.",
+          "order": [
+            10,
+            10
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              4,
+              0,
+              1
+            ],
+            "shopify": [
+              4,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "Rather talk it through?",
+          "order": [
+            11,
+            11
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              2,
+              1
+            ],
+            "shopify": [
+              0,
+              2,
+              1
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "route": "/custom-furniture",
+      "shopifyPath": "/pages/custom-furniture",
+      "status": "ok",
+      "reactSections": 7,
+      "matched": 7,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.978,
+      "sections": [
+        {
+          "react": "perspective front side top tables coffee table white",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 0.867,
+          "structureMatch": false,
+          "counts": {
+            "react": [
+              10,
+              0,
+              0
+            ],
+            "shopify": [
+              12,
+              2,
+              1
+            ]
+          }
+        },
+        {
+          "react": "six species standard on every piece white oak",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              0,
+              0
+            ],
+            "shopify": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "react": "species to choose from including goby walnut and",
+          "order": [
+            2,
+            2
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              0,
+              0
+            ],
+            "shopify": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "react": "From idea to delivery.",
+          "order": [
+            3,
+            3
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              0,
+              5
+            ],
+            "shopify": [
+              0,
+              0,
+              5
+            ]
+          }
+        },
+        {
+          "react": "we designed the conference table on tuesday had",
+          "order": [
+            4,
+            4
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              1,
+              0,
+              0
+            ],
+            "shopify": [
+              1,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "react": "What owners say.",
+          "order": [
+            5,
+            5
+          ],
+          "textScore": 0.981,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              4,
+              0,
+              1
+            ],
+            "shopify": [
+              4,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "Fair questions.",
+          "order": [
+            6,
+            6
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              4,
+              0,
+              1
+            ],
+            "shopify": [
+              4,
+              0,
+              1
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "route": "/dog-kennels",
+      "shopifyPath": "/pages/dog-kennels",
+      "status": "ok",
+      "reactSections": 12,
+      "matched": 12,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.998,
+      "sections": [
+        {
+          "react": "Dog kennels,built like furniture.",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              1,
+              0,
+              1
+            ],
+            "shopify": [
+              1,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "Pick the size.",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 1,
+          "structureMatch": false,
+          "counts": {
+            "react": [
+              12,
+              0,
+              5
+            ],
+            "shopify": [
+              16,
+              4,
+              9
+            ]
+          }
+        },
+        {
+          "react": "Frame",
+          "order": [
+            2,
+            2
+          ],
+          "textScore": 1,
+          "structureMatch": false,
+          "counts": {
+            "react": [
+              0,
+              0,
+              1
+            ],
+            "shopify": [
+              2,
+              1,
+              5
+            ]
+          }
+        },
+        {
+          "react": "The sizing guide.",
+          "order": [
+            3,
+            3
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              0,
+              1
+            ],
+            "shopify": [
+              0,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "Anatomy of a better den.",
+          "order": [
+            4,
+            4
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              0,
+              6
+            ],
+            "shopify": [
+              0,
+              0,
+              6
+            ]
+          }
+        },
+        {
+          "react": "A kennel your living room doesn't mind.",
+          "order": [
+            5,
+            5
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              1,
+              0,
+              1
+            ],
+            "shopify": [
+              1,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "the dog doesn know it reclaimed oak from",
+          "order": [
+            6,
+            6
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              1,
+              0,
+              0
+            ],
+            "shopify": [
+              1,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "react": "who makes your furniture right now everything you",
+          "order": [
+            7,
+            7
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              0,
+              0
+            ],
+            "shopify": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "react": "What owners say.",
+          "order": [
+            8,
+            8
+          ],
+          "textScore": 0.982,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              4,
+              0,
+              1
+            ],
+            "shopify": [
+              4,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "six species standard on every piece white oak",
+          "order": [
+            9,
+            9
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              0,
+              0
+            ],
+            "shopify": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "react": "Fair questions.",
+          "order": [
+            10,
+            10
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              5,
+              0,
+              1
+            ],
+            "shopify": [
+              5,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "Not sure about size?",
+          "order": [
+            11,
+            11
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              2,
+              1
+            ],
+            "shopify": [
+              0,
+              2,
+              1
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "route": "/journal",
+      "shopifyPath": "/blogs/field-notes",
+      "status": "ok",
+      "reactSections": 7,
+      "matched": 1,
+      "missing": 6,
+      "extra": 0,
+      "textScore": 0.899,
+      "sections": [
+        {
+          "react": "The journal",
+          "order": [
+            6,
+            0
+          ],
+          "textScore": 0.899,
+          "structureMatch": false,
+          "counts": {
+            "react": [
+              7,
+              0,
+              4
+            ],
+            "shopify": [
+              3,
+              3,
+              4
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "route": "/kitchen",
+      "shopifyPath": "/pages/kitchen",
+      "status": "ok",
+      "reactSections": 11,
+      "matched": 11,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.982,
+      "sections": [
+        {
+          "react": "The kitchen,built like furniture.",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              1,
+              0,
+              1
+            ],
+            "shopify": [
+              1,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "The collection.",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 0.99,
+          "structureMatch": false,
+          "counts": {
+            "react": [
+              11,
+              0,
+              5
+            ],
+            "shopify": [
+              16,
+              4,
+              9
+            ]
+          }
+        },
+        {
+          "react": "What each piece is for.",
+          "order": [
+            2,
+            2
+          ],
+          "textScore": 0.848,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              0,
+              1
+            ],
+            "shopify": [
+              0,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "How kitchen pieces are made here.",
+          "order": [
+            3,
+            3
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              4,
+              0,
+              5
+            ],
+            "shopify": [
+              4,
+              0,
+              5
+            ]
+          }
+        },
+        {
+          "react": "A gift with a tree's name on it.",
+          "order": [
+            4,
+            4
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              1,
+              0,
+              1
+            ],
+            "shopify": [
+              1,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "the knife rail is the most complimented thing",
+          "order": [
+            5,
+            5
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              1,
+              0,
+              0
+            ],
+            "shopify": [
+              1,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "react": "who makes your furniture right now everything you",
+          "order": [
+            6,
+            6
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              0,
+              0
+            ],
+            "shopify": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "react": "What owners say.",
+          "order": [
+            7,
+            7
+          ],
+          "textScore": 0.966,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              2,
+              0,
+              1
+            ],
+            "shopify": [
+              2,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "six species standard on every piece white oak",
+          "order": [
+            8,
+            8
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              0,
+              0
+            ],
+            "shopify": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "react": "Fair questions.",
+          "order": [
+            9,
+            9
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              4,
+              0,
+              1
+            ],
+            "shopify": [
+              4,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "The kitchen deserves the same trees.",
+          "order": [
+            10,
+            10
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              2,
+              1
+            ],
+            "shopify": [
+              0,
+              2,
+              1
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "route": "/seating",
+      "shopifyPath": "/pages/seating",
+      "status": "ok",
+      "reactSections": 11,
+      "matched": 11,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.989,
+      "sections": [
+        {
+          "react": "Benches built forthe hours nobody counts.",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              1,
+              0,
+              1
+            ],
+            "shopify": [
+              1,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "The collection.",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 1,
+          "structureMatch": false,
+          "counts": {
+            "react": [
+              5,
+              0,
+              3
+            ],
+            "shopify": [
+              7,
+              2,
+              5
+            ]
+          }
+        },
+        {
+          "react": "What holds you up.",
+          "order": [
+            2,
+            2
+          ],
+          "textScore": 0.976,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              0,
+              1
+            ],
+            "shopify": [
+              0,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "How seating is made here.",
+          "order": [
+            3,
+            3
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              4,
+              0,
+              5
+            ],
+            "shopify": [
+              4,
+              0,
+              5
+            ]
+          }
+        },
+        {
+          "react": "One tree, bench to table.",
+          "order": [
+            4,
+            4
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              1,
+              0,
+              1
+            ],
+            "shopify": [
+              1,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "the bench by the door is the first",
+          "order": [
+            5,
+            5
+          ],
+          "textScore": 0.955,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              1,
+              0,
+              0
+            ],
+            "shopify": [
+              1,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "react": "who makes your furniture right now everything you",
+          "order": [
+            6,
+            6
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              0,
+              0
+            ],
+            "shopify": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "react": "What owners say.",
+          "order": [
+            7,
+            7
+          ],
+          "textScore": 0.947,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              2,
+              0,
+              1
+            ],
+            "shopify": [
+              2,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "six species standard on every piece white oak",
+          "order": [
+            8,
+            8
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              0,
+              0
+            ],
+            "shopify": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "react": "Fair questions.",
+          "order": [
+            9,
+            9
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              4,
+              0,
+              1
+            ],
+            "shopify": [
+              4,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "Sit in it first.",
+          "order": [
+            10,
+            10
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              2,
+              1
+            ],
+            "shopify": [
+              0,
+              2,
+              1
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "route": "/storage",
+      "shopifyPath": "/pages/storage",
+      "status": "ok",
+      "reactSections": 11,
+      "matched": 11,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.976,
+      "sections": [
+        {
+          "react": "Storage that becomespart of the wall.",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              1,
+              0,
+              1
+            ],
+            "shopify": [
+              1,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "The collection.",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 1,
+          "structureMatch": false,
+          "counts": {
+            "react": [
+              15,
+              0,
+              6
+            ],
+            "shopify": [
+              20,
+              5,
+              10
+            ]
+          }
+        },
+        {
+          "react": "What each piece is for.",
+          "order": [
+            2,
+            2
+          ],
+          "textScore": 0.831,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              0,
+              1
+            ],
+            "shopify": [
+              0,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "How storage is made here.",
+          "order": [
+            3,
+            3
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              4,
+              0,
+              5
+            ],
+            "shopify": [
+              4,
+              0,
+              5
+            ]
+          }
+        },
+        {
+          "react": "Interiors configured to your life.",
+          "order": [
+            4,
+            4
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              1,
+              0,
+              1
+            ],
+            "shopify": [
+              1,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "two golf bags six pairs of shoes and",
+          "order": [
+            5,
+            5
+          ],
+          "textScore": 0.96,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              1,
+              0,
+              0
+            ],
+            "shopify": [
+              1,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "react": "who makes your furniture right now everything you",
+          "order": [
+            6,
+            6
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              0,
+              0
+            ],
+            "shopify": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "react": "What owners say.",
+          "order": [
+            7,
+            7
+          ],
+          "textScore": 0.946,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              2,
+              0,
+              1
+            ],
+            "shopify": [
+              2,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "six species standard on every piece white oak",
+          "order": [
+            8,
+            8
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              0,
+              0
+            ],
+            "shopify": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "react": "Fair questions.",
+          "order": [
+            9,
+            9
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              4,
+              0,
+              1
+            ],
+            "shopify": [
+              4,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "The room finishes itself.",
+          "order": [
+            10,
+            10
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              2,
+              1
+            ],
+            "shopify": [
+              0,
+              2,
+              1
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "route": "/tables",
+      "shopifyPath": "/pages/tables",
+      "status": "ok",
+      "reactSections": 10,
+      "matched": 10,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.995,
+      "sections": [
+        {
+          "react": "Tables, the center ofevery room worth remembering.",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              1,
+              0,
+              1
+            ],
+            "shopify": [
+              1,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "The collection.",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 0.974,
+          "structureMatch": false,
+          "counts": {
+            "react": [
+              27,
+              0,
+              10
+            ],
+            "shopify": [
+              36,
+              9,
+              10
+            ]
+          }
+        },
+        {
+          "react": "Five ways to finish an edge.",
+          "order": [
+            2,
+            2
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              0,
+              1
+            ],
+            "shopify": [
+              0,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "How tables are made here.",
+          "order": [
+            3,
+            3
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              4,
+              0,
+              5
+            ],
+            "shopify": [
+              4,
+              0,
+              5
+            ]
+          }
+        },
+        {
+          "react": "A table that outlives the room.",
+          "order": [
+            4,
+            4
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              1,
+              0,
+              1
+            ],
+            "shopify": [
+              1,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "guests ask about the table before they ask",
+          "order": [
+            5,
+            5
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              1,
+              0,
+              0
+            ],
+            "shopify": [
+              1,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "react": "who makes your furniture right now everything you",
+          "order": [
+            6,
+            6
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              0,
+              0
+            ],
+            "shopify": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "react": "What owners say.",
+          "order": [
+            7,
+            7
+          ],
+          "textScore": 0.971,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              2,
+              0,
+              1
+            ],
+            "shopify": [
+              2,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "six species standard on every piece white oak",
+          "order": [
+            8,
+            8
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              0,
+              0
+            ],
+            "shopify": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "react": "The table your room has been waiting for.",
+          "order": [
+            9,
+            9
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              2,
+              1
+            ],
+            "shopify": [
+              0,
+              2,
+              1
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "route": "/woodsmiths",
+      "shopifyPath": "/pages/woodsmiths",
+      "status": "ok",
+      "reactSections": 9,
+      "matched": 9,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 1,
+      "sections": [
+        {
+          "react": "You shape the wood.We find it a home.",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              1,
+              0,
+              1
+            ],
+            "shopify": [
+              1,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "the best furniture in the foothills is sitting",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              0,
+              0
+            ],
+            "shopify": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "react": "How consignment works.",
+          "order": [
+            2,
+            2
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              0,
+              4
+            ],
+            "shopify": [
+              0,
+              0,
+              4
+            ]
+          }
+        },
+        {
+          "react": "Founding woodsmiths getthe early seats.",
+          "order": [
+            3,
+            3
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              1,
+              0,
+              1
+            ],
+            "shopify": [
+              1,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "What's yours stays yours.",
+          "order": [
+            4,
+            4
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              6,
+              0,
+              1
+            ],
+            "shopify": [
+              6,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "15 our commission on the gross sale everything",
+          "order": [
+            5,
+            5
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              0,
+              0
+            ],
+            "shopify": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "react": "the rolodex starts with few good benches and",
+          "order": [
+            6,
+            6
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              1,
+              0,
+              0
+            ],
+            "shopify": [
+              1,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "react": "Fair questions.",
+          "order": [
+            7,
+            7
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              5,
+              0,
+              1
+            ],
+            "shopify": [
+              5,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "Show us your bench.",
+          "order": [
+            8,
+            8
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              2,
+              0,
+              1
+            ],
+            "shopify": [
+              2,
+              1,
+              1
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "issues": [
+    {
+      "id": "s3-1",
+      "kind": "text_drift",
+      "page": "/",
+      "title": "\"Furniture with a past worth preserving.\" text drifts from React (54% match)",
+      "detail": "React strings missing/different on Shopify:\n> T01 Dining Table · View piece S01 Slab Bench · View piece VIOR WOODWORKS — MADE TO ORDER Furniture with a past worth preserving.\n> Handcrafted from downed trees and locally sourced timber.\n> Pieces made to become part of your home.",
+      "key": "text_drift|/|\"furniture with a past worth preserving.\" text drifts from react"
+    },
+    {
+      "id": "s3-2",
+      "kind": "text_drift",
+      "page": "/collection",
+      "title": "\"New in the shop.\" text drifts from React (83% match)",
+      "detail": "React strings missing/different on Shopify:\n> NEW QUICK VIEW WHITE BLACK SMOKED HARD T01 Dining Table TABLES $8,000 NEW QUICK VIEW WHITE BLACK SMOKED HARD T08 Trestle Dining Table TABLES $6,200 NEW QUICK VIEW WHITE BLACK SMOKED HARD T09 Low Coffee Table TABLES $2,300 NEW QUICK VIEW WHITE BLACK SMOKED HARD S01 Slab Bench SEATING $1,450",
+      "key": "text_drift|/collection|\"new in the shop.\" text drifts from react"
+    },
+    {
+      "id": "s3-3",
+      "kind": "text_drift",
+      "page": "/collection",
+      "title": "\"For the bedroom.\" text drifts from React (88% match)",
+      "detail": "React strings missing/different on Shopify:\n> COMING SOON QUICK VIEW WHITE BLACK SMOKED HARD BD01 Floating Bed Frame BEDROOM $5,000 QUICK VIEW WHITE BLACK SMOKED HARD BD02 Nightstand BEDROOM $680 QUICK VIEW WHITE BLACK SMOKED HARD BD03 Live Edge Mirror BEDROOM $640",
+      "key": "text_drift|/collection|\"for the bedroom.\" text drifts from react"
+    },
+    {
+      "id": "s3-4",
+      "kind": "text_drift",
+      "page": "/custom-furniture",
+      "title": "\"perspective front side top tables coffee table white\" text drifts from React (87% match)",
+      "detail": "React strings missing/different on Shopify:\n> PERSPECTIVE FRONT SIDE TOP TABLES · COFFEE TABLE · WHITE OAK · SPRAY FINISH (STANDARD) ESTIMATED TOTAL $1,450 WOOD SPECIES VIEW GRAIN White Oak Black Walnut Smoked Oak Hard Maple American Cherry Pale Ash Mahogany White Oak No surcharge Cedar is available as a choice for outdoor custom orders only.\n> Mahogany carries no surcharge on custom orders..\n> SIZE Coffee table End table Sofa table Dining · 6' Dining · 8' 48 × 24 in COFFEE-TABLE DESIGN Upright table Low slab table Legacy S-curved base The Upright table follows the supplied 360-degree design: a contoured slab, two open trestle frames, and a low curved stretcher.",
+      "key": "text_drift|/custom-furniture|\"perspective front side top tables coffee table white\" text drifts from react"
+    },
+    {
+      "id": "s3-5",
+      "kind": "text_drift",
+      "page": "/journal",
+      "title": "\"The journal\" text drifts from React (90% match)",
+      "detail": "React strings missing/different on Shopify:\n> The journal All articles SOURCING · MARCH 2026 · 6 MIN READ What “downed tree” actually means Storm-felled, disease-felled, naturally downed, and why the difference matters more than any certification label.\n> MATERIALS · FEBRUARY 2026 · 4 MIN READ Choosing timber by tone, not trend Oak, walnut, cherry, and maple age in different directions.\n> CRAFT · JANUARY 2026 · 5 MIN READ Why we build with mechanical joinery Mortise and tenon, dovetails, wedged joints.",
+      "key": "text_drift|/journal|\"the journal\" text drifts from react"
+    },
+    {
+      "id": "s3-6",
+      "kind": "missing_section",
+      "page": "/journal",
+      "title": "Missing section: \"Furniture with a past worth preserving.\" (band 1 of 7)",
+      "detail": "React band at y=0 (5040px, 3 media, 0 links). Excerpt: T01 Dining Table · View piece S01 Slab Bench · View piece VIOR WOODWORKS — MADE TO ORDER Furniture with a past worth preserving. Handcrafted from downed trees and locally sourced timber. Pieces made t",
+      "key": "missing_section|/journal|missing section: \"furniture with a past worth preserving.\""
+    },
+    {
+      "id": "s3-7",
+      "kind": "missing_section",
+      "page": "/journal",
+      "title": "Missing section: \"from fallen trees to heirloom furniture every piece\" (band 2 of 7)",
+      "detail": "React band at y=5040 (826px, 0 media, 0 links). Excerpt: From fallen trees to heirloom furniture, every piece we sell carries the story of the tree it came from and the hands that shaped it. From fallen trees to heirloom furniture, every piece we sell carri",
+      "key": "missing_section|/journal|missing section: \"from fallen trees to heirloom furniture every piece\""
+    },
+    {
+      "id": "s3-8",
+      "kind": "missing_section",
+      "page": "/journal",
+      "title": "Missing section: \"Solid wood, nothing else.\" (band 3 of 7)",
+      "detail": "React band at y=5866 (2342px, 10 media, 0 links). Excerpt: Solid wood, nothing else. Four collections, one rule: if it isn't wood, we don't sell it. Every piece is made by an independent woodsmith we can name. Tables 9 PIECES EXPLORE Seating 2 PIECES EXPLORE ",
+      "key": "missing_section|/journal|missing section: \"solid wood, nothing else.\""
+    },
+    {
+      "id": "s3-9",
+      "kind": "missing_section",
+      "page": "/journal",
+      "title": "Missing section: \"Every piece carriesthe tree it came fromand the hands that shaped it.\" (band 4 of 7)",
+      "detail": "React band at y=8208 (2213px, 7 media, 0 links). Excerpt: Every piece carries the tree it came from and the hands that shaped it. From a fallen tree in the Sierra Nevada foothills to a finished piece in your home, this is the path every Vior Woodworks piece ",
+      "key": "missing_section|/journal|missing section: \"every piece carriesthe tree it came fromand the hands that shaped it.\""
+    },
+    {
+      "id": "s3-10",
+      "kind": "missing_section",
+      "page": "/journal",
+      "title": "Missing section: \"Local hardwoods, from Northern California to Oregon.\" (band 5 of 7)",
+      "detail": "React band at y=10421 (795px, 2 media, 0 links). Excerpt: OUR TIMBER Local hardwoods, from Northern California to Oregon. Most of what we build starts as a downed tree within a day's drive of the shop: white oak, black walnut, maple, cherry, and ash from the",
+      "key": "missing_section|/journal|missing section: \"local hardwoods, from northern california to oregon.\""
+    },
+    {
+      "id": "s3-11",
+      "kind": "missing_section",
+      "page": "/journal",
+      "title": "Missing section: \"Showcase your craft.We handle the rest.\" (band 6 of 7)",
+      "detail": "React band at y=11217 (877px, 2 media, 0 links). Excerpt: FOR WOODSMITHS Showcase your craft. We handle the rest. Are you an independent woodsmith looking to reach more customers? We provide the showroom, the marketing, and the sales infrastructure. You focu",
+      "key": "missing_section|/journal|missing section: \"showcase your craft.we handle the rest.\""
+    },
+    {
+      "id": "s3-12",
+      "kind": "text_drift",
+      "page": "/kitchen",
+      "title": "\"What each piece is for.\" text drifts from React (85% match)",
+      "detail": "React strings missing/different on Shopify:\n> PIECE WHAT IT DOES WOOD PRICE SHIPS K01 Slab Cutting Board Set Three boards (16, 12, 8 in) cut from one flitch, finished in Odie's Oil Black walnut or maple $450 2 to 3 weeks K02 Magnetic Knife Holder A wall-mounted rail with rare-earth magnets for a full chef's set Black walnut $140 2 to 3 weeks K03 Coffee Pour-Over Stand Includes 100 filters and your choice of ceramic filter housing Black walnut $150 2 to 3 weeks K04 Kitchen Island Top Butcher-block or slab top, built to your kitchen plan All six standard species $2,400 8 to 12 weeks",
+      "key": "text_drift|/kitchen|\"what each piece is for.\" text drifts from react"
+    },
+    {
+      "id": "s3-13",
+      "kind": "text_drift",
+      "page": "/storage",
+      "title": "\"What each piece is for.\" text drifts from React (83% match)",
+      "detail": "React strings missing/different on Shopify:\n> PIECE WHAT IT DOES SIZING ST01 Wall Shelving Wall-mounted rails with floating shelves and a closed cabinet, 6 ft tall Widths fully adjustable ST02 Sideboard Four-door case with dovetailed casework Sized with you ST03 Bookshelf Architectural open shelves in an interlocking solid-timber frame 36 in wide, 78 in tall ST04 Golf Bag Storage Shelves, accessory drawer, and full-height open bag bay One, two, or four bags ST05 Coat Rack Five pegs on a solid hardwood wall-mounted rail 80 cm wide",
+      "key": "text_drift|/storage|\"what each piece is for.\" text drifts from react"
+    }
+  ],
+  "accepted": []
+}

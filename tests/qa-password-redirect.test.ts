@@ -130,8 +130,14 @@ describe.skipIf(process.env.QA_E2E !== '1')('check scripts on the store fixture 
       // related-product or split-band noise.
       expect(sections.issues.map((issue: { kind: string; page: string }) => `${issue.kind} ${issue.page}`)).toEqual(['missing_section /about']);
       expect(sections.templates).toEqual(['product (3 pages)']);
+      // Faster check (2026-12-08): 2 of the 3 product pages are compared in full; the third gets the
+      // quick "does it load" test, which must pass the storefront password with the saved cookie.
+      const quick = sections.pages.filter((page: { status: string }) => page.status === 'quick_checked');
+      expect(quick.map((page: { route: string }) => page.route)).toHaveLength(1);
+      expect(quick[0].reason).toMatch(/HTTP 200/);
       expect(clicks.interaction).toBe(1);
-      expect(clicks.pages.filter((page: { mode?: string }) => page.mode === 'light')).toHaveLength(2);
+      expect(clicks.pages.filter((page: { mode?: string; status?: string }) => page.mode === 'light' && page.status !== 'quick_checked')).toHaveLength(1);
+      expect(clicks.pages.find((page: { route: string }) => page.route === quick[0].route)?.status).toBe('quick_checked');
       expect(clickSeconds / 5).toBeLessThan(30);
     } finally { rmSync(workspace, { recursive: true, force: true }); }
   }, 300_000);

@@ -88,7 +88,7 @@ describe('what the engine sends', () => {
     // Thinking blocks go back unchanged (signature included).
     expect(JSON.stringify(client.requests[2].messages)).toContain('"signature":"sig-1"');
     // The progress note reached the build log.
-    expect(lines.some((line) => line.subtype === 'themebot_progress' && line.text === 'Checking the file I wrote.')).toBe(true);
+    expect(lines.some((line) => line.subtype === 'manasites_progress' && line.text === 'Checking the file I wrote.')).toBe(true);
   });
 });
 
@@ -189,7 +189,7 @@ describe('stops and recoveries', () => {
     expect(existsSync(path.join(workspace, 'after.txt'))).toBe(true);
     const echoed = client.requests[1].messages[1].content as Array<{ type: string; id?: string }>;
     expect(echoed.map((block) => block.id ?? block.type)).toEqual(['fallback', 'text', 't-after']);
-    expect(lines.some((line) => line.subtype === 'themebot_progress' && /claude-sonnet-5-5 declined/.test(line.text))).toBe(true);
+    expect(lines.some((line) => line.subtype === 'manasites_progress' && /claude-sonnet-5-5 declined/.test(line.text))).toBe(true);
     expect(echoable(content as never)).toHaveLength(3);
   });
 

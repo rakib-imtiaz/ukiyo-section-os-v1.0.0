@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Manasites Connect",
   "short_name": "Manasites",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Connects your Shopify store to Manasites: creates the custom app in your own Shopify Dev Dashboard and hands its keys to Manasites.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA32aHjV8ImPQZ6gapfJddcwrMg9R+z7RISRrmHf9ekobjQ8A1IcXU6V2DW6/UwI1MWndhIKy+rI4dkgFgEsRLC9dGONQnlkE9jxazqi/sD/L84fG/OKbjbzFOVciWwA3SHDXib8IsozKyTMIIJ54GlwdH4iaLBSHVP8SkIrcH77k565j42HX/8rjBmZyFNUzPO+8Dc0QpR+y50csDJTOkLph+q8xs+NNUdhU36fCDNCfr+hbeLg6K+fTp0dTwUS2ab4MvAgmp3PPeYqrzx5CQI0Zvexsw/5Xuhukyzrz8Z9aYce2jxpP1Pa40f9sFGV6/TyPPBSJafAN4QLvBMFcnZQIDAQAB",
   "minimum_chrome_version": "116",

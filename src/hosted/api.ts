@@ -2,15 +2,37 @@
 export interface HostedCredits { balanceUsd: number; heldUsd: number; availableUsd: number; markup: number }
 export interface HostedAccount { id: string; email: string; plan?: string }
 export interface HostedSettings {
-  budgetUsd: number; maxBudgetUsd: number; markup: number | null; engine: 'themebot';
+  budgetUsd: number; maxBudgetUsd: number; markup: number | null; engine: 'manasites';
   /** What one build may really use now: the budget, or the free credits when they are less (server/hosted/accounts.ts effectiveBudget). */
   availableUsd?: number | null; buildBudgetUsd?: number; budgetLimitedByCredits?: boolean; minRunUsd?: number;
+  /** The account chose its own starting budget (the pop-up then starts on it, not on the recommended amount). */
+  budgetChosen?: boolean;
 }
 export type SignupMode = 'open' | 'invite' | 'closed';
 /** The sign-in page's "Create account" copy. mode/creditsUsd are null when the account service doesn't say. */
 export interface SignupInfo { mode: SignupMode | null; creditsUsd: number | null; google: boolean; supportEmail: string | null }
 /** The welcome card on Builds (new accounts on the free web plan that never bought credits). */
-export interface WelcomeInfo { show: boolean; welcomeCreditsUsd: number | null; availableUsd: number; supportEmail: string | null }
+export interface WelcomeInfo { show: boolean; welcomeCreditsUsd: number | null; availableUsd: number; supportEmail: string | null; canBuy?: boolean }
+/** Add credits (Stripe top-ups): whole dollars, a preset or any amount from minUsd to maxUsd. enabled: false = card payments are off. */
+/**
+ * testMode: Stripe test mode (no real money; the test card works). testLimitUsd: test credits one account
+ * may buy; testBoughtUsd: what this account bought of them. billing: "Manage billing" can open (the
+ * account paid by card before).
+ */
+export interface TopupOptions { enabled: boolean; presetsUsd: number[]; minUsd: number; maxUsd: number; currency: 'usd'; testMode?: boolean; testLimitUsd?: number; testBoughtUsd?: number; billing?: boolean }
+/** Auto-recharge (Settings → Credits): the card saved with a top-up pays when free credits fall below lowUsd. */
+export interface AutoRecharge {
+  available: boolean; enabled: boolean; lowUsd: number; targetUsd: number;
+  card: { brand: string | null; last4: string | null; country: string | null } | null;
+  /** false: the saved card can't be charged automatically (cards issued in India). */
+  cardSupported: boolean; offReason: string | null; consentVersion: string;
+  limits: { perDay: number; monthlyUsd: number; maxPerPaymentUsd: number };
+  testMode: boolean;
+  lastAttempt: { status: 'pending' | 'succeeded' | 'failed'; amountUsd: number; at: string | null; error: string | null } | null;
+}
+/** The credit estimate on the review step (server/hosted/quote.ts): credits only. */
+export interface BuildQuote { pages: number; lowUsd: number; highUsd: number; runBudgetUsd: number; availableUsd: number | null; aboveBudget: boolean; shortOfCredits: boolean; typical?: { fromPages: number; toPages: number } }
+export interface TopupConfirmation { status: 'paid' | 'pending' | 'expired'; applied: boolean; creditsUsd: number | null; credits: HostedCredits }
 export interface HostedMe {
   signedIn: boolean; demo: boolean; account?: HostedAccount; credits?: HostedCredits; settings?: HostedSettings; cloudError?: string;
   /** isOwner: a super admin (MANASITES_ADMIN_EMAILS). role: the console role, left out for customers. */
@@ -24,7 +46,8 @@ export interface HostedMe {
 }
 /** A customer's credit request (server/hosted/credit-requests.ts). */
 export interface CreditRequest { id: string; amountUsd: number; note: string | null; status: 'open' | 'approved' | 'declined'; createdAt: string; decidedAt: string | null; reply: string | null; grantedUsd: number | null }
-export interface LedgerEntry { id: number; amountUsd: number; kind: string; note: string | null; at: string | null }
+/** test: a Stripe test-mode entry (no real money). */
+export interface LedgerEntry { id: number; amountUsd: number; kind: string; note: string | null; at: string | null; test?: boolean }
 
 // The owner's Usage page (server/hosted/usage.ts).
 export interface UsageMoney { aiUsd: number; calls: number }
@@ -71,6 +94,20 @@ export const hostedApi = {
   saveSettings: (budgetUsd: number) => request<HostedSettings>('/settings', { method: 'PUT', body: JSON.stringify({ budgetUsd }) }),
   creditRequests: () => request<{ requests: CreditRequest[]; open: boolean; maxUsd: number }>('/credit-requests'),
   requestCredits: (amountUsd: number, note: string) => request<{ request: CreditRequest }>('/credit-requests', { method: 'POST', body: JSON.stringify({ amountUsd, note }) }),
+  topupOptions: () => request<TopupOptions>('/topups'),
+  /** → the Stripe Checkout URL; the browser goes there. */
+  /** startNow: the buyer ticked "make these credits usable now" (required). */
+  /** saveCard: the buyer ticked "Save this card for auto-recharge" (optional). */
+  startTopup: (amountUsd: number, startNow: boolean, saveCard = false) => request<{ url: string; sessionId: string }>('/topups', { method: 'POST', body: JSON.stringify({ amountUsd, startNow, ...(saveCard ? { saveCard: true } : {}) }) }),
+  confirmTopup: (sessionId: string) => request<TopupConfirmation>('/topups/confirm', { method: 'POST', body: JSON.stringify({ sessionId }) }),
+  /** "Manage billing": → Stripe's customer portal URL; the browser goes there. */
+  billingPortal: () => request<{ url: string }>('/billing-portal', { method: 'POST', body: JSON.stringify({}) }),
+  autoRecharge: () => request<AutoRecharge>('/auto-recharge'),
+  saveAutoRecharge: (body: { enabled?: boolean; lowUsd?: number; targetUsd?: number; consent?: boolean; removeCard?: boolean }) => request<AutoRecharge>('/auto-recharge', { method: 'PUT', body: JSON.stringify(body) }),
+  /** pages 0 or less: the range of a typical site (the page count is not known yet). */
+  quote: (pages: number, budgetUsd?: number) => request<BuildQuote>(`/quote?${new URLSearchParams({ ...(pages > 0 ? { pages: String(pages) } : {}), ...(budgetUsd ? { budget: String(budgetUsd) } : {}) }).toString()}`),
+  /** A build's own budget ("Cost and budget" pop-up). While it runs, the new budget applies from the next run. */
+  setJobBudget: (jobId: string, budgetUsd: number, rememberBudget = false) => request<{ budgetUsd: number; chargedUsd: number; leftUsd: number; appliesNextRun: boolean }>(`/jobs/${encodeURIComponent(jobId)}/budget`, { method: 'PUT', body: JSON.stringify({ budgetUsd, rememberBudget }) }),
   usage: (from: string, to: string) => request<UsageDashboard>(`/admin/usage?from=${from}&to=${to}`),
   saveLimits: (dailyUsd: number | null, monthlyUsd: number | null) => request<{ limits: { dailyUsd: number | null; monthlyUsd: number | null } }>('/admin/limits', { method: 'PUT', body: JSON.stringify({ dailyUsd, monthlyUsd }) }),
 };

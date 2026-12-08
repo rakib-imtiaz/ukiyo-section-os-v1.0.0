@@ -1,0 +1,334 @@
+{
+ "cut": "teaser",
+ "fps": 30,
+ "bpm": 120,
+ "durationInFrames": 450,
+ "duration": 15.0,
+ "lines": [
+  {
+   "id": "meet",
+   "text": "Meet Manasites.",
+   "start": 3.0,
+   "end": 4.008,
+   "words": [
+    {
+     "w": "Meet",
+     "start": 3.04,
+     "end": 3.268
+    },
+    {
+     "w": "Manasites.",
+     "start": 3.268,
+     "end": 3.95
+    }
+   ]
+  },
+  {
+   "id": "teaser",
+   "text": "It rebuilds your site as an editable Shopify theme, checked against your original.",
+   "start": 4.5,
+   "end": 8.79,
+   "words": [
+    {
+     "w": "It",
+     "start": 4.54,
+     "end": 4.678
+    },
+    {
+     "w": "rebuilds",
+     "start": 4.678,
+     "end": 5.161
+    },
+    {
+     "w": "your",
+     "start": 5.161,
+     "end": 5.367
+    },
+    {
+     "w": "site",
+     "start": 5.367,
+     "end": 5.643
+    },
+    {
+     "w": "as",
+     "start": 5.643,
+     "end": 5.781
+    },
+    {
+     "w": "an",
+     "start": 5.781,
+     "end": 5.919
+    },
+    {
+     "w": "editable",
+     "start": 5.919,
+     "end": 6.471
+    },
+    {
+     "w": "Shopify",
+     "start": 6.471,
+     "end": 6.953
+    },
+    {
+     "w": "theme,",
+     "start": 6.953,
+     "end": 7.16
+    },
+    {
+     "w": "checked",
+     "start": 7.5,
+     "end": 7.77
+    },
+    {
+     "w": "against",
+     "start": 7.77,
+     "end": 8.093
+    },
+    {
+     "w": "your",
+     "start": 8.093,
+     "end": 8.255
+    },
+    {
+     "w": "original.",
+     "start": 8.255,
+     "end": 8.74
+    }
+   ]
+  },
+  {
+   "id": "cta",
+   "text": "Your site, rebuilt in Shopify. Manasites dot com.",
+   "start": 10.0,
+   "end": 13.307,
+   "words": [
+    {
+     "w": "Your",
+     "start": 10.05,
+     "end": 10.23
+    },
+    {
+     "w": "site,",
+     "start": 10.23,
+     "end": 10.47
+    },
+    {
+     "w": "rebuilt",
+     "start": 10.52,
+     "end": 10.984
+    },
+    {
+     "w": "in",
+     "start": 10.984,
+     "end": 11.139
+    },
+    {
+     "w": "Shopify.",
+     "start": 11.139,
+     "end": 11.68
+    },
+    {
+     "w": "Manasites",
+     "start": 12.0,
+     "end": 12.75
+    },
+    {
+     "w": "dot",
+     "start": 12.75,
+     "end": 13.0
+    },
+    {
+     "w": "com.",
+     "start": 13.0,
+     "end": 13.25
+    }
+   ]
+  }
+ ],
+ "marks": {
+  "hookEnd": 3.0,
+  "drop": 3.0,
+  "nameAt": 3.268,
+  "target": 9.0,
+  "cta": 10.0,
+  "url": 12.0,
+  "end": 15.0,
+  "editAt": 6.0,
+  "checkAt": 7.5
+ },
+ "scenes": [
+  {
+   "id": "logo",
+   "from": 3.0,
+   "to": 4.5,
+   "fx": "flash"
+  },
+  {
+   "id": "tflow",
+   "from": 4.5,
+   "to": 8.5,
+   "fx": "whipL"
+  },
+  {
+   "id": "target",
+   "from": 8.5,
+   "to": 10.0,
+   "fx": "cut"
+  },
+  {
+   "id": "end",
+   "from": 10.0,
+   "to": 15.0,
+   "fx": "flash"
+  }
+ ],
+ "hits": [
+  {
+   "t": 3.0,
+   "k": "big"
+  },
+  {
+   "t": 9.0,
+   "k": "big"
+  },
+  {
+   "t": 10.0,
+   "k": "big"
+  },
+  {
+   "t": 12.0,
+   "k": "mid"
+  }
+ ],
+ "flash": [
+  3.0,
+  9.0,
+  10.0
+ ],
+ "sections": [
+  [
+   0.0,
+   3.0,
+   "full"
+  ],
+  [
+   3.0,
+   8.5,
+   "full"
+  ],
+  [
+   8.5,
+   9.0,
+   "gap"
+  ],
+  [
+   9.0,
+   10.0,
+   "slow"
+  ],
+  [
+   10.0,
+   12.0,
+   "full"
+  ],
+  [
+   12.0,
+   15.0,
+   "outro"
+  ]
+ ],
+ "hookHits": {
+  "a": [
+   {
+    "t": 0.0,
+    "k": "big"
+   },
+   {
+    "t": 0.25,
+    "k": "tick"
+   },
+   {
+    "t": 0.5,
+    "k": "tick"
+   },
+   {
+    "t": 0.75,
+    "k": "tick"
+   },
+   {
+    "t": 1.25,
+    "k": "tick"
+   },
+   {
+    "t": 1.5,
+    "k": "tick"
+   },
+   {
+    "t": 1.75,
+    "k": "tick"
+   },
+   {
+    "t": 2.25,
+    "k": "tick"
+   },
+   {
+    "t": 2.5,
+    "k": "tick"
+   },
+   {
+    "t": 2.75,
+    "k": "tick"
+   },
+   {
+    "t": 1.0,
+    "k": "mid"
+   },
+   {
+    "t": 2.0,
+    "k": "mid"
+   }
+  ],
+  "b": [
+   {
+    "t": 0.0,
+    "k": "mid"
+   },
+   {
+    "t": 1.5,
+    "k": "big"
+   }
+  ],
+  "c": [
+   {
+    "t": 0.0,
+    "k": "mid"
+   },
+   {
+    "t": 0.75,
+    "k": "mid"
+   },
+   {
+    "t": 1.5,
+    "k": "mid"
+   },
+   {
+    "t": 2.25,
+    "k": "big"
+   }
+  ]
+ },
+ "hookFlash": {
+  "a": [
+   1.0,
+   2.0
+  ],
+  "b": [
+   1.5
+  ],
+  "c": [
+   0.75,
+   1.5,
+   2.25
+  ]
+ }
+}

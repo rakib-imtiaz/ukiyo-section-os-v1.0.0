@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { ALLOWED_ORIGINS, ERROR_CODES, isAllowedSender, normalizeAppName, normalizeShop, validateRequest, successResult, errorResult } from '../lib/protocol.js';
+import { ALLOWED_ORIGINS, ERROR_CODES, PORT_NAME, PORT_NAMES, isAllowedSender, isOurPortName, normalizeAppName, normalizeShop, validateRequest, successResult, errorResult } from '../lib/protocol.js';
 
 const page = (origin, extra = {}) => ({ origin, url: `${origin}/store`, frameId: 0, tab: { id: 3 }, ...extra });
+
+describe('port names', () => {
+  // "manasites-connect" since 2026-12-06; web app pages from before still open "vibeport-connect".
+  it('answers the new name and the old one, nothing else', () => {
+    expect(PORT_NAME).toBe('manasites-connect');
+    expect(PORT_NAMES).toEqual(['manasites-connect', 'vibeport-connect']);
+    expect(isOurPortName('manasites-connect')).toBe(true);
+    expect(isOurPortName('vibeport-connect')).toBe(true);
+    for (const other of ['themebot-connect', 'Manasites-Connect', '', undefined, null, 42]) expect(isOurPortName(other)).toBe(false);
+    expect(Object.isFrozen(PORT_NAMES)).toBe(true);
+  });
+});
 
 describe('isAllowedSender', () => {
   it('accepts exactly the two allowed origins', () => {

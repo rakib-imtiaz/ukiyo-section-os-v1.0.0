@@ -41,6 +41,8 @@ customer's Manasites app ──HTTPS──▶ Caddy (ports 80/443, automatic cer
 | `Caddyfile` | The HTTPS front door: certificates, body size limits, security headers and the access log. |
 | `backup.sh`, `manasites-cloud-backup.service/.timer` (old layout: `themebot-cloud-backup.*`) | Nightly database backup kept for 14 days, plus `list` and `restore`. |
 | `rename-server-to-manasites.sh`, `RENAME-SERVER.md` | The one-time move of the server from the old names to the new names (dry run by default, with a full backup and a way back). |
+| `push-stripe-test-env.ps1` | Run on your PC. Copies only the two Stripe test lines from your secrets file (`%USERPROFILE%\.manasites\secrets.env` when it exists, else `.vibeport\secrets.env`) to the server's `cloud.env`. `-Layout auto` (default) picks `/etc/manasites-cloud/cloud.env` when it exists, else `/etc/themebot-cloud/cloud.env`; `-Layout new` / `old` force one. It prints the restart command and restarts nothing. |
+| `app/manasites-dl-receive.sh` | The upload receiver for the desktop installers (installed by hand as `/usr/local/sbin/manasites-dl-receive`). Since 2026-12-06 it takes Windows files in `windows/` only and keeps `win/` frozen for apps with the old app id (docs/DESKTOP.md, "App id change"). Install the new version before the next desktop tag build. |
 
 On the server, files end up here:
 

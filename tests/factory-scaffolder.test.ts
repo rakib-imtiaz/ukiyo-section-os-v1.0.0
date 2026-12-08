@@ -2,7 +2,7 @@ import { mkdtemp, readFile, writeFile, mkdir, rm, access } from 'node:fs/promise
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { derivePrefix, scaffoldWorkspace, slugify } from '../server/factory/scaffolder';
+import { derivePrefix, ensureThemeConfig, scaffoldWorkspace, slugify } from '../server/factory/scaffolder';
 import type { FactoryJobRecord } from '../server/db';
 
 const exists = (target: string) => access(target).then(() => true, () => false);
@@ -43,6 +43,8 @@ describe('helpers', () => {
     expect(derivePrefix('Wild & Sacred')).toBe('ws');
     expect(derivePrefix('Back To Earth')).toBe('bte');
     expect(derivePrefix('Gallactic')).toBe('gal');
+    expect(derivePrefix('3d furniture (fresh test)')).toBe('fft');   // never starts with a digit
+    expect(derivePrefix('3dworld')).toBe('dwo');
   });
 });
 
@@ -65,8 +67,8 @@ describe('scaffoldWorkspace', () => {
     // token-mint wiring replaces the on-disk secret
     expect(jobJson.job_id).toBe('job-1');
     expect(jobJson.mint_url).toContain('/api/factory/jobs/job-1/mint-token');
-    expect(typeof jobJson.mint_key).toBe('string');
-    expect(jobJson.mint_key.length).toBeGreaterThan(0);
+    // SEC-01: no key in the workspace; each run gets its own in FACTORY_MINT_KEY
+    expect(jobJson).not.toHaveProperty('mint_key');
     // the /clone-theme command is bundled into the workspace so headless runs are self-contained
     expect(await exists(path.join(workspace, '.claude/commands/clone-theme.md'))).toBe(true);
 
@@ -142,5 +144,18 @@ describe('scaffoldWorkspace', () => {
   it('fails clearly when the react_files source is missing', async () => {
     const workspace = path.join(root, 'ws2');
     await expect(scaffoldWorkspace({ job: job(workspace), clientId: 'a'.repeat(32), clientSecret: 'shpss_x', reactFilesPath: path.join(root, 'nope') })).rejects.toThrow(/not found/i);
+  });
+});
+
+describe('the theme config files (Shopify will not preview a theme without config/settings_schema.json)', () => {
+  it('are written once, named after the build, and never over a file the build made', async () => {
+    const workspace = path.join(root, 'config-files');
+    expect(await ensureThemeConfig(workspace, 'Wild & Sacred')).toEqual(['config/settings_schema.json', 'config/settings_data.json']);
+    const schema = JSON.parse(await readFile(path.join(workspace, 'config/settings_schema.json'), 'utf8')) as Array<Record<string, string>>;
+    expect(schema[0]).toMatchObject({ name: 'theme_info', theme_name: 'Wild & Sacred', theme_author: 'Manasites' });
+    expect(JSON.parse(await readFile(path.join(workspace, 'config/settings_data.json'), 'utf8'))).toEqual({ current: {} });
+    await writeFile(path.join(workspace, 'config/settings_data.json'), '{"current":{"colors":"x"}}');
+    expect(await ensureThemeConfig(workspace, 'Other')).toEqual([]);
+    expect(await readFile(path.join(workspace, 'config/settings_data.json'), 'utf8')).toBe('{"current":{"colors":"x"}}');
   });
 });

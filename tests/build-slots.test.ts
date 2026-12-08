@@ -222,7 +222,7 @@ describe('the queue', () => {
     const { driver, scheduler } = newScheduler(policyWith(calls, new Set([refused.id])));
     await slots.saveSlots({ server: 1 }, 'test');
     await scheduler.tick(); await flush(); await flush();
-    expect((await dbm.db.getFactoryJob(refused.id))!).toMatchObject({ status: 'draft', status_detail: 'A build needs at least $1.00 of free credit and $0.20 is free.' });
+    expect((await dbm.db.getFactoryJob(refused.id))!).toMatchObject({ status: 'draft', status_detail: 'Could not start: A build needs at least $1.00 of free credit and $0.20 is free.' });
     expect(driver.started).toEqual([next.id]);
     expect(await holds.holdFor(refused.id)).toBeNull();
   });

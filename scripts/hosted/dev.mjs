@@ -10,6 +10,9 @@
 // No real AI and no Shopify: builds run Manasites Engine on a scripted fake model
 // (scripts/hosted/demo-model.json). Everything is kept in .hosted-dev/ (gitignored); delete it to
 // start fresh. Ports: HOSTED_CLOUD_PORT, HOSTED_API_PORT, HOSTED_UI_PORT, HOSTED_SITE_PORT.
+// HOSTED_DEV_FAKE_STRIPE=1: card payments in Stripe test mode with a fake Stripe (no account, no network;
+// scripts/hosted/cloud-fake-stripe.ts), to click through Add credits, auto-recharge and Manage billing.
+// HOSTED_DEV_DIR: another data folder (a second copy of the demo).
 // Ctrl+C stops everything.
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -100,7 +103,9 @@ process.on('SIGINT', () => stopAll(0));
 process.on('SIGTERM', () => stopAll(0));
 
 try {
-  run('cloud', ['--import', 'tsx', 'cloud/src/index.ts'], {
+  const fakeStripe = process.env.HOSTED_DEV_FAKE_STRIPE === '1';
+  run('cloud', ['--import', 'tsx', fakeStripe ? 'scripts/hosted/cloud-fake-stripe.ts' : 'cloud/src/index.ts'], {
+    ...(fakeStripe ? { CLOUD_APP_URL: urls.ui } : {}),
     NODE_ENV: 'development', CLOUD_PORT: String(ports.cloud), CLOUD_HOST: '127.0.0.1', CLOUD_DATA_DIR: path.join(dataDir, 'cloud'),
     HOSTED_SERVICE_TOKEN: serviceToken, ADMIN_TOKEN: adminToken, CLOUD_SIGNUP_CREDITS_USD: '15', CLOUD_CREDIT_MARKUP: '2', CLOUD_WEB_SIGNUP: 'open', RESEND_API_KEY: '',
   });
@@ -108,7 +113,8 @@ try {
 
   run('app', ['--import', 'tsx', 'server/index.ts'], {
     NODE_ENV: 'development', PORT: String(ports.api), HOST: '127.0.0.1', APP_URL: urls.ui,
-    MANASITES_HOSTED: '1', MANASITES_HOSTED_DEMO: '1', MANASITES_HOSTED_ALLOW_PRIVATE_URLS: '1',
+    // MANASITES_HOSTED_DEV: hosted mode outside production starts only with this flag (SEC-14).
+    MANASITES_HOSTED: '1', MANASITES_HOSTED_DEV: '1', MANASITES_HOSTED_DEMO: '1', MANASITES_HOSTED_ALLOW_PRIVATE_URLS: '1',
     // The owner's Usage page: these demo accounts see it (MANASITES_ADMIN_EMAILS to change).
     MANASITES_ADMIN_EMAILS: envAny('MANASITES_ADMIN_EMAILS') || 'owner@manasites.test,site-capture@manasites.test',
     MANASITES_CLOUD_URL: urls.cloud, MANASITES_HOSTED_SERVICE_TOKEN: serviceToken, MANASITES_CLOUD_ADMIN_TOKEN: adminToken, MANASITES_CLOUD_PUBKEY: '',

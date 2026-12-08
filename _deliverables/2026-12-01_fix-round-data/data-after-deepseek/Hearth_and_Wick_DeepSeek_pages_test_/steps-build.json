@@ -1,0 +1,211 @@
+{
+  "v": 1,
+  "buildId": "lbld_cSwRBCsO3hTd",
+  "createdAt": "2026-12-01T15:55:37.031Z",
+  "recipeVersion": "2026.12.01-steps.10",
+  "meta": {
+    "name": "Hearth and Wick (DeepSeek pages test)",
+    "prefix": "haw",
+    "storeHost": "manasites-build-2.myshopify.com",
+    "reactUrl": "https://site1.179-197-243-215.sslip.io",
+    "root": "/var/lib/vibeport-app/builds/accounts/acc__OQ1m0FdgGOz709i/hearth_and_wick_deepseek_pages_test",
+    "devThemeName": "Hearth and Wick (DeepSeek pages test) (Manasites draft)",
+    "qaEngine": "playwright",
+    "rebuiltRoutes": [],
+    "appVersion": null,
+    "verifySteps": false
+  },
+  "pages": [
+    {
+      "route": "/",
+      "slug": "home",
+      "file": "src/pages/Home.tsx",
+      "name": "Home",
+      "handle": "home",
+      "template": "index.json",
+      "bands": 5,
+      "model": "opus",
+      "type": null
+    },
+    {
+      "route": "/shop",
+      "slug": "shop",
+      "file": "src/pages/Shop.tsx",
+      "name": "Shop",
+      "handle": "shop",
+      "template": "collection.json",
+      "bands": 2,
+      "model": "opus",
+      "type": "collection"
+    },
+    {
+      "route": "/product/:slug",
+      "slug": "product-slug",
+      "file": "src/pages/ProductPage.tsx",
+      "name": "Product",
+      "handle": "product",
+      "template": "product.json",
+      "bands": 2,
+      "model": "opus",
+      "type": "product"
+    },
+    {
+      "route": "/about",
+      "slug": "about",
+      "file": "src/pages/About.tsx",
+      "name": "Our Story",
+      "handle": "about",
+      "template": "page.haw_about.json",
+      "bands": 3,
+      "model": "sonnet",
+      "type": null
+    },
+    {
+      "route": "/faq",
+      "slug": "faq",
+      "file": "src/pages/FAQ.tsx",
+      "name": "FAQ",
+      "handle": "faq",
+      "template": "page.haw_faq.json",
+      "bands": 1,
+      "model": "opus",
+      "type": null
+    },
+    {
+      "route": "/contact",
+      "slug": "contact",
+      "file": "src/pages/Contact.tsx",
+      "name": "Contact",
+      "handle": "contact",
+      "template": "page.haw_contact.json",
+      "bands": 1,
+      "model": "opus",
+      "type": null
+    }
+  ],
+  "status": "running",
+  "detail": null,
+  "stepsIssued": 12,
+  "rows": [
+    {
+      "step_id": "preflight",
+      "kind": "preflight",
+      "attempt": 1,
+      "session": "d77cb788-b1d7-46b7-bb50-831a457767d2",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-12-01T15:55:37.046Z",
+      "finished_at": "2026-12-01T15:55:57.322Z"
+    },
+    {
+      "step_id": "inventory",
+      "kind": "inventory",
+      "attempt": 1,
+      "session": "d77cb788-b1d7-46b7-bb50-831a457767d2",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-12-01T15:55:57.328Z",
+      "finished_at": "2026-12-01T15:56:22.604Z"
+    },
+    {
+      "step_id": "bootstrap",
+      "kind": "bootstrap",
+      "attempt": 1,
+      "session": "d77cb788-b1d7-46b7-bb50-831a457767d2",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-12-01T15:56:22.610Z",
+      "finished_at": "2026-12-01T15:58:22.885Z"
+    },
+    {
+      "step_id": "store-setup",
+      "kind": "store-setup",
+      "attempt": 1,
+      "session": "d77cb788-b1d7-46b7-bb50-831a457767d2",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-12-01T15:58:22.888Z",
+      "finished_at": "2026-12-01T15:59:53.180Z"
+    },
+    {
+      "step_id": "page:home",
+      "kind": "page",
+      "attempt": 1,
+      "session": "d77cb788-b1d7-46b7-bb50-831a457767d2",
+      "status": "failed",
+      "detail": "Manasites Engine: stopped after 36 turns Let me write a script to fetch the rendered preview page with storefront password auth.",
+      "issued_at": "2026-12-01T15:59:53.190Z",
+      "finished_at": "2026-12-01T16:04:47.218Z"
+    },
+    {
+      "step_id": "page:shop",
+      "kind": "page",
+      "attempt": 1,
+      "session": "d77cb788-b1d7-46b7-bb50-831a457767d2",
+      "status": "failed",
+      "detail": "Manasites Engine: stopped after 36 turns I'll start by reading the project inputs to understand this page's context.",
+      "issued_at": "2026-12-01T15:59:53.219Z",
+      "finished_at": "2026-12-01T16:05:56.757Z"
+    },
+    {
+      "step_id": "page:home",
+      "kind": "page",
+      "attempt": 2,
+      "session": "d77cb788-b1d7-46b7-bb50-831a457767d2",
+      "status": "failed",
+      "detail": "Manasites Engine: stopped after 36 turns I'll start by reading the project inputs to understand what I'm building.",
+      "issued_at": "2026-12-01T16:04:47.233Z",
+      "finished_at": "2026-12-01T16:08:47.814Z"
+    },
+    {
+      "step_id": "page:shop",
+      "kind": "page",
+      "attempt": 2,
+      "session": "8c868ada-e17c-4f8f-a91e-c906a3143988",
+      "status": "killed",
+      "detail": "reported later by the app",
+      "issued_at": "2026-12-01T16:05:56.770Z",
+      "finished_at": "2026-12-01T16:12:02.803Z"
+    },
+    {
+      "step_id": "page:product-slug",
+      "kind": "page",
+      "attempt": 1,
+      "session": "8c868ada-e17c-4f8f-a91e-c906a3143988",
+      "status": "killed",
+      "detail": "reported later by the app",
+      "issued_at": "2026-12-01T16:08:47.830Z",
+      "finished_at": "2026-12-01T16:12:02.803Z"
+    },
+    {
+      "step_id": "page:home",
+      "kind": "page",
+      "attempt": 3,
+      "session": "8c868ada-e17c-4f8f-a91e-c906a3143988",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-12-01T16:12:02.804Z",
+      "finished_at": "2026-12-01T16:29:48.604Z"
+    },
+    {
+      "step_id": "page:shop",
+      "kind": "page",
+      "attempt": 3,
+      "session": "8c868ada-e17c-4f8f-a91e-c906a3143988",
+      "status": "issued",
+      "detail": null,
+      "issued_at": "2026-12-01T16:12:02.840Z",
+      "finished_at": null
+    },
+    {
+      "step_id": "page:product-slug",
+      "kind": "page",
+      "attempt": 2,
+      "session": "8c868ada-e17c-4f8f-a91e-c906a3143988",
+      "status": "issued",
+      "detail": null,
+      "issued_at": "2026-12-01T16:29:48.621Z",
+      "finished_at": null
+    }
+  ]
+}

@@ -56,7 +56,16 @@ export const api = {
   setAcceptedIssues: (id: string, change: { accept?: Array<{ kind: string; page: string; title: string }>; undo?: string[] }) =>
     request<{ issues: Array<{ key: string; kind: string; page: string; title: string; at: string }> }>(`/jobs/${id}/accepted-issues`, { method: 'POST', body: JSON.stringify(change) }),
   listScreenshots: (id: string) => request<{ screenshots: string[] }>(`/jobs/${id}/screenshots`),
+  /** Build chat (server/factory/chat.ts): the thread, plans, changes and the page pictures. */
+  chat: (id: string, pages = false) => request<import('./chatTypes').ChatView>(`/jobs/${id}/chat${pages ? '?pages=1' : ''}`),
+  chatAsk: (id: string, body: { text: string; page: string | null; pageName: string | null; part: import('./chatTypes').ChatPart | null }) =>
+    request<import('./chatTypes').ChatView>(`/jobs/${id}/chat/messages`, { method: 'POST', body: JSON.stringify(body) }),
+  chatApply: (id: string, proposalId: string) => request<import('./chatTypes').ChatView>(`/jobs/${id}/chat/proposals/${encodeURIComponent(proposalId)}/apply`, { method: 'POST' }),
+  chatCancel: (id: string, proposalId: string) => request<import('./chatTypes').ChatView>(`/jobs/${id}/chat/proposals/${encodeURIComponent(proposalId)}/cancel`, { method: 'POST' }),
+  chatUndo: (id: string, changeId: string) => request<import('./chatTypes').ChatView>(`/jobs/${id}/chat/changes/${encodeURIComponent(changeId)}/undo`, { method: 'POST' }),
   screenshotUrl: (id: string, name: string) => `/api/factory/jobs/${id}/screenshots/${name}`,
+  /** The build's picture on the Builds home (web app): its website's home page, a small JPEG. */
+  thumbUrl: (id: string) => `/api/factory/jobs/${encodeURIComponent(id)}/thumb`,
   settings: () => request<SettingsResponse>('/settings'),
   saveSettings: (patch: Partial<FactorySettings>) => request<SettingsResponse>('/settings', { method: 'PUT', body: JSON.stringify(patch) }),
   pauseQueue: () => request<{ scheduler: SchedulerStatus }>('/queue/pause', { method: 'POST' }),

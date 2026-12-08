@@ -1,0 +1,1082 @@
+{
+ "hook1": {
+  "id": "hook1",
+  "text": "You built a beautiful website with AI.",
+  "phonemes": "juː bˈɪlt ɐ bjˈuːɾifəl wˈɛbsaɪt wɪð ˌeɪˈaɪ.",
+  "file": "audio/lines/hook1.wav",
+  "dur": 2.112,
+  "peak": 0.4694,
+  "peakDb": -6.57,
+  "clipped": 0,
+  "timing": "proportional",
+  "gaps": 0,
+  "cuts": 0,
+  "words": [
+   {
+    "w": "You",
+    "start": 0.0,
+    "end": 0.141
+   },
+   {
+    "w": "built",
+    "start": 0.141,
+    "end": 0.422
+   },
+   {
+    "w": "a",
+    "start": 0.422,
+    "end": 0.563
+   },
+   {
+    "w": "beautiful",
+    "start": 0.563,
+    "end": 1.126
+   },
+   {
+    "w": "website",
+    "start": 1.126,
+    "end": 1.619
+   },
+   {
+    "w": "with",
+    "start": 1.619,
+    "end": 1.83
+   },
+   {
+    "w": "AI.",
+    "start": 1.83,
+    "end": 2.112
+   }
+  ]
+ },
+ "hook2": {
+  "id": "hook2",
+  "text": "But to sell on Shopify, you need a real theme.",
+  "phonemes": "bˌʌt tə sˈɛl ˌɔn ʃˈɑːpᵻfˌaɪ, juː nˈiːd ɐ ɹˈiːəl θˈiːm.",
+  "file": "audio/lines/hook2.wav",
+  "dur": 2.78,
+  "peak": 0.4641,
+  "peakDb": -6.67,
+  "clipped": 0,
+  "timing": "pauses",
+  "gaps": 1,
+  "cuts": 1,
+  "words": [
+   {
+    "w": "But",
+    "start": 0.0,
+    "end": 0.235
+   },
+   {
+    "w": "to",
+    "start": 0.235,
+    "end": 0.391
+   },
+   {
+    "w": "sell",
+    "start": 0.391,
+    "end": 0.626
+   },
+   {
+    "w": "on",
+    "start": 0.626,
+    "end": 0.782
+   },
+   {
+    "w": "Shopify,",
+    "start": 0.782,
+    "end": 1.33
+   },
+   {
+    "w": "you",
+    "start": 1.63,
+    "end": 1.794
+   },
+   {
+    "w": "need",
+    "start": 1.794,
+    "end": 2.041
+   },
+   {
+    "w": "a",
+    "start": 2.041,
+    "end": 2.205
+   },
+   {
+    "w": "real",
+    "start": 2.205,
+    "end": 2.534
+   },
+   {
+    "w": "theme.",
+    "start": 2.534,
+    "end": 2.78
+   }
+  ]
+ },
+ "meet": {
+  "id": "meet",
+  "text": "Meet Manasites.",
+  "phonemes": "mˈiːt mˈɑːnəsˌaɪts.",
+  "file": "audio/lines/meet.wav",
+  "dur": 1.092,
+  "peak": 0.4507,
+  "peakDb": -6.92,
+  "clipped": 0,
+  "timing": "proportional",
+  "gaps": 0,
+  "cuts": 0,
+  "words": [
+   {
+    "w": "Meet",
+    "start": 0.0,
+    "end": 0.273
+   },
+   {
+    "w": "Manasites.",
+    "start": 0.273,
+    "end": 1.092
+   }
+  ]
+ },
+ "bring": {
+  "id": "bring",
+  "text": "Bring in your site. Paste its link, and add the project files if you have them.",
+  "phonemes": "bɹˈɪŋ ɪn jʊɹ sˈaɪt. pˈeɪst ɪts lˈɪŋk, ænd ˈæd ðə pɹˈɑːdʒɛkt fˈaɪlz ɪf juː hˈæv ðˌɛm.",
+  "file": "audio/lines/bring.wav",
+  "dur": 4.348,
+  "peak": 0.9026,
+  "peakDb": -0.89,
+  "clipped": 0,
+  "timing": "pauses",
+  "gaps": 2,
+  "cuts": 2,
+  "words": [
+   {
+    "w": "Bring",
+    "start": 0.0,
+    "end": 0.292
+   },
+   {
+    "w": "in",
+    "start": 0.292,
+    "end": 0.438
+   },
+   {
+    "w": "your",
+    "start": 0.438,
+    "end": 0.658
+   },
+   {
+    "w": "site.",
+    "start": 0.658,
+    "end": 0.95
+   },
+   {
+    "w": "Paste",
+    "start": 1.35,
+    "end": 1.667
+   },
+   {
+    "w": "its",
+    "start": 1.667,
+    "end": 1.857
+   },
+   {
+    "w": "link,",
+    "start": 1.857,
+    "end": 2.11
+   },
+   {
+    "w": "and",
+    "start": 2.32,
+    "end": 2.523
+   },
+   {
+    "w": "add",
+    "start": 2.523,
+    "end": 2.658
+   },
+   {
+    "w": "the",
+    "start": 2.658,
+    "end": 2.793
+   },
+   {
+    "w": "project",
+    "start": 2.793,
+    "end": 3.334
+   },
+   {
+    "w": "files",
+    "start": 3.334,
+    "end": 3.672
+   },
+   {
+    "w": "if",
+    "start": 3.672,
+    "end": 3.807
+   },
+   {
+    "w": "you",
+    "start": 3.807,
+    "end": 3.942
+   },
+   {
+    "w": "have",
+    "start": 3.942,
+    "end": 4.145
+   },
+   {
+    "w": "them.",
+    "start": 4.145,
+    "end": 4.348
+   }
+  ]
+ },
+ "plan": {
+  "id": "plan",
+  "text": "The AI engine plans every page, and every section.",
+  "phonemes": "ðɪ ˌeɪˈaɪ ˈɛndʒɪn plˈænz ˈɛvɹi pˈeɪdʒ, ænd ˈɛvɹi sˈɛkʃən.",
+  "file": "audio/lines/plan.wav",
+  "dur": 3.222,
+  "peak": 0.4759,
+  "peakDb": -6.45,
+  "clipped": 0,
+  "timing": "pauses",
+  "gaps": 1,
+  "cuts": 1,
+  "words": [
+   {
+    "w": "The",
+    "start": 0.0,
+    "end": 0.157
+   },
+   {
+    "w": "AI",
+    "start": 0.157,
+    "end": 0.471
+   },
+   {
+    "w": "engine",
+    "start": 0.471,
+    "end": 0.942
+   },
+   {
+    "w": "plans",
+    "start": 0.942,
+    "end": 1.334
+   },
+   {
+    "w": "every",
+    "start": 1.334,
+    "end": 1.648
+   },
+   {
+    "w": "page,",
+    "start": 1.648,
+    "end": 2.04
+   },
+   {
+    "w": "and",
+    "start": 2.31,
+    "end": 2.52
+   },
+   {
+    "w": "every",
+    "start": 2.52,
+    "end": 2.801
+   },
+   {
+    "w": "section.",
+    "start": 2.801,
+    "end": 3.222
+   }
+  ]
+ },
+ "map": {
+  "id": "map",
+  "text": "Then you watch it build, live, on the build map.",
+  "phonemes": "ðˈɛn juː wˈɑːtʃ ɪt bˈɪld, lˈaɪv, ɔnðə bˈɪld mˈæp.",
+  "file": "audio/lines/map.wav",
+  "dur": 2.624,
+  "peak": 0.4078,
+  "peakDb": -7.79,
+  "clipped": 0,
+  "timing": "pauses",
+  "gaps": 3,
+  "cuts": 2,
+  "words": [
+   {
+    "w": "Then",
+    "start": 0.0,
+    "end": 0.2
+   },
+   {
+    "w": "you",
+    "start": 0.2,
+    "end": 0.333
+   },
+   {
+    "w": "watch",
+    "start": 0.333,
+    "end": 0.6
+   },
+   {
+    "w": "it",
+    "start": 0.6,
+    "end": 0.733
+   },
+   {
+    "w": "build,",
+    "start": 0.733,
+    "end": 1.0
+   },
+   {
+    "w": "live,",
+    "start": 1.17,
+    "end": 1.69
+   },
+   {
+    "w": "on",
+    "start": 1.79,
+    "end": 1.942
+   },
+   {
+    "w": "the",
+    "start": 1.942,
+    "end": 2.093
+   },
+   {
+    "w": "build",
+    "start": 2.093,
+    "end": 2.396
+   },
+   {
+    "w": "map.",
+    "start": 2.396,
+    "end": 2.624
+   }
+  ]
+ },
+ "check": {
+  "id": "check",
+  "text": "Each page is checked against your original, section by section.",
+  "phonemes": "ˈiːtʃ pˈeɪdʒ ɪz tʃˈɛkt ɐɡˈɛnst jʊɹ ɚɹˈɪdʒɪnəl, sˈɛkʃən baɪ sˈɛkʃən.",
+  "file": "audio/lines/check.wav",
+  "dur": 3.649,
+  "peak": 0.6611,
+  "peakDb": -3.59,
+  "clipped": 0,
+  "timing": "pauses",
+  "gaps": 2,
+  "cuts": 1,
+  "words": [
+   {
+    "w": "Each",
+    "start": 0.0,
+    "end": 0.191
+   },
+   {
+    "w": "page",
+    "start": 0.191,
+    "end": 0.509
+   },
+   {
+    "w": "is",
+    "start": 0.509,
+    "end": 0.636
+   },
+   {
+    "w": "checked",
+    "start": 0.636,
+    "end": 0.955
+   },
+   {
+    "w": "against",
+    "start": 0.955,
+    "end": 1.336
+   },
+   {
+    "w": "your",
+    "start": 1.336,
+    "end": 1.527
+   },
+   {
+    "w": "original,",
+    "start": 1.527,
+    "end": 2.1
+   },
+   {
+    "w": "section",
+    "start": 2.43,
+    "end": 2.918
+   },
+   {
+    "w": "by",
+    "start": 2.918,
+    "end": 3.161
+   },
+   {
+    "w": "section.",
+    "start": 3.161,
+    "end": 3.649
+   }
+  ]
+ },
+ "fix": {
+  "id": "fix",
+  "text": "Anything that's off gets fixed automatically, round after round.",
+  "phonemes": "ˈɛnɪθˌɪŋ ðæts ˈɔf ɡˈɛts fˈɪkst ˌɔːɾəmˈæɾɪkli, ɹˈaʊnd ˈæftɚ ɹˈaʊnd.",
+  "file": "audio/lines/fix.wav",
+  "dur": 3.647,
+  "peak": 0.4547,
+  "peakDb": -6.84,
+  "clipped": 0,
+  "timing": "pauses",
+  "gaps": 1,
+  "cuts": 1,
+  "words": [
+   {
+    "w": "Anything",
+    "start": 0.0,
+    "end": 0.435
+   },
+   {
+    "w": "that's",
+    "start": 0.435,
+    "end": 0.726
+   },
+   {
+    "w": "off",
+    "start": 0.726,
+    "end": 0.871
+   },
+   {
+    "w": "gets",
+    "start": 0.871,
+    "end": 1.161
+   },
+   {
+    "w": "fixed",
+    "start": 1.161,
+    "end": 1.524
+   },
+   {
+    "w": "automatically,",
+    "start": 1.524,
+    "end": 2.25
+   },
+   {
+    "w": "round",
+    "start": 2.59,
+    "end": 2.967
+   },
+   {
+    "w": "after",
+    "start": 2.967,
+    "end": 3.269
+   },
+   {
+    "w": "round.",
+    "start": 3.269,
+    "end": 3.647
+   }
+  ]
+ },
+ "theme": {
+  "id": "theme",
+  "text": "You get a real Shopify theme. Native sections and blocks you edit in the theme editor. No code.",
+  "phonemes": "juː ɡɛt ɐ ɹˈiːəl ʃˈɑːpᵻfˌaɪ θˈiːm. nˈeɪɾɪv sˈɛkʃənz ænd blˈɑːks juː ˈɛdɪt ɪnðə θˈiːm ˈɛdɪɾɚ. nˈoʊ kˈoʊd.",
+  "file": "audio/lines/theme.wav",
+  "dur": 5.974,
+  "peak": 0.5747,
+  "peakDb": -4.81,
+  "clipped": 0,
+  "timing": "pauses",
+  "gaps": 4,
+  "cuts": 2,
+  "words": [
+   {
+    "w": "You",
+    "start": 0.0,
+    "end": 0.162
+   },
+   {
+    "w": "get",
+    "start": 0.162,
+    "end": 0.405
+   },
+   {
+    "w": "a",
+    "start": 0.405,
+    "end": 0.567
+   },
+   {
+    "w": "real",
+    "start": 0.567,
+    "end": 0.89
+   },
+   {
+    "w": "Shopify",
+    "start": 0.89,
+    "end": 1.457
+   },
+   {
+    "w": "theme.",
+    "start": 1.457,
+    "end": 1.7
+   },
+   {
+    "w": "Native",
+    "start": 2.07,
+    "end": 2.492
+   },
+   {
+    "w": "sections",
+    "start": 2.492,
+    "end": 2.983
+   },
+   {
+    "w": "and",
+    "start": 2.983,
+    "end": 3.194
+   },
+   {
+    "w": "blocks",
+    "start": 3.194,
+    "end": 3.545
+   },
+   {
+    "w": "you",
+    "start": 3.545,
+    "end": 3.686
+   },
+   {
+    "w": "edit",
+    "start": 3.686,
+    "end": 3.967
+   },
+   {
+    "w": "in",
+    "start": 3.967,
+    "end": 4.107
+   },
+   {
+    "w": "the",
+    "start": 4.107,
+    "end": 4.248
+   },
+   {
+    "w": "theme",
+    "start": 4.248,
+    "end": 4.459
+   },
+   {
+    "w": "editor.",
+    "start": 4.459,
+    "end": 4.81
+   },
+   {
+    "w": "No",
+    "start": 5.28,
+    "end": 5.577
+   },
+   {
+    "w": "code.",
+    "start": 5.577,
+    "end": 5.974
+   }
+  ]
+ },
+ "draft": {
+  "id": "draft",
+  "text": "It lands as a draft. Your current theme stays live until you publish.",
+  "phonemes": "ɪt lˈændz æz ɐ dɹˈæft. jʊɹ kˈɜːɹənt θˈiːm stˈeɪz lˈaɪv ʌntˈɪl juː pˈʌblɪʃ.",
+  "file": "audio/lines/draft.wav",
+  "dur": 3.961,
+  "peak": 0.4049,
+  "peakDb": -7.85,
+  "clipped": 0,
+  "timing": "pauses",
+  "gaps": 1,
+  "cuts": 1,
+  "words": [
+   {
+    "w": "It",
+    "start": 0.0,
+    "end": 0.155
+   },
+   {
+    "w": "lands",
+    "start": 0.155,
+    "end": 0.542
+   },
+   {
+    "w": "as",
+    "start": 0.542,
+    "end": 0.698
+   },
+   {
+    "w": "a",
+    "start": 0.698,
+    "end": 0.853
+   },
+   {
+    "w": "draft.",
+    "start": 0.853,
+    "end": 1.24
+   },
+   {
+    "w": "Your",
+    "start": 1.64,
+    "end": 1.845
+   },
+   {
+    "w": "current",
+    "start": 1.845,
+    "end": 2.254
+   },
+   {
+    "w": "theme",
+    "start": 2.254,
+    "end": 2.459
+   },
+   {
+    "w": "stays",
+    "start": 2.459,
+    "end": 2.8
+   },
+   {
+    "w": "live",
+    "start": 2.8,
+    "end": 3.073
+   },
+   {
+    "w": "until",
+    "start": 3.073,
+    "end": 3.415
+   },
+   {
+    "w": "you",
+    "start": 3.415,
+    "end": 3.551
+   },
+   {
+    "w": "publish.",
+    "start": 3.551,
+    "end": 3.961
+   }
+  ]
+ },
+ "mont1": {
+  "id": "mont1",
+  "text": "Download it as a zip, or build it in your store, with pages and menus set up.",
+  "phonemes": "dˈaʊnloʊd ɪɾ æz ɐ zˈɪp, ɔːɹ bˈɪld ɪɾ ɪn jʊɹ stˈɔːɹ, wɪð pˈeɪdʒᵻz ænd mˈɛnjuːz sˈɛt ˈʌp.",
+  "file": "audio/lines/mont1.wav",
+  "dur": 4.606,
+  "peak": 0.6015,
+  "peakDb": -4.42,
+  "clipped": 0,
+  "timing": "pauses",
+  "gaps": 4,
+  "cuts": 2,
+  "words": [
+   {
+    "w": "Download",
+    "start": 0.0,
+    "end": 0.56
+   },
+   {
+    "w": "it",
+    "start": 0.56,
+    "end": 0.7
+   },
+   {
+    "w": "as",
+    "start": 0.7,
+    "end": 0.84
+   },
+   {
+    "w": "a",
+    "start": 0.84,
+    "end": 0.98
+   },
+   {
+    "w": "zip,",
+    "start": 0.98,
+    "end": 1.19
+   },
+   {
+    "w": "or",
+    "start": 1.45,
+    "end": 1.579
+   },
+   {
+    "w": "build",
+    "start": 1.579,
+    "end": 1.838
+   },
+   {
+    "w": "it",
+    "start": 1.838,
+    "end": 1.968
+   },
+   {
+    "w": "in",
+    "start": 1.968,
+    "end": 2.097
+   },
+   {
+    "w": "your",
+    "start": 2.097,
+    "end": 2.291
+   },
+   {
+    "w": "store,",
+    "start": 2.291,
+    "end": 2.55
+   },
+   {
+    "w": "with",
+    "start": 2.86,
+    "end": 3.078
+   },
+   {
+    "w": "pages",
+    "start": 3.078,
+    "end": 3.588
+   },
+   {
+    "w": "and",
+    "start": 3.588,
+    "end": 3.806
+   },
+   {
+    "w": "menus",
+    "start": 3.806,
+    "end": 4.243
+   },
+   {
+    "w": "set",
+    "start": 4.243,
+    "end": 4.461
+   },
+   {
+    "w": "up.",
+    "start": 4.461,
+    "end": 4.606
+   }
+  ]
+ },
+ "mont2": {
+  "id": "mont2",
+  "text": "Compare side by side. Watch the code being written. Pause any time, and keep everything built.",
+  "phonemes": "kəmpˈɛɹ sˈaɪd baɪ sˈaɪd. wˈɑːtʃ ðə kˈoʊd bˌiːɪŋ ɹˈɪʔn. pˈɔːz ˌɛni tˈaɪm, ænd kˈiːp ˈɛvɹɪθˌɪŋ bˈɪlt.",
+  "file": "audio/lines/mont2.wav",
+  "dur": 5.595,
+  "peak": 0.5431,
+  "peakDb": -5.3,
+  "clipped": 0,
+  "timing": "proportional",
+  "gaps": 2,
+  "cuts": 3,
+  "words": [
+   {
+    "w": "Compare",
+    "start": 0.0,
+    "end": 0.541
+   },
+   {
+    "w": "side",
+    "start": 0.541,
+    "end": 0.902
+   },
+   {
+    "w": "by",
+    "start": 0.902,
+    "end": 1.173
+   },
+   {
+    "w": "side.",
+    "start": 1.173,
+    "end": 1.534
+   },
+   {
+    "w": "Watch",
+    "start": 1.534,
+    "end": 1.895
+   },
+   {
+    "w": "the",
+    "start": 1.895,
+    "end": 2.075
+   },
+   {
+    "w": "code",
+    "start": 2.075,
+    "end": 2.436
+   },
+   {
+    "w": "being",
+    "start": 2.436,
+    "end": 2.797
+   },
+   {
+    "w": "written.",
+    "start": 2.797,
+    "end": 3.158
+   },
+   {
+    "w": "Pause",
+    "start": 3.158,
+    "end": 3.429
+   },
+   {
+    "w": "any",
+    "start": 3.429,
+    "end": 3.7
+   },
+   {
+    "w": "time,",
+    "start": 3.7,
+    "end": 4.061
+   },
+   {
+    "w": "and",
+    "start": 4.061,
+    "end": 4.331
+   },
+   {
+    "w": "keep",
+    "start": 4.331,
+    "end": 4.602
+   },
+   {
+    "w": "everything",
+    "start": 4.602,
+    "end": 5.234
+   },
+   {
+    "w": "built.",
+    "start": 5.234,
+    "end": 5.595
+   }
+  ]
+ },
+ "mont3": {
+  "id": "mont3",
+  "text": "On the web, on your phone, or in the desktop app for agencies.",
+  "phonemes": "ɔnðə wˈɛb, ˌɔn jʊɹ fˈoʊn, ɔːɹ ɪnðə dˈɛsktɑːp ˈæp fɔːɹ ˈeɪdʒənsiz.",
+  "file": "audio/lines/mont3.wav",
+  "dur": 3.623,
+  "peak": 0.447,
+  "peakDb": -6.99,
+  "clipped": 0,
+  "timing": "pauses",
+  "gaps": 2,
+  "cuts": 2,
+  "words": [
+   {
+    "w": "On",
+    "start": 0.0,
+    "end": 0.183
+   },
+   {
+    "w": "the",
+    "start": 0.183,
+    "end": 0.366
+   },
+   {
+    "w": "web,",
+    "start": 0.366,
+    "end": 0.64
+   },
+   {
+    "w": "on",
+    "start": 0.73,
+    "end": 0.874
+   },
+   {
+    "w": "your",
+    "start": 0.874,
+    "end": 1.091
+   },
+   {
+    "w": "phone,",
+    "start": 1.091,
+    "end": 1.38
+   },
+   {
+    "w": "or",
+    "start": 1.68,
+    "end": 1.824
+   },
+   {
+    "w": "in",
+    "start": 1.824,
+    "end": 1.968
+   },
+   {
+    "w": "the",
+    "start": 1.968,
+    "end": 2.112
+   },
+   {
+    "w": "desktop",
+    "start": 2.112,
+    "end": 2.616
+   },
+   {
+    "w": "app",
+    "start": 2.616,
+    "end": 2.76
+   },
+   {
+    "w": "for",
+    "start": 2.76,
+    "end": 2.976
+   },
+   {
+    "w": "agencies.",
+    "start": 2.976,
+    "end": 3.623
+   }
+  ]
+ },
+ "cta": {
+  "id": "cta",
+  "text": "Your site, rebuilt in Shopify. Manasites dot com.",
+  "phonemes": "jʊɹ sˈaɪt, ɹᵻbˈɪlt ɪn ʃˈɑːpᵻfˌaɪ. mˈɑːnəsˌaɪts dˈɑːt kˈɑːm.",
+  "file": "audio/lines/cta.wav",
+  "dur": 3.465,
+  "peak": 0.4951,
+  "peakDb": -6.11,
+  "clipped": 0,
+  "timing": "pauses",
+  "gaps": 3,
+  "cuts": 2,
+  "words": [
+   {
+    "w": "Your",
+    "start": 0.0,
+    "end": 0.759
+   },
+   {
+    "w": "site,",
+    "start": 0.759,
+    "end": 1.77
+   },
+   {
+    "w": "rebuilt",
+    "start": 2.1,
+    "end": 2.444
+   },
+   {
+    "w": "in",
+    "start": 2.444,
+    "end": 2.559
+   },
+   {
+    "w": "Shopify.",
+    "start": 2.559,
+    "end": 2.96
+   },
+   {
+    "w": "Manasites",
+    "start": 3.04,
+    "end": 3.295
+   },
+   {
+    "w": "dot",
+    "start": 3.295,
+    "end": 3.38
+   },
+   {
+    "w": "com.",
+    "start": 3.38,
+    "end": 3.465
+   }
+  ]
+ },
+ "teaser": {
+  "id": "teaser",
+  "text": "It rebuilds your site as an editable Shopify theme, checked against your original.",
+  "phonemes": "ɪt ɹᵻbˈɪldz jʊɹ sˈaɪt æz ɐn ˈɛdɪɾəbəl ʃˈɑːpᵻfˌaɪ θˈiːm, tʃˈɛkt ɐɡˈɛnst jʊɹ ɚɹˈɪdʒɪnəl.",
+  "file": "audio/lines/teaser.wav",
+  "dur": 4.63,
+  "peak": 0.583,
+  "peakDb": -4.69,
+  "clipped": 0,
+  "timing": "pauses",
+  "gaps": 2,
+  "cuts": 1,
+  "words": [
+   {
+    "w": "It",
+    "start": 0.0,
+    "end": 0.148
+   },
+   {
+    "w": "rebuilds",
+    "start": 0.148,
+    "end": 0.668
+   },
+   {
+    "w": "your",
+    "start": 0.668,
+    "end": 0.891
+   },
+   {
+    "w": "site",
+    "start": 0.891,
+    "end": 1.187
+   },
+   {
+    "w": "as",
+    "start": 1.187,
+    "end": 1.336
+   },
+   {
+    "w": "an",
+    "start": 1.336,
+    "end": 1.484
+   },
+   {
+    "w": "editable",
+    "start": 1.484,
+    "end": 2.078
+   },
+   {
+    "w": "Shopify",
+    "start": 2.078,
+    "end": 2.597
+   },
+   {
+    "w": "theme,",
+    "start": 2.597,
+    "end": 2.82
+   },
+   {
+    "w": "checked",
+    "start": 3.21,
+    "end": 3.519
+   },
+   {
+    "w": "against",
+    "start": 3.519,
+    "end": 3.889
+   },
+   {
+    "w": "your",
+    "start": 3.889,
+    "end": 4.074
+   },
+   {
+    "w": "original.",
+    "start": 4.074,
+    "end": 4.63
+   }
+  ]
+ }
+}

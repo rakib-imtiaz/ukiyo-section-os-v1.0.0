@@ -232,6 +232,21 @@ describe('Admin → AI engine: who does what', () => {
     expect(back.body.page.history[0]).toMatchObject({ action: 'roles.saved', by: 'owner@example.com' });
   });
 
+  it('a per-build test route applies to that build only, and only for models we know', async () => {
+    const engine = await import('../server/hosted/ai-engine');
+    const { db } = await import('../server/db');
+    expect(await engine.testPageRoute('job-test-1')).toBeNull();
+    await db.setSetting('hosted_test_route:job-test-1', { pages: 'deepseek/deepseek-v4.1-flash-1017' });
+    expect(await engine.testPageRoute('job-test-1')).toBe('deepseek/deepseek-v4.1-flash-1017');
+    expect(await engine.testPageRoute('job-test-2')).toBeNull();
+    await db.setSetting('hosted_test_route:job-test-1', { pages: 'some/unknown-model' });
+    expect(await engine.testPageRoute('job-test-1')).toBeNull();
+    await db.setSetting('hosted_test_route:job-test-1', { pages: 'Haiku' });
+    expect(await engine.testPageRoute('job-test-1')).toBe('haiku');
+    // The server-wide routes stay untouched.
+    expect((await engine.hostedEngineSpawn()).openRouterKey).toBeNull();
+  });
+
   it('shows money: default budget, today per provider, prices, builds at the same time', async () => {
     const page = (await call(owner, 'GET', '/api/hosted/admin/ai')).body;
     expect(page.money).toMatchObject({ defaultBudgetUsd: 10, today: { anthropicUsd: 0, openRouterUsd: 0 } });
@@ -260,7 +275,7 @@ describe('credit requests', () => {
     expect((await call(owner, 'POST', `/api/hosted/admin/credit-requests/${id}/approve`, { amountUsd: 9999 }, ORIGIN)).status).toBe(422);
     const approved = await call(owner, 'POST', `/api/hosted/admin/credit-requests/${id}/approve`, { amountUsd: 20, note: 'Enjoy' }, ORIGIN);
     expect(approved).toMatchObject({ status: 200, body: { request: { status: 'approved', grantedUsd: 20, reply: 'Enjoy', decidedBy: 'owner@example.com' }, openCount: 0 } });
-    expect(grants).toEqual([{ account: 'acc_customer', body: { amountUsd: 20, note: 'Credit request approved: Enjoy' }, actor: 'owner@example.com' }]);
+    expect(grants).toEqual([{ account: 'acc_customer', body: { amountUsd: 20, note: 'Credit request approved: Enjoy', ref: `credit-request:${id}` }, actor: 'owner@example.com' }]);
     expect((await call(owner, 'POST', `/api/hosted/admin/credit-requests/${id}/approve`, {}, ORIGIN))).toMatchObject({ status: 409, body: { code: 'ALREADY_DECIDED' } });
     expect(grants).toHaveLength(1);
 

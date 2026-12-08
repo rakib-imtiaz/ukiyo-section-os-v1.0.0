@@ -22,8 +22,8 @@ import {
   isLocalReferenceUrl, markLocalReference, planReference, prepareForRun, referenceProblem, serveStatic, setBubblewrapProbeForTests, stopLocalReference, type ReferenceLog,
 } from '../server/factory/local-reference';
 import { ZipError, cleanEntryName, extractZipSafe, scanZip } from '../server/factory/safe-unzip';
-import { canPictureFiles, websiteSource } from '../src/factory/EasyFlow';
-import { HostedBudgetLine, creditsInAiWork, jobRequest, wizardReady, type JobForm } from '../src/factory/NewJobWizard';
+import { canPictureFiles, FILES_NEEDED_TEXT, websiteSource } from '../src/factory/EasyFlow';
+import { HostedBudgetLine, jobRequest, wizardReady, type JobForm } from '../src/factory/NewJobWizard';
 import type { ProjectInfo } from '../src/factory/types';
 
 // --- a tiny zip writer (stored + deflate), so the tests can make zips no archiver would ---------
@@ -327,10 +327,11 @@ describe('the new-build form: a link, or files, or both', () => {
     expect(isLocalReferenceUrl('https://wild.example')).toBe(false);
   });
 
-  it('step 1 accepts a zip without a link and refuses neither', () => {
+  it('step 1 needs the website files (a link alone stops at the first build step), the link is optional', () => {
     expect(websiteSource('', '/intake/abc/react_files')).toMatchObject({ ok: true });
-    expect(websiteSource('https://wild.example', '')).toMatchObject({ ok: true });
-    expect(websiteSource('', '')).toMatchObject({ ok: false, problem: 'Add your website’s link, or upload its files (or both).' });
+    expect(websiteSource('https://wild.example', '/intake/abc/react_files')).toMatchObject({ ok: true });
+    expect(websiteSource('https://wild.example', '')).toMatchObject({ ok: false, problem: FILES_NEEDED_TEXT });
+    expect(websiteSource('', '')).toMatchObject({ ok: false, problem: FILES_NEEDED_TEXT });
     expect(websiteSource('not a link', '/x')).toMatchObject({ ok: false, urlValid: false });
     // The picture comes from the files only when there is no link (web) and the files can be served.
     const html: ProjectInfo = { root: '/x', name: null, framework: 'html', devScript: null, pages: ['/'], hasNodeModules: false, kind: 'static', buildScript: null };
@@ -356,11 +357,9 @@ describe('the new-build form: a link, or files, or both', () => {
     expect(body.reactFilesPath).toBe('/intake/abc/react_files');
   });
 
-  it('"Budget per build" in plain words: credits = AI work × the markup', () => {
-    expect(creditsInAiWork(40, 2)).toBe('$40.00 of credits = up to $20.00 of AI work.');
-    expect(creditsInAiWork(10, 3)).toBe('$10.00 of credits = up to $3.33 of AI work.');
-    expect(creditsInAiWork(10, null)).toBeNull();
-    const text = renderToStaticMarkup(createElement(HostedBudgetLine, { settings: { budgetUsd: 40, maxBudgetUsd: 500, markup: 2, engine: 'themebot', availableUsd: 100, buildBudgetUsd: 40, budgetLimitedByCredits: false, minRunUsd: 1 } })).replace(/<[^>]+>/g, '');
-    expect(text).toContain('It can use up to $40.00 of credits (your “Budget per build”). $40.00 of credits = up to $20.00 of AI work. You are charged only what it uses.');
+  it('the budget line points to the pop-up, without the markup', () => {
+    const text = renderToStaticMarkup(createElement(HostedBudgetLine, { settings: { budgetUsd: 40, maxBudgetUsd: 500, markup: 2, engine: 'manasites', availableUsd: 100, buildBudgetUsd: 40, budgetLimitedByCredits: false, minRunUsd: 1 } })).replace(/<[^>]+>/g, '');
+    expect(text).toContain('You choose this build’s budget when you press Start building. You are charged only what it uses.');
+    expect(text).not.toMatch(/of AI work|Budget per build/);
   });
 });

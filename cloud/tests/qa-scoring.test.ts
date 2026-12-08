@@ -123,6 +123,11 @@ describe('ported: interaction diff classification', () => {
     expect(linkTargetMatches('mailto:hi@x.com', 'mailto:other@x.com')).toBe(false);
     expect(linkTargetMatches('/blog', '/blogs/journal', { '/blog': '/blogs/journal' })).toBe(true);
   });
+  it('reads a hash-routed address as its page ("#/tables" is "/tables")', () => {
+    expect(linkTargetMatches('#/custom-furniture', '/pages/custom-furniture')).toBe(true);
+    expect(linkTargetMatches('/#/tables', '/pages/tables')).toBe(true);
+    expect(linkTargetMatches('/#/tables', '/pages/seating')).toBe(false);
+  });
 });
 
 describe('ported: compositeScore', () => {
@@ -403,6 +408,32 @@ describe('click planning and scoring', () => {
     expect(report.informational.map((issue) => [issue.id, issue.kind, issue.title])).toEqual([['i4-4', 'extra_interaction', 'Extra on Shopify: a "Search"']]);
     expect(report.pages[0]).toMatchObject({ elements: 5, tested: 5, same: 2, different: 2, missing: 1, clicked: 2 });
     expect(report.interaction).toBe(0.4);
+  });
+
+  it('pairs a React button with a Shopify link of the same name, and a hash navigation with the page (2026-11-29)', () => {
+    const react = [item('Tables'), item('Seating'), item('Open menu')];
+    const shopify = [link('Tables', '/pages/tables'), link('Seating', '/pages/seating'), item('Open menu')];
+    const plan = planInteractions({ iter: 1, handles: {}, routes: [routeOf(react, shopify)] });
+    expect(plan.clicks.map((click) => [click.react.name, click.shopify.name])).toEqual([['Tables', 'Tables'], ['Seating', 'Seating'], ['Open menu', 'Open menu']]);
+    const nav = (to: string) => ({ ...sameEffect, overlayAppeared: false, navigatedTo: to });
+    const effects: ClickEffects[] = [
+      { i: 0, react: nav('/#/tables'), shopify: nav('/pages/tables') },
+      { i: 1, react: nav('/#/seating'), shopify: nav('/pages/tables') },
+      { i: 2, react: sameEffect, shopify: sameEffect },
+    ];
+    const { report } = scoreInteractions({ plan, effects, reactBase: 'r', shopifyBase: 's' });
+    expect(report.pages[0]).toMatchObject({ tested: 3, same: 2, different: 1, missing: 0 });
+  });
+
+  it('does not score a control the React original itself could not click, and notes it once per page (2026-11-29)', () => {
+    const plan = planInteractions({ iter: 1, handles: {}, routes: [routeOf([item('Alpha'), item('Beta'), item('Gamma')], [item('Alpha'), item('Beta'), item('Gamma')])] });
+    const timeout = { error: 'elementHandle.click: Timeout 4000ms exceeded.' };
+    const effects: ClickEffects[] = [{ i: 0, react: timeout, shopify: sameEffect }, { i: 1, react: timeout, shopify: sameEffect }, { i: 2, react: sameEffect, shopify: sameEffect }];
+    const { report } = scoreInteractions({ plan, effects, reactBase: 'r', shopifyBase: 's' });
+    expect(report.pages[0]).toMatchObject({ tested: 1, same: 1, different: 0, untested: 2, clicked: 1 });
+    expect(report.interaction).toBe(1);
+    expect(report.issues).toEqual([]);
+    expect(report.informational.map((issue) => [issue.kind, issue.title])).toEqual([['coverage_gap', '2 control(s) could not be clicked on the React site']]);
   });
 
   it('counts a click the capture safety net refused as verified statically, and a missing effect as a failure', () => {

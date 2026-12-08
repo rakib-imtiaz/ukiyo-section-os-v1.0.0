@@ -81,18 +81,23 @@ Extension id: see [Extension id](#extension-id). The page talks with `chrome.run
 
 ```js
 chrome.runtime.sendMessage(EXTENSION_ID, { type: 'ping' }, (answer) => { /* … */ });
-// → { ok: true, version: '0.1.0' }
+// → { ok: true, version: '0.2.0' }
 // Not installed → chrome.runtime.lastError is set (or chrome.runtime is undefined)
 ```
 
 ### Connect with progress (recommended): a long-lived port
 
 ```js
-const port = chrome.runtime.connect(EXTENSION_ID, { name: 'vibeport-connect' });
+const port = chrome.runtime.connect(EXTENSION_ID, { name: 'manasites-connect' });
 port.postMessage({ type: 'connect', shop: 'acme.myshopify.com', appName: 'Manasites' }); // appName optional
 port.onMessage.addListener((message) => { /* progress events, then one result */ });
 port.postMessage({ type: 'cancel' }); // optional: stop the run
 ```
+
+The port name is `manasites-connect` since 2026-12-06 (version 0.2.0). Before that it was
+`vibeport-connect`. The extension answers both names, so a web app page from before the change still
+works. An extension older than 0.2.0 answers only `vibeport-connect`: it closes any other port at once,
+with no message and no error. Then `src/hosted/extensionConnect.ts` tries once more with the old name.
 
 Progress events (any number, forward-only):
 
@@ -169,6 +174,12 @@ extension makes no network requests at all). A unit test fails if any of that cr
    what it does.
 5. After editing the extension, click the card's reload icon.
 
+**Updating a tester's copy.** The extension is not in the Chrome Web Store yet, so Chrome does not
+update it. To get a new version (for example 0.2.0, with the new port name), the tester gets the new
+`extension` folder (git pull, or a new zip), opens `chrome://extensions` and clicks the card's reload
+icon. The card then shows the new version. The id stays the same, because the manifest `key` does not
+change. After a Web Store release, Chrome updates installed copies by itself.
+
 ## Tests
 
 | Command | What it covers |
@@ -189,8 +200,8 @@ Use a **development store you own**, never a client store.
 4. Until the button exists, use the DevTools console on that page:
    ```js
    const id = 'hdfobehjbhfbkhdcoocpfohgpecmlbim';
-   chrome.runtime.sendMessage(id, { type: 'ping' }, console.log);           // → {ok: true, version: '0.1.0'}
-   const port = chrome.runtime.connect(id, { name: 'vibeport-connect' });
+   chrome.runtime.sendMessage(id, { type: 'ping' }, console.log);           // → {ok: true, version: '0.2.0'}
+   const port = chrome.runtime.connect(id, { name: 'manasites-connect' });
    port.onMessage.addListener((m) => console.log(m.type === 'result' && m.ok ? { ...m, clientSecret: 'shpss_…(hidden)' } : m));
    port.postMessage({ type: 'connect', shop: 'YOUR-DEV-STORE.myshopify.com' });
    ```

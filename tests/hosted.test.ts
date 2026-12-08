@@ -32,7 +32,8 @@ interface Answer { status: number; body: any; headers: Headers }
 async function call(cookie: string | null, method: string, route: string, body?: unknown, headers: Record<string, string> = {}): Promise<Answer> {
   const response = await fetch(`${base}${route}`, {
     method,
-    headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(cookie ? { Cookie: cookie } : {}), ...headers },
+    // SEC-17: a browser sends Origin with every write; the app requires it when the session cookie is there.
+    headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(cookie ? { Cookie: cookie, Origin: base } : {}), ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await response.text();
@@ -127,7 +128,7 @@ describe('hosted sign-in', () => {
     expect(setCookie).toMatch(/Path=\//);
     expect(setCookie).not.toMatch(/Secure/i); // plain http in tests; production sets Secure
     const me = await call(cookie, 'GET', '/api/hosted/me');
-    expect(me.body).toMatchObject({ signedIn: true, account: { id: account.id, email: 'cookie.person@example.com' }, credits: { balanceUsd: 20, markup: 2 }, settings: { budgetUsd: 10, engine: 'themebot' } });
+    expect(me.body).toMatchObject({ signedIn: true, account: { id: account.id, email: 'cookie.person@example.com' }, credits: { balanceUsd: 20, markup: 2 }, settings: { budgetUsd: 10, engine: 'manasites' } });
     const out = await call(cookie, 'POST', '/api/hosted/auth/signout');
     expect(out.status).toBe(204);
     expect(out.headers.getSetCookie().join(';')).toMatch(/tb_session=;/);
@@ -228,7 +229,7 @@ describe('account separation', () => {
     expect((await call(b.cookie, 'PUT', '/api/hosted/settings', { budgetUsd: 7 })).body.budgetUsd).toBe(7);
     expect((await call(a.cookie, 'GET', '/api/hosted/settings')).body.budgetUsd).toBe(10);
     const factory = await call(a.cookie, 'GET', '/api/factory/settings');
-    expect(factory.body.settings.buildEngine).toBe('themebot');
+    expect(factory.body.settings.buildEngine).toBe('manasites');
     expect(factory.body.paths).toBeUndefined();
     expect(factory.body.hosted).toEqual({ budgetUsd: 10 });
     expect((await call(a.cookie, 'PUT', '/api/hosted/settings', { budgetUsd: 0 })).status).toBe(422);
@@ -249,7 +250,7 @@ describe('credits around a build', () => {
     const c = await signIn('builder-c@example.com'); // $20 welcome credits, markup 2
     // A budget above the free credits is limited to them (tests/hosted-signup.test.ts).
     await call(c.cookie, 'PUT', '/api/hosted/settings', { budgetUsd: 50 });
-    expect((await call(c.cookie, 'GET', '/api/hosted/settings')).body).toMatchObject({ budgetUsd: 50, availableUsd: 20, buildBudgetUsd: 20, budgetLimitedByCredits: true });
+    expect((await call(c.cookie, 'GET', '/api/hosted/settings')).body).toMatchObject({ budgetUsd: 50, availableUsd: 20, buildBudgetUsd: 19.99, budgetLimitedByCredits: true }); // one cent under the shown free credits
 
     // One Opus turn of 100k in / 10k out = $0.40 + $0.20 = $0.60 of engine → $1.20 of credits.
     const script = path.join(tmp, 'build-script.json');
@@ -287,6 +288,119 @@ describe('credits around a build', () => {
     await waitFor(async () => (await call(c.cookie, 'GET', '/api/hosted/credits')).body.credits.heldUsd === 0);
     expect((await call(c.cookie, 'GET', '/api/hosted/credits')).body.credits.balanceUsd).toBe(18.8);
   }, 120_000);
+});
+
+describe('no charge for builds that fail on our side', () => {
+  it('a run that ends "failed" is settled with nothing charged (waive: platform_failure); other stops are charged', async () => {
+    const d = await signIn('builder-d@example.com'); // $20 welcome credits, markup 2
+    const billing = await import('../server/hosted/billing');
+    const { engineLedgerPath } = await import('../server/factory/runner');
+    const { mkdir } = await import('node:fs/promises');
+    expect(billing.waiveFor({ status: 'failed' })).toBe('platform_failure');
+    for (const status of ['blocked', 'aborted', 'paused', 'converged'] as const) expect(billing.waiveFor({ status } as never)).toBeNull();
+
+    const created = await call(d.cookie, 'POST', '/api/factory/jobs', jobBody('Failing Build', { storeUrl: 'demo-d.myshopify.com' }));
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const id = created.body.job.id as string;
+    await billing.placeRunHold((await dbm.db.getFactoryJob(id))!);
+    expect((await call(d.cookie, 'GET', '/api/hosted/credits')).body.credits.heldUsd).toBeGreaterThan(0);
+    // The engine spent $1 of AI work, then the build failed on our side.
+    const ledger = engineLedgerPath(id);
+    await mkdir(path.dirname(ledger), { recursive: true });
+    await writeFile(ledger, `${JSON.stringify({ usd: 1 })}
+`);
+    await dbm.db.updateFactoryJob(id, { status: 'failed', status_detail: 'Unexpected error while building', error: 'boom' });
+    await billing.settleRun(id);
+    const after = (await call(d.cookie, 'GET', '/api/hosted/credits')).body;
+    expect(after.credits).toMatchObject({ balanceUsd: 20, heldUsd: 0, availableUsd: 20 });
+    expect(after.ledger.some((entry: { kind: string }) => entry.kind === 'charge')).toBe(false);
+    const waived = ((await cloud.admin('GET', '/audit?limit=200')).body.entries as Array<{ action: string; detail: Record<string, unknown> }>).filter((entry) => entry.action === 'credits.waived');
+    expect(waived).toEqual([expect.objectContaining({ detail: expect.objectContaining({ engineUsd: 1, chargedUsd: 0, reason: 'platform_failure' }) })]);
+    await call(d.cookie, 'DELETE', `/api/factory/jobs/${id}`);
+  });
+});
+
+describe('credit estimate before a build', () => {
+  it('GET /api/hosted/quote: credits only (pages × AI cost per page × markup), against the run budget and the free credits', async () => {
+    const e = await signIn('builder-e@example.com'); // $20 free, markup 2
+    await call(e.cookie, 'PUT', '/api/hosted/settings', { budgetUsd: 10 });
+    const quote = await call(e.cookie, 'GET', '/api/hosted/quote?pages=7');
+    // 7 × $0.30 × 2 = $4.20 → $5; 7 × $0.78 × 2 = $10.92 → $11.
+    expect(quote.body).toEqual({ pages: 7, lowUsd: 5, highUsd: 11, runBudgetUsd: 10, availableUsd: 20, aboveBudget: true, shortOfCredits: false });
+    expect(JSON.stringify(quote.body)).not.toMatch(/markup|0\.78|0\.3/);
+    expect((await call(e.cookie, 'GET', '/api/hosted/quote?pages=40')).body).toMatchObject({ lowUsd: 24, shortOfCredits: true });
+    // No page count yet (a link-only build): the range of a typical site of 5 to 8 pages.
+    // 5 × $0.30 × 2 = $3; 8 × $0.78 × 2 = $12.48 → $13.
+    expect((await call(e.cookie, 'GET', '/api/hosted/quote')).body).toMatchObject({ pages: 0, lowUsd: 3, highUsd: 13, typical: { fromPages: 5, toPages: 8 } });
+    // The pop-up asks about the budget it shows (?budget=), limited to the free credits.
+    expect((await call(e.cookie, 'GET', '/api/hosted/quote?pages=7&budget=30')).body).toMatchObject({ runBudgetUsd: 19.99, aboveBudget: false });
+    expect((await call(e.cookie, 'GET', '/api/hosted/quote?pages=0')).status).toBe(400);
+    expect((await call(null, 'GET', '/api/hosted/quote?pages=3')).status).toBe(401);
+    const { aiPerPageUsd } = await import('../server/hosted/quote');
+    expect(aiPerPageUsd('0.2,0.5')).toEqual([0.2, 0.5]);
+    expect(aiPerPageUsd('0.9,0.2')).toEqual([0.3, 0.78]);
+    expect(aiPerPageUsd('nope')).toEqual([0.3, 0.78]);
+  });
+});
+
+describe('each build has its own budget (the "Cost and budget" pop-up)', () => {
+  it('POST /jobs takes budgetUsd, the hold uses it, PUT /api/hosted/jobs/:id/budget changes it for the next run', async () => {
+    const g = await signIn('builder-g@example.com'); // $20 free, markup 2
+    await call(g.cookie, 'PUT', '/api/hosted/settings', { budgetUsd: 10 });
+    const before = (await call(g.cookie, 'GET', '/api/hosted/settings')).body;
+    expect(before).toMatchObject({ budgetUsd: 10, budgetChosen: true });
+    // Out of range: refused, nothing created.
+    expect((await call(g.cookie, 'POST', '/api/factory/jobs', jobBody('Bad Budget', { storeUrl: 'demo-g.myshopify.com', budgetUsd: 0.5 }))).status).toBe(422);
+    expect((await call(g.cookie, 'POST', '/api/factory/jobs', jobBody('Bad Budget', { storeUrl: 'demo-g.myshopify.com', budgetUsd: 9999 }))).body.code).toBe('BAD_BUDGET');
+    expect((await call(g.cookie, 'GET', '/api/factory/jobs')).body.jobs).toHaveLength(0);
+
+    const created = await call(g.cookie, 'POST', '/api/factory/jobs', jobBody('Own Budget', { storeUrl: 'demo-g.myshopify.com', budgetUsd: 4 }));
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const id = created.body.job.id as string;
+    expect((await call(g.cookie, 'GET', '/api/factory/jobs')).body.jobs[0].cost).toMatchObject({ budgetUsd: 4 });
+    // Not remembered: the starting budget stays $10.
+    expect((await call(g.cookie, 'GET', '/api/hosted/settings')).body.budgetUsd).toBe(10);
+
+    const billing = await import('../server/hosted/billing');
+    const held = async () => (await call(g.cookie, 'GET', '/api/hosted/credits')).body.credits.heldUsd as number;
+    await billing.placeRunHold((await dbm.db.getFactoryJob(id))!);
+    expect(await held()).toBe(4);
+
+    // While it runs: saved, but this run keeps its $4 hold.
+    const during = await call(g.cookie, 'PUT', `/api/hosted/jobs/${id}/budget`, { budgetUsd: 12 });
+    expect(during.status, JSON.stringify(during.body)).toBe(200);
+    expect(during.body).toMatchObject({ budgetUsd: 12, chargedUsd: 0, leftUsd: 12, appliesNextRun: true });
+    expect(await held()).toBe(4);
+    await dbm.db.updateFactoryJob(id, { status: 'paused', status_detail: 'Paused' });
+    await billing.settleRun(id);
+    expect(await held()).toBe(0);
+    // The next run holds the new budget.
+    await billing.placeRunHold((await dbm.db.getFactoryJob(id))!);
+    expect(await held()).toBe(12);
+    await billing.settleRun(id);
+
+    // Another account can't see or change it; bad amounts are refused.
+    const h = await signIn('builder-h@example.com');
+    expect((await call(h.cookie, 'PUT', `/api/hosted/jobs/${id}/budget`, { budgetUsd: 20 })).status).toBe(404);
+    expect((await call(g.cookie, 'PUT', `/api/hosted/jobs/${id}/budget`, { budgetUsd: 0 })).status).toBe(422);
+    expect((await call(g.cookie, 'PUT', `/api/hosted/jobs/${id}/budget`, { budgetUsd: 501 })).status).toBe(422);
+
+    // "Use as my starting budget": the account's starting budget changes too.
+    expect((await call(g.cookie, 'PUT', `/api/hosted/jobs/${id}/budget`, { budgetUsd: 15, rememberBudget: true })).body).toMatchObject({ budgetUsd: 15, appliesNextRun: false });
+    expect((await call(g.cookie, 'GET', '/api/hosted/settings')).body.budgetUsd).toBe(15);
+    // A new build with rememberBudget saves it as the starting budget as well.
+    const second = await call(g.cookie, 'POST', '/api/factory/jobs', jobBody('Second Budget', { storeUrl: 'demo-g2.myshopify.com', budgetUsd: 7, rememberBudget: true }));
+    expect(second.status, JSON.stringify(second.body)).toBe(201);
+    expect((await call(g.cookie, 'GET', '/api/hosted/settings')).body.budgetUsd).toBe(7);
+
+    // Deleting a build forgets its budget (a queued build is stopped first).
+    const { readBudgets } = await import('../server/hosted/holds');
+    await call(g.cookie, 'POST', `/api/factory/jobs/${second.body.job.id as string}/cancel`, {});
+    for (const job of [id, second.body.job.id as string]) {
+      expect((await call(g.cookie, 'DELETE', `/api/factory/jobs/${job}`)).status).toBe(204);
+      expect((await readBudgets())[job]).toBeUndefined();
+    }
+  });
 });
 
 describe('owner usage page', () => {

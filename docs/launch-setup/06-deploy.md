@@ -308,3 +308,159 @@ Every deploy still needs the owner's explicit "deploy".
 - Caddy: `app.getvibeport.com` now 301-redirects to `app.manasites.com` (path and query kept). Backup `/root/caddy-backup-20261129-055628/`. Validated with `/etc/caddy/themebot.env` loaded, then reloaded as its own step. `api.getvibeport.com` unchanged. Template `deploy/app/sites.caddy` updated the same way; `deploy-app.sh` now checks `https://app.manasites.com/` (`CHECK_URL`).
 - Checked: app./api.manasites.com, api.getvibeport.com, manasites.com, app.manahouse.us all 200; the redirect keeps `/some/path?x=1`.
 - Team: `sales.automateiq@gmail.com` added as Admin by the owner's account.
+
+## Update 2026-11-29 (17): AI spending limit, theme config files, deploy fallback (standing permission)
+
+- Cause: the AI provider account's monthly spend limit ($20) was reached; every AI call was refused (HTTP 400). The owner raised it to $200.
+- Backups first: `/root/db-backups/vibeport-20261129-080823-before-limit-fix.dump`, `…-before-limit-fix-2.dump`, `…-before-theme-config.dump`.
+- Web app `20261129-082232-61fec21`: the spending-limit error stops a build at once with the date it opens again, the queue waits (online it tries again after 5 minutes), customers see a plain pause line.
+- First try of that deploy hung 15 minutes in `apt-get update` (Ubuntu's package servers unreachable from the server) and changed nothing. `deploy-app.sh` now gives the browser step 5 minutes, then installs the browser alone.
+- Two builds ("3d furniture", "cinamtic flight") had draft themes without `config/settings_schema.json`, so Shopify refused their previews (422). Added `config/settings_schema.json` + `config/settings_data.json` to both draft themes by hand (HTTP 200 each; previews checked; line in each build's `factory/logs/sync.log`).
+- Web app (this update): every build gets the two config files (`ensureThemeConfig`); a run that starts without them adds them and uploads them to its draft theme.
+- Web app `20261129-083348-61fec21`: the theme config files above. Its restart (08:37:56 UTC) interrupted "3d furniture", which then started over at step 1 — that showed the next bug.
+- Bug: on the web server every Resume and restart started a new step build (finished steps wiped and re-run), because Postgres returns `started_at` as a Date and the "same run?" check dropped its milliseconds. Fixed in `convergence.ts` (`sameInstant`), test `tests/same-instant.test.ts`; backup `…-before-resume-fix.dump`, then web app deploy.
+- My hand-written line made `factory/logs/sync.log` root-owned in both builds; ownership given back to `vibeport-app`.
+
+## Update 2026-11-29 (18): overnight run of the two builds (standing permission; owner asked to finish them)
+
+- Client account (the owner's test client): budget per build $10 → $30; the client asked for $30 of credits and the owner's admin account approved it (free credits, no card). Both builds resumed and kept their finished steps (the resume fix worked).
+- "3d furniture" reached its match check, which compared 9 of 10 pages with the home page: the React site routes by hash (`#/tables`), and "/tables" answers 200 with the home page. Stopped with "Stop checking" before any fix round.
+- Web app (this update, backup `…-before-hash-routes.dump`): the check opens hash-routed sites at their `#/` addresses; `config/settings_data.json` no longer shows as "newer" for ever; the recipe's "Getting ready" step lists the config files and checks the preview (recipe 2026.11.29-steps.6).
+
+## Update 2026-12-01 (19): fix rounds in short steps (standing permission; owner said "go … do the build")
+
+- Web app `20261130-194423-61fec21` (backup `/root/db-backups/vibeport-20261130-194414-pre-fixsteps.dump`). No build was running.
+- Web fix rounds now run in short steps (`server/factory/fix-steps.ts`): one Sonnet session per page with many findings, small pages together, the shared parts last; Opus only for a page Sonnet did not improve. `MANASITES_HOSTED_FIX_STEPS=off` goes back to one session. Recipe `2026.12.01-steps.7` (new `fix/fix-step.md`).
+- Every fix round, step and round result is written to `factory/fix-rounds.jsonl` (per build) and `/var/lib/vibeport-app/builds/.factory/fix-rounds.jsonl` (server). `scripts/hosted/fix-data-export.mjs` collects it with the usage log and check reports for analysis.
+- "3d furniture" (client test account): budget per build $45 → $65 (app setting `hosted_account:acc_EEbZez4vzdbTw--K`), build queued again (same as Resume) and the service restarted so the scheduler picked it up. Hold $26.05 of credits, AI cap $32.51.
+
+## Update 2026-12-01 (20): check fix for `display: contents` sections (standing permission)
+
+- Web app `20261130-202622-61fec21` (backup `/root/db-backups/vibeport-20261130-202622-before-display-contents.dump`). No build was running (both test builds paused).
+- The check's section splitter (`templates/factory/qa/qa-shared.mjs` `segmentSections`, and the desktop capture `templates/factory/qa-capture/capture-lib.mjs` `dumpLayout`) now replaces a `display: contents` wrapper with its children. A theme that set `.shopify-section{display:contents}` scored "0 of N sections" on every page although it rendered correctly. Tested on the server with Playwright: old 0 sections, new 4 of 4; normal pages unchanged.
+- "3d furniture" (client test account): paused on the server for a fresh test (its check 3 was free, $0 charged), budget per build back to $45. Owner budget per build back to $30.
+
+## Update 2026-12-01 (21): cost plan cuts C1–C5, C7.3, C8, C10 (standing permission; owner: "do all")
+
+- Web app `20261130-215628-61fec21` (backup `/root/db-backups/vibeport-20261130-215629-before-cost-cuts.dump`). No build was running.
+- Check (scoring version 2): structure part = about the same number of images, links and headings (the old tag fingerprint matched 0 of 466 pairs); capture-health guard (React page not readable → "not checked"; draft theme showing the password form, the home page or no bands → "could not read"; more than 20% → no score, no fix round); click names compared without spaces; a blank page between `#/` routes.
+- Fix rounds: planner version 2 (`server/factory/fix-steps.ts`): extra-section findings are notes, one session for 25 findings or fewer, pattern step, page types by template, turn/cost/context limits per step, "cannot fix here" after Opus; stop rules before automatic rounds (reach, flat Opus round, $3 per point).
+- Engine: `--max-session-usd`, `--max-context`; tools accept `path` for `file_path`, Grep context above 50 and `(?i)`; Write may overwrite build notes without a Read.
+- Web builds: no AI verify step after each page; build steps have turn limits (page 36, core 30, final 20) and carry their step id in the usage log; the daily AI limit no longer refuses a build that carries on; the build form asks for the source zip.
+- `deploy/app/deploy-app.sh --app` now refuses while a build runs (FORCE=1 to override).
+- Recipe `2026.12.01-steps.10`. Cloud (desktop builds) not deployed: needs the owner's OK.
+
+## Update 2026-12-01 (22): check guard refinement and form fixes (standing permission)
+
+- Web app `20261130-220629` (backup `…-before-click-guard.dump`): the click check still clicks a React page that renders but has no bands; it skips only "not found" or almost empty pages.
+- Web app `20261130-235945` (backup `…-before-form-fixes.dump`): a saved draft without the source zip starts again at step 1; the section prefix never starts with a digit ("3d furniture" gave "3ff").
+- Test builds on the owner account: "Hearth and Wick (fix steps test)" $2.11 → 98.4%; "3d furniture (fresh test)" $7.80 → 91.4% (best kept). Owner "Budget per build" back to $30.
+
+## Update 2026-12-01 (23): AI meter fixes and a per-build DeepSeek test route (standing permission; owner: "go all in parallel")
+
+- Web app `20261201-155101-61fec21` (backup `/root/db-backups/vibeport-20261201-155051-before-meter-deepseek.dump`). No build was running.
+- Meter (from the T4 Console check): the compaction pass's cache writes are priced at the cache-read rate (the Console bills almost none of them as writes); a call cut off after it started answering is logged as kind `cut_off` with the usage seen so far; on SIGTERM/SIGINT/SIGHUP the engine writes every running call to the ledger and the usage log before it stops. Older ledger lines keep their old prices.
+- Per-build test route: app setting `hosted_test_route:<job id>` = `{"pages":"<OpenRouter model>"}` runs only that build's page steps on the model (their Haiku helpers stay on Claude); every other step, the fix rounds and every other build stay on Claude. No page or API sets it.
+- DeepSeek check on the server (by hand, logged as "internal"): one engine session on `deepseek/deepseek-v4.1-flash-1017` through OpenRouter wrote and read a file with the tools, 3 calls, $0.0012.
+- Test build "Hearth and Wick (DeepSeek pages test)" (owner account, theme zip, our test site) with that route. Owner "Budget per build" set to $6 ($3 of AI) for the test.
+- Web app `20261201-161054-61fec21` (backup `…-161053-before-routed-turns.dump`): a page step on a per-build test route gets 90 turns (`ROUTED_PAGE_TURNS`), not 36. DeepSeek's Home step hit the 36-turn limit twice while it was checking its own work (about $0.0025 a turn), so the page was skipped. The test build was paused (service stopped, status paused), deployed, then set to queued again; its finished Claude steps were kept.
+- Found during the test: a draft theme name longer than 50 characters ("Hearth and Wick (DeepSeek pages test) (Manasites draft)") fails Shopify's theme create (HTTP 422); the setup step recovered. To fix: shorten the theme name.
+- Web app `20261201-164149-61fec21` (backup `…-164148-before-theme-name.dump`): a draft theme name over 50 characters is shortened on the server (`fitThemeName` in `server/factory/routes.ts`) and in the form (default name and a 50-character field), keeping the "(Manasites draft)" ending. Checked in the local demo form ("Hearth and Wick (a very long pro (Manasites draft)") and on the live builds page.
+- DeepSeek test build stopped at $1.36 (paused); free check 67.0%. Owner "Budget per build" back to $30. Results: `_deliverables/2026-12-01_fix-round-data/Manasites-Cost-Cut-Results-2026-12-01.md` section 9.
+
+## Update 2026-12-02 (24): click check fix, no Opus in the fix loop, Haiku test switch, QA layers behind flags (standing permission; owner: "go all")
+
+- Web app `20261201-184413-61fec21` (backup `/root/db-backups/vibeport-20261201-184412-before-click-fix-b1-haiku.dump`). No build was running.
+- Click check (plan A1, part): a `#/` route load waits for the blank page and is tried once more when cut off ("interrupted by another navigation to about:blank" lost 10 of 11 React pages in T7 checks 3 and 4). Same fix in the desktop capture (`qa-capture/capture-lib.mjs`).
+- Section check (plan A4): a React route that shows the home page is "not checked" (3d furniture `/journal`: 6 false "missing section" findings).
+- Fix rounds (plan B1, card 3): no Opus in the automatic loop. A part that the last try left at 80% or more gets one second try on Sonnet, told to read what the first try did; after that it is skipped. A flat round that was a second try stops the loop.
+- Test switch `hosted_test_route:<job id>` = `{"pages":"haiku"}`: that build's page steps run on Claude Haiku 5.5 (test M1).
+- QA layers 1 and 3 (`templates/factory/qa/qa-visual.mjs`): the layout-tree section finder (`QA_FINDER=v2`) and the pixel check (`QA_PIXELS=1`) are in the release but OFF; turned on only after test F4.
+- Test M1 started: "Hearth and Wick (Haiku pages test)" (job `8f2e5299`), owner budget per build $2 ($1 of AI), automatic check and fix off.
+
+## Update 2026-12-02 (25): check repairs, fix-round safety, fonts, page rule (standing permission; owner: "start the remaining work")
+
+- Web app `20261201-205548-61fec21` (backup `/root/db-backups/vibeport-20261201-205547-before-check-repairs-fonts.dump`). No build was running.
+- Check (plan A2, A3, A6): no score when the click test could not open more than 20% of its pages; animations stopped before the page is measured; a finding keeps its key when only its "% match" or band number changes (fix-round records, both check summaries).
+- Fix rounds (plan B2, B3, I6 stage 1): a step close to its turn, cost or context limit is told to push and finish; the "all" step must try every finding; the factory pushes any file a step left unpushed at each quiet point; the keep-best restore also writes the workspace.
+- Fonts (decision I4): `qa/fonts.mjs` copies the website's own web fonts (latin + latin-ext woff2) into the theme and uploads them itself; the theme setup step links them and uses the same family names. Never the hosted font stylesheet. Tried on the Hearth and Wick source: Cormorant Garamond + Jost, 4 files, 112 KB. `push.mjs` (new workspaces) sends font and image files as binary.
+- Recipe `2026.12.02-steps.11`: a shared template (product, collection, article, blog) reads the item from Shopify's object, never one item's text (the Haiku test showed one product on every product page).
+- QA layers 1 and 3 can be switched on for the whole server with `MANASITES_QA_FINDER=v2` and `MANASITES_QA_PIXELS=1` (both still off).
+- Web app `20261201-212952-61fec21` (backup `…-212952-before-finder-v2-default.dump`): the layout-tree section finder is the default (scoring version 3; `MANASITES_QA_FINDER=v1` brings back the old one). Free controls before the switch: Hearth and Wick (Haiku build) text 91.3% → 93.9%, presence 95.5% → 96.4%, the contact page read, the same 12 findings; 3d furniture level (99.0% vs 98.0%, 8 findings each); the same theme twice: presence equal, text within 0.2 points, 7 of 8 findings equal. Plan I8/A5 (section check part): the first check saves the React side (bands, health, pictures) in `qa/state/react-cache/`; later checks of the build reuse it for 24 hours (tied to the React address, source contents, finder and scoring version); test: identical result, 298 s → 239 s.
+- Web app `20261202-130944-61fec21` (backup `…-130943-before-click-reuse.dump`): (1) plan I8, click part: the click test saves the React side (each page's controls and the effect of each React click) in `qa/state/react-cache/clicks.json`; later checks of the build click only on Shopify. One shared stamp helper (`reactSourceStamp` / `loadReactCache` in qa-shared.mjs; React address, source contents, versions; 24 hours; `QA_REACT_CACHE=0` turns it off). Test on the Hearth and Wick build, two full checks: identical results (sections 12 of 12 findings, clicks 23 of 23, same scores, 409 controls tested), 508 s → 388 s per check (clicks 202 s → 140 s). (2) Plan I6 stage 2, LOG ONLY: after each round the round record (`fix-rounds.jsonl`, `round-result`) gets `stepVerdicts`: per fix step keep / would_undo / unclear, from the page scores of the checks before and after (would_undo: its pages lost over 1 point, or a new missing section or page). Nothing is undone yet.
+
+## Update 2026-12-06 (26): AI engine price-step guard, engine files only (owner said "DEPLOY")
+
+- Web app `20261205-192502-61fec21-engine` (backup `/root/db-backups/vibeport-20261205-192506-before-engine-price-step.dump`). No build was running.
+- **Engine files only, not the whole working tree:** the release is a copy of the live `20261202-130944-61fec21` with 3 files replaced: `engine/src/models.ts`, `engine/src/agent.ts` and the new `engine/src/context-guard.ts`. Before the deploy, every other live `engine/src` file was byte-identical to the local copy. Other local work (credit top-ups, build map, security plan items) was **not** shipped, because `deploy-app.sh --app` packs the whole working tree.
+- **What it does:** keeps every AI request under its model's price step (Haiku 5.5: 5× above 100K prompt tokens; GPT-6.1 Terra: 2× / 1.5× from 272K). It cuts a turn's new tool outputs, limits WebFetch summaries to what fits, clears old tool outputs on OpenRouter routes past 150K, and bills GPT-6.1 Terra's long rate card. See the project log entry of the same date.
+- **Checks:** before the switch, a smoke run of the new release's engine on the server with the scripted fake model (no AI call, no key). A Haiku session at 90K got its 60K-character Read output cut ("Shortened 1 long tool output(s)…"). Then: health 200, `vibeport-app` active, no errors in the journal, no fake lines in `ai-usage.jsonl`, smoke folders removed. The first try stopped before the switch because the smoke check looked for a note that the log shortens; the release folder was removed and the live site was never touched. In the owner's Chrome: app.manasites.com Admin and Admin → AI engine load (model slots and prices read from the new table).
+- **Releases on the server:** 4 (the script keeps 3; the next scripted deploy prunes the oldest).
+
+## Update 2026-12-07 (27): clean look + all local web-app work, with migration 009 (owner: "add this and deploy")
+
+- Web app `20261207-104924-61fec21` (backup `/root/db-backups/vibeport-20261207-104912-before-clean-look-group-ab.dump`, 61 entries in `pg_restore -l`, same size as earlier backups). No build was running.
+- **Scope, chosen by the owner ("Web app only"):** the whole working tree, not only the clean look. Since the last full deploy (2026-12-02) that is: the clean look (`src/hosted/clean.css`, top bar, new Builds home) and the sign-in alignment fix; credit top-ups phases 1–3 and the Stripe pilot code; security Group A and Group B part 1 (app parts), with database migration `009_draft_theme_id.sql` (two empty columns on `factory_jobs`); the build map; the 14-minute stale preview fix.
+- **Not deployed:** the Cloud (live release still `20261129-055416`) and Caddy. The live Cloud has no `/topups`, `/auto-recharge` or `/billing-portal` routes yet. The app hides "Add credits" and auto-recharge when those answer with an error (`useTopupOptions` → null), so nothing is broken; they appear after the Cloud deploy.
+- **Checks before:** `tsc` clean; vitest 1174 pass, 14 fail = 13 `engine/tests/browser.test.ts` (Playwright browser missing on this PC) + 1 timing failure in `tests/steps-lifecycle.test.ts` that passed 3 of 3 runs alone. The built bundle (`vite preview` with the local API) rendered the sign-in page with no page errors.
+- **Checks after:** `vibeport-app` active, `/api/hosted/me` 200, no errors in the journal, `factory_jobs.draft_theme_id` (bigint) and `draft_theme_shop` (text) present. Live sign-in page (headless, 1440 and 390): clean look, tabs centred, no page errors (`_deliverables/redesign/2026-12-07-clean/signin/signin-live-*.png`). The owner's Chrome was not reachable (extension not connected), so the signed-in pages were not checked by Claude.
+- **Releases on the server:** 3 (the oldest was pruned).
+
+## Update 2026-12-07 (28): build chat, the "Changes" tab (owner said "deploy")
+
+- Web app `20261207-161512-61fec21` (backup `/root/db-backups/vibeport-20261207-161506-before-build-chat.dump`), then the layout fix `20261207-161845-61fec21` (backup `…-161845-before-build-chat-css.dump`). No build was running. No database migration and no Cloud or Caddy change.
+- **What it ships:** the build chat (`server/factory/chat.ts`, routes `/jobs/:id/chat…`, `src/factory/BuildChat.tsx`), the engine's file limits (`readPaths`/`writePaths`), one-run credit holds for the chat (`server/hosted/chat-billing.ts`), upload of only some files and file delete on the draft theme, and the check's saved section positions (`themeLayout`, one-page chat check). The fake chat AI (`MANASITES_CHAT_FAKE_AI`) is off in production.
+- **Checks before:** `tsc` clean; vitest: 99 of 100 files pass (only the 13 headless-browser tests fail, no Chromium on this PC); new tests `tests/build-chat.test.ts`, `tests/build-chat-ui.test.tsx`, `engine/tests/chat-scope.test.ts`. The built bundle loaded in headless Chrome with no script errors.
+- **Checks after:** `vibeport-app` active, no errors in the journal. In the owner's Chrome (owner account): `GET /jobs/<Hearth and Wick fix steps test>/chat?pages=1` → 200 (20 pages, pictures from check round 4, no part positions yet: that check is older than this release). The Changes tab first showed the phone-only "Changes / Page" switch on a wide panel (a later CSS rule won); fixed and redeployed, then checked again: chat left, page right, page picker, Desktop / Phone. Screenshot: `_deliverables/2026-12-07_build-chat/live-changes-tab-desktop.jpg`. No chat request was sent (it would be a real paid AI run).
+- **Seen:** the page pictures are full-size PNGs (1.1 MB for the Hearth and Wick home page) and took 44 s on the owner's connection at that time (the app's own script came at about 45 KB/s). Follow-up in TODO.md.
+- **Releases on the server:** 3.
+
+## Update 2026-12-08 (29): Builds home v2, card pictures, Chat tab name, Compare toggle fix (owner: "port and deploy")
+
+- Web app `20261208-035451-61fec21` (backup `/root/db-backups/vibeport-20261208-095444-before-home-v2.dump`, 62 KB). No database change.
+- **What it ships:** the web app's Builds home v2 (`src/factory/BuildsHome.tsx`, `src/factory/countUp.tsx`, `cs-*` styles in `src/hosted/clean.css`): side rail on wide customer pages (`src/hosted/WorkspaceRail.tsx`, credits card in `CreditsPill`), headline + "Your builds" board, All builds bar, picture cards, Rows view, motion. Card pictures: `GET /api/factory/jobs/:id/thumb` (`server/factory/thumbs.ts`). The build chat tab is named "Chat" (was "Changes"). The Compare tab's selected "Desktop 1440" toggle has dark text again (it was white on white).
+- **Checks before:** `tsc` clean; vitest 102 of 103 files pass (only the 13 headless-browser tests fail: no Chromium on this PC); new tests `tests/build-thumbs.test.ts`, `tests/builds-home-ui.test.tsx`. A copy of the local demo (own data folder and ports) at 1440 and 390 px, light and dark, Cards and Rows: no page errors, all 5 pictures shown. Found and fixed there: Express `sendFile` refuses paths under `.factory/` (dotfiles), and the shared tab styles took over the filter buttons.
+- **Checks after:** `https://app.manasites.com/` → 200. In the owner's Chrome (owner account): rail, board and 8 cards; all 8 pictures made on the server (`/var/lib/vibeport-app/builds/.factory/thumbs/`, 25–82 KB each) and shown.
+- **Releases on the server:** 3.
+
+## Update 2026-12-08 (30): side rail Sign out row + fold (owner: "deploy")
+
+- Web app `20261208-072107-61fec21` (backup `/root/db-backups/vibeport-20261208-132056-before-rail-fold.dump`). No database change.
+- **What it ships:** the side rail's **Dark theme** and **Sign out** rows (owner: "signout button hard to reach"), and the edge handle that folds the rail from 240 px to 68 px (owner: "collapsebar for the sidebar with slick animation"): icons stay in place, words fade, tooltips when folded, the "m." mark, a short credits amount; kept in the browser (`manasites-rail`). Code: `src/hosted/WorkspaceRail.tsx`, `src/hosted/CreditsPill.tsx` (`shortMoney`), `src/hosted/clean.css` (Side rail).
+- **Checks before:** `tsc` clean; vitest: all pass except the 13 headless-browser tests (no Chromium on this PC); new test `tests/workspace-rail-ui.test.ts` (it caught "$15,999" → "$16k", fixed). Demo copy at 1440 px: open, folded, light, dark, after a reload; no page errors.
+- **Checks after:** `https://app.manasites.com/` → 200; the live page script has the handle and the Sign out row. Not opened in the owner's Chrome (the owner was using the app at the time).
+- **Releases on the server:** 3.
+
+## Update 2026-12-08 (31): a build with exactly enough credits starts; refused starts show as errors (owner: "deploy", owner ran the command)
+
+- Web app `20261208-075422-61fec21` (backup `/root/db-backups/vibeport-20261208-135333-before-start-errors.dump`). No database change.
+- **Bug:** a member's Omari Rose build ($45 budget, "$45.00" free) went back to Draft: "This build needs $45.00 of credits and $45.00 is free". The Cloud shows free credits rounded to the nearest cent but holds against the exact balance (a fraction of a cent under $45). **Fix:** `effectiveBudget` (`server/hosted/accounts.ts`) asks one cent under the shown figure ($44.99).
+- **Errors shown (owner: "the app need to show the proper errors"):** a start refused at launch is saved as "Could not start: …" (`server/hosted/build-slots.ts`). The build panel shows a red box above the tabs with the reason and the fix (credits, budget, AI limit, disputed payment), a pop-up when it happens with the panel open, and the card says "Couldn't start" (`StartRefusedBox`, `startRefusal`). Refusals saved before this are found too.
+- **Checks before:** `tsc` clean; vitest 1,211 pass, the same 13 headless-browser tests fail (no Chromium on this PC); new tests `tests/effective-budget.test.ts`, `tests/start-refused-ui.test.ts`.
+- **Checks after (owner's Chrome, read only, nothing pressed):** settings give the account $44.99 per build; the Omari Rose card says "Couldn't start" in red; the panel shows the red box with "Request credits in Settings" and "Lower Budget per build".
+
+## Update 2026-12-08 (32): check-script fix, motion queue, per-build budget pop-up (owner said "deploy")
+
+- Web app `20261208-100112-61fec21` (backup `/root/db-backups/vibeport-20261208-100038-before-check-fix-budget-motion.dump`, 63 KB). No database change: build budgets live in the settings row `hosted_budgets`.
+- **Check-script fix (live bug since Update 28):** `shotDirFor` in `templates/factory/qa/section-compare.mjs` called itself, so every page of every full check failed with "Maximum call stack size exceeded"; failed pages also left their browser windows open until the browser crashed. Fixed, plus the window closes after an error.
+- **Also in this release:** the motion + polish queue (rail highlight slide, pop-up fade, button motion, home headline, dark blurred veil, panel tab jump, smooth step/page lists) and the per-build budget pop-up (Settings loses the Build engine and Budget per build cards).
+- **FORCE=1:** the guard counted 1 running build: the Omari Rose check, which was failing on the bug. The owner OK'd it ("its test build we can spend for test"). After the restart the app picked the check back up by itself.
+- **Checks before:** `npm run build` clean; the production build loaded in headless Chrome (`/`, `#builds`, `#settings`, `#new`, index script import) with no page errors; the real check-script test passes with the installed Chrome (`QA_E2E=1 QA_BROWSER_CHANNEL=chrome`) and fails with the old line; new test `tests/qa-scripts-static.test.ts`.
+- **Checks after:** `https://app.manasites.com/` → 200; the release and the Omari Rose workspace both have the fixed line; the resumed check compared the home page `4/4 matched`; the check finished in 26 min (sections 11, clicks 15) and the build converged at 93.5% with no fix round.
+
+## Update 2026-12-08 (33): faster check + 3 pages at a time (owner: "GO")
+
+- Web app `20261208-132032-61fec21` (backup `/root/db-backups/vibeport-20261208-132026-before-faster-check-2.dump`, 63 KB). No database change. No build was running (the guard did not need `FORCE=1`).
+- **What it ships:** the check compares 2 pages per repeated layout in full and gives the others a quick "does it load" test (`MANASITES_QA_SAMPLE`, `0` = every page); the store password once per check; 150 s per page (`MANASITES_QA_PAGE_LIMIT_SEC`); stop after the first 3 full pages all fail; "check failed" when more than half the pages can't be opened; no hang after the report; a website copy saved without pictures is not reused; blog and tag pages count as one layout. Web builds build 3 pages at a time (was 2).
+- **Earlier tries:** auto mode refused this deploy twice while the owner slept (once with `FORCE=1` during the Omari Rose check, once after it). Nothing was deployed then.
+- **Checks before:** `tsc` clean; static check-script tests 18/18; the real check script passes with the installed Chrome (`QA_E2E=1 QA_BROWSER_CHANNEL=chrome`); full suite only the known headless-browser failures; replay of the Omari Rose reports: 92.7% with 10 full pages against 93.1% with all 34 (same pass).
+- **Checks after:** `https://app.manasites.com/` → 200; the service is active; the live release has `FAIL_FAST_AFTER`, `QA_SAMPLE` and `hosted ? 3 : 2`. Omari Rose rebuild started from the owner's Chrome at 13:23 UTC to measure the gain.
+
+## Update 2026-12-08 (34): build panel layout + black side rail (owner: "deploy")
+
+- **Asked:** the owner marked the cost card, match card, tabs and chat in red ("why haven't you fixed this layout"), said "the borders not clear", and asked for a side rail in "black or something ash".
+- **Ships (web app only):** one bar for credits + the match check; the steps and page bars in Overview; darker panel lines (`#d6d6d1`); sticky, left-aligned tabs with an ink underline; no jump on tab clicks; the chat fits on screen; a black side rail on the white theme.
+- **Releases:** `20261208-162221-61fec21`, `20261208-162634-61fec21` (tab jump fix), `20261208-163114-61fec21` (chat height fix). No build was running for any of them.
+- **Backups:** `/root/db-backups/vibeport-20261208-162132-before-panel-layout-rail.dump`, `…-162628-before-tab-jump-fix.dump`, `…-163114-before-chat-height.dump`.
+- **Checks before:** tsc clean; `tests/build-panel-layout.test.ts`; full suite only the 13 known browser tests; the built app loads in headless Chrome with no page errors.
+- **Checks after (owner's Chrome, Omari Rose panel):** tab clicks near the top keep `scrollTop` 60 and the bar at the same place; when stuck, the new tab opens right under the bar; "Plan it" ends at 997 px on a 1304 px screen; the rail is black.

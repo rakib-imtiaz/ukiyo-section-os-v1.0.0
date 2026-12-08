@@ -2,7 +2,29 @@
 // session's last activity line (runner.ts): plain words, "AI engine", credits, Manasites — and a
 // finished build never ends its log with an error.
 import { describe, expect, it } from 'vitest';
-import { HOSTED_BUDGET_STOP, hostedActivityText, hostedDetail } from '../server/factory/customer-text';
+import { HOSTED_AI_PAUSED, HOSTED_BUDGET_STOP, hostedActivityText, hostedDetail } from '../server/factory/customer-text';
+import { limitDetail } from '../server/factory/runner';
+import { HOSTED_LIMIT_PAUSE_MS, limitOpensAt } from '../server/factory/scheduler';
+import { limitStopText } from '../server/factory/convergence';
+
+describe('a limit of the AI engine\'s own account (spending limit / no credit)', () => {
+  const said = 'invalid_request_error (HTTP 400): You have reached your specified API usage limits. You will regain access on 2026-12-01 at 00:00 UTC.';
+  it('gets its own stop line with the date it opens again, and the queue knows that date', () => {
+    const detail = limitDetail(said, null);
+    expect(detail).toBe('AI engine spending limit reached — it opens again on 2026-12-01 at 00:00 UTC. Raise the limit or add credit with the AI provider, then press Resume.');
+    expect(limitStopText(detail)).toBe(detail);
+    expect(limitOpensAt(detail)).toBe(Date.parse('2026-12-01T00:00:00Z'));
+    expect(limitDetail('billing_error (HTTP 402): Insufficient credits', null)).toMatch(/^AI engine spending limit reached\. Raise/);
+  });
+  it('keeps the plan window and the general line as before', () => {
+    expect(limitDetail('anything', Date.parse('2026-11-30T05:00:00Z'))).toBe('AI plan limit reached — resets at 2026-11-30T05:00:00.000Z');
+    expect(limitOpensAt('AI plan limit reached — resets at 2026-11-30T05:00:00.000Z')).toBe(Date.parse('2026-11-30T05:00:00Z'));
+    expect(limitDetail('rate_limit_error (HTTP 429): slow down', null)).toBe('CLI output mentioned a usage/rate limit');
+    expect(limitStopText('CLI output mentioned a usage/rate limit')).toBe('Usage limit reached — retry later');
+    expect(limitOpensAt('Usage limit reached — retry later')).toBeNull();
+    expect(HOSTED_LIMIT_PAUSE_MS).toBeLessThanOrEqual(10 * 60_000);
+  });
+});
 
 describe('hostedDetail (the status line online)', () => {
   it('turns the engine budget stop into credits words that do not claim the whole budget is gone', () => {
@@ -27,6 +49,16 @@ describe('hostedDetail (the status line online)', () => {
     }
     expect(hostedDetail('Manasites Engine: overloaded_error')).toBe('The AI engine stopped: overloaded_error');
     expect(hostedDetail(null)).toBeNull();
+  });
+
+  it('a limit of the AI engine (its account or its usage) reads as a plain pause, without the vendor\'s error (2026-11-29)', () => {
+    const seen = '"Getting ready" did not finish after 2 tries (Manasites Engine: invalid_request_error (HTTP 400): You have reached your specified API usage limits. You will regain access on 2026-12-01 at 00:00 UTC.). Check qa/reports, then press Resume.';
+    for (const raw of [seen, 'AI engine spending limit reached — it opens again on 2026-12-01 at 00:00 UTC. Raise the limit or add credit with the AI provider, then press Resume.', 'AI plan limit reached — resets at 2026-12-01T00:00:00.000Z', 'Usage limit reached — retry later']) {
+      expect(hostedDetail(raw)).toBe(HOSTED_AI_PAUSED);
+    }
+    // Any other step the Cloud gave up on: no raw engine error, no server folder.
+    expect(hostedDetail('"Planning the pages" did not finish after 2 tries (Manasites Engine: api_error (HTTP 500): Internal server error). Check qa/reports, then press Resume.'))
+      .toBe('"Planning the pages" did not finish after 2 tries. Press Resume to try again.');
   });
 
   it('says how a build ended in plain words (the status toasts show this text as is)', () => {
@@ -65,8 +97,10 @@ describe('hostedActivityText (the live activity online)', () => {
 describe('the session\'s last activity line', () => {
   it('reads "Session finished" when the session wrote its completion file, even after a budget stop', async () => {
     const { describeStreamEvent, finalSessionLine } = await import('../server/factory/runner');
-    const [budgetLine] = describeStreamEvent({ type: 'result', is_error: true, themebot: { status: 'budget' } }, '/w');
+    const [budgetLine] = describeStreamEvent({ type: 'result', is_error: true, manasites: { status: 'budget' } }, '/w');
     expect(budgetLine).toEqual({ kind: 'err', text: 'Session stopped at the build budget' });
+    // A log written before 2026-12-06 has the old field name.
+    expect(describeStreamEvent({ type: 'result', is_error: true, themebot: { status: 'budget' } }, '/w')).toEqual([budgetLine]);
     expect(finalSessionLine(budgetLine, 'final')).toEqual({ kind: 'ok', text: 'Session finished' });
     expect(finalSessionLine(budgetLine, 'sentinel')).toEqual({ kind: 'ok', text: 'Session finished' });
     // Without its completion file the run really stopped: the line stays.

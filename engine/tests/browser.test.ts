@@ -489,7 +489,7 @@ describe.runIf(Boolean(playwright))('the browser in a session', () => {
     const withChrome = await engine(['-p', 'Look at the about page.', '--model', 'haiku', '--chrome'], script);
     expect(withChrome.code).toBe(0);
     expect(withChrome.lines[0].tools).toEqual(expect.arrayContaining(['Read', 'Agent', 'BrowserNavigate', 'BrowserScreenshot', 'BrowserLogs']));
-    expect(withChrome.lines.find((line) => line.subtype === 'themebot_progress')?.text).toMatch(/^Browser checks: a headless Chromium starts on the first browser tool call/);
+    expect(withChrome.lines.find((line) => line.subtype === 'manasites_progress')?.text).toMatch(/^Browser checks: a headless Chromium starts on the first browser tool call/);
     const result = withChrome.lines.find((line) => line.type === 'user')!.message.content[0];
     expect(result).toMatchObject({ tool_use_id: 't1', is_error: false, content: expect.stringMatching(/^Opened http:\/\/127\.0\.0\.1:\d+\/about — HTTP 200 — "About — Wild & Sacred"/) });
     expect(withChrome.lines.at(-1)).toMatchObject({ type: 'result', subtype: 'success', result: 'Looked.' });

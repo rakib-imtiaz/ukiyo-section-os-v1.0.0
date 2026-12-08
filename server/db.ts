@@ -36,6 +36,9 @@ export interface FactoryJobRecord {
   account_id: string | null;
   // 008: 'store' (the user's own connected store) or 'download' (web: a Manasites build store; the user downloads the zip).
   delivery: 'store' | 'download';
+  // 009 (SEC-07): the draft theme the server confirmed on the store, and that store. Postgres returns
+  // BIGINT as a string. Written only by bindFactoryJobDraftTheme; missing on records from before 009.
+  draft_theme_id?: string | number | null; draft_theme_shop?: string | null;
   created_at: string; updated_at: string; started_at: string | null; finished_at: string | null;
 }
 export interface FactoryIterationRecord { id: string; job_id: string; iteration: number; kind: string; status: string; score: number | null; breakdown: Record<string, unknown> | null; report_path: string | null; log_path: string | null; started_at: string; finished_at: string | null; }
@@ -43,6 +46,8 @@ export interface AppSettingRecord { key: string; value: unknown; updated_at: str
 // Saved store credentials for the wizard (006): secrets are ciphers, client_id is public.
 // account_id (007): the hosted-mode account the store belongs to (null on desktop/internal installs).
 // Manasites build stores (008): the pool that 'download' builds run on. One build per store at a time.
+/** A download build's store address while it holds no build store (never contacted; build-stores.ts). */
+export const PENDING_BUILD_STORE_URL = 'https://pending-build-store.invalid';
 export interface BuildStoreRecord { id: string; label: string; shop_domain: string; client_id: string; client_secret_cipher: string; storefront_password_cipher: string | null; enabled: boolean; healthy: boolean; health_note: string | null; leased_job_id: string | null; leased_at: string | null; last_reset_at: string | null; last_job_id: string | null; dirty: boolean; builds_count: number; created_at: string; updated_at: string; }
 export interface FactoryStoreRecord { id: string; label: string; shop_domain: string; client_id: string; client_secret_cipher: string; storefront_password_cipher: string | null; account_id: string | null; created_at: string; updated_at: string; }
 
@@ -383,6 +388,14 @@ class Repository {
     const next = { ...current, ...store, updated_at: now() }; memory.factoryJobs.set(id, next); persistFactoryMemory(); return next;
   }
 
+  /** SEC-07: records the draft theme the server confirmed on `shop` (theme-sync.ts draftTheme). The
+   *  general update above refuses these columns on purpose: nothing from a workspace can set them. */
+  async bindFactoryJobDraftTheme(id: string, shop: string, themeId: number) {
+    if (this.pool) return (await this.pool.query<FactoryJobRecord>(`UPDATE factory_jobs SET draft_theme_id=$2, draft_theme_shop=$3, updated_at=NOW() WHERE id=$1 RETURNING *`, [id, themeId, shop])).rows[0] ?? null;
+    const current = memory.factoryJobs.get(id); if (!current) return null;
+    const next = { ...current, draft_theme_id: themeId, draft_theme_shop: shop, updated_at: now() }; memory.factoryJobs.set(id, next); persistFactoryMemory(); return next;
+  }
+
   async deleteFactoryJob(id: string) {
     if (this.pool) return Boolean((await this.pool.query('DELETE FROM factory_jobs WHERE id=$1', [id])).rowCount); // clone-project mirror cascades (003)
     if (!memory.factoryJobs.delete(id)) return false;
@@ -521,11 +534,22 @@ class Repository {
   }
 
   /** Free the store a job holds. Its data stays (dirty, last_job_id = this job) until another build
-   *  needs the store. `unhealthy` takes the store out of the pool with a note for the admin page. */
+   *  needs the store. `unhealthy` takes the store out of the pool with a note for the admin page.
+   *  SEC-05 (2026-12-06): in the same statement, a download build loses the store's address and its key
+   *  ciphers, so an old build never holds working keys for a store that now serves another customer.
+   *  (bindBuildStore writes them again when the build gets a store.) */
   async releaseBuildStore(jobId: string, outcome: { unhealthy?: string | null } = {}) {
-    if (this.pool) return (await this.pool.query<BuildStoreRecord>(`UPDATE build_stores SET leased_job_id=NULL, leased_at=NULL, last_job_id=$1, dirty=TRUE,
+    if (this.pool) return (await this.pool.query<BuildStoreRecord>(`WITH cleared AS (
+        UPDATE factory_jobs SET store_url=$3, client_id_cipher='', client_secret_cipher='', storefront_password_cipher=NULL, updated_at=NOW()
+        WHERE id=$1 AND delivery='download' RETURNING id)
+      UPDATE build_stores SET leased_job_id=NULL, leased_at=NULL, last_job_id=$1, dirty=TRUE,
       healthy=CASE WHEN $2::text IS NULL THEN healthy ELSE FALSE END, health_note=COALESCE($2, health_note), updated_at=NOW()
-      WHERE leased_job_id=$1 RETURNING *`, [jobId, outcome.unhealthy ?? null])).rows[0] ?? null;
+      WHERE leased_job_id=$1 RETURNING *`, [jobId, outcome.unhealthy ?? null, PENDING_BUILD_STORE_URL])).rows[0] ?? null;
+    const job = memory.factoryJobs.get(jobId);
+    if (job && job.delivery === 'download') {
+      memory.factoryJobs.set(jobId, { ...job, store_url: PENDING_BUILD_STORE_URL, client_id_cipher: '', client_secret_cipher: '', storefront_password_cipher: null, updated_at: now() });
+      persistFactoryMemory();
+    }
     const held = [...memory.buildStores.values()].find((store) => store.leased_job_id === jobId);
     if (!held) return null;
     const next: BuildStoreRecord = { ...held, leased_job_id: null, leased_at: null, last_job_id: jobId, dirty: true, healthy: outcome.unhealthy ? false : held.healthy, health_note: outcome.unhealthy ?? held.health_note, updated_at: now() };

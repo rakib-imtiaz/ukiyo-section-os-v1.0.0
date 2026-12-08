@@ -84,7 +84,23 @@ REMOTE
   echo "  https://$DOMAIN/ → $code"
 }
 
+# Deploy guard (cost plan C10.1): a web-app deploy restarts the service, which cuts every running AI
+# session; the cut work is paid for and done again (2026-11-29: $1.61 and about $0.80). Refuse while a
+# build is running, unless FORCE=1.
+running_builds() {
+  local db=vibeport; [[ "$SERVER_LAYOUT" == new ]] && db=manasites
+  remote "runuser -u postgres -- psql -d $db -At -c \"select count(*) from factory_jobs where status in ('scaffolding','cloning','qa_running','fixing')\"" 2>/dev/null | tr -dc 0-9
+}
+
 do_app() {
+  if [[ "${FORCE:-}" != 1 ]]; then
+    local busy; busy="$(running_builds)"
+    if [[ "${busy:-0}" -gt 0 ]]; then
+      echo "  ✗ $busy build(s) are running. A deploy now restarts the app and cuts their AI sessions (paid work is lost)."
+      echo "    Wait until they finish (or pause them), or run again with FORCE=1."
+      exit 1
+    fi
+  fi
   say "web app: typecheck + build (npm run build)"
   (cd "$ROOT" && npm run build >/dev/null)
   say "web app: packing"
@@ -111,7 +127,12 @@ cd "$rel"
 echo "  installing packages (first time takes a few minutes)"
 npm ci --omit=dev --no-audit --no-fund --loglevel=error >"/tmp/$name-npm.log" 2>&1 || { tail -30 "/tmp/$name-npm.log"; exit 1; }
 echo "  browser for page checks"
-PLAYWRIGHT_BROWSERS_PATH="$base/browsers" npx --yes playwright install --with-deps chromium >"/tmp/$name-pw.log" 2>&1 || { tail -30 "/tmp/$name-pw.log"; exit 1; }
+# --with-deps runs apt-get update first. When Ubuntu's package servers can't be reached it hung for
+# 15+ minutes (2026-11-29), so it gets 5 minutes; then the browser alone (its system packages are
+# already on the server from earlier deploys).
+PLAYWRIGHT_BROWSERS_PATH="$base/browsers" timeout -k 10 300 npx --yes playwright install --with-deps chromium >"/tmp/$name-pw.log" 2>&1 \
+  || { echo "  ! system packages could not be updated: installing the browser alone"; PLAYWRIGHT_BROWSERS_PATH="$base/browsers" timeout -k 10 300 npx --yes playwright install chromium >>"/tmp/$name-pw.log" 2>&1; } \
+  || { tail -30 "/tmp/$name-pw.log"; exit 1; }
 chown -R root:root "$rel"; chmod -R a+rX "$rel" "$base/browsers"
 ln -sfn "$rel" "$base/current.new" && mv -Tf "$base/current.new" "$base/current"
 systemctl restart "$name"

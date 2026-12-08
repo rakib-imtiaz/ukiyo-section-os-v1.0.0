@@ -69,12 +69,12 @@ describe('the engine process', () => {
     ];
     const { code, lines } = await runEngine(['-p', '--model', 'sonnet', '--output-format', 'stream-json', '--verbose', '--no-session-persistence'], { script, stdin: 'Run the check.', env: { ANTHROPIC_API_KEY: 'sk-ant-api03-must-not-leak' } });
     expect(code).toBe(0);
-    expect(lines[0]).toMatchObject({ type: 'system', subtype: 'init', engine: 'themebot', model: 'claude-sonnet-5-5', tools: expect.arrayContaining(['Read', 'Bash', 'Agent']) });
+    expect(lines[0]).toMatchObject({ type: 'system', subtype: 'init', engine: 'manasites', model: 'claude-sonnet-5-5', tools: expect.arrayContaining(['Read', 'Bash', 'Agent']) });
     const session = lines[0].session_id;
     expect(lines.every((line) => line.session_id === session)).toBe(true);
     const assistants = lines.filter((line) => line.type === 'assistant');
     expect(assistants).toHaveLength(2);
-    expect(assistants[0]).toMatchObject({ themebot_final: true, message: { model: 'claude-sonnet-5-5', usage: { input_tokens: 1000, output_tokens: 100 } } });
+    expect(assistants[0]).toMatchObject({ manasites_final: true, message: { model: 'claude-sonnet-5-5', usage: { input_tokens: 1000, output_tokens: 100 } } });
     const toolResult = lines.find((line) => line.type === 'user')!.message.content[0];
     if (findBash()) expect(toolResult).toMatchObject({ tool_use_id: 't1', is_error: false, content: 'no key' });
     const result = lines.at(-1)!;
@@ -92,7 +92,7 @@ describe('the engine process', () => {
     const { code, lines } = await runEngine(['-p', 'Go.', '--model', 'opus', '--max-budget-usd', '5', '--ledger', ledger]);
     expect(code).toBe(1);
     expect(lines.filter((line) => line.type === 'assistant')).toHaveLength(0);
-    expect(lines.at(-1)).toMatchObject({ type: 'result', subtype: 'error_max_budget_usd', is_error: true, result: expect.stringMatching(/^Build budget reached: \$4\.99 spent of the \$5\.00 cap/), themebot: { status: 'budget', budget_usd: 5 } });
+    expect(lines.at(-1)).toMatchObject({ type: 'result', subtype: 'error_max_budget_usd', is_error: true, result: expect.stringMatching(/^Build budget reached: \$4\.99 spent of the \$5\.00 cap/), manasites: { status: 'budget', budget_usd: 5 } });
   }, 60_000);
 
   it('fails clearly without an API key (and never with a fake one)', async () => {

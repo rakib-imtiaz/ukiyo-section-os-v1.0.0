@@ -5,12 +5,25 @@ Squarespace come later. Since 2026-11-26 the product is **Manasites** (manasites
 **Vibeport** (getvibeport.com). This folder is the desktop app, the web version (hosted mode), the
 Cloud, the AI engine and the landing page. Branch: `desktop-electron`.
 
-**Names in code (since 2026-11-29):** settings are `MANASITES_*` (the old `THEMEBOT_*`/`VIBEPORT_*` names
-still work; read them only through `envAny` in `engine/src/env-names.ts`), headers `X-Manasites-*` (the
-Cloud also accepts `X-ThemeBot-*`), browser storage keys `manasites-*` (old keys move over on load).
-Kept on purpose (external or stored ids): the Electron `appId` `com.themebot.desktop` and the `ThemeBot`
-data folder, Stripe `metadata.product = "vibeport"`, Lemon Squeezy variant slugs, the engine id
-`themebot` and the engine's `themebot_*` log fields, the extension port `vibeport-connect`.
+**Names in code (since 2026-11-29, finished 2026-12-06):** settings are `MANASITES_*` (the old
+`THEMEBOT_*`/`VIBEPORT_*` names still work; read them only through `envAny` in `engine/src/env-names.ts`),
+headers `X-Manasites-*` (the Cloud also accepts `X-ThemeBot-*`), browser storage keys `manasites-*` (old
+keys move over on load). Since 2026-12-06 the stored and sent ids are new too, and the old values are
+still read:
+- Stripe `metadata.product = "manasites"` (old `"vibeport"` still counts as ours; any other mark is
+  Manahouse's or foreign: `cloud/src/billing/stripe.ts`).
+- Engine id `manasites`, log fields `manasites_*`, result block `manasites` (old `themebot` /
+  `themebot_*`): read them only through `engine/src/engine-names.ts`.
+- Extension port `manasites-connect` (old `vibeport-connect`: the extension answers both).
+- Desktop `appId` `com.manasites.desktop`, data folder `Manasites` (the first start copies the old
+  `ThemeBot` folder: `desktop/data-folder.ts`), Windows update feed `…/windows/` (`win/` is frozen for
+  old apps: `docs/DESKTOP.md`, "App id change").
+- Repo-run folders `~/.manasites`, `~/Manasites Builds`, `.manasites-thumbs` (old folders kept when present).
+
+Kept on purpose: Lemon Squeezy variant slugs, the repo folder `themebot-desktop`, the watermark hash
+domain `themebot-wm1` (changing it breaks tracing of prompts already sent), the getvibeport.com
+addresses (domain still live; own TODO item), and the old server names until the server move.
+
 **Server:** until the server move (`deploy/RENAME-SERVER.md`) it still uses the old layout
 (`vibeport-app`, `themebot-cloud`, database `vibeport`); after it, `manasites-app`, `manasites-cloud`,
 database `manasites`. The deploy scripts pick the layout with `SERVER_LAYOUT=old|new` (default `old`;

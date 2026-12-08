@@ -5,6 +5,11 @@
 //   "Bash(node:*)", "Bash(pwd)"       a command prefix (`:*`) or an exact command may run
 //   "WebFetch(domain:cdn.shopify.com)" a host (and its subdomains) may be fetched
 // Deny rules win over allow rules. A workspace without the file gets the scaffolder's defaults.
+//
+// SEC-10 (2026-12-06): a build can write its own .claude/settings.json and widen its own rights. So
+// hosted builds get the policy from the server instead (--permissions, with
+// MANASITES_ENGINE_REQUIRE_POLICY=1): the workspace file is then never read, and a missing or broken
+// policy stops the run. The desktop app still reads the workspace file.
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseShell, type ShellSegment } from './shell';
@@ -14,6 +19,11 @@ export interface Permissions {
   bashAllow: BashRule[];
   bashDeny: BashRule[];
   webHosts: string[];
+  /** Build chat (2026-12-07): the only files and folders Read, Glob and Grep may use (project-relative).
+   *  Absent: the whole project. */
+  readPaths?: string[] | null;
+  /** Build chat: the only files and folders Write and Edit may change. Absent: the whole project. */
+  writePaths?: string[] | null;
 }
 interface BashRule { text: string; prefix: boolean }
 
@@ -51,7 +61,67 @@ export function permissionsFrom(allow: string[], deny: string[]): Permissions {
   return result;
 }
 
-export async function loadPermissions(workspace: string): Promise<Permissions> {
+/** The server's policy is missing or not valid: the run must not start (SEC-10). */
+export class PolicyError extends Error {
+  constructor(message: string) { super(message); this.name = 'PolicyError'; }
+}
+
+const stringList = (value: unknown): string[] | null => (Array.isArray(value) && value.every((entry) => typeof entry === 'string') ? value as string[] : null);
+
+/**
+ * One entry of a path scope, made project-relative with forward slashes ("sections/hero.liquid",
+ * "snippets"). Null for an entry that could lead out of the project (absolute, "..", empty, "*").
+ */
+export function scopeEntry(raw: string): string | null {
+  const value = raw.trim().replace(/\\/g, '/').replace(/^(\.\/)+/, '').replace(/\/+$/, '');
+  if (!value || value === '.' || value.startsWith('/') || /^[a-zA-Z]:/.test(value) || /[*?]/.test(value)) return null;
+  if (value.split('/').some((part) => part === '..' || part === '' || part === '.')) return null;
+  return value;
+}
+
+/** A path scope from the policy: null when the policy gives none, else the checked entries. */
+function scopeFrom(value: unknown, name: string): string[] | null {
+  if (value === undefined || value === null) return null;
+  const list = stringList(value);
+  if (!list) throw new PolicyError(`The permission policy's "${name}" must be a list of paths.`);
+  const entries = list.map(scopeEntry);
+  if (entries.some((entry) => entry === null)) throw new PolicyError(`The permission policy's "${name}" has a path outside the project.`);
+  return entries as string[];
+}
+
+const foldCase = (value: string) => (process.platform === 'win32' ? value.toLowerCase() : value);
+
+/** Whether a project-relative path is inside a scope (the entry itself, or anything under it). No scope: yes. */
+export function inScope(scope: string[] | null | undefined, relative: string): boolean {
+  if (!scope) return true;
+  const target = foldCase(relative.replace(/\\/g, '/'));
+  return scope.some((entry) => { const folded = foldCase(entry); return target === folded || target.startsWith(`${folded}/`); });
+}
+
+/** A policy given as JSON text: {"allow":[…],"deny":[…]} (or the same inside "permissions"), and for
+ *  the build chat optional "readPaths" / "writePaths" lists. Throws PolicyError. */
+export function policyFromJson(text: string): Permissions {
+  let parsed: unknown;
+  try { parsed = JSON.parse(text); } catch { throw new PolicyError('The permission policy is not valid JSON.'); }
+  const root = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : null;
+  const body = root && root.permissions && typeof root.permissions === 'object' ? root.permissions as Record<string, unknown> : root;
+  const allow = stringList(body?.allow);
+  const deny = stringList(body?.deny);
+  if (!allow || !deny) throw new PolicyError('The permission policy needs an "allow" and a "deny" list of rules.');
+  if (!allow.length) throw new PolicyError('The permission policy allows nothing.');
+  const permissions = permissionsFrom(allow, deny);
+  permissions.readPaths = scopeFrom(body?.readPaths, 'readPaths');
+  permissions.writePaths = scopeFrom(body?.writePaths, 'writePaths');
+  return permissions;
+}
+
+/**
+ * The session's permissions. `policy`: the server's policy as JSON text (then the workspace file is
+ * never read). `requirePolicy`: without a policy, stop (PolicyError) instead of reading the workspace.
+ */
+export async function loadPermissions(workspace: string, options: { policy?: string | null; requirePolicy?: boolean } = {}): Promise<Permissions> {
+  if (options.policy != null) return policyFromJson(options.policy);
+  if (options.requirePolicy) throw new PolicyError('No permission policy was given, and this run needs one from the server.');
   try {
     const parsed = JSON.parse(await readFile(path.join(workspace, '.claude', 'settings.json'), 'utf8')) as { permissions?: { allow?: unknown; deny?: unknown } };
     const allow = Array.isArray(parsed.permissions?.allow) ? (parsed.permissions!.allow as unknown[]).map(String) : DEFAULT_ALLOW;

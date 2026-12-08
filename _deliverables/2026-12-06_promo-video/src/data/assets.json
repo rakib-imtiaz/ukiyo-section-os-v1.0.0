@@ -1,0 +1,171 @@
+{
+ "images": {
+  "cap/app/builds-dark.png": [
+   2880,
+   1800
+  ],
+  "cap/app/builds-light.png": [
+   2880,
+   1800
+  ],
+  "cap/app/builds-menu.png": [
+   2880,
+   1800
+  ],
+  "cap/app/map-building.png": [
+   2640,
+   854
+  ],
+  "cap/app/map-checking.png": [
+   2640,
+   652
+  ],
+  "cap/app/map-done.png": [
+   2640,
+   1075
+  ],
+  "cap/app/map-fixing.png": [
+   2640,
+   1075
+  ],
+  "cap/app/map-planning.png": [
+   2640,
+   652
+  ],
+  "cap/app/new-delivery.png": [
+   2880,
+   1800
+  ],
+  "cap/app/new-review.png": [
+   2880,
+   1800
+  ],
+  "cap/app/new-step1.png": [
+   2880,
+   1800
+  ],
+  "cap/app/panel-dark-livecode.png": [
+   2880,
+   1800
+  ],
+  "cap/app/panel-dark.png": [
+   2880,
+   1800
+  ],
+  "cap/app/panel-livecode.png": [
+   2880,
+   1800
+  ],
+  "cap/app/panel-overview.png": [
+   2880,
+   1800
+  ],
+  "cap/app/panel-whatnext.png": [
+   2638,
+   533
+  ],
+  "cap/app/phone-builds.png": [
+   1170,
+   2532
+  ],
+  "cap/app/phone-panel-next.png": [
+   1170,
+   2532
+  ],
+  "cap/app/phone-panel.png": [
+   1170,
+   2532
+  ],
+  "cap/app/signin.png": [
+   2880,
+   1800
+  ],
+  "cap/app/stores.png": [
+   2880,
+   1800
+  ],
+  "cap/crop/delivery.png": [
+   1800,
+   720
+  ],
+  "cap/crop/livecode.png": [
+   2686,
+   1100
+  ],
+  "cap/crop/whatyouget.png": [
+   570,
+   920
+  ],
+  "cap/landing/compare-diff-r1.png": [
+   2560,
+   1783
+  ],
+  "cap/landing/compare-diff-r3.png": [
+   2560,
+   1783
+  ],
+  "cap/landing/compare-overlay-r3.png": [
+   2560,
+   1733
+  ],
+  "cap/landing/compare-side-r1.png": [
+   2560,
+   1419
+  ],
+  "cap/landing/compare-side-r2.png": [
+   2560,
+   1419
+  ],
+  "cap/landing/compare-side-r3.png": [
+   2560,
+   1419
+  ],
+  "cap/landing/hero-dock/000.jpg": [
+   2400,
+   1392
+  ],
+  "cap/landing/hero-explode/000.jpg": [
+   2400,
+   1392
+  ],
+  "cap/landing/kit.png": [
+   1521,
+   1583
+  ],
+  "cap/landing/lib.png": [
+   980,
+   620
+  ],
+  "cap/landing/receive-head.png": [
+   991,
+   896
+  ],
+  "cap/landing/story-measure/000.jpg": [
+   1560,
+   1230
+  ],
+  "cap/landing/story-rebuild/000.jpg": [
+   1560,
+   1230
+  ],
+  "cap/landing/story-section/000.jpg": [
+   1560,
+   1230
+  ],
+  "cap/site/home-phone.webp": [
+   525,
+   1137
+  ],
+  "cap/site/home.webp": [
+   1800,
+   2445
+  ]
+ },
+ "sequences": {
+  "cap/landing/hero-dock": 48,
+  "cap/landing/hero-explode": 48,
+  "cap/landing/story-measure": 24,
+  "cap/landing/story-rebuild": 40,
+  "cap/landing/story-section": 30
+ }
+}

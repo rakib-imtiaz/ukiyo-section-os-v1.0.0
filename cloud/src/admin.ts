@@ -18,8 +18,8 @@ import { limitByIp } from './rate-limit';
 import { recordSecurityEvent } from './security/events';
 import { isVersion } from './version';
 import { accountsWithConflicts, conflictView, openConflicts, productAllowlist, resolveConflict } from './webhooks';
-import { keyMode, mergeCatalogs, parseCatalog, stripeCatalog } from './billing';
-import { addCredits, creditLedger, creditMarkup, creditSummary, usageCsv, usageReport, usageWindow, variantCredits } from './credits';
+import { autoRechargeView, heldTestPayments, keyMode, mergeCatalogs, parseCatalog, refundTopup, stripeCatalog, stripeClient, stripeTestMode, testCleanup, topupPurchases, type FetchLike } from './billing';
+import { addCredits, creditLedger, creditMarkup, creditSummary, disputedPayment, testCreditsNetMicros, toUsd, usageCsv, usageReport, usageWindow, variantCredits } from './credits';
 import { MAX_SIGNUP_CREDITS_USD, isWebSignupMode, signupCredits, webSignup, WEB_SIGNUP_MODES } from './signup';
 
 export function adminAccount(ctx: CloudContext, account: AccountRow) {
@@ -32,8 +32,10 @@ export function adminAccount(ctx: CloudContext, account: AccountRow) {
     stripe: { customerId: account.stripe_customer_id, subscriptionId: account.stripe_subscription_id, sessionId: account.stripe_session_id, priceId: account.stripe_price_id, status: account.stripe_status, paidThrough: iso(account.stripe_period_end) },
     /** Other purchases under this email that still give access but the account doesn't follow. */
     billingConflicts: openConflicts(ctx, account, now).map(conflictView),
-    /** Hosted-mode credits (USD): balance, what running builds hold, what is free. */
-    credits: creditSummary(ctx, account.id),
+    /** Hosted-mode credits (USD): balance, what running builds hold, what is free; testUsd: test-mode credits on it (Stripe test pilot). */
+    credits: { ...creditSummary(ctx, account.id), testUsd: toUsd(testCreditsNetMicros(ctx, account.id)) },
+    /** Auto-recharge: on/off, the low mark, the refill target and the saved card (brand, last 4, country). */
+    autoRecharge: autoRechargeView(ctx, account.id),
     createdAt: iso(account.created_at), updatedAt: iso(account.updated_at),
     devices: ctx.db.devicesForAccount(account.id).map((device) => ({
       id: device.id, name: device.name, platform: device.platform, appVersion: device.app_version,
@@ -68,7 +70,7 @@ function adminActor(request: Request, response: Response, next: NextFunction) {
   next();
 }
 
-export function adminRouter(ctx: CloudContext) {
+export function adminRouter(ctx: CloudContext, options: { stripeFetch?: FetchLike } = {}) {
   const router = Router();
   router.use(limitByIp(ctx, 'admin', 120, 60_000), requireAdmin(ctx), adminActor);
 
@@ -144,8 +146,10 @@ export function adminRouter(ctx: CloudContext) {
   }));
 
   /**
-   * POST /v1/admin/accounts/:id/credits { amountUsd, note? } — grants credits (negative = takes
-   * them back, e.g. a goodwill grant made by mistake). Up to $10,000 per call.
+   * POST /v1/admin/accounts/:id/credits { amountUsd, note?, ref? } — grants credits (negative = takes
+   * them back, e.g. a goodwill grant made by mistake). Up to $10,000 per call. With a ref (1-120 of
+   * A-Z a-z 0-9 : . _ -; the web app sends `credit-request:<id>`) the grant is applied once: a repeat
+   * (a retried approve) changes nothing and answers duplicate: true.
    */
   router.post('/accounts/:id/credits', handle((request, response) => {
     const account = accountOr404(String(request.params.id));
@@ -153,10 +157,59 @@ export function adminRouter(ctx: CloudContext) {
     const amount = Number(body.amountUsd);
     if (!Number.isFinite(amount) || amount === 0 || Math.abs(amount) > 10_000) throw new CloudError(400, 'BAD_REQUEST', 'amountUsd must be a non-zero number of dollars, at most 10000.');
     const note = typeof body.note === 'string' ? body.note.trim().slice(0, 200) : null;
+    if (body.ref !== undefined && body.ref !== null && (typeof body.ref !== 'string' || !/^[A-Za-z0-9:._-]{1,120}$/.test(body.ref))) throw new CloudError(400, 'BAD_REQUEST', 'ref must be 1-120 letters, digits or :._-');
+    const ref = typeof body.ref === 'string' ? `admin:${body.ref}` : null;
     const now = ctx.now();
-    addCredits(ctx, account.id, amount, { kind: amount > 0 ? 'grant' : 'adjust', note: note || (amount > 0 ? 'Credits added by Manasites' : 'Credits adjusted by Manasites') });
-    ctx.db.audit(now, 'admin', 'credits.granted', account.id, { amountUsd: Math.round(amount * 100) / 100, note, by: actorOf(response) });
-    response.json({ credits: creditSummary(ctx, account.id), ledger: creditLedger(ctx, account.id, 20) });
+    const applied = addCredits(ctx, account.id, amount, { kind: amount > 0 ? 'grant' : 'adjust', ref, note: note || (amount > 0 ? 'Credits added by Manasites' : 'Credits adjusted by Manasites') });
+    if (applied) ctx.db.audit(now, 'admin', 'credits.granted', account.id, { amountUsd: Math.round(amount * 100) / 100, note, ref, by: actorOf(response) });
+    response.json({ credits: creditSummary(ctx, account.id), ledger: creditLedger(ctx, account.id, 20), duplicate: !applied });
+  }));
+
+  /** GET /v1/admin/accounts/:id/topups → { purchases: [{ sessionId, creditsUsd, takenBackUsd, refundableUsd, status, at }], paused } */
+  router.get('/accounts/:id/topups', handle((request, response) => {
+    const account = accountOr404(String(request.params.id));
+    response.json({ purchases: topupPurchases(ctx, account.id), paused: disputedPayment(ctx, account.id) != null });
+  }));
+
+  /**
+   * POST /v1/admin/accounts/:id/topups/:session/refund { amountUsd? } — refunds unused credits of one
+   * credit purchase to the card (all that is refundable, or amountUsd of credits). billing/topups.ts.
+   */
+  router.post('/accounts/:id/topups/:session/refund', handle(async (request, response) => {
+    const account = accountOr404(String(request.params.id));
+    if (!ctx.config.stripe.secretKey) throw new CloudError(503, 'NOT_CONFIGURED', 'Stripe is not configured on this server.');
+    const raw = bodyOf(request).amountUsd;
+    const requested = raw === undefined || raw === null || raw === '' ? null : Number(raw);
+    response.json(await refundTopup(ctx, stripeClient(ctx.config.stripe.secretKey, options.stripeFetch), account.id, String(request.params.session), requested, actorOf(response)));
+  }));
+
+  /**
+   * GET /v1/admin/billing/test-held → { testMode, held: [{ session, email, item, reason, at, accountId, applied }] }:
+   * test-mode payments not applied (D1 test credit limit, D4 no account for the email), newest first.
+   */
+  router.get('/billing/test-held', handle((_request, response) => {
+    response.json({ testMode: stripeTestMode(ctx), held: heldTestPayments(ctx) });
+  }));
+
+  /**
+   * POST /v1/admin/billing/test-cleanup { dryRun?: true, confirm?, sendEmails? } — the go-live clean-up
+   * of the Stripe test pilot (D3, billing/test-cleanup.ts). dryRun (the default) only reports what
+   * would change, with a draft email per pilot. dryRun: false needs confirm: "remove test data".
+   */
+  router.post('/billing/test-cleanup', handle(async (request, response) => {
+    response.json(await testCleanup(ctx, bodyOf(request), actorOf(response)));
+  }));
+
+  /**
+   * POST /v1/admin/accounts/:id/clear-dispute — ends the pause a disputed card payment put on the
+   * account's top-ups and new builds (after a lost dispute the owner decides). The credits stay taken back.
+   */
+  router.post('/accounts/:id/clear-dispute', handle((request, response) => {
+    const account = accountOr404(String(request.params.id));
+    const now = ctx.now();
+    const cleared = Number(ctx.db.sql.prepare("UPDATE stripe_checkouts SET reversed_reason = 'disputed, cleared by admin' WHERE account_id = ? AND reversed_reason = 'disputed'").run(account.id).changes);
+    if (cleared) ctx.db.audit(now, 'admin', 'credits.dispute_cleared', account.id, { payments: cleared, by: actorOf(response) });
+    response.json({ cleared, paused: disputedPayment(ctx, account.id) != null });
   }));
 
   /**

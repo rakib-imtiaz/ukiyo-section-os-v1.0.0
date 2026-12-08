@@ -27,8 +27,22 @@
 //   POST /v1/web/signout                                 → { ok }
 //   GET  /v1/web/accounts/:id/credits                    → { credits, ledger }
 //   POST /v1/web/accounts/:id/credits/hold    { ref, amountUsd, note? } → { hold, credits }  (402 INSUFFICIENT_CREDITS)
-//   POST /v1/web/accounts/:id/credits/settle  { ref, engineUsd }       → { hold, credits }
+//   POST /v1/web/accounts/:id/credits/settle  { ref, engineUsd, waive? } → { hold, credits, autoRecharge }
+//        waive: 'platform_failure' = the build failed on Manasites' side, nothing is charged (phase 2).
+//        After the settle, auto-recharge may start a card payment (billing/auto-recharge.ts).
 //   POST /v1/web/accounts/:id/credits/release { ref }                  → { hold, credits }
+//   GET  /v1/web/topups                                  → { enabled, presetsUsd, minUsd, maxUsd, currency, testMode,
+//        testLimitUsd?, testBoughtUsd?, billing? }   (with a session: that account's test credits and
+//        whether "Manage billing" works)
+//   POST /v1/web/topups          { amountUsd, startNow, saveCard? } → { url, sessionId }   (X-Manasites-Session: the
+//        signed-in account buys; startNow must be true (the "make the credits usable now" box);
+//        400 BAD_AMOUNT / START_NOW_NEEDED, 403 ACCOUNT_PAUSED, 409 TEST_LIMIT, 503 NOT_CONFIGURED; billing/topups.ts)
+//   POST /v1/web/topups/confirm  { sessionId }           → { status, applied, creditsUsd, credits }
+//        (the buyer is back from Stripe; only the account that started the top-up may confirm it)
+//   POST /v1/web/billing-portal                          → { url }   ("Manage billing": a Stripe customer
+//        portal session, back to Settings; 409 NO_BILLING without a Stripe customer)
+//   GET  /v1/web/auto-recharge                           → the auto-recharge settings and saved card
+//   PUT  /v1/web/auto-recharge   { enabled, lowUsd, targetUsd, consent } | { removeCard: true } → the same
 //
 // Mounted before the app-wide per-IP limiter (which would count every customer as the app
 // server's one address) and parses its own small JSON bodies after the service check.
@@ -45,6 +59,8 @@ import { alreadyRedeemed, invalidInvite, inviteByCode, normalizeCode, openInvite
 import { clientKey, limitByIp } from './rate-limit';
 import { signupCredits, webSignup } from './signup';
 import { ourHeader } from './our-headers';
+import { autoRechargeView, billingPortal, confirmTopup, maybeAutoRecharge, saveAutoRecharge, startTopup, stripeClient, topupAmount, topupOptions, type FetchLike } from './billing';
+import { WAIVE_REASONS, type WaiveReason } from './credits';
 
 /** An inviteCode field that is there at all (an empty string counts as none). */
 const hasInviteCode = (value: unknown) => value !== undefined && value !== null && value !== '';
@@ -205,7 +221,7 @@ function completeSignIn(ctx: CloudContext, request: Request, email: string, { in
   return { sessionToken: token, expiresAt: iso(expiresAt), remember: remember === true, account: webAccount(account, now), credits: creditSummary(ctx, account.id), created, ...(inviteResult ? { invite: inviteResult } : {}) };
 }
 
-export function registerWebRoutes(app: Express, ctx: CloudContext) {
+export function registerWebRoutes(app: Express, ctx: CloudContext, options: { stripeFetch?: FetchLike } = {}) {
   const router = Router();
   // The transport itself (all web traffic comes from a handful of app servers): a generous cap.
   router.use(limitByIp(ctx, 'web-transport', 20_000, 5 * 60_000), requireService(ctx));
@@ -287,17 +303,62 @@ export function registerWebRoutes(app: Express, ctx: CloudContext) {
     response.json({ hold: holdView(hold), credits: creditSummary(ctx, account.id) });
   }));
 
-  router.post('/accounts/:id/credits/settle', handle((request, response) => {
+  router.post('/accounts/:id/credits/settle', handle(async (request, response) => {
     const account = accountParam(ctx, request);
     const body = bodyOf(request);
-    const hold = settleHold(ctx, account.id, refOf(body.ref), Number(body.engineUsd));
-    response.json({ hold: holdView(hold), credits: creditSummary(ctx, account.id) });
+    if (body.waive != null && !(WAIVE_REASONS as readonly unknown[]).includes(body.waive)) throw new CloudError(400, 'BAD_REQUEST', `waive must be one of: ${WAIVE_REASONS.join(', ')}.`);
+    const hold = settleHold(ctx, account.id, refOf(body.ref), Number(body.engineUsd), (body.waive as WaiveReason | undefined) ?? null);
+    // The build used credits: a saved card may top them up now (never fails the settle).
+    const autoRecharge = await maybeAutoRecharge(ctx, ctx.config.stripe.secretKey ? stripeClient(ctx.config.stripe.secretKey, options.stripeFetch) : null, account.id);
+    response.json({ hold: holdView(hold), credits: creditSummary(ctx, account.id), autoRecharge });
   }));
 
   router.post('/accounts/:id/credits/release', handle((request, response) => {
     const account = accountParam(ctx, request);
     const hold = releaseHold(ctx, account.id, refOf(bodyOf(request).ref));
     response.json({ hold: hold ? holdView(hold) : null, credits: creditSummary(ctx, account.id) });
+  }));
+
+  // In-app credit top-ups (billing/topups.ts). The account is always the signed-in one.
+  const stripe = () => {
+    if (!ctx.config.stripe.secretKey) throw new CloudError(503, 'NOT_CONFIGURED', "Card payments aren't open yet. Please try again later.");
+    return stripeClient(ctx.config.stripe.secretKey, options.stripeFetch);
+  };
+
+  /** With a web session: also that account's test credits and whether "Manage billing" works. */
+  router.get('/topups', handle((request, response) => {
+    let account: AccountRow | null = null;
+    if (ourHeader(request, 'session')) { try { account = requireWebSession(ctx, request).account; } catch { account = null; } }
+    response.json(topupOptions(ctx, account));
+  }));
+
+  router.post('/topups', limitByClient(ctx, 'web-topup', 20, WINDOW_MS), handle(async (request, response) => {
+    const { account } = requireWebSession(ctx, request);
+    const body = bodyOf(request);
+    const amountUsd = topupAmount(ctx, body.amountUsd);
+    response.json(await startTopup(ctx, stripe(), account, amountUsd, body.startNow, body.saveCard));
+  }));
+
+  router.post('/billing-portal', limitByClient(ctx, 'web-portal', 30, WINDOW_MS), handle(async (request, response) => {
+    const { account } = requireWebSession(ctx, request);
+    response.json(await billingPortal(ctx, stripe(), account));
+  }));
+
+  router.get('/auto-recharge', handle((request, response) => {
+    const { account } = requireWebSession(ctx, request);
+    response.json(autoRechargeView(ctx, account.id));
+  }));
+
+  router.put('/auto-recharge', limitByClient(ctx, 'web-auto-recharge', 30, WINDOW_MS), handle((request, response) => {
+    const { account } = requireWebSession(ctx, request);
+    response.json(saveAutoRecharge(ctx, account, bodyOf(request)));
+  }));
+
+  router.post('/topups/confirm', limitByClient(ctx, 'web-topup-confirm', 60, WINDOW_MS), handle(async (request, response) => {
+    const { account } = requireWebSession(ctx, request);
+    const body = bodyOf(request);
+    const answer = await confirmTopup(ctx, stripe(), account, body.sessionId ?? body.session_id);
+    response.json({ ...answer, credits: creditSummary(ctx, account.id) });
   }));
 
   /** The owner's usage dashboard on the app server: every build run's AI cost, charge and margin. */

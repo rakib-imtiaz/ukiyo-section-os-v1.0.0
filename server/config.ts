@@ -22,11 +22,17 @@ function defaultWorkspaceRoot() {
   const chosen = readDesktopSettings().workspaceRoot;
   if (chosen) return chosen;
   if (!desktop && process.platform === 'win32') return 'C:/patrick_workspace/shopify_works';
-  return path.join(homedir(), 'ThemeBot Builds');
+  return defaultBuildsFolder();
+}
+
+/** "~/Manasites Builds" since 2026-12-06. A computer with "~/ThemeBot Builds" from before keeps it. */
+export function defaultBuildsFolder(home = homedir()): string {
+  const old = path.join(home, 'ThemeBot Builds');
+  return existsSync(old) ? old : path.join(home, 'Manasites Builds');
 }
 
 // Per-install secret material for LOCAL DEV and the desktop app. Persisted OUTSIDE the repo
-// (under ~/.themebot, or the desktop app's data folder) so it is never committed and the dev
+// (under ~/.manasites or ~/.themebot, or the desktop app's data folder) so it is never committed and the dev
 // file-watcher never sees it churn.
 // This replaces the old shared, hard-coded development fallbacks — those were identical
 // on every machine, so any dev-stored secret (Shopify tokens, session cookies, API-key

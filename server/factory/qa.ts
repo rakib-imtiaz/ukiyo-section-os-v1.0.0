@@ -9,6 +9,8 @@ import { DEFAULT_SCORE_WEIGHTS, type FactorySettings, type QaResult, type QaSubs
 import { killTree, ownProcessGroup } from '../platform/proc';
 import { resourcePath } from '../runtime-paths';
 import { acceptedIssueKeys, issueKey as acceptedKeyOf } from './accepted-issues';
+import { QaCaptureError } from './qa-cloud';
+import { envAny } from '../../engine/src/env-names';
 
 // Global semaphore: at most 2 Playwright QA processes machine-wide regardless of job concurrency.
 let qaSlots = 2;
@@ -21,8 +23,19 @@ async function acquireQaSlot() {
 function releaseQaSlot() { qaSlots++; qaWaiters.shift()?.(); }
 
 export interface QaIssue { id: string; kind: string; page: string; title: string; detail?: string; key?: string; pages?: string[] }
-interface SectionsReport { presence: number; text: number; pages: Array<{ route: string; status: string }>; issues: QaIssue[]; }
-interface InteractionsReport { interaction: number; issues: QaIssue[]; }
+interface PageNote { route: string; reason?: string }
+interface SectionsReport {
+  presence: number; text: number; pages: Array<{ route: string; status: string }>; issues: QaIssue[];
+  /** Scoring rules of the check (2 = structure by counts, capture-health guard; 2026-12-01). */
+  scoringVersion?: number;
+  /** React pages the check could not read (left out of the score). */
+  notChecked?: PageNote[];
+  /** Pages where the draft theme could not be read (left out of the score). */
+  captureProblems?: PageNote[];
+  /** Set when too many pages could not be read: the check has no score. */
+  captureFailed?: { reason: string } | null;
+}
+interface InteractionsReport { interaction: number; issues: QaIssue[]; captureFailed?: { reason: string } | null }
 
 // --- Check progress for the build page ----------------------------------------------------------
 // While a check runs, section-compare.mjs and interaction-verify.mjs write
@@ -94,7 +107,7 @@ function killQaTree(child: ReturnType<typeof spawn>) {
   killTree(child);
 }
 
-function runScript(job: FactoryJobRecord, script: string, iteration: number, storefrontPassword: string | null, logPath: string, timeoutMin: number, signal?: AbortSignal) {
+function runScript(job: FactoryJobRecord, script: string, iteration: number, storefrontPassword: string | null, logPath: string, timeoutMin: number, signal?: AbortSignal, extraEnv: Record<string, string> = {}) {
   return new Promise<number>((resolve, reject) => {
     if (signal?.aborted) { reject(new Error('aborted')); return; }
     const child = spawn(process.execPath, [path.join('qa', 'factory', script), String(iteration)], {
@@ -111,6 +124,17 @@ function runScript(job: FactoryJobRecord, script: string, iteration: number, sto
         FACTORY_PW_ROOT: config.factory.playwrightRoot,
         // 'headed' engine launches a visible Chrome window so you can watch the QA click through.
         QA_HEADED: job.qa_engine === 'headed' ? '1' : '',
+        // QA layers 1 and 3 (templates/factory/qa/qa-visual.mjs): the new section finder is the default
+        // since 2026-12-02 (MANASITES_QA_FINDER=v1 brings back the old one); the pixel check runs with
+        // MANASITES_QA_PIXELS=1 (off: a report line for the owner first, not part of the score).
+        QA_FINDER: envAny('MANASITES_QA_FINDER')?.trim() || '',
+        QA_PIXELS: envAny('MANASITES_QA_PIXELS')?.trim() || '',
+        // Faster check (2026-12-08): pages of one shared layout after the first 2 get a quick "does it
+        // load" test only (MANASITES_QA_SAMPLE=0 compares every page; a chat check always compares
+        // all its pages), and each page has a time limit (MANASITES_QA_PAGE_LIMIT_SEC, default 150).
+        QA_SAMPLE: envAny('MANASITES_QA_SAMPLE')?.trim() || '',
+        QA_PAGE_LIMIT_SEC: envAny('MANASITES_QA_PAGE_LIMIT_SEC')?.trim() || '',
+        ...extraEnv,
       }),
     });
     const onAbort = () => { killQaTree(child); reject(new Error('aborted')); };
@@ -150,9 +174,16 @@ export function compositeScore(subscores: QaSubscores, weights = DEFAULT_SCORE_W
   return parts.reduce((sum, [score, weight]) => sum + score * weight, 0) / totalWeight;
 }
 
-function issueKey(issue: QaIssue) { return `${issue.kind}|${issue.page}|${issue.title}`; }
+/** The order findings are fixed in (the summary's "FIX THESE" list and the fix steps). */
+export const ISSUE_PRIORITY: Record<string, number> = { missing_section: 0, missing_page: 1, structure_drift: 2, text_drift: 3, missing_interaction: 4, interaction_noop: 5, interaction_target: 6, extra_section: 7 };
 
-function renderSummary(job: FactoryJobRecord, iteration: number, score: number, subscores: QaSubscores, issues: QaIssue[], fixedKeys: string[], unreachable: string[], handlesMissing: boolean) {
+/** A finding's key between checks: "(56% match)" and "(band 2 of 5)" change from round to round (plan A6). */
+function issueKey(issue: QaIssue) {
+  const title = String(issue.title || '').replace(/\s*\(\d+(?:\.\d+)?% match\)/g, '').replace(/\s*\(band \d+ of \d+\)/g, '').replace(/\s+/g, ' ').trim();
+  return `${issue.kind}|${issue.page}|${title}`;
+}
+
+function renderSummary(job: FactoryJobRecord, iteration: number, score: number, subscores: QaSubscores, issues: QaIssue[], fixedKeys: string[], unreachable: string[], handlesMissing: boolean, health: Pick<SectionsReport, 'notChecked' | 'captureProblems' | 'captureFailed'> = {}) {
   const pct = (value: number | null) => value == null ? 'n/a' : `${Math.round(value * 100)}%`;
   const lines = [
     `# QA summary — iteration ${iteration} for ${job.name}`,
@@ -169,6 +200,13 @@ function renderSummary(job: FactoryJobRecord, iteration: number, score: number, 
     fixedKeys.forEach((key) => lines.push(`- ~~${key.split('|').slice(1).join(' — ')}~~`));
     lines.push('');
   }
+  if (health.captureFailed) lines.push(`> **CHECK FAILED:** ${health.captureFailed.reason}. This check has no score, and no fix round runs on it.`, '');
+  const unread = [...(health.notChecked ?? []).map((page) => `${page.route}: React page not readable (${page.reason ?? 'no reason'})`), ...(health.captureProblems ?? []).map((page) => `${page.route}: draft theme not readable (${page.reason ?? 'no reason'})`)];
+  if (unread.length) {
+    lines.push('## Not checked (left out of the score; do not fix these pages from this report)', '');
+    unread.forEach((line) => lines.push(`- ${line}`));
+    lines.push('');
+  }
   if (unreachable.length) {
     lines.push('## Unreachable routes (excluded from score)', '');
     unreachable.forEach((route) => lines.push(`- ${route}`));
@@ -176,8 +214,7 @@ function renderSummary(job: FactoryJobRecord, iteration: number, score: number, 
   }
   lines.push(`## FIX THESE (${issues.length}, in priority order)`, '');
   if (!issues.length) lines.push('Nothing — all checks passed.');
-  const priority: Record<string, number> = { missing_section: 0, missing_page: 1, structure_drift: 2, text_drift: 3, missing_interaction: 4, interaction_noop: 5, interaction_target: 6, extra_section: 7 };
-  [...issues].sort((a, b) => (priority[a.kind] ?? 9) - (priority[b.kind] ?? 9)).forEach((issue, index) => {
+  [...issues].sort((a, b) => (ISSUE_PRIORITY[a.kind] ?? 9) - (ISSUE_PRIORITY[b.kind] ?? 9)).forEach((issue, index) => {
     lines.push(`${index + 1}. **[${issue.kind}]** \`${issue.page}\` — ${issue.title}${issue.detail ? `\n   ${issue.detail.replace(/\n/g, '\n   ')}` : ''}`);
   });
   lines.push('', '## Detail reports', '', `- Sections: \`qa/reports/factory/sections-${iteration}.md\``, `- Interactions: \`qa/reports/factory/interactions-${iteration}.md\``, `- Screenshots: \`qa/screenshots/factory/${iteration}/\``, '');
@@ -185,6 +222,26 @@ function renderSummary(job: FactoryJobRecord, iteration: number, score: number, 
 }
 
 /** Run the QA workflows for one iteration and render the fixer-facing summary. */
+/**
+ * Build chat (2026-12-07): a free check of some pages after a chat change. Sections only, no clicks,
+ * no score for the build: it writes qa/reports/chat/sections-<tag>.json and the pictures in
+ * qa/screenshots/chat/<tag>/ (section-compare.mjs QA_TAG / QA_ROUTES). Takes a check slot like any check.
+ */
+export async function runPageCheck(job: FactoryJobRecord, tag: string, routes: string[], timeoutMin = 8, signal?: AbortSignal): Promise<void> {
+  if (!/^chat-[a-z0-9]{4,40}$/.test(tag)) throw new Error('Invalid check tag.');
+  await acquireQaSlot();
+  try {
+    const logPath = path.join(job.workspace_path, 'factory', 'logs', `${tag}.log`);
+    await mkdir(path.dirname(logPath), { recursive: true });
+    const password = job.storefront_password_cipher ? decrypt(job.storefront_password_cipher) : null;
+    await refreshQaScripts(job).catch(() => {});
+    await writeAcceptedKeys(job).catch(() => {});
+    await runScript(job, 'section-compare.mjs', 0, password, logPath, timeoutMin, signal, { QA_TAG: tag, QA_ROUTES: JSON.stringify(routes) });
+  } finally {
+    releaseQaSlot();
+  }
+}
+
 export async function runQa(job: FactoryJobRecord, iteration: number, settings: FactorySettings, signal?: AbortSignal): Promise<QaResult> {
   await acquireQaSlot();
   try {
@@ -225,6 +282,18 @@ export async function runQa(job: FactoryJobRecord, iteration: number, settings: 
 }
 
 /**
+ * A check's findings as data (the same list its summary shows): the section and click reports of
+ * `iteration`, without the ones the customer marked "It's fine". null when the check has no reports.
+ */
+export async function checkIssues(job: FactoryJobRecord, iteration: number): Promise<QaIssue[] | null> {
+  const sections = job.qa_mode !== 'interactions' ? await readReport<SectionsReport>(job, `sections-${iteration}.json`) : null;
+  const interactions = job.qa_mode !== 'sections' ? await readReport<InteractionsReport>(job, `interactions-${iteration}.json`) : null;
+  if (!sections && !interactions) return null;
+  const accepted = await acceptedIssueKeys(job.workspace_path).catch(() => new Set<string>());
+  return [...(sections?.issues ?? []), ...(interactions?.issues ?? [])].filter((issue) => !accepted.has(acceptedKeyOf(issue)));
+}
+
+/**
  * Reads a check's reports and writes the fixer-facing summary (qa-summary-<iter>.md). Issues the
  * customer marked "It's fine" are left out of the summary and the issue count. The scripts already
  * leave them out; this also covers a fix round that starts from a check made before the mark.
@@ -259,7 +328,12 @@ export async function summarizeCheck(job: FactoryJobRecord, iteration: number, s
 
   const unreachable = (sections?.pages ?? []).filter((page) => page.status === 'unreachable').map((page) => page.route);
   const summaryRelative = path.join('qa', 'reports', 'factory', `qa-summary-${iteration}.md`);
-  await writeFile(path.join(job.workspace_path, summaryRelative), renderSummary(job, iteration, score, subscores, issues, fixedKeys, unreachable, handlesMissing));
+  // The click test's coverage guard (plan A2) counts like the section capture guard.
+  const captureFailed = sections?.captureFailed ?? interactions?.captureFailed ?? null;
+  await writeFile(path.join(job.workspace_path, summaryRelative), renderSummary(job, iteration, score, subscores, issues, fixedKeys, unreachable, handlesMissing, { ...(sections ?? {}), captureFailed }));
+  // Capture-health guard: a check that could not read too many pages has no score. The build loop
+  // stops on QaCaptureError ("blocked", never 0%), so no fix round pays for a misread page.
+  if (captureFailed) throw new QaCaptureError(`QA capture failed — ${captureFailed.reason}`, summaryRelative);
 
   return {
     score,

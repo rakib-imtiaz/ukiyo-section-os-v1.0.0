@@ -1,0 +1,528 @@
+{
+  "v": 1,
+  "buildId": "lbld_KibdRlm3805i",
+  "createdAt": "2026-11-29T08:30:39.949Z",
+  "recipeVersion": "2026.11.29-steps.5",
+  "meta": {
+    "name": "cinamtic flight",
+    "prefix": "cf",
+    "storeHost": "manasites-build-2.myshopify.com",
+    "reactUrl": "https://egypteclipse.kimi.page",
+    "root": "/var/lib/vibeport-app/builds/accounts/acc_EEbZez4vzdbTw--K/cinamtic_flight",
+    "devThemeName": "cinamtic flight (Manasites draft)",
+    "qaEngine": "playwright",
+    "rebuiltRoutes": [],
+    "appVersion": null
+  },
+  "pages": [
+    {
+      "route": "/",
+      "slug": "home",
+      "file": "src/App.tsx",
+      "name": "Home",
+      "handle": "home",
+      "template": "index.json",
+      "bands": 9,
+      "model": "opus",
+      "type": null
+    },
+    {
+      "route": "/pathways",
+      "slug": "pathways",
+      "file": "src/components/ContentPage.tsx",
+      "name": "Find your way in.",
+      "handle": "pathways",
+      "template": "page.cf_pathways.json",
+      "bands": 9,
+      "model": "opus",
+      "type": null
+    },
+    {
+      "route": "/pathways/nile-cruise",
+      "slug": "pathways-nile-cruise",
+      "file": "src/components/ContentPage.tsx",
+      "name": "Nile River Cruise",
+      "handle": "nile-cruise",
+      "template": "page.cf_nile_cruise.json",
+      "bands": 10,
+      "model": "opus",
+      "type": null
+    },
+    {
+      "route": "/pathways/marsam",
+      "slug": "pathways-marsam",
+      "file": "src/components/ContentPage.tsx",
+      "name": "Marsam Historic Hotel",
+      "handle": "marsam",
+      "template": "page.cf_marsam.json",
+      "bands": 10,
+      "model": "opus",
+      "type": null
+    },
+    {
+      "route": "/pathways/omda",
+      "slug": "pathways-omda",
+      "file": "src/components/ContentPage.tsx",
+      "name": "Omda Wellness Retreat",
+      "handle": "omda",
+      "template": "page.cf_omda.json",
+      "bands": 10,
+      "model": "opus",
+      "type": null
+    },
+    {
+      "route": "/pathways/gathering",
+      "slug": "pathways-gathering",
+      "file": "src/components/ContentPage.tsx",
+      "name": "Luxor Eclipse Gathering",
+      "handle": "gathering",
+      "template": "page.cf_gathering.json",
+      "bands": 10,
+      "model": "opus",
+      "type": null
+    },
+    {
+      "route": "/pathways/giza",
+      "slug": "pathways-giza",
+      "file": "src/components/ContentPage.tsx",
+      "name": "Giza Activation",
+      "handle": "giza",
+      "template": "page.cf_giza.json",
+      "bands": 10,
+      "model": "opus",
+      "type": null
+    },
+    {
+      "route": "/pathways/lions-gate",
+      "slug": "pathways-lions-gate",
+      "file": "src/components/ContentPage.tsx",
+      "name": "Lion’s Gate Celebration",
+      "handle": "lions-gate",
+      "template": "page.cf_lions_gate.json",
+      "bands": 10,
+      "model": "opus",
+      "type": null
+    },
+    {
+      "route": "/totality",
+      "slug": "totality",
+      "file": "src/components/ContentPage.tsx",
+      "name": "Totality over Luxor",
+      "handle": "totality",
+      "template": "page.cf_totality.json",
+      "bands": 9,
+      "model": "opus",
+      "type": null
+    },
+    {
+      "route": "/trilogy",
+      "slug": "trilogy",
+      "file": "src/components/ContentPage.tsx",
+      "name": "Three summers, three eclipses",
+      "handle": "trilogy",
+      "template": "page.cf_trilogy.json",
+      "bands": 9,
+      "model": "opus",
+      "type": null
+    },
+    {
+      "route": "/contact",
+      "slug": "contact",
+      "file": "src/components/ContentPage.tsx",
+      "name": "Marhaba. Say hello.",
+      "handle": "contact",
+      "template": "page.cf_contact.json",
+      "bands": 9,
+      "model": "opus",
+      "type": null
+    },
+    {
+      "route": "/terms-and-conditions",
+      "slug": "terms-and-conditions",
+      "file": "src/components/ContentPage.tsx",
+      "name": "Terms and Conditions",
+      "handle": "terms-and-conditions",
+      "template": "page.cf_terms_and_conditions.json",
+      "bands": 9,
+      "model": "opus",
+      "type": null
+    },
+    {
+      "route": "/giveaway-rules",
+      "slug": "giveaway-rules",
+      "file": "src/components/ContentPage.tsx",
+      "name": "Giveaway Rules",
+      "handle": "giveaway-rules",
+      "template": "page.cf_giveaway_rules.json",
+      "bands": 9,
+      "model": "opus",
+      "type": null
+    },
+    {
+      "route": "/faq",
+      "slug": "faq",
+      "file": "src/components/FaqPage.tsx",
+      "name": "FAQ",
+      "handle": "faq",
+      "template": "page.cf_faq.json",
+      "bands": 6,
+      "model": "opus",
+      "type": null
+    }
+  ],
+  "status": "done",
+  "detail": null,
+  "stepsIssued": 35,
+  "rows": [
+    {
+      "step_id": "preflight",
+      "kind": "preflight",
+      "attempt": 1,
+      "session": "81294692-0474-4432-82ae-726717fb8355",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:30:39.979Z",
+      "finished_at": "2026-11-29T08:31:15.267Z"
+    },
+    {
+      "step_id": "inventory",
+      "kind": "inventory",
+      "attempt": 1,
+      "session": "81294692-0474-4432-82ae-726717fb8355",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:31:15.274Z",
+      "finished_at": "2026-11-29T08:31:24.959Z"
+    },
+    {
+      "step_id": "bootstrap",
+      "kind": "bootstrap",
+      "attempt": 1,
+      "session": "81294692-0474-4432-82ae-726717fb8355",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:31:24.963Z",
+      "finished_at": "2026-11-29T08:32:05.236Z"
+    },
+    {
+      "step_id": "store-setup",
+      "kind": "store-setup",
+      "attempt": 1,
+      "session": "81294692-0474-4432-82ae-726717fb8355",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:32:05.247Z",
+      "finished_at": "2026-11-29T08:32:35.553Z"
+    },
+    {
+      "step_id": "page:home",
+      "kind": "page",
+      "attempt": 1,
+      "session": "81294692-0474-4432-82ae-726717fb8355",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:32:35.564Z",
+      "finished_at": "2026-11-29T08:33:05.853Z"
+    },
+    {
+      "step_id": "page:pathways",
+      "kind": "page",
+      "attempt": 1,
+      "session": "81294692-0474-4432-82ae-726717fb8355",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:32:35.623Z",
+      "finished_at": "2026-11-29T08:33:30.914Z"
+    },
+    {
+      "step_id": "verify:home",
+      "kind": "verify",
+      "attempt": 1,
+      "session": "81294692-0474-4432-82ae-726717fb8355",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:33:05.863Z",
+      "finished_at": "2026-11-29T08:33:21.147Z"
+    },
+    {
+      "step_id": "page:pathways-nile-cruise",
+      "kind": "page",
+      "attempt": 1,
+      "session": "81294692-0474-4432-82ae-726717fb8355",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:33:21.160Z",
+      "finished_at": "2026-11-29T08:33:41.433Z"
+    },
+    {
+      "step_id": "verify:pathways",
+      "kind": "verify",
+      "attempt": 1,
+      "session": "81294692-0474-4432-82ae-726717fb8355",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:33:30.923Z",
+      "finished_at": "2026-11-29T08:33:45.698Z"
+    },
+    {
+      "step_id": "verify:pathways-nile-cruise",
+      "kind": "verify",
+      "attempt": 1,
+      "session": "81294692-0474-4432-82ae-726717fb8355",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:33:41.445Z",
+      "finished_at": "2026-11-29T08:33:56.718Z"
+    },
+    {
+      "step_id": "page:pathways-marsam",
+      "kind": "page",
+      "attempt": 1,
+      "session": "81294692-0474-4432-82ae-726717fb8355",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:33:45.704Z",
+      "finished_at": "2026-11-29T08:34:14.799Z"
+    },
+    {
+      "step_id": "page:pathways-omda",
+      "kind": "page",
+      "attempt": 1,
+      "session": "81294692-0474-4432-82ae-726717fb8355",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:33:56.729Z",
+      "finished_at": "2026-11-29T08:34:22.013Z"
+    },
+    {
+      "step_id": "verify:pathways-marsam",
+      "kind": "verify",
+      "attempt": 1,
+      "session": "81294692-0474-4432-82ae-726717fb8355",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:34:14.809Z",
+      "finished_at": "2026-11-29T08:34:30.089Z"
+    },
+    {
+      "step_id": "verify:pathways-omda",
+      "kind": "verify",
+      "attempt": 1,
+      "session": "81294692-0474-4432-82ae-726717fb8355",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:34:22.027Z",
+      "finished_at": "2026-11-29T08:34:35.530Z"
+    },
+    {
+      "step_id": "page:pathways-gathering",
+      "kind": "page",
+      "attempt": 1,
+      "session": "81294692-0474-4432-82ae-726717fb8355",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:34:30.099Z",
+      "finished_at": "2026-11-29T08:35:05.370Z"
+    },
+    {
+      "step_id": "page:pathways-giza",
+      "kind": "page",
+      "attempt": 1,
+      "session": "81294692-0474-4432-82ae-726717fb8355",
+      "status": "blocked",
+      "detail": "Build budget reached: $4.67 spent of the $4.80 cap (the next request could cost up to $0.27). Raise \"Budget per build\" in Settings, then press Resume.",
+      "issued_at": "2026-11-29T08:34:35.541Z",
+      "finished_at": "2026-11-29T08:35:27.690Z"
+    },
+    {
+      "step_id": "verify:pathways-gathering",
+      "kind": "verify",
+      "attempt": 1,
+      "session": "81294692-0474-4432-82ae-726717fb8355",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:35:05.391Z",
+      "finished_at": "2026-11-29T08:35:20.681Z"
+    },
+    {
+      "step_id": "page:pathways-lions-gate",
+      "kind": "page",
+      "attempt": 1,
+      "session": "81294692-0474-4432-82ae-726717fb8355",
+      "status": "blocked",
+      "detail": "Build budget reached: $4.69 spent of the $4.80 cap (the next request could cost up to $0.19). Raise \"Budget per build\" in Settings, then press Resume.",
+      "issued_at": "2026-11-29T08:35:20.699Z",
+      "finished_at": "2026-11-29T08:35:28.203Z"
+    },
+    {
+      "step_id": "page:pathways-giza",
+      "kind": "page",
+      "attempt": 2,
+      "session": "f29f9a5a-a7b2-4d49-a05a-44333ec1611f",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:49:52.792Z",
+      "finished_at": "2026-11-29T08:50:48.072Z"
+    },
+    {
+      "step_id": "page:pathways-lions-gate",
+      "kind": "page",
+      "attempt": 2,
+      "session": "f29f9a5a-a7b2-4d49-a05a-44333ec1611f",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:49:52.810Z",
+      "finished_at": "2026-11-29T08:50:37.277Z"
+    },
+    {
+      "step_id": "verify:pathways-lions-gate",
+      "kind": "verify",
+      "attempt": 1,
+      "session": "f29f9a5a-a7b2-4d49-a05a-44333ec1611f",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:50:37.311Z",
+      "finished_at": "2026-11-29T08:50:52.609Z"
+    },
+    {
+      "step_id": "verify:pathways-giza",
+      "kind": "verify",
+      "attempt": 1,
+      "session": "f29f9a5a-a7b2-4d49-a05a-44333ec1611f",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:50:48.102Z",
+      "finished_at": "2026-11-29T08:51:02.511Z"
+    },
+    {
+      "step_id": "page:totality",
+      "kind": "page",
+      "attempt": 1,
+      "session": "f29f9a5a-a7b2-4d49-a05a-44333ec1611f",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:50:52.616Z",
+      "finished_at": "2026-11-29T08:51:51.775Z"
+    },
+    {
+      "step_id": "page:trilogy",
+      "kind": "page",
+      "attempt": 1,
+      "session": "f29f9a5a-a7b2-4d49-a05a-44333ec1611f",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:51:02.522Z",
+      "finished_at": "2026-11-29T08:53:02.812Z"
+    },
+    {
+      "step_id": "verify:totality",
+      "kind": "verify",
+      "attempt": 1,
+      "session": "f29f9a5a-a7b2-4d49-a05a-44333ec1611f",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:51:51.783Z",
+      "finished_at": "2026-11-29T08:52:06.314Z"
+    },
+    {
+      "step_id": "page:contact",
+      "kind": "page",
+      "attempt": 1,
+      "session": "f29f9a5a-a7b2-4d49-a05a-44333ec1611f",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:52:06.322Z",
+      "finished_at": "2026-11-29T08:54:05.616Z"
+    },
+    {
+      "step_id": "verify:trilogy",
+      "kind": "verify",
+      "attempt": 1,
+      "session": "f29f9a5a-a7b2-4d49-a05a-44333ec1611f",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:53:02.829Z",
+      "finished_at": "2026-11-29T08:53:12.337Z"
+    },
+    {
+      "step_id": "page:terms-and-conditions",
+      "kind": "page",
+      "attempt": 1,
+      "session": "f29f9a5a-a7b2-4d49-a05a-44333ec1611f",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:53:12.345Z",
+      "finished_at": "2026-11-29T08:54:01.543Z"
+    },
+    {
+      "step_id": "verify:terms-and-conditions",
+      "kind": "verify",
+      "attempt": 1,
+      "session": "f29f9a5a-a7b2-4d49-a05a-44333ec1611f",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:54:01.568Z",
+      "finished_at": "2026-11-29T08:54:16.856Z"
+    },
+    {
+      "step_id": "verify:contact",
+      "kind": "verify",
+      "attempt": 1,
+      "session": "f29f9a5a-a7b2-4d49-a05a-44333ec1611f",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:54:05.622Z",
+      "finished_at": "2026-11-29T08:54:20.890Z"
+    },
+    {
+      "step_id": "page:giveaway-rules",
+      "kind": "page",
+      "attempt": 1,
+      "session": "f29f9a5a-a7b2-4d49-a05a-44333ec1611f",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:54:16.873Z",
+      "finished_at": "2026-11-29T08:54:57.156Z"
+    },
+    {
+      "step_id": "page:faq",
+      "kind": "page",
+      "attempt": 1,
+      "session": "f29f9a5a-a7b2-4d49-a05a-44333ec1611f",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:54:20.905Z",
+      "finished_at": "2026-11-29T08:55:40.472Z"
+    },
+    {
+      "step_id": "verify:giveaway-rules",
+      "kind": "verify",
+      "attempt": 1,
+      "session": "f29f9a5a-a7b2-4d49-a05a-44333ec1611f",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:54:57.173Z",
+      "finished_at": "2026-11-29T09:04:37.582Z"
+    },
+    {
+      "step_id": "verify:faq",
+      "kind": "verify",
+      "attempt": 1,
+      "session": "f29f9a5a-a7b2-4d49-a05a-44333ec1611f",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T08:55:40.479Z",
+      "finished_at": "2026-11-29T09:00:00.798Z"
+    },
+    {
+      "step_id": "final",
+      "kind": "final",
+      "attempt": 1,
+      "session": "f29f9a5a-a7b2-4d49-a05a-44333ec1611f",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-29T09:04:37.586Z",
+      "finished_at": "2026-11-29T09:05:22.883Z"
+    }
+  ]
+}

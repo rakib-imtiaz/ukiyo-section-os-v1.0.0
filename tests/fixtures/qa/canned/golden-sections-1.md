@@ -3,9 +3,9 @@
 React (truth): http://127.0.0.1:59290
 Shopify (clone): http://127.0.0.1:59291
 
-> Scoring note: the text subscore blends per-section text similarity with DOM structure:
-> pairScore = 0.8 x textScore + 0.2 x (structureMatch ? 1 : 0). The per-section `textScore`
-> column below stays pure text similarity; `structureMatch` shows the structure signal.
+> Scoring note (version 2): the text subscore blends per-section text similarity with structure:
+> pairScore = 0.8 x textScore + 0.2 x (structureMatch ? 1 : 0), where structureMatch = about the same number
+> of images, links and headings. The per-section `textScore` column below stays pure text similarity.
 
 **Section presence: 83.3%** (5/6) · **Text match: 92.7%**
 

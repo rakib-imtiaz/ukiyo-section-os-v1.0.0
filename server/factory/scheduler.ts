@@ -7,6 +7,7 @@ import { getFactorySettings } from './settings';
 import { ACTIVE_STATUSES, type FactorySettings } from './types';
 import { bindBuildStore, finishDownloadBuild, isDownloadJob, releaseOrphanLeases } from './build-stores';
 import { prepareForRun, stopLocalReference } from './local-reference';
+import { endMintRun, startMintRun } from './mint-keys';
 
 type Driver = (jobId: string, control: DriveControl) => Promise<void>;
 /** A build without a link: its local reference starts before each run and stops after it. */
@@ -15,7 +16,20 @@ interface ReferenceHooks { prepare: (jobId: string, signal: AbortSignal) => Prom
 interface RunningSlot { abort: AbortController; kill: ((reason?: string) => void | Promise<void>) | null; mode?: RunMode; done?: Promise<void>; }
 
 /** Why a queued build has not started: its account is at its number, or every slot / build store is busy. */
-export type WaitReason = { kind: 'account'; limit: number; owner: boolean } | { kind: 'slot'; position: number };
+export type WaitReason = { kind: 'account'; limit: number; owner: boolean } | { kind: 'slot'; position: number } | { kind: 'paused' };
+
+/** Hosted mode has no "Resume queue" button: a limit pause there ends by itself after this, and the
+ *  next build tries again (an AI call refused by a limit costs nothing). */
+export const HOSTED_LIMIT_PAUSE_MS = 5 * 60_000;
+
+/** When a limit stop line says the limit opens again (runner.ts limitDetail), as epoch ms. */
+export function limitOpensAt(detail: string | undefined | null): number | null {
+  if (!detail) return null;
+  const plan = /resets at (\d{4}-\d{2}-\d{2}T[\d:.]+Z)/.exec(detail);
+  if (plan) return Date.parse(plan[1]) || null;
+  const account = /opens again on (\d{4}-\d{2}-\d{2})(?: at (\d{2}:\d{2}) UTC)?/.exec(detail);
+  return account ? Date.parse(`${account[1]}T${account[2] ?? '00:00'}:00Z`) || null : null;
+}
 /** beforeLaunch's answer: start; refused (the policy moved the build out of the queue and said why);
  *  later (keep it queued and try again in a minute). */
 export type LaunchAnswer = 'go' | 'refused' | 'later';
@@ -125,7 +139,11 @@ export class FactoryScheduler {
     try {
       // Build stores held by builds that ended without freeing them (at most once a minute).
       await releaseOrphanLeases((jobId) => this.running.has(jobId)).catch(() => {});
-      if (this.queuePaused) return;
+      if (this.queuePaused) {
+        // Hosted: each waiting build says why it waits (desktop shows the pause in its own banner).
+        if (this.policy.describeWaits) await this.describeWaits((await db.listFactoryJobs()).filter((job) => job.status === 'queued' && !this.running.has(job.id)).map((job) => [job, { kind: 'paused' }]));
+        return;
+      }
       // Desktop builds need a valid Manasites pass to start; queued builds wait for the next one
       // (server/index.ts ticks again when a pass arrives).
       if (buildsBlockedReason()) return;
@@ -197,7 +215,7 @@ export class FactoryScheduler {
     const control: DriveControl = {
       signal: abort.signal,
       registerKill: (kill) => { slot.kill = kill; },
-      onUsageLimit: () => this.pauseQueueOnUsageLimit(),
+      onUsageLimit: (detail) => this.pauseQueueOnUsageLimit(detail),
       mode,
     };
     // A stopped run of this job may still be winding down (killing its sessions, saving its step
@@ -207,6 +225,8 @@ export class FactoryScheduler {
     // its driver executes, or a tick could relaunch it.
     // started: the run got past beforeLaunch (hosted mode: its credits are held now, not while queued).
     let started = false;
+    // The run's token-mint key (SEC-01): made when the run starts, dropped when it ends (mint-keys.ts).
+    let runKey: string | null = null;
     slot.done = this.afterWindDown(jobId, 30_000)
       .then(async () => {
         if (abort.signal.aborted) return; // stopped again before it got going
@@ -218,6 +238,7 @@ export class FactoryScheduler {
         // Refused (not enough credits): the build left the queue; give its build store back unused.
         if (answer === 'refused') { if (isDownloadJob(job)) await db.releaseBuildStore(jobId).catch(() => {}); return; }
         started = true;
+        runKey = startMintRun(jobId);
         await db.updateFactoryJob(jobId, { status: 'scaffolding', status_detail: 'Starting' });
         // A build without a website link: serve its own files first (local-reference.ts). On
         // failure the job is already marked failed with a plain message.
@@ -231,22 +252,35 @@ export class FactoryScheduler {
       // (A Stop removes the slot before the run ends: then no other run of this job may hold it. A
       // server shutdown re-queues the build instead, so it keeps its store.)
       .then(async () => { if (!started) return; const ended = await db.getFactoryJob(jobId); const ours = this.running.get(jobId) === slot || !this.running.has(jobId); if (ended && isDownloadJob(ended) && ours && !this.closing) void finishDownloadBuild(ended).then(() => this.tick()).catch(() => {}); })
-      .finally(() => { if (this.running.get(jobId) === slot) this.running.delete(jobId); if (!this.running.has(jobId)) void this.reference.stop(jobId).catch(() => {}); if (this.modes.get(jobId) === mode) { this.modes.delete(jobId); void this.saveModes(); } if (!this.closing) this.notifyIdle(jobId); void this.tick(); });
+      .finally(() => { if (runKey) endMintRun(jobId, runKey); if (this.running.get(jobId) === slot) this.running.delete(jobId); if (!this.running.has(jobId)) void this.reference.stop(jobId).catch(() => {}); if (this.modes.get(jobId) === mode) { this.modes.delete(jobId); void this.saveModes(); } if (!this.closing) this.notifyIdle(jobId); void this.tick(); });
   }
 
-  private pauseQueueOnUsageLimit() {
+  /**
+   * A build hit a limit: no new build starts (each would stop at its first AI call). It ends by itself
+   * when the limit says when it opens again; in hosted mode after HOSTED_LIMIT_PAUSE_MS at the latest,
+   * because there is no button there (raising the limit takes effect within minutes, not at the date).
+   */
+  private pauseQueueOnUsageLimit(detail?: string) {
     void getFactorySettings().then((settings) => {
-      if (settings.pauseQueueOnUsageLimit && !this.queuePaused) {
-        this.queuePaused = true;
-        this.queuePausedReason = 'Usage limit detected — queue paused. Resume from the Factory settings.';
+      if (!settings.pauseQueueOnUsageLimit || this.queuePaused) return;
+      const spending = detail?.startsWith('AI engine spending limit');
+      this.setQueuePaused(true, spending ? `${detail!.replace(/ Raise the limit.*$/, '')} New builds wait. Raise the limit or add credit with the AI provider, then press Resume queue.` : 'Usage limit detected — queue paused. Resume from the Factory settings.');
+      const opens = limitOpensAt(detail);
+      const latest = this.policy.describeWaits ? Date.now() + HOSTED_LIMIT_PAUSE_MS : null;
+      const until = opens && latest ? Math.min(opens, latest) : opens ?? latest;
+      if (until) {
+        this.resumeTimer = setTimeout(() => { this.resumeTimer = null; this.setQueuePaused(false); }, Math.min(Math.max(until - Date.now(), 1_000), 2_147_000_000));
+        this.resumeTimer.unref?.();
       }
     });
   }
+  private resumeTimer: NodeJS.Timeout | null = null;
 
   setQueuePaused(paused: boolean, reason: string | null = null) {
+    if (this.resumeTimer) { clearTimeout(this.resumeTimer); this.resumeTimer = null; }
     this.queuePaused = paused;
     this.queuePausedReason = paused ? reason : null;
-    if (!paused) void this.tick();
+    void this.tick();   // paused: the waiting builds say why; resumed: they start
   }
 
   isRunning(jobId: string) { return this.running.has(jobId); }

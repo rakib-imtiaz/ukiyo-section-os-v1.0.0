@@ -64,13 +64,13 @@ describe('Continue with Google', () => {
 
 describe('build form: budget limited to the free credits', () => {
   const line = (settings: Parameters<typeof HostedBudgetLine>[0]['settings']) => renderToStaticMarkup(createElement(HostedBudgetLine, { settings })).replace(/<[^>]+>/g, '');
-  it('$5 free with a $10 budget: the build may use $5 and the form says why', () => {
-    const text = line({ budgetUsd: 10, maxBudgetUsd: 500, markup: 2, engine: 'themebot', availableUsd: 5, buildBudgetUsd: 5, budgetLimitedByCredits: true, minRunUsd: 1 });
-    expect(text).toContain('It can use up to $5.00 of credits: all your free credit.');
-    expect(text).toContain('Your “Budget per build” is $10.00, so this build is limited to what you have.');
+  it('$5 free with a $10 starting budget: the line points to the pop-up (it shows the limit)', () => {
+    const text = line({ budgetUsd: 10, maxBudgetUsd: 500, markup: 2, engine: 'manasites', availableUsd: 5, buildBudgetUsd: 5, budgetLimitedByCredits: true, minRunUsd: 1 });
+    expect(text).toContain('You choose this build’s budget when you press Start building.');
+    expect(text).not.toContain('Budget per build');
   });
-  it('enough credit: the plain budget line; under $1 free: says a build needs at least $1.00', () => {
-    expect(line({ budgetUsd: 10, maxBudgetUsd: 500, markup: 2, engine: 'themebot', availableUsd: 20, buildBudgetUsd: 10, budgetLimitedByCredits: false, minRunUsd: 1 })).toContain('It can use up to $10.00 of credits (your “Budget per build”).');
-    expect(line({ budgetUsd: 10, maxBudgetUsd: 500, markup: 2, engine: 'themebot', availableUsd: 0.5, buildBudgetUsd: 0.5, budgetLimitedByCredits: true, minRunUsd: 1 })).toContain('A build needs at least $1.00 to start.');
+  it('enough credit: the pop-up line; under $1 free: says a build needs at least $1.00', () => {
+    expect(line({ budgetUsd: 10, maxBudgetUsd: 500, markup: 2, engine: 'manasites', availableUsd: 20, buildBudgetUsd: 10, budgetLimitedByCredits: false, minRunUsd: 1 })).toContain('You choose this build’s budget when you press Start building.');
+    expect(line({ budgetUsd: 10, maxBudgetUsd: 500, markup: 2, engine: 'manasites', availableUsd: 0.5, buildBudgetUsd: 0.5, budgetLimitedByCredits: true, minRunUsd: 1 })).toContain('A build needs at least $1.00 to start.');
   });
 });

@@ -130,8 +130,9 @@ await build({ ...electronCommon, entryPoints: [path.join(root, 'desktop/preload.
 await cp(path.join(root, 'desktop/loading.html'), path.join(appDir, 'loading.html'));
 await cp(path.join(root, 'desktop/signin.html'), path.join(appDir, 'signin.html'));
 await writeFile(path.join(appDir, 'package.json'), JSON.stringify({
-  // Kept: the updater's cache folder and existing installs are keyed on this package name.
-  name: 'themebot-desktop',
+  // "manasites-desktop" since 2026-12-06 (app id com.manasites.desktop). It names the updater's cache
+  // folder and the Linux program file. It was "themebot-desktop".
+  name: 'manasites-desktop',
   productName: 'Manasites',
   version: pkg.version,
   description: 'Manasites — websites to Shopify themes',

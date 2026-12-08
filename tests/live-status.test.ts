@@ -45,9 +45,15 @@ describe('live status', () => {
     // Nothing printed for 9 minutes, but two things are running: that is waiting, not stuck.
     expect(liveSentence(snapshot as LiveStatus, now)).toMatchObject({ tone: 'ok', text: expect.stringContaining('Waiting for 1 helper and 1 background job to finish · 9 min') });
 
+    expect(snapshot.tasksDone).toBe(0);
+
+    live.feed({ type: 'system', subtype: 'task_notification', task_id: 'a1', status: 'completed' });
+    // The same task ending twice (notification, then the list without it) counts once.
     live.feed({ type: 'system', subtype: 'task_notification', task_id: 'a1', status: 'completed' });
     live.feed({ type: 'system', subtype: 'background_tasks_changed', tasks: [] });
     expect(liveSnapshot(JOB, now)?.tasks).toEqual([]);
+    // The build map's "N finished": both ended tasks, each once.
+    expect(liveSnapshot(JOB, now)?.tasksDone).toBe(2);
   });
 
   it('says it looks stuck after 10 quiet minutes with nothing running', () => {

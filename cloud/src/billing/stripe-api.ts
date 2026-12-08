@@ -5,7 +5,7 @@
 // subscription.current_period_end, invoice.subscription and charge.invoice; the same version the
 // Manahouse integration uses on this shared Stripe account). Webhook event bodies come in the
 // endpoint's own version, so code that reads an event body accepts the newer shapes too.
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { CloudError } from '../context';
 
 export const STRIPE_API_VERSION = '2024-06-20';
@@ -33,13 +33,22 @@ const ID = /^[A-Za-z0-9_]{3,255}$/;
 /** A Stripe id that is safe to put in a URL path. */
 export const isStripeId = (value: unknown): value is string => typeof value === 'string' && ID.test(value);
 
+export interface PostOptions {
+  /**
+   * Stripe's Idempotency-Key: a repeat with the same key (within 24 h) gets the first answer back and
+   * creates nothing new. Give a key that names the operation (a customer per account, a refund per
+   * ledger entry). Left out, each call gets a fresh random key.
+   */
+  idempotencyKey?: string;
+}
+
 export interface StripeClient {
   get(path: string, params?: Record<string, unknown>): Promise<StripeObject>;
-  post(path: string, body: Record<string, unknown>): Promise<StripeObject>;
+  post(path: string, body: Record<string, unknown>, options?: PostOptions): Promise<StripeObject>;
 }
 
 export function stripeClient(secretKey: string, fetchImpl: FetchLike = fetch): StripeClient {
-  const request = async (method: 'GET' | 'POST', path: string, params?: Record<string, unknown>): Promise<StripeObject> => {
+  const request = async (method: 'GET' | 'POST', path: string, params?: Record<string, unknown>, options: PostOptions = {}): Promise<StripeObject> => {
     const encoded = new URLSearchParams(formEncode(params ?? {})).toString();
     const url = `${API}${path}${method === 'GET' && encoded ? `?${encoded}` : ''}`;
     let response: Response;
@@ -49,7 +58,7 @@ export function stripeClient(secretKey: string, fetchImpl: FetchLike = fetch): S
         headers: {
           Authorization: `Bearer ${secretKey}`,
           'Stripe-Version': STRIPE_API_VERSION,
-          ...(method === 'POST' ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}),
+          ...(method === 'POST' ? { 'Content-Type': 'application/x-www-form-urlencoded', 'Idempotency-Key': (options.idempotencyKey || `manasites-${randomUUID()}`).slice(0, 255) } : {}),
         },
         body: method === 'POST' ? encoded : undefined,
         signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -65,7 +74,7 @@ export function stripeClient(secretKey: string, fetchImpl: FetchLike = fetch): S
     }
     return body;
   };
-  return { get: (path, params) => request('GET', path, params), post: (path, body) => request('POST', path, body) };
+  return { get: (path, params) => request('GET', path, params), post: (path, body, options) => request('POST', path, body, options) };
 }
 
 export type SignatureCheck = 'ok' | 'missing' | 'stale' | 'mismatch';

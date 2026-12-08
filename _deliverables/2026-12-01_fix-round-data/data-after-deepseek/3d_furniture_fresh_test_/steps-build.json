@@ -1,0 +1,285 @@
+{
+  "v": 1,
+  "buildId": "lbld_iUt8JY4zTPjV",
+  "createdAt": "2026-11-30T22:31:04.651Z",
+  "recipeVersion": "2026.12.01-steps.10",
+  "meta": {
+    "name": "3d furniture (fresh test)",
+    "prefix": "fur",
+    "storeHost": "manasites-build-1.myshopify.com",
+    "reactUrl": "https://zapjjhodwyqyk.kimi.page",
+    "root": "/var/lib/vibeport-app/builds/accounts/acc__OQ1m0FdgGOz709i/3d_furniture_fresh_test",
+    "devThemeName": "3d furniture (fresh test) (Manasites draft)",
+    "qaEngine": "playwright",
+    "rebuiltRoutes": [],
+    "appVersion": null,
+    "verifySteps": false
+  },
+  "pages": [
+    {
+      "route": "/",
+      "slug": "home",
+      "file": "src/App.tsx",
+      "name": "Home",
+      "handle": "home",
+      "template": "index.json",
+      "bands": 7,
+      "model": "opus",
+      "type": null
+    },
+    {
+      "route": "/tables",
+      "slug": "tables",
+      "file": "src/pages/TablesPage.tsx",
+      "name": "Tables",
+      "handle": "tables",
+      "template": "page.fur_tables.json",
+      "bands": 10,
+      "model": "opus",
+      "type": null
+    },
+    {
+      "route": "/seating",
+      "slug": "seating",
+      "file": "src/pages/SeatingPage.tsx",
+      "name": "Seating",
+      "handle": "seating",
+      "template": "page.fur_seating.json",
+      "bands": 11,
+      "model": "opus",
+      "type": null
+    },
+    {
+      "route": "/storage",
+      "slug": "storage",
+      "file": "src/pages/StoragePage.tsx",
+      "name": "Storage",
+      "handle": "storage",
+      "template": "page.fur_storage.json",
+      "bands": 11,
+      "model": "opus",
+      "type": null
+    },
+    {
+      "route": "/kitchen",
+      "slug": "kitchen",
+      "file": "src/pages/KitchenPage.tsx",
+      "name": "Kitchen",
+      "handle": "kitchen",
+      "template": "page.fur_kitchen.json",
+      "bands": 11,
+      "model": "opus",
+      "type": null
+    },
+    {
+      "route": "/dog-kennels",
+      "slug": "dog-kennels",
+      "file": "src/pages/KennelsPage.tsx",
+      "name": "Dog Kennels",
+      "handle": "dog-kennels",
+      "template": "page.fur_dog_kennels.json",
+      "bands": 12,
+      "model": "opus",
+      "type": null
+    },
+    {
+      "route": "/collection",
+      "slug": "collection",
+      "file": "src/pages/CollectionPage.tsx",
+      "name": "Collection",
+      "handle": "collection",
+      "template": "page.fur_collection.json",
+      "bands": 14,
+      "model": "opus",
+      "type": null
+    },
+    {
+      "route": "/custom-furniture",
+      "slug": "custom-furniture",
+      "file": "src/pages/CustomFurniturePage.tsx",
+      "name": "Custom Furniture",
+      "handle": "custom-furniture",
+      "template": "page.fur_custom_furniture.json",
+      "bands": 10,
+      "model": "opus",
+      "type": null
+    },
+    {
+      "route": "/about",
+      "slug": "about",
+      "file": "src/pages/AboutPage.tsx",
+      "name": "About",
+      "handle": "about",
+      "template": "page.fur_about.json",
+      "bands": 9,
+      "model": "opus",
+      "type": null
+    },
+    {
+      "route": "/woodsmiths",
+      "slug": "woodsmiths",
+      "file": "src/pages/WoodsmithsPage.tsx",
+      "name": "Woodsmiths",
+      "handle": "woodsmiths",
+      "template": "page.fur_woodsmiths.json",
+      "bands": 9,
+      "model": "opus",
+      "type": null
+    }
+  ],
+  "status": "done",
+  "detail": null,
+  "stepsIssued": 15,
+  "rows": [
+    {
+      "step_id": "preflight",
+      "kind": "preflight",
+      "attempt": 1,
+      "session": "a5d3f0ab-14c1-4820-b079-a42341c91fcf",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-30T22:31:04.667Z",
+      "finished_at": "2026-11-30T22:31:34.946Z"
+    },
+    {
+      "step_id": "inventory",
+      "kind": "inventory",
+      "attempt": 1,
+      "session": "a5d3f0ab-14c1-4820-b079-a42341c91fcf",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-30T22:31:34.951Z",
+      "finished_at": "2026-11-30T22:32:25.254Z"
+    },
+    {
+      "step_id": "bootstrap",
+      "kind": "bootstrap",
+      "attempt": 1,
+      "session": "a5d3f0ab-14c1-4820-b079-a42341c91fcf",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-30T22:32:25.264Z",
+      "finished_at": "2026-11-30T22:34:00.611Z"
+    },
+    {
+      "step_id": "store-setup",
+      "kind": "store-setup",
+      "attempt": 1,
+      "session": "a5d3f0ab-14c1-4820-b079-a42341c91fcf",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-30T22:34:00.614Z",
+      "finished_at": "2026-11-30T22:35:00.919Z"
+    },
+    {
+      "step_id": "page:home",
+      "kind": "page",
+      "attempt": 1,
+      "session": "a5d3f0ab-14c1-4820-b079-a42341c91fcf",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-30T22:35:00.930Z",
+      "finished_at": "2026-11-30T22:38:06.208Z"
+    },
+    {
+      "step_id": "page:tables",
+      "kind": "page",
+      "attempt": 1,
+      "session": "a5d3f0ab-14c1-4820-b079-a42341c91fcf",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-30T22:35:00.971Z",
+      "finished_at": "2026-11-30T22:38:11.320Z"
+    },
+    {
+      "step_id": "page:seating",
+      "kind": "page",
+      "attempt": 1,
+      "session": "a5d3f0ab-14c1-4820-b079-a42341c91fcf",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-30T22:38:06.216Z",
+      "finished_at": "2026-11-30T22:39:41.336Z"
+    },
+    {
+      "step_id": "page:storage",
+      "kind": "page",
+      "attempt": 1,
+      "session": "a5d3f0ab-14c1-4820-b079-a42341c91fcf",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-30T22:38:11.329Z",
+      "finished_at": "2026-11-30T22:39:41.594Z"
+    },
+    {
+      "step_id": "page:kitchen",
+      "kind": "page",
+      "attempt": 1,
+      "session": "a5d3f0ab-14c1-4820-b079-a42341c91fcf",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-30T22:39:41.344Z",
+      "finished_at": "2026-11-30T22:41:01.672Z"
+    },
+    {
+      "step_id": "page:dog-kennels",
+      "kind": "page",
+      "attempt": 1,
+      "session": "a5d3f0ab-14c1-4820-b079-a42341c91fcf",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-30T22:39:41.604Z",
+      "finished_at": "2026-11-30T22:42:16.911Z"
+    },
+    {
+      "step_id": "page:collection",
+      "kind": "page",
+      "attempt": 1,
+      "session": "a5d3f0ab-14c1-4820-b079-a42341c91fcf",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-30T22:41:01.693Z",
+      "finished_at": "2026-11-30T22:43:32.020Z"
+    },
+    {
+      "step_id": "page:custom-furniture",
+      "kind": "page",
+      "attempt": 1,
+      "session": "a5d3f0ab-14c1-4820-b079-a42341c91fcf",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-30T22:42:16.919Z",
+      "finished_at": "2026-11-30T22:46:00.908Z"
+    },
+    {
+      "step_id": "page:about",
+      "kind": "page",
+      "attempt": 1,
+      "session": "a5d3f0ab-14c1-4820-b079-a42341c91fcf",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-30T22:43:32.040Z",
+      "finished_at": "2026-11-30T22:45:10.179Z"
+    },
+    {
+      "step_id": "page:woodsmiths",
+      "kind": "page",
+      "attempt": 1,
+      "session": "a5d3f0ab-14c1-4820-b079-a42341c91fcf",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-30T22:45:10.187Z",
+      "finished_at": "2026-11-30T22:46:39.628Z"
+    },
+    {
+      "step_id": "final",
+      "kind": "final",
+      "attempt": 1,
+      "session": "a5d3f0ab-14c1-4820-b079-a42341c91fcf",
+      "status": "done",
+      "detail": null,
+      "issued_at": "2026-11-30T22:46:39.631Z",
+      "finished_at": "2026-11-30T22:46:59.921Z"
+    }
+  ]
+}

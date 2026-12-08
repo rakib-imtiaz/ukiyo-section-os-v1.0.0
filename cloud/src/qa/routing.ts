@@ -41,7 +41,8 @@ export function parseHandles(raw: unknown): Record<string, string> {
 /** A React href matches a Shopify href when equal, or when Shopify carries the mapped path. */
 export function linkTargetMatches(reactHref: string | null | undefined, shopifyHref: string | null | undefined, handles: Record<string, string> = {}): boolean {
   if (!reactHref || !shopifyHref) return false;
-  const clean = (href: string) => href.split(/[?#]/)[0].replace(/\/$/, '') || '/';
+  // "#/tables" and "/#/tables" are a hash-routed site's address of "/tables" (2026-11-29).
+  const clean = (href: string) => href.replace(/^\/?#(?=\/)/, '').split(/[?#]/)[0].replace(/\/$/, '') || '/';
   const react = clean(reactHref);
   const shopify = clean(shopifyHref);
   if (/^https?:|^mailto:|^tel:/.test(react)) return react === shopify;

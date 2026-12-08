@@ -10,7 +10,21 @@ export class HostedCloudError extends Error {
 export interface CloudCredits { balanceUsd: number; heldUsd: number; availableUsd: number; markup: number }
 export interface CloudWebAccount { id: string; email: string; plan: string; usable: boolean }
 export interface CloudHold { ref: string; amountUsd: number; status: 'open' | 'settled' | 'released' | 'expired'; chargedUsd: number | null; createdAt: string | null; settledAt: string | null }
-export interface CloudLedgerEntry { id: number; amountUsd: number; kind: string; note: string | null; at: string | null }
+/**
+ * testMode: the Cloud uses a Stripe test key (no real money). testLimitUsd: test credits one account
+ * may buy; testBoughtUsd and billing ("Manage billing" is possible) come only with a session.
+ */
+export interface CloudTopupOptions { enabled: boolean; presetsUsd: number[]; minUsd: number; maxUsd: number; currency: 'usd'; testMode?: boolean; testLimitUsd?: number; testBoughtUsd?: number; billing?: boolean }
+/** test: a Stripe test-mode entry (no real money). */
+export interface CloudLedgerEntry { id: number; amountUsd: number; kind: string; note: string | null; at: string | null; test?: boolean }
+export interface CloudAutoRecharge {
+  available: boolean; enabled: boolean; lowUsd: number; targetUsd: number;
+  card: { brand: string | null; last4: string | null; country: string | null } | null;
+  cardSupported: boolean; offReason: string | null; consentVersion: string;
+  limits: { perDay: number; monthlyUsd: number; maxPerPaymentUsd: number };
+  testMode: boolean;
+  lastAttempt: { status: 'pending' | 'succeeded' | 'failed'; amountUsd: number; at: string | null; error: string | null } | null;
+}
 
 export interface CloudUsageTotals { runs: number; aiCostUsd: number; chargedUsd: number; marginUsd: number; openHoldsUsd: number; untrackedRuns: number }
 export interface CloudUsageReport {
@@ -22,7 +36,7 @@ export interface CloudUsageReport {
 
 interface CallOptions { body?: unknown; session?: string; clientIp?: string | null }
 
-async function call<T>(method: 'GET' | 'POST', route: string, options: CallOptions = {}): Promise<T> {
+async function call<T>(method: 'GET' | 'POST' | 'PUT', route: string, options: CallOptions = {}): Promise<T> {
   if (!hostedConfig.cloudUrl || !hostedConfig.serviceToken) throw new HostedCloudError(503, 'NOT_CONFIGURED', 'Hosted mode is not configured (Manasites Cloud address or service token missing).');
   let response: Response;
   try {
@@ -133,8 +147,18 @@ export const hostedCloud = {
   signOut: (token: string) => call<{ ok: boolean }>('POST', '/signout', { session: token }),
   credits: (accountId: string, limit = 50) => call<{ credits: CloudCredits; ledger: CloudLedgerEntry[] }>('GET', `${accountPath(accountId)}/credits?limit=${limit}`),
   hold: (accountId: string, ref: string, amountUsd: number, note: string | null) => call<{ hold: CloudHold; credits: CloudCredits }>('POST', `${accountPath(accountId)}/credits/hold`, { body: { ref, amountUsd, note } }),
-  settle: (accountId: string, ref: string, engineUsd: number) => call<{ hold: CloudHold; credits: CloudCredits }>('POST', `${accountPath(accountId)}/credits/settle`, { body: { ref, engineUsd } }),
+  /** waive 'platform_failure': the run failed on our side, nothing is charged (cloud/src/credits.ts). */
+  settle: (accountId: string, ref: string, engineUsd: number, waive: 'platform_failure' | null = null) => call<{ hold: CloudHold; credits: CloudCredits }>('POST', `${accountPath(accountId)}/credits/settle`, { body: { ref, engineUsd, ...(waive ? { waive } : {}) } }),
   /** Every build run's AI cost, charge and margin in the window (UTC days, `to` inclusive). */
   usage: (from: string, to: string) => call<CloudUsageReport>('GET', `/usage?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+  // In-app credit top-ups (cloud/src/billing/topups.ts): the session names the account that buys.
+  /** With a session token: also testBoughtUsd and billing for that account. */
+  topupOptions: (token?: string | null) => call<CloudTopupOptions>('GET', '/topups', token ? { session: token } : {}),
+  startTopup: (token: string, amountUsd: number, startNow: boolean, clientIp: string | null, saveCard = false) => call<{ url: string; sessionId: string }>('POST', '/topups', { body: { amountUsd, startNow, ...(saveCard ? { saveCard: true } : {}) }, session: token, clientIp }),
+  /** "Manage billing": a Stripe customer portal link for the signed-in account (409 NO_BILLING without a Stripe customer). */
+  billingPortal: (token: string, clientIp: string | null) => call<{ url: string }>('POST', '/billing-portal', { body: {}, session: token, clientIp }),
+  autoRecharge: (token: string) => call<CloudAutoRecharge>('GET', '/auto-recharge', { session: token }),
+  saveAutoRecharge: (token: string, body: { enabled?: boolean; lowUsd?: number; targetUsd?: number; consent?: boolean; removeCard?: boolean }, clientIp: string | null) => call<CloudAutoRecharge>('PUT', '/auto-recharge', { body, session: token, clientIp }),
+  confirmTopup: (token: string, sessionId: string, clientIp: string | null) => call<{ status: 'paid' | 'pending' | 'expired'; applied: boolean; creditsUsd: number | null; credits: CloudCredits }>('POST', '/topups/confirm', { body: { sessionId }, session: token, clientIp }),
   release: (accountId: string, ref: string) => call<{ hold: CloudHold | null; credits: CloudCredits }>('POST', `${accountPath(accountId)}/credits/release`, { body: { ref } }),
 };

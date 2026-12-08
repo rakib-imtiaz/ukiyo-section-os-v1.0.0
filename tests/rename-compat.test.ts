@@ -1,10 +1,13 @@
-// The rename to Manasites (2026-11-29), app side: old setting names, old browser storage keys, old
-// build-time package keys and old bookmarklet payloads keep working.
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
+// The rename to Manasites (2026-11-29, finished 2026-12-06), app side: old setting names, old browser
+// storage keys, old build-time package keys, old bookmarklet payloads and old engine log lines keep working.
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cloudConfigFrom } from '../desktop/account';
+import { defaultBuildsFolder } from '../server/config';
+import { OLD_THUMB_DIR, THUMB_DIR, thumbPath } from '../server/project-thumbs';
+import { defaultDataRoot } from '../server/runtime-paths';
 import { bwrapArgs } from '../server/factory/local-reference';
 import { envBuildEngine, envEngineBudget, envModels } from '../server/factory/settings';
 import { realInside } from '../server/hosted/accounts';
@@ -29,8 +32,9 @@ function memoryStore(initial: Record<string, string>) {
 
 describe('old setting names still work in the server readers', () => {
   it('build engine, budget and models: THEMEBOT_* alone, and MANASITES_* wins over it', () => {
-    expect(envBuildEngine({ THEMEBOT_BUILD_ENGINE: 'themebot' })).toBe('themebot');
-    expect(envBuildEngine({ MANASITES_BUILD_ENGINE: 'manasites' })).toBe('themebot'); // the stored id stays "themebot"
+    // The engine id is "manasites" since 2026-12-06; the old id "themebot" reads as it.
+    expect(envBuildEngine({ THEMEBOT_BUILD_ENGINE: 'themebot' })).toBe('manasites');
+    expect(envBuildEngine({ MANASITES_BUILD_ENGINE: 'manasites' })).toBe('manasites');
     expect(envBuildEngine({ MANASITES_BUILD_ENGINE: 'claude-code', THEMEBOT_BUILD_ENGINE: 'themebot' })).toBe('claude-code');
     expect(envEngineBudget({ VIBEPORT_ENGINE_BUDGET_USD: '12' })).toBe(12);
     expect(envEngineBudget({ MANASITES_ENGINE_BUDGET_USD: '30', THEMEBOT_ENGINE_BUDGET_USD: '12' })).toBe(30);
@@ -114,6 +118,51 @@ describe('build paths stored before the server move (old folder = a link to the 
     expect(args[args.indexOf('--chdir') + 1]).toBe(realJob);
     const hidden = args.flatMap((arg, index) => (arg === '--tmpfs' ? [args[index + 1]] : []));
     expect(new Set(hidden).size).toBe(hidden.length); // no folder is hidden twice
+  });
+});
+
+// 2026-12-06: the engine id became "manasites" and its stream fields manasites_*. Build logs written
+// before keep "themebot" / themebot_*; the runner reads both (engine/src/engine-names.ts).
+describe('build logs written by the engine before 2026-12-06', () => {
+  it('the runner reads the old init line, progress notes and budget result like the new ones', async () => {
+    const { describeStreamEvent } = await import('../server/factory/runner');
+    for (const engine of ['themebot', 'manasites']) {
+      expect(describeStreamEvent({ type: 'system', subtype: 'init', engine, model: 'claude-sonnet-5-5' }, '/w')).toEqual([{ kind: 'step', text: 'Session started (Manasites Engine · claude-sonnet-5-5)' }]);
+    }
+    for (const subtype of ['themebot_progress', 'manasites_progress']) {
+      expect(describeStreamEvent({ type: 'system', subtype, kind: 'step', text: 'Checking the page.' }, '/w')).toEqual([{ kind: 'step', text: 'Checking the page.' }]);
+    }
+    expect(describeStreamEvent({ type: 'system', subtype: 'themebot_heartbeat' }, '/w')).toEqual([]);
+    expect(describeStreamEvent({ type: 'system', subtype: 'init', engine: 'claude', model: 'opus' }, '/w')).toEqual([{ kind: 'step', text: 'Session started (opus)' }]);
+  });
+});
+
+// 2026-12-06: the default folders say Manasites. A computer that has the old folders keeps them.
+describe('default folders on a computer from before 2026-12-06', () => {
+  let home: string;
+  beforeEach(() => { home = mkdtempSync(path.join(tmpdir(), 'mst-home-')); });
+  afterEach(() => { rmSync(home, { recursive: true, force: true }); });
+
+  it('repo runs: ~/.manasites, or ~/.themebot when that folder exists (even when ~/.manasites exists too)', () => {
+    expect(defaultDataRoot(home)).toBe(path.join(home, '.manasites'));
+    mkdirSync(path.join(home, '.manasites')); // e.g. it holds only the owner's secrets file
+    mkdirSync(path.join(home, '.themebot'));
+    expect(defaultDataRoot(home)).toBe(path.join(home, '.themebot'));
+  });
+
+  it('builds: ~/Manasites Builds, or ~/ThemeBot Builds when that folder exists', () => {
+    expect(defaultBuildsFolder(home)).toBe(path.join(home, 'Manasites Builds'));
+    mkdirSync(path.join(home, 'ThemeBot Builds'));
+    expect(defaultBuildsFolder(home)).toBe(path.join(home, 'ThemeBot Builds'));
+  });
+
+  it('the thumbnail cache .themebot-thumbs is renamed to .manasites-thumbs once, with its pictures', () => {
+    mkdirSync(path.join(home, OLD_THUMB_DIR));
+    writeFileSync(path.join(home, OLD_THUMB_DIR, 'abc.jpg'), 'jpg');
+    const file = thumbPath(home, path.join(home, 'shop'));
+    expect(path.dirname(file)).toBe(path.join(home, THUMB_DIR));
+    expect(existsSync(path.join(home, OLD_THUMB_DIR))).toBe(false);
+    expect(readdirSync(path.join(home, THUMB_DIR))).toEqual(['abc.jpg']);
   });
 });
 

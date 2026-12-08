@@ -52,14 +52,18 @@
 		defer
 	}
 
-	# --- Optional: admin API only from your own IP address(es) ------------------------------------
-	# Uncomment and put your home/office IP (https://ifconfig.me shows it). Everyone else gets a 404.
-	# The admin API is already protected by ADMIN_TOKEN; this is a second lock.
-	# @admin_outside {
-	# 	path /v1/admin /v1/admin/*
-	# 	not remote_ip 203.0.113.10 2001:db8::/32
-	# }
-	# respond @admin_outside 404
+	# --- Admin and service routes: this server only (SEC-03, 2026-12-06) ---------------------------
+	# /v1/admin/* (ADMIN_TOKEN) and /v1/web/* (HOSTED_SERVICE_TOKEN) are called only by the web app and
+	# by scripts on this server. The web app calls the Cloud through its public name, so its requests
+	# come from the server's own public address. Everyone else gets a 404, even with a valid token.
+	# The owner's Admin console still works: the browser talks to the web app, and the web app calls
+	# the Cloud from here. SERVER_PUBLIC_IP: this server's public IPv4 (default below). If the server
+	# gets an IPv6 (AAAA) record, add its IPv6 address to the list.
+	@private_routes {
+		path /v1/admin /v1/admin/* /v1/web /v1/web/*
+		not remote_ip 127.0.0.1/8 ::1 {$SERVER_PUBLIC_IP:179.197.243.215}
+	}
+	respond @private_routes 404
 
 	# Everything the app serves is under /v1/. Anything else (scanners, bots) stops here.
 	@not_api not path /v1/*

@@ -1,0 +1,1083 @@
+{
+  "interaction": 0.5589,
+  "tested": 501,
+  "same": 280,
+  "untested": 0,
+  "reused": 65,
+  "issues": [
+    {
+      "id": "i1-1",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"Open cart\" (header) — on every page",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"open cart\" (header) — on every page"
+    },
+    {
+      "id": "i1-2",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: a \"BestsellerCedar & SmokeCandlesFrom $24\" (main)",
+      "detail": "React link -> /product/cedar-and-smoke",
+      "key": "missing_interaction|/|missing on shopify: a \"bestsellercedar & smokecandlesfrom $#\" (main)"
+    },
+    {
+      "id": "i1-3",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: a \"BestsellerFig LeafCandlesFrom $22\" (main)",
+      "detail": "React link -> /product/fig-leaf",
+      "key": "missing_interaction|/|missing on shopify: a \"bestsellerfig leafcandlesfrom $#\" (main)"
+    },
+    {
+      "id": "i1-4",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: a \"BestsellerMeadow Reed DiffuserDiffusersFrom $38\" (main)",
+      "detail": "React link -> /product/meadow-reed-diffuser",
+      "key": "missing_interaction|/|missing on shopify: a \"bestsellermeadow reed diffuserdiffusersfrom $#\" (main)"
+    },
+    {
+      "id": "i1-5",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: a \"BestsellerThe Slow Sunday SetGift SetsFrom $72\" (main)",
+      "detail": "React link -> /product/the-slow-sunday-set",
+      "key": "missing_interaction|/|missing on shopify: a \"bestsellerthe slow sunday setgift setsfrom $#\" (main)"
+    },
+    {
+      "id": "i1-6",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: label \"Join the list for first access to new scents\" (footer) — on every page",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: label \"join the list for first access to new scents\" (footer) — on every page"
+    },
+    {
+      "id": "i1-7",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"Join\" (footer) — on every page",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"join\" (footer) — on every page"
+    },
+    {
+      "id": "i1-8",
+      "kind": "interaction_target",
+      "page": "/",
+      "title": "Link \"Candles\" points to the wrong place — on every page",
+      "detail": "React -> /shop?cat=Candles · Shopify -> /collections/candles (expected /collections/all)",
+      "key": "interaction_target|/|link \"candles\" points to the wrong place — on every page"
+    },
+    {
+      "id": "i1-9",
+      "kind": "interaction_target",
+      "page": "/",
+      "title": "Link \"Diffusers\" points to the wrong place — on every page",
+      "detail": "React -> /shop?cat=Diffusers · Shopify -> /collections/diffusers (expected /collections/all)",
+      "key": "interaction_target|/|link \"diffusers\" points to the wrong place — on every page"
+    },
+    {
+      "id": "i1-10",
+      "kind": "interaction_target",
+      "page": "/",
+      "title": "Link \"Gift sets\" points to the wrong place — on every page",
+      "detail": "React -> /shop?cat=Gift%20Sets · Shopify -> /collections/gift-sets (expected /collections/all)",
+      "key": "interaction_target|/|link \"gift sets\" points to the wrong place — on every page"
+    },
+    {
+      "id": "i1-11",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"Close cart\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"close cart\" (main)"
+    },
+    {
+      "id": "i1-12",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: a \"Browse the shop\" (main)",
+      "detail": "React link -> /shop",
+      "key": "missing_interaction|/|missing on shopify: a \"browse the shop\" (main)"
+    },
+    {
+      "id": "i1-18",
+      "kind": "missing_interaction",
+      "page": "/about",
+      "title": "Missing on Shopify: button \"Close cart\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/about|missing on shopify: button \"close cart\" (main)"
+    },
+    {
+      "id": "i1-19",
+      "kind": "missing_interaction",
+      "page": "/about",
+      "title": "Missing on Shopify: a \"Browse the shop\" (main)",
+      "detail": "React link -> /shop",
+      "key": "missing_interaction|/about|missing on shopify: a \"browse the shop\" (main)"
+    },
+    {
+      "id": "i1-20",
+      "kind": "interaction_target",
+      "page": "/contact",
+      "title": "\"Name\" behaves differently",
+      "detail": "React: no visible effect · Shopify: mutates DOM (+21 nodes)",
+      "key": "interaction_target|/contact|\"name\" behaves differently"
+    },
+    {
+      "id": "i1-21",
+      "kind": "interaction_target",
+      "page": "/contact",
+      "title": "\"Email\" behaves differently",
+      "detail": "React: no visible effect · Shopify: mutates DOM (+21 nodes)",
+      "key": "interaction_target|/contact|\"email\" behaves differently"
+    },
+    {
+      "id": "i1-22",
+      "kind": "interaction_target",
+      "page": "/contact",
+      "title": "\"Topic\" behaves differently",
+      "detail": "React: no visible effect · Shopify: mutates DOM (+21 nodes)",
+      "key": "interaction_target|/contact|\"topic\" behaves differently"
+    },
+    {
+      "id": "i1-23",
+      "kind": "interaction_target",
+      "page": "/contact",
+      "title": "\"Message\" behaves differently",
+      "detail": "React: no visible effect · Shopify: mutates DOM (+21 nodes)",
+      "key": "interaction_target|/contact|\"message\" behaves differently"
+    },
+    {
+      "id": "i1-24",
+      "kind": "missing_interaction",
+      "page": "/contact",
+      "title": "Missing on Shopify: button \"Close cart\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/contact|missing on shopify: button \"close cart\" (main)"
+    },
+    {
+      "id": "i1-25",
+      "kind": "missing_interaction",
+      "page": "/contact",
+      "title": "Missing on Shopify: a \"Browse the shop\" (main)",
+      "detail": "React link -> /shop",
+      "key": "missing_interaction|/contact|missing on shopify: a \"browse the shop\" (main)"
+    },
+    {
+      "id": "i1-26",
+      "kind": "missing_interaction",
+      "page": "/faq",
+      "title": "Missing on Shopify: button \"Close cart\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/faq|missing on shopify: button \"close cart\" (main)"
+    },
+    {
+      "id": "i1-27",
+      "kind": "missing_interaction",
+      "page": "/faq",
+      "title": "Missing on Shopify: a \"Browse the shop\" (main)",
+      "detail": "React link -> /shop",
+      "key": "missing_interaction|/faq|missing on shopify: a \"browse the shop\" (main)"
+    },
+    {
+      "id": "i1-28",
+      "kind": "missing_interaction",
+      "page": "/product/amber-hour",
+      "title": "Missing on Shopify: button \"Add to cart · $36\" (main) — on 8 product pages",
+      "detail": "Interactive element absent from the clone.",
+      "pages": [
+        "/product/amber-hour",
+        "/product/cedar-and-smoke",
+        "/product/citrus-grove-spray",
+        "/product/fig-leaf",
+        "/product/linen-room-spray",
+        "/product/meadow-reed-diffuser",
+        "/product/salt-and-sage",
+        "/product/winter-orchard-diffuser"
+      ],
+      "key": "missing_interaction|/product/amber-hour|missing on shopify: button \"add to cart · $#\" (main) — on # product pages"
+    },
+    {
+      "id": "i1-29",
+      "kind": "missing_interaction",
+      "page": "/product/amber-hour",
+      "title": "Missing on Shopify: a \"BestsellerCedar & SmokeCandlesFrom $24\" (main) — on 3 product pages",
+      "detail": "React link -> /product/cedar-and-smoke",
+      "pages": [
+        "/product/amber-hour",
+        "/product/fig-leaf",
+        "/product/salt-and-sage"
+      ],
+      "key": "missing_interaction|/product/amber-hour|missing on shopify: a \"bestsellercedar & smokecandlesfrom $#\" (main) — on # product pages"
+    },
+    {
+      "id": "i1-30",
+      "kind": "missing_interaction",
+      "page": "/product/amber-hour",
+      "title": "Missing on Shopify: a \"BestsellerFig LeafCandlesFrom $22\" (main) — on 3 product pages",
+      "detail": "React link -> /product/fig-leaf",
+      "pages": [
+        "/product/amber-hour",
+        "/product/cedar-and-smoke",
+        "/product/salt-and-sage"
+      ],
+      "key": "missing_interaction|/product/amber-hour|missing on shopify: a \"bestsellerfig leafcandlesfrom $#\" (main) — on # product pages"
+    },
+    {
+      "id": "i1-31",
+      "kind": "missing_interaction",
+      "page": "/product/amber-hour",
+      "title": "Missing on Shopify: a \"NewSalt & SageCandlesFrom $22\" (main) — on 3 product pages",
+      "detail": "React link -> /product/salt-and-sage",
+      "pages": [
+        "/product/amber-hour",
+        "/product/cedar-and-smoke",
+        "/product/fig-leaf"
+      ],
+      "key": "missing_interaction|/product/amber-hour|missing on shopify: a \"newsalt & sagecandlesfrom $#\" (main) — on # product pages"
+    },
+    {
+      "id": "i1-32",
+      "kind": "missing_interaction",
+      "page": "/product/amber-hour",
+      "title": "Missing on Shopify: button \"Close cart\" (main) — on 10 product pages",
+      "detail": "Interactive element absent from the clone.",
+      "pages": [
+        "/product/amber-hour",
+        "/product/cedar-and-smoke",
+        "/product/citrus-grove-spray",
+        "/product/fig-leaf",
+        "/product/linen-room-spray",
+        "/product/meadow-reed-diffuser",
+        "/product/salt-and-sage",
+        "/product/the-cabin-trio",
+        "/product/the-slow-sunday-set",
+        "/product/winter-orchard-diffuser"
+      ],
+      "key": "missing_interaction|/product/amber-hour|missing on shopify: button \"close cart\" (main) — on # product pages"
+    },
+    {
+      "id": "i1-33",
+      "kind": "missing_interaction",
+      "page": "/product/amber-hour",
+      "title": "Missing on Shopify: a \"Browse the shop\" (main) — on 10 product pages",
+      "detail": "React link -> /shop",
+      "pages": [
+        "/product/amber-hour",
+        "/product/cedar-and-smoke",
+        "/product/citrus-grove-spray",
+        "/product/fig-leaf",
+        "/product/linen-room-spray",
+        "/product/meadow-reed-diffuser",
+        "/product/salt-and-sage",
+        "/product/the-cabin-trio",
+        "/product/the-slow-sunday-set",
+        "/product/winter-orchard-diffuser"
+      ],
+      "key": "missing_interaction|/product/amber-hour|missing on shopify: a \"browse the shop\" (main) — on # product pages"
+    },
+    {
+      "id": "i1-38",
+      "kind": "missing_interaction",
+      "page": "/product/amber-hour",
+      "title": "Missing on Shopify: a \"Amber HourCandlesFrom $26\" (main) — on 3 product pages",
+      "detail": "React link -> /product/amber-hour",
+      "pages": [
+        "/product/cedar-and-smoke",
+        "/product/fig-leaf",
+        "/product/salt-and-sage"
+      ],
+      "key": "missing_interaction|/product/amber-hour|missing on shopify: a \"amber hourcandlesfrom $#\" (main) — on # product pages"
+    },
+    {
+      "id": "i1-40",
+      "kind": "missing_interaction",
+      "page": "/product/citrus-grove-spray",
+      "title": "Missing on Shopify: a \"Linen Room SprayRoom SpraysFrom $16\" (main)",
+      "detail": "React link -> /product/linen-room-spray",
+      "key": "missing_interaction|/product/citrus-grove-spray|missing on shopify: a \"linen room sprayroom spraysfrom $#\" (main)"
+    },
+    {
+      "id": "i1-41",
+      "kind": "missing_interaction",
+      "page": "/product/linen-room-spray",
+      "title": "Missing on Shopify: a \"Citrus Grove SprayRoom SpraysFrom $16\" (main)",
+      "detail": "React link -> /product/citrus-grove-spray",
+      "key": "missing_interaction|/product/linen-room-spray|missing on shopify: a \"citrus grove sprayroom spraysfrom $#\" (main)"
+    },
+    {
+      "id": "i1-42",
+      "kind": "missing_interaction",
+      "page": "/product/meadow-reed-diffuser",
+      "title": "Missing on Shopify: a \"NewWinter Orchard DiffuserDiffusersFrom $38\" (main)",
+      "detail": "React link -> /product/winter-orchard-diffuser",
+      "key": "missing_interaction|/product/meadow-reed-diffuser|missing on shopify: a \"newwinter orchard diffuserdiffusersfrom $#\" (main)"
+    },
+    {
+      "id": "i1-43",
+      "kind": "missing_interaction",
+      "page": "/product/the-cabin-trio",
+      "title": "Missing on Shopify: a \"BestsellerThe Slow Sunday SetGift SetsFrom $72\" (main)",
+      "detail": "React link -> /product/the-slow-sunday-set",
+      "key": "missing_interaction|/product/the-cabin-trio|missing on shopify: a \"bestsellerthe slow sunday setgift setsfrom $#\" (main)"
+    },
+    {
+      "id": "i1-44",
+      "kind": "missing_interaction",
+      "page": "/product/the-slow-sunday-set",
+      "title": "Missing on Shopify: a \"The Cabin TrioGift SetsFrom $84\" (main)",
+      "detail": "React link -> /product/the-cabin-trio",
+      "key": "missing_interaction|/product/the-slow-sunday-set|missing on shopify: a \"the cabin triogift setsfrom $#\" (main)"
+    },
+    {
+      "id": "i1-45",
+      "kind": "missing_interaction",
+      "page": "/product/winter-orchard-diffuser",
+      "title": "Missing on Shopify: a \"BestsellerMeadow Reed DiffuserDiffusersFrom $38\" (main)",
+      "detail": "React link -> /product/meadow-reed-diffuser",
+      "key": "missing_interaction|/product/winter-orchard-diffuser|missing on shopify: a \"bestsellermeadow reed diffuserdiffusersfrom $#\" (main)"
+    },
+    {
+      "id": "i1-46",
+      "kind": "interaction_target",
+      "page": "/shop",
+      "title": "\"All\" behaves differently — on 5 collection pages",
+      "detail": "React: no visible effect · Shopify: opens overlay/modal",
+      "pages": [
+        "/shop",
+        "/shop?cat=candles",
+        "/shop?cat=diffusers",
+        "/shop?cat=gift-sets",
+        "/shop?cat=room-sprays"
+      ],
+      "key": "interaction_target|/shop|\"all\" behaves differently — on # collection pages"
+    },
+    {
+      "id": "i1-47",
+      "kind": "interaction_target",
+      "page": "/shop",
+      "title": "\"Candles\" behaves differently — on 5 collection pages",
+      "detail": "React: navigates to /shop · Shopify: navigates to /collections/candles",
+      "pages": [
+        "/shop",
+        "/shop?cat=candles",
+        "/shop?cat=diffusers",
+        "/shop?cat=gift-sets",
+        "/shop?cat=room-sprays"
+      ],
+      "key": "interaction_target|/shop|\"candles\" behaves differently — on # collection pages"
+    },
+    {
+      "id": "i1-48",
+      "kind": "interaction_target",
+      "page": "/shop",
+      "title": "\"Diffusers\" behaves differently — on 5 collection pages",
+      "detail": "React: navigates to /shop · Shopify: navigates to /collections/diffusers",
+      "pages": [
+        "/shop",
+        "/shop?cat=candles",
+        "/shop?cat=diffusers",
+        "/shop?cat=gift-sets",
+        "/shop?cat=room-sprays"
+      ],
+      "key": "interaction_target|/shop|\"diffusers\" behaves differently — on # collection pages"
+    },
+    {
+      "id": "i1-49",
+      "kind": "interaction_target",
+      "page": "/shop",
+      "title": "\"Room Sprays\" behaves differently — on 5 collection pages",
+      "detail": "React: navigates to /shop · Shopify: navigates to /collections/room-sprays",
+      "pages": [
+        "/shop",
+        "/shop?cat=candles",
+        "/shop?cat=diffusers",
+        "/shop?cat=gift-sets",
+        "/shop?cat=room-sprays"
+      ],
+      "key": "interaction_target|/shop|\"room sprays\" behaves differently — on # collection pages"
+    },
+    {
+      "id": "i1-50",
+      "kind": "interaction_target",
+      "page": "/shop",
+      "title": "\"Gift Sets\" behaves differently — on 5 collection pages",
+      "detail": "React: navigates to /shop · Shopify: navigates to /collections/gift-sets",
+      "pages": [
+        "/shop",
+        "/shop?cat=candles",
+        "/shop?cat=diffusers",
+        "/shop?cat=gift-sets",
+        "/shop?cat=room-sprays"
+      ],
+      "key": "interaction_target|/shop|\"gift sets\" behaves differently — on # collection pages"
+    },
+    {
+      "id": "i1-51",
+      "kind": "missing_interaction",
+      "page": "/shop",
+      "title": "Missing on Shopify: a \"BestsellerCedar & SmokeCandlesFrom $24\" (main)",
+      "detail": "React link -> /product/cedar-and-smoke",
+      "key": "missing_interaction|/shop|missing on shopify: a \"bestsellercedar & smokecandlesfrom $#\" (main)"
+    },
+    {
+      "id": "i1-52",
+      "kind": "missing_interaction",
+      "page": "/shop",
+      "title": "Missing on Shopify: a \"BestsellerFig LeafCandlesFrom $22\" (main)",
+      "detail": "React link -> /product/fig-leaf",
+      "key": "missing_interaction|/shop|missing on shopify: a \"bestsellerfig leafcandlesfrom $#\" (main)"
+    },
+    {
+      "id": "i1-53",
+      "kind": "missing_interaction",
+      "page": "/shop",
+      "title": "Missing on Shopify: a \"NewSalt & SageCandlesFrom $22\" (main)",
+      "detail": "React link -> /product/salt-and-sage",
+      "key": "missing_interaction|/shop|missing on shopify: a \"newsalt & sagecandlesfrom $#\" (main)"
+    },
+    {
+      "id": "i1-54",
+      "kind": "missing_interaction",
+      "page": "/shop",
+      "title": "Missing on Shopify: a \"Amber HourCandlesFrom $26\" (main)",
+      "detail": "React link -> /product/amber-hour",
+      "key": "missing_interaction|/shop|missing on shopify: a \"amber hourcandlesfrom $#\" (main)"
+    },
+    {
+      "id": "i1-55",
+      "kind": "missing_interaction",
+      "page": "/shop",
+      "title": "Missing on Shopify: a \"BestsellerMeadow Reed DiffuserDiffusersFrom $38\" (main)",
+      "detail": "React link -> /product/meadow-reed-diffuser",
+      "key": "missing_interaction|/shop|missing on shopify: a \"bestsellermeadow reed diffuserdiffusersfrom $#\" (main)"
+    },
+    {
+      "id": "i1-56",
+      "kind": "missing_interaction",
+      "page": "/shop",
+      "title": "Missing on Shopify: a \"NewWinter Orchard DiffuserDiffusersFrom $38\" (main)",
+      "detail": "React link -> /product/winter-orchard-diffuser",
+      "key": "missing_interaction|/shop|missing on shopify: a \"newwinter orchard diffuserdiffusersfrom $#\" (main)"
+    },
+    {
+      "id": "i1-57",
+      "kind": "missing_interaction",
+      "page": "/shop",
+      "title": "Missing on Shopify: a \"Linen Room SprayRoom SpraysFrom $16\" (main)",
+      "detail": "React link -> /product/linen-room-spray",
+      "key": "missing_interaction|/shop|missing on shopify: a \"linen room sprayroom spraysfrom $#\" (main)"
+    },
+    {
+      "id": "i1-58",
+      "kind": "missing_interaction",
+      "page": "/shop",
+      "title": "Missing on Shopify: a \"Citrus Grove SprayRoom SpraysFrom $16\" (main)",
+      "detail": "React link -> /product/citrus-grove-spray",
+      "key": "missing_interaction|/shop|missing on shopify: a \"citrus grove sprayroom spraysfrom $#\" (main)"
+    },
+    {
+      "id": "i1-59",
+      "kind": "missing_interaction",
+      "page": "/shop",
+      "title": "Missing on Shopify: a \"BestsellerThe Slow Sunday SetGift SetsFrom $72\" (main)",
+      "detail": "React link -> /product/the-slow-sunday-set",
+      "key": "missing_interaction|/shop|missing on shopify: a \"bestsellerthe slow sunday setgift setsfrom $#\" (main)"
+    },
+    {
+      "id": "i1-60",
+      "kind": "missing_interaction",
+      "page": "/shop",
+      "title": "Missing on Shopify: a \"The Cabin TrioGift SetsFrom $84\" (main)",
+      "detail": "React link -> /product/the-cabin-trio",
+      "key": "missing_interaction|/shop|missing on shopify: a \"the cabin triogift setsfrom $#\" (main)"
+    },
+    {
+      "id": "i1-61",
+      "kind": "missing_interaction",
+      "page": "/shop",
+      "title": "Missing on Shopify: button \"Close cart\" (main) — on 5 collection pages",
+      "detail": "Interactive element absent from the clone.",
+      "pages": [
+        "/shop",
+        "/shop?cat=candles",
+        "/shop?cat=diffusers",
+        "/shop?cat=gift-sets",
+        "/shop?cat=room-sprays"
+      ],
+      "key": "missing_interaction|/shop|missing on shopify: button \"close cart\" (main) — on # collection pages"
+    },
+    {
+      "id": "i1-62",
+      "kind": "missing_interaction",
+      "page": "/shop",
+      "title": "Missing on Shopify: a \"Browse the shop\" (main) — on 5 collection pages",
+      "detail": "React link -> /shop",
+      "pages": [
+        "/shop",
+        "/shop?cat=candles",
+        "/shop?cat=diffusers",
+        "/shop?cat=gift-sets",
+        "/shop?cat=room-sprays"
+      ],
+      "key": "missing_interaction|/shop|missing on shopify: a \"browse the shop\" (main) — on # collection pages"
+    }
+  ],
+  "informational": [
+    {
+      "id": "i1-13",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: a \"Cart\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: a \"cart\" — on every page"
+    },
+    {
+      "id": "i1-14",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: a \"Bestseller Cedar & Smoke Candles From $24\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: a \"bestseller cedar & smoke candles from $#\""
+    },
+    {
+      "id": "i1-15",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: a \"Bestseller Fig Leaf Candles From $22\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: a \"bestseller fig leaf candles from $#\""
+    },
+    {
+      "id": "i1-16",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: a \"Bestseller Meadow Reed Diffuser Diffusers From $38\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: a \"bestseller meadow reed diffuser diffusers from $#\""
+    },
+    {
+      "id": "i1-17",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: a \"Bestseller The Slow Sunday Set Gift Sets From $72\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: a \"bestseller the slow sunday set gift sets from $#\""
+    },
+    {
+      "id": "i1-34",
+      "kind": "extra_interaction",
+      "page": "/product/amber-hour",
+      "title": "Extra on Shopify: button \"Add to cart · $26\" — on 8 product pages",
+      "detail": "Not present in the React original (informational).",
+      "pages": [
+        "/product/amber-hour",
+        "/product/cedar-and-smoke",
+        "/product/citrus-grove-spray",
+        "/product/fig-leaf",
+        "/product/linen-room-spray",
+        "/product/meadow-reed-diffuser",
+        "/product/salt-and-sage",
+        "/product/winter-orchard-diffuser"
+      ],
+      "key": "extra_interaction|/product/amber-hour|extra on shopify: button \"add to cart · $#\" — on # product pages"
+    },
+    {
+      "id": "i1-35",
+      "kind": "extra_interaction",
+      "page": "/product/amber-hour",
+      "title": "Extra on Shopify: a \"Salt & Sage $22\" — on 9 product pages",
+      "detail": "Not present in the React original (informational).",
+      "pages": [
+        "/product/amber-hour",
+        "/product/cedar-and-smoke",
+        "/product/citrus-grove-spray",
+        "/product/fig-leaf",
+        "/product/linen-room-spray",
+        "/product/meadow-reed-diffuser",
+        "/product/the-cabin-trio",
+        "/product/the-slow-sunday-set",
+        "/product/winter-orchard-diffuser"
+      ],
+      "key": "extra_interaction|/product/amber-hour|extra on shopify: a \"salt & sage $#\" — on # product pages"
+    },
+    {
+      "id": "i1-36",
+      "kind": "extra_interaction",
+      "page": "/product/amber-hour",
+      "title": "Extra on Shopify: a \"Fig Leaf $22\" — on 9 product pages",
+      "detail": "Not present in the React original (informational).",
+      "pages": [
+        "/product/amber-hour",
+        "/product/cedar-and-smoke",
+        "/product/citrus-grove-spray",
+        "/product/linen-room-spray",
+        "/product/meadow-reed-diffuser",
+        "/product/salt-and-sage",
+        "/product/the-cabin-trio",
+        "/product/the-slow-sunday-set",
+        "/product/winter-orchard-diffuser"
+      ],
+      "key": "extra_interaction|/product/amber-hour|extra on shopify: a \"fig leaf $#\" — on # product pages"
+    },
+    {
+      "id": "i1-37",
+      "kind": "extra_interaction",
+      "page": "/product/amber-hour",
+      "title": "Extra on Shopify: a \"Cedar & Smoke $24\" — on 9 product pages",
+      "detail": "Not present in the React original (informational).",
+      "pages": [
+        "/product/amber-hour",
+        "/product/citrus-grove-spray",
+        "/product/fig-leaf",
+        "/product/linen-room-spray",
+        "/product/meadow-reed-diffuser",
+        "/product/salt-and-sage",
+        "/product/the-cabin-trio",
+        "/product/the-slow-sunday-set",
+        "/product/winter-orchard-diffuser"
+      ],
+      "key": "extra_interaction|/product/amber-hour|extra on shopify: a \"cedar & smoke $#\" — on # product pages"
+    },
+    {
+      "id": "i1-39",
+      "kind": "extra_interaction",
+      "page": "/product/amber-hour",
+      "title": "Extra on Shopify: a \"Amber Hour $26\" — on 9 product pages",
+      "detail": "Not present in the React original (informational).",
+      "pages": [
+        "/product/cedar-and-smoke",
+        "/product/citrus-grove-spray",
+        "/product/fig-leaf",
+        "/product/linen-room-spray",
+        "/product/meadow-reed-diffuser",
+        "/product/salt-and-sage",
+        "/product/the-cabin-trio",
+        "/product/the-slow-sunday-set",
+        "/product/winter-orchard-diffuser"
+      ],
+      "key": "extra_interaction|/product/amber-hour|extra on shopify: a \"amber hour $#\" — on # product pages"
+    },
+    {
+      "id": "i1-63",
+      "kind": "extra_interaction",
+      "page": "/shop",
+      "title": "Extra on Shopify: a \"Amber Hour Candles From $26\" — on 2 collection pages",
+      "detail": "Not present in the React original (informational).",
+      "pages": [
+        "/shop",
+        "/shop?cat=candles"
+      ],
+      "key": "extra_interaction|/shop|extra on shopify: a \"amber hour candles from $#\" — on # collection pages"
+    },
+    {
+      "id": "i1-64",
+      "kind": "extra_interaction",
+      "page": "/shop",
+      "title": "Extra on Shopify: a \"Cedar & Smoke Candles From $24\" — on 2 collection pages",
+      "detail": "Not present in the React original (informational).",
+      "pages": [
+        "/shop",
+        "/shop?cat=candles"
+      ],
+      "key": "extra_interaction|/shop|extra on shopify: a \"cedar & smoke candles from $#\" — on # collection pages"
+    },
+    {
+      "id": "i1-65",
+      "kind": "extra_interaction",
+      "page": "/shop",
+      "title": "Extra on Shopify: a \"Citrus Grove Spray Room Sprays From $16\" — on 2 collection pages",
+      "detail": "Not present in the React original (informational).",
+      "pages": [
+        "/shop",
+        "/shop?cat=room-sprays"
+      ],
+      "key": "extra_interaction|/shop|extra on shopify: a \"citrus grove spray room sprays from $#\" — on # collection pages"
+    },
+    {
+      "id": "i1-66",
+      "kind": "extra_interaction",
+      "page": "/shop",
+      "title": "Extra on Shopify: a \"Fig Leaf Candles From $22\" — on 2 collection pages",
+      "detail": "Not present in the React original (informational).",
+      "pages": [
+        "/shop",
+        "/shop?cat=candles"
+      ],
+      "key": "extra_interaction|/shop|extra on shopify: a \"fig leaf candles from $#\" — on # collection pages"
+    },
+    {
+      "id": "i1-67",
+      "kind": "extra_interaction",
+      "page": "/shop",
+      "title": "Extra on Shopify: a \"Linen Room Spray Room Sprays From $16\" — on 2 collection pages",
+      "detail": "Not present in the React original (informational).",
+      "pages": [
+        "/shop",
+        "/shop?cat=room-sprays"
+      ],
+      "key": "extra_interaction|/shop|extra on shopify: a \"linen room spray room sprays from $#\" — on # collection pages"
+    },
+    {
+      "id": "i1-68",
+      "kind": "extra_interaction",
+      "page": "/shop",
+      "title": "Extra on Shopify: a \"Meadow Reed Diffuser Diffusers From $38\" — on 2 collection pages",
+      "detail": "Not present in the React original (informational).",
+      "pages": [
+        "/shop",
+        "/shop?cat=diffusers"
+      ],
+      "key": "extra_interaction|/shop|extra on shopify: a \"meadow reed diffuser diffusers from $#\" — on # collection pages"
+    },
+    {
+      "id": "i1-69",
+      "kind": "extra_interaction",
+      "page": "/shop",
+      "title": "Extra on Shopify: a \"Salt & Sage Candles From $22\" — on 2 collection pages",
+      "detail": "Not present in the React original (informational).",
+      "pages": [
+        "/shop",
+        "/shop?cat=candles"
+      ],
+      "key": "extra_interaction|/shop|extra on shopify: a \"salt & sage candles from $#\" — on # collection pages"
+    },
+    {
+      "id": "i1-70",
+      "kind": "extra_interaction",
+      "page": "/shop",
+      "title": "Extra on Shopify: a \"The Cabin Trio Gift Sets From $84\" — on 2 collection pages",
+      "detail": "Not present in the React original (informational).",
+      "pages": [
+        "/shop",
+        "/shop?cat=gift-sets"
+      ],
+      "key": "extra_interaction|/shop|extra on shopify: a \"the cabin trio gift sets from $#\" — on # collection pages"
+    },
+    {
+      "id": "i1-71",
+      "kind": "extra_interaction",
+      "page": "/shop",
+      "title": "Extra on Shopify: a \"The Slow Sunday Set Gift Sets From $72\" — on 2 collection pages",
+      "detail": "Not present in the React original (informational).",
+      "pages": [
+        "/shop",
+        "/shop?cat=gift-sets"
+      ],
+      "key": "extra_interaction|/shop|extra on shopify: a \"the slow sunday set gift sets from $#\" — on # collection pages"
+    },
+    {
+      "id": "i1-72",
+      "kind": "extra_interaction",
+      "page": "/shop",
+      "title": "Extra on Shopify: a \"Winter Orchard Diffuser Diffusers From $38\" — on 2 collection pages",
+      "detail": "Not present in the React original (informational).",
+      "pages": [
+        "/shop",
+        "/shop?cat=diffusers"
+      ],
+      "key": "extra_interaction|/shop|extra on shopify: a \"winter orchard diffuser diffusers from $#\" — on # collection pages"
+    }
+  ],
+  "accepted": [],
+  "pages": [
+    {
+      "route": "/",
+      "elements": 29,
+      "tested": 29,
+      "same": 17,
+      "different": 3,
+      "missing": 9,
+      "clicked": 3,
+      "reused": 0,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "seconds": 24
+    },
+    {
+      "route": "/about",
+      "elements": 20,
+      "tested": 20,
+      "same": 12,
+      "different": 3,
+      "missing": 5,
+      "clicked": 0,
+      "reused": 0,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "seconds": 3
+    },
+    {
+      "route": "/contact",
+      "elements": 23,
+      "tested": 23,
+      "same": 11,
+      "different": 7,
+      "missing": 5,
+      "clicked": 4,
+      "reused": 0,
+      "verifiedStatic": 1,
+      "untested": 0,
+      "skippedClicks": 0,
+      "seconds": 23
+    },
+    {
+      "route": "/faq",
+      "elements": 26,
+      "tested": 26,
+      "same": 18,
+      "different": 3,
+      "missing": 5,
+      "clicked": 7,
+      "reused": 0,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "seconds": 40
+    },
+    {
+      "route": "/product/amber-hour",
+      "elements": 29,
+      "tested": 29,
+      "same": 17,
+      "different": 3,
+      "missing": 9,
+      "clicked": 5,
+      "reused": 0,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "template": "product",
+      "mode": "full",
+      "seconds": 28
+    },
+    {
+      "route": "/product/cedar-and-smoke",
+      "elements": 29,
+      "tested": 29,
+      "same": 17,
+      "different": 3,
+      "missing": 9,
+      "clicked": 0,
+      "reused": 5,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "template": "product",
+      "mode": "light",
+      "seconds": 6
+    },
+    {
+      "route": "/product/citrus-grove-spray",
+      "elements": 27,
+      "tested": 27,
+      "same": 17,
+      "different": 3,
+      "missing": 7,
+      "clicked": 0,
+      "reused": 5,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "template": "product",
+      "mode": "light",
+      "seconds": 4
+    },
+    {
+      "route": "/product/fig-leaf",
+      "elements": 29,
+      "tested": 29,
+      "same": 17,
+      "different": 3,
+      "missing": 9,
+      "clicked": 0,
+      "reused": 5,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "template": "product",
+      "mode": "light",
+      "seconds": 4
+    },
+    {
+      "route": "/product/linen-room-spray",
+      "elements": 27,
+      "tested": 27,
+      "same": 17,
+      "different": 3,
+      "missing": 7,
+      "clicked": 0,
+      "reused": 5,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "template": "product",
+      "mode": "light",
+      "seconds": 4
+    },
+    {
+      "route": "/product/meadow-reed-diffuser",
+      "elements": 27,
+      "tested": 27,
+      "same": 17,
+      "different": 3,
+      "missing": 7,
+      "clicked": 0,
+      "reused": 5,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "template": "product",
+      "mode": "light",
+      "seconds": 4
+    },
+    {
+      "route": "/product/salt-and-sage",
+      "elements": 29,
+      "tested": 29,
+      "same": 17,
+      "different": 3,
+      "missing": 9,
+      "clicked": 0,
+      "reused": 5,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "template": "product",
+      "mode": "light",
+      "seconds": 6
+    },
+    {
+      "route": "/product/the-cabin-trio",
+      "elements": 27,
+      "tested": 27,
+      "same": 18,
+      "different": 3,
+      "missing": 6,
+      "clicked": 0,
+      "reused": 5,
+      "verifiedStatic": 1,
+      "untested": 0,
+      "skippedClicks": 0,
+      "template": "product",
+      "mode": "light",
+      "seconds": 4
+    },
+    {
+      "route": "/product/the-slow-sunday-set",
+      "elements": 27,
+      "tested": 27,
+      "same": 18,
+      "different": 3,
+      "missing": 6,
+      "clicked": 0,
+      "reused": 5,
+      "verifiedStatic": 1,
+      "untested": 0,
+      "skippedClicks": 0,
+      "template": "product",
+      "mode": "light",
+      "seconds": 5
+    },
+    {
+      "route": "/product/winter-orchard-diffuser",
+      "elements": 27,
+      "tested": 27,
+      "same": 17,
+      "different": 3,
+      "missing": 7,
+      "clicked": 0,
+      "reused": 5,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "template": "product",
+      "mode": "light",
+      "seconds": 4
+    },
+    {
+      "route": "/shop",
+      "elements": 33,
+      "tested": 33,
+      "same": 10,
+      "different": 8,
+      "missing": 15,
+      "clicked": 5,
+      "reused": 0,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "template": "collection",
+      "mode": "full",
+      "seconds": 37
+    },
+    {
+      "route": "/shop?cat=candles",
+      "elements": 23,
+      "tested": 23,
+      "same": 10,
+      "different": 8,
+      "missing": 5,
+      "clicked": 0,
+      "reused": 5,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "template": "collection",
+      "mode": "light",
+      "seconds": 4
+    },
+    {
+      "route": "/shop?cat=diffusers",
+      "elements": 23,
+      "tested": 23,
+      "same": 10,
+      "different": 8,
+      "missing": 5,
+      "clicked": 0,
+      "reused": 5,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "template": "collection",
+      "mode": "light",
+      "seconds": 4
+    },
+    {
+      "route": "/shop?cat=gift-sets",
+      "elements": 23,
+      "tested": 23,
+      "same": 10,
+      "different": 8,
+      "missing": 5,
+      "clicked": 0,
+      "reused": 5,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "template": "collection",
+      "mode": "light",
+      "seconds": 5
+    },
+    {
+      "route": "/shop?cat=room-sprays",
+      "elements": 23,
+      "tested": 23,
+      "same": 10,
+      "different": 8,
+      "missing": 5,
+      "clicked": 0,
+      "reused": 5,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "template": "collection",
+      "mode": "light",
+      "seconds": 5
+    }
+  ]
+}

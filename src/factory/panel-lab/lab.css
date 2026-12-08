@@ -164,3 +164,13 @@ body { margin: 0; background: var(--mm-bg, #F5F4EF); color: var(--mm-text, #191B
   .lab-code aside { display: none; }
   .lab-compare img { height: 220px; }
 }
+
+/* Build map lab (MapLab.tsx): a box as wide as the build panel (the sheet is 100vw − 72px, at most 1400).
+   glass.css (loaded for the panel's own styles) brings a photo backdrop: the app's brand layer drops it. */
+html:has(.mlab), body:has(.mlab) { background: var(--mm-bg) !important; background-image: none !important; }
+body:has(.mlab)::before, body:has(.mlab)::after { display: none !important; }
+.mlab { max-width: 1400px; margin: 0 auto; padding: 16px 0 40px; }
+.mlab .lab-tools { margin: 0 24px 16px; }
+.mlab-panel { max-width: calc(100vw - 72px); margin: 0 auto; padding: 20px 24px; background: var(--mm-bg); }
+.mlab-title { margin: 0 0 12px; font: 500 12px/1.4 var(--mm-mono); color: var(--mm-muted); text-transform: uppercase; letter-spacing: .06em; }
+@media (max-width: 900px) { .mlab-panel { max-width: 100%; padding: 16px; } }

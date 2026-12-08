@@ -43,11 +43,17 @@ let ok = 0, fail = 0;
 const failures = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Font and image files go up as base64 `attachment`: read as text they arrive broken (2026-12-02,
+// the theme's own font files from qa/fonts.mjs).
+const BINARY = /\.(woff2?|ttf|otf|eot|png|jpe?g|gif|webp|avif|ico)$/i;
+
 async function putAsset(a) {
-  const value = readFileSync(a.path, 'utf8');
+  const asset = BINARY.test(a.key)
+    ? { key: a.key, attachment: readFileSync(a.path).toString('base64') }
+    : { key: a.key, value: readFileSync(a.path, 'utf8') };
   for (let attempt = 0; attempt < 6; attempt++) {
     const r = await c.rest(`themes/${THEME_ID}/assets.json`, {
-      method: 'PUT', body: JSON.stringify({ asset: { key: a.key, value } }),
+      method: 'PUT', body: JSON.stringify({ asset }),
     });
     if (r.ok) return { ok: true };
     if (r.status === 429) { await sleep(600 * (attempt + 1)); continue; }

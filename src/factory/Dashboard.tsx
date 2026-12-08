@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { AlertTriangle, ArrowRight, CheckCircle2, Coins, Factory, FolderOpen, MoreVertical, PencilLine, PlayCircle, Square, Timer, X } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { AlertTriangle, ArrowRight, CheckCircle2, Coins, Factory, FolderOpen, MoreVertical, PencilLine, PlayCircle, ShieldCheck, Square, Timer, X } from 'lucide-react';
 import { brand, isHosted, money } from '../hosted/mode';
 import { Badge, Button, ConfirmDialog, DropdownMenu, EmptyState, LiveDot, Progress, Skeleton, useToast, type BusyStep } from './ui';
 import { FlipNumber, SpotlightCard } from './fx';
@@ -8,6 +8,7 @@ import { api } from './api';
 import { clearWizardDraft, getWizardDraft } from './NewJobWizard';
 import { STATUS_META, buildActions, buildIdFromHash, formatDuration, isBuilding, isDownloadJob, plainDetail, rebuildText, runDurationMs, statGroup, type Job, type SchedulerStatus, type StatGroup } from './types';
 import { ProjectThumb } from '../ProjectThumb';
+import { BuildCards, BuildsHero, BuildsHomeSkeleton } from './BuildsHome';
 
 const LEAVE_MS = 420;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -110,9 +111,10 @@ function JobCard({ job, onOpen, menuItems }: { job: Job; onOpen: () => void; men
   );
 }
 
-export function Dashboard({ jobs, scheduler, loading, onOpen, onNew, refresh }: {
+/** banner (web app): shown under the headline (the welcome card, src/hosted/WelcomeCard.tsx). */
+export function Dashboard({ jobs, scheduler, loading, onOpen, onNew, refresh, banner }: {
   jobs: Job[]; scheduler: SchedulerStatus | null; loading: boolean;
-  onOpen: (id: string) => void; onNew: () => void; refresh: () => void;
+  onOpen: (id: string) => void; onNew: () => void; refresh: () => void; banner?: ReactNode;
 }) {
   const toast = useToast();
   const [confirm, setConfirm] = useState<{ kind: 'cancel' | 'delete' | 'rebuild'; job: Job } | null>(null);
@@ -180,6 +182,87 @@ export function Dashboard({ jobs, scheduler, loading, onOpen, onNew, refresh }: 
   const FILTER_LABEL: Record<StatFilter, string> = { running: 'building', queued: 'waiting', converged: 'finished', stopped: 'stopped by you', attention: 'needing you' };
   // "Stopped" shows only when a build was stopped (or that filter is on), so the row stays four wide.
   const showStopped = counts.stopped > 0 || filter === 'stopped';
+  const [query, setQuery] = useState('');
+
+  /** A build's ⋯ menu. One name per action, the same as the panel: Resume (paused) or Retry (ended without finishing). */
+  const menuFor = (job: Job): React.ComponentProps<typeof DropdownMenu>['items'] => {
+    const can = buildActions(job);
+    const retryLabel = can.retry ? 'Retry' : 'Resume';
+    return [
+      { label: 'Open details', onSelect: () => onOpen(job.id) },
+      { label: retryLabel, onSelect: () => act(can.retry ? 'Retrying the build' : 'Build resumed', can.retry ? 'Could not retry the build' : 'Could not resume the build', () => api.retry(job.id)), disabled: !can.resume && !can.retry, title: 'Carry on from where it stopped' },
+      { label: 'Rebuild', onSelect: () => setConfirm({ kind: 'rebuild', job }), disabled: !can.rebuild, title: isDownloadJob(job) ? 'Start this build again from the first step' : 'Start this build again from the first step, on the same store' },
+      { label: 'Pause', onSelect: () => act('Build paused', 'Could not pause the build', () => api.pause(job.id)), disabled: !can.pause, title: 'Pause the build — you can resume it later' },
+      { label: 'Stop', onSelect: () => setConfirm({ kind: 'cancel', job }), destructive: true, disabled: !can.stop, title: 'Stop this build' },
+      { label: 'Delete', onSelect: () => { setPurge(false); setConfirm({ kind: 'delete', job }); }, destructive: true, disabled: !can.remove, title: can.remove ? undefined : 'Stop the build first' },
+    ];
+  };
+
+  const dialogs = (
+    <>
+      <ConfirmDialog
+        open={confirm?.kind === 'cancel'}
+        title={`Stop “${confirm?.job.name}”?`}
+        description={isDownloadJob(confirm?.job)
+          ? `${brand()} stops working on this build. You can delete the build afterwards.`
+          : `${brand()} stops working on this store. Anything already built on the draft theme is kept, and you can delete the build afterwards.`}
+        confirmLabel="Stop build" destructive
+        busy={confirm?.kind === 'cancel' ? busy : null}
+        onCancel={() => setConfirm(null)}
+        onConfirm={() => { if (confirm) void cancelJob(confirm.job); }}
+      />
+      <ConfirmDialog
+        open={confirm?.kind === 'rebuild'}
+        title={`Rebuild “${confirm?.job.name}”?`}
+        description={rebuildText(confirm?.job)}
+        confirmLabel="Rebuild"
+        onCancel={() => setConfirm(null)}
+        onConfirm={() => { if (confirm) { const { job } = confirm; setConfirm(null); void act('Rebuilding', 'Could not start the rebuild', () => api.rebuild(job.id)); } }}
+      />
+      <ConfirmDialog
+        open={confirm?.kind === 'delete'}
+        title={`Delete “${confirm?.job.name}”?`}
+        description={isDownloadJob(confirm?.job)
+          ? `Removes this build and its history from ${brand()}, with its theme zip and setup pack. Download them first if you want to keep them. Anything you already imported into your store stays there.`
+          : `Removes this build and its history from ${brand()}. The draft theme, and the pages, menus and other content the build added, stay in your Shopify store; your current theme stays live until you publish.`}
+        confirmLabel="Delete build" destructive
+        busy={confirm?.kind === 'delete' ? busy : null}
+        onCancel={() => setConfirm(null)}
+        onConfirm={() => { if (confirm) void deleteJob(confirm.job, purge); }}
+      >
+        <label className="flex cursor-pointer items-center gap-2.5 text-[14px] font-semibold">
+          <input type="checkbox" checked={purge} onChange={(event) => setPurge(event.target.checked)} className="size-4.5 accent-primary" />
+          {hosted ? 'Also delete its files from Manasites' : 'Also delete the project folder on this computer'}
+          <FolderOpen className="size-4 text-muted-foreground" />
+        </label>
+      </ConfirmDialog>
+    </>
+  );
+
+  // The web app: the clean Builds home, v2 (BuildsHome.tsx). The desktop app keeps the cards below.
+  if (hosted) {
+    if (loading) return <BuildsHomeSkeleton />;
+    const anyStoreBuild = jobs.some((job) => !isDownloadJob(job));
+    return (
+      <div className="cl-home">
+        <BuildsHero jobs={jobs} counts={counts} filter={filter} onFilter={setFilter} onNew={onNew} onOpen={onOpen} />
+        {banner && <div className="cl-banner">{banner}</div>}
+        {draft && (
+          <div className="cl-draft rise-in">
+            <div>
+              <b>Draft in progress: “{draft.name}”</b>
+              <span>You left off on step {Math.min(Math.max(draft.step, 1), draft.total)} of {draft.total}. Everything you entered is saved in this browser.</span>
+            </div>
+            <Button onClick={onNew}>Resume where I left off <ArrowRight /></Button>
+            <Button variant="ghost" onClick={() => { clearWizardDraft(); setDraft(null); }}>Discard draft</Button>
+          </div>
+        )}
+        {jobs.length > 0 && <BuildCards jobs={jobs} counts={counts} filter={filter} onFilter={setFilter} query={query} onQuery={setQuery} onOpen={onOpen} menuFor={menuFor} leaving={leaving} />}
+        {anyStoreBuild && <p className="cl-foot"><ShieldCheck aria-hidden />Your current theme stays live until you publish a new one.</p>}
+        {dialogs}
+      </div>
+    );
+  }
 
   if (loading) {
     return (
@@ -248,67 +331,15 @@ export function Dashboard({ jobs, scheduler, loading, onOpen, onNew, refresh }: 
       ) : (
         <div className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filter && !shown.length && <p className="col-span-full rounded-xl border border-dashed border-border p-6 text-center text-[13.5px] font-medium text-muted-foreground">No builds {FILTER_LABEL[filter]} right now.</p>}
-          {shown.map((job) => {
-            const can = buildActions(job);
-            // One name per action, the same as the panel: Resume (paused) or Retry (ended without finishing).
-            const retryLabel = can.retry ? 'Retry' : 'Resume';
-            return (
+          {shown.map((job) => (
             <div key={job.id} className={`job-slot${leaving.has(job.id) ? ' is-leaving' : ''}`}>
-            <JobCard
-              key={job.id}
-              job={job}
-              onOpen={() => onOpen(job.id)}
-              menuItems={[
-                { label: 'Open details', onSelect: () => onOpen(job.id) },
-                { label: retryLabel, onSelect: () => act(can.retry ? 'Retrying the build' : 'Build resumed', can.retry ? 'Could not retry the build' : 'Could not resume the build', () => api.retry(job.id)), disabled: !can.resume && !can.retry, title: 'Carry on from where it stopped' },
-                { label: 'Rebuild', onSelect: () => setConfirm({ kind: 'rebuild', job }), disabled: !can.rebuild, title: isDownloadJob(job) ? 'Start this build again from the first step' : 'Start this build again from the first step, on the same store' },
-                { label: 'Pause', onSelect: () => act('Build paused', 'Could not pause the build', () => api.pause(job.id)), disabled: !can.pause, title: 'Pause the build — you can resume it later' },
-                { label: 'Stop', onSelect: () => setConfirm({ kind: 'cancel', job }), destructive: true, disabled: !can.stop, title: 'Stop this build' },
-                { label: 'Delete', onSelect: () => { setPurge(false); setConfirm({ kind: 'delete', job }); }, destructive: true, disabled: !can.remove, title: can.remove ? undefined : 'Stop the build first' },
-              ]}
-            />
+              <JobCard key={job.id} job={job} onOpen={() => onOpen(job.id)} menuItems={menuFor(job)} />
             </div>
-            );
-          })}
+          ))}
         </div>
       )}
 
-      <ConfirmDialog
-        open={confirm?.kind === 'cancel'}
-        title={`Stop “${confirm?.job.name}”?`}
-        description={isDownloadJob(confirm?.job)
-          ? `${brand()} stops working on this build. You can delete the build afterwards.`
-          : `${brand()} stops working on this store. Anything already built on the draft theme is kept, and you can delete the build afterwards.`}
-        confirmLabel="Stop build" destructive
-        busy={confirm?.kind === 'cancel' ? busy : null}
-        onCancel={() => setConfirm(null)}
-        onConfirm={() => { if (confirm) void cancelJob(confirm.job); }}
-      />
-      <ConfirmDialog
-        open={confirm?.kind === 'rebuild'}
-        title={`Rebuild “${confirm?.job.name}”?`}
-        description={rebuildText(confirm?.job)}
-        confirmLabel="Rebuild"
-        onCancel={() => setConfirm(null)}
-        onConfirm={() => { if (confirm) { const { job } = confirm; setConfirm(null); void act('Rebuilding', 'Could not start the rebuild', () => api.rebuild(job.id)); } }}
-      />
-      <ConfirmDialog
-        open={confirm?.kind === 'delete'}
-        title={`Delete “${confirm?.job.name}”?`}
-        description={isDownloadJob(confirm?.job)
-          ? `Removes this build and its history from ${brand()}, with its theme zip and setup pack. Download them first if you want to keep them. Anything you already imported into your store stays there.`
-          : `Removes this build and its history from ${brand()}. The draft theme, and the pages, menus and other content the build added, stay in your Shopify store; your current theme stays live until you publish.`}
-        confirmLabel="Delete build" destructive
-        busy={confirm?.kind === 'delete' ? busy : null}
-        onCancel={() => setConfirm(null)}
-        onConfirm={() => { if (confirm) void deleteJob(confirm.job, purge); }}
-      >
-        <label className="flex cursor-pointer items-center gap-2.5 text-[14px] font-semibold">
-          <input type="checkbox" checked={purge} onChange={(event) => setPurge(event.target.checked)} className="size-4.5 accent-primary" />
-          {hosted ? 'Also delete its files from Manasites' : 'Also delete the project folder on this computer'}
-          <FolderOpen className="size-4 text-muted-foreground" />
-        </label>
-      </ConfirmDialog>
+      {dialogs}
     </div>
   );
 }

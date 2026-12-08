@@ -1,0 +1,8 @@
+build,round,mode,models,steps,calls,input,output,cache_read,cache_write,cost_usd,context_per_call,minutes,findings_before,findings_after,fixed,added,score_before,score_after,clicks_before,clicks_after,text_before,text_after,usd_per_fixed,usd_per_score_point,checked_after
+3d furniture,1,single,opus-5-5,1,36,74,16740,2797972,142482,1.6071,81681,4.4,234,285,64,119,0.705,0.741,0.0474,0.2301,0.7603,0.7587,0.0251,0.4464,yes
+3d furniture,2,single,opus-5-5,1,157,574,150233,11840550,934015,10.0451,81370,25.5,285,46,236,3,0.741,,0.2301,0.5094,0.7587,0.7949,0.0426,,yes
+cinamtic flight,1,single,opus-5-5,1,72,275,44404,5217600,483443,4.3499,79185,10.3,83,58,25,0,0.8809999999999999,0.9390000000000001,0.8346,1,0.7955,0.7957,0.174,0.75,yes
+Hearth and Wick (fix steps test),3,steps,sonnet-5-5,3,28,62,14233,640810,77591,0.4005,25659,1.5,48,15,36,3,0.907,0.9840000000000001,0.614,0.9624,0.9489,0.9721,0.0111,0.052,yes
+3d furniture (fresh test),1,steps,sonnet-5-5,1,6,14,2417,130258,33278,0.1204,27258,0.3,,34,,,,0.914,,0.8361,,0.9489,,,yes
+3d furniture (fresh test),2,steps,sonnet-5-5,3,62,130,21933,1547189,115512,0.6631,26820,1.9,34,18,28,12,0.914,0.905,0.8361,0.7368,0.9489,0.9539,0.0237,,yes
+3d furniture (fresh test),3,steps,opus-5-5,1,36,74,22144,2084236,99544,1.3577,60663,3.5,18,25,2,9,0.905,0.865,0.7368,0.5385,0.9539,0.9533,0.6789,,yes

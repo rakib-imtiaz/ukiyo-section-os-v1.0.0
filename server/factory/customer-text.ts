@@ -6,7 +6,18 @@
 const BRAND = 'Manasites';
 
 /** The budget stop in credits terms: the engine's own text counts engine dollars against its cap. */
-export const HOSTED_BUDGET_STOP = 'This build stopped at its budget: what is left is not enough for its next step. Raise "Budget per build" in Settings, then press Resume.';
+export const HOSTED_BUDGET_STOP = 'This build stopped at its budget: what is left is not enough for its next step. Raise this build’s budget to carry on.';
+
+/** A build stopped by a limit of the AI engine (its account, or its usage). Resume queues it: while
+ *  the queue is paused it waits ("Waiting — the AI engine is paused …") and starts by itself. */
+export const HOSTED_AI_PAUSED = 'The AI engine is not available right now, so this build paused. If you press Resume, it waits in line and starts when the AI engine is back.';
+
+/** A check that could not read the draft theme on too many pages: it gave no score and started no fix round. */
+export const HOSTED_CHECK_FAILED_THEME = 'The check could not read the draft theme on several pages, so it gave no score and no fix round ran. Nothing was charged for it. Press Run check to try again; if it happens again, contact Manasites support.';
+/** A check that could not open most pages of the customer's website. */
+export const HOSTED_CHECK_FAILED_SITE = 'The check could not open most pages of your website, so it gave no score and no fix round ran. Nothing was charged for it. Make sure your website is online, then press Run check.';
+/** A build without the website's source files. */
+export const HOSTED_SOURCE_MISSING = 'This build needs your website\'s files: a .zip of its source code. Start a new build and add the .zip in the first step.';
 
 const rebrand = (text: string) => text
   .replace(/\b(?:ThemeBot|Manasites) Engine\b/g, 'the AI engine')
@@ -17,14 +28,26 @@ const rebrand = (text: string) => text
 export function hostedDetail(text: string | null): string | null {
   if (!text) return text;
   if (/^Build budget reached/i.test(text)) return HOSTED_BUDGET_STOP;
+  // A limit of the AI engine's own account (spending limit, no credit) or a usage limit: nothing the
+  // customer can fix, and the vendor's words (HTTP 400, "API usage limits") are not for them.
+  if (/^(?:AI engine spending limit|AI plan limit|Usage limit reached)|API usage limits?\b|credit balance is too low/i.test(text)) return HOSTED_AI_PAUSED;
   // The engine (or its key) could not start: nothing the customer can fix, and no vendor names.
   if (/Anthropic|API key|Claude CLI|Cannot launch/i.test(text)) return 'The AI engine could not start. Press Retry in a few minutes.';
+  // The capture-health guard stopped a check (qa.ts / qa-cloud.ts): no score, no fix round, no charge.
+  if (/QA capture failed — the check could not read the React site/i.test(text)) return HOSTED_CHECK_FAILED_SITE;
+  if (/QA capture failed/i.test(text)) return HOSTED_CHECK_FAILED_THEME;
+  // The build has no React source (a link-only build): the AI's own BLOCKED.md text is not for customers.
+  if (/React source missing|react_files\/?` (?:exists but )?is (?:completely )?empty/i.test(text)) return HOSTED_SOURCE_MISSING;
   const pct = (value: string) => `${value.replace(/\.0$/, '')}%`;
   return rebrand(text
     .replace(/^Building with (?:ThemeBot|Manasites) Cloud/, 'Building the theme')
     .replace(/^(?:ThemeBot|Manasites) Engine: /, 'The AI engine stopped: ')
     // "… Report: C:\builds\…\qa-summary-3.md" — a path on the server.
     .replace(/\s*Report: .*?(?= · |$)/, '')
+    // A step the Cloud gave up on: "(Manasites Engine: invalid_request_error (HTTP 400): …)" is the
+    // engine's raw error, and qa/reports is a folder on the server.
+    .replace(/ \((?:(?:ThemeBot|Manasites) Engine|the AI engine): .*\)(?=\. (?:Check|Press) )/, '')
+    .replace(/ Check qa\/reports, then press Resume\./, ' Press Resume to try again.')
     // How a build ended, in the words the build panel uses (the status toasts show this text as is).
     .replace(/^Clone complete — QA skipped \(auto-QA off\)/, 'Theme built — automatic checking was off')
     .replace(/^Converged at ([\d.]+)% after (\d+) iteration\(s\)/, (_all, score: string, count: string) => `Done — ${pct(score)} match after ${count} round${count === '1' ? '' : 's'}`)

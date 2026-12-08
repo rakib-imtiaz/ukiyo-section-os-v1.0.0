@@ -250,7 +250,7 @@ describe('the Stores page', () => {
 });
 
 describe('credits words (the credits button and Settings)', async () => {
-  const { budgetWorthText, holdText, requestText } = await import('../src/hosted/CreditsPill');
+  const { holdText, requestText, topupProblem } = await import('../src/hosted/CreditsPill');
   it('explains a hold: how much, by how many builds, and that the rest comes back', () => {
     expect(holdText({ count: 1, usd: 40 })).toBe('$40.00 held by 1 running build — you get back what it doesn’t use.');
     expect(holdText({ count: 2, usd: 15 })).toBe('$15.00 held by 2 running builds — you get back what they don’t use.');
@@ -258,8 +258,13 @@ describe('credits words (the credits button and Settings)', async () => {
     expect(holdText(null, 12)).toBe('$12.00 held by running builds — you get back what they don’t use.');
   });
   it('says plainly what a budget buys', () => {
-    expect(budgetWorthText(40, 2)).toBe('$40.00 of credits = up to $20.00 of AI work');
-    expect(budgetWorthText(40, null)).toBeNull();
+    // Add credits: whole dollars from the minimum to the maximum.
+    const limits = { minUsd: 10, maxUsd: 1000 };
+    expect(topupProblem('25', limits)).toBeNull();
+    expect(topupProblem('', limits)).toBe('Type an amount in dollars.');
+    expect(topupProblem('12.5', limits)).toBe('Use whole dollars.');
+    expect(topupProblem('5', limits)).toBe('From $10.00 to $1000.00.');
+    expect(topupProblem('1001', limits)).toBe('From $10.00 to $1000.00.');
   });
   it('tells the customer where their credit request stands', () => {
     const base = { id: 'cr_1', amountUsd: 25, note: null, createdAt: '2026-11-29T00:00:00Z', decidedAt: null, reply: null, grantedUsd: null };

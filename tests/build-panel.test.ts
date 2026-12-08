@@ -104,6 +104,9 @@ describe('tabs and errors', () => {
     expect(visibleTabs({ status: 'cloning', lastScore: null, reports: [], developer: false })).toEqual(['timeline', 'code']);
     expect(visibleTabs({ status: 'qa_running', lastScore: null, reports: [], developer: false })).toEqual(['timeline', 'compare', 'code']);
     expect(visibleTabs({ status: 'exhausted', lastScore: 0.7, reports: ['factory/sections-1.json'], developer: false })).toEqual(['timeline', 'compare', 'issues', 'code']);
+    // Changes (the build chat): web app only, once the theme has been checked.
+    expect(visibleTabs({ status: 'exhausted', lastScore: 0.7, reports: ['factory/sections-1.json'], developer: false, chat: true })).toEqual(['timeline', 'chat', 'compare', 'issues', 'code']);
+    expect(visibleTabs({ status: 'cloning', lastScore: null, reports: [], developer: false, chat: true })).toEqual(['timeline', 'code']);
   });
   it('turn raw server errors into plain words', () => {
     expect(friendlyError("ENOENT: no such file or directory, open '/var/lib/vibeport-app/builds/x/factory/export/theme.zip'")).toBe('The theme zip is made when the build finishes.');

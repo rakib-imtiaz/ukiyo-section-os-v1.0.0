@@ -3,10 +3,10 @@
 // Plan & access, Computers, Purchases, Credits, Builds, Notes, Activity.
 // Data: GET /api/hosted/admin/customers/:id and the write routes in server/hosted/admin.ts.
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { CalendarPlus, Download, Laptop, Plus, Power, Receipt, Save, Trash2, Wallet } from 'lucide-react';
+import { CalendarPlus, Download, Laptop, Plus, Power, Receipt, Save, Trash2, Undo2, Wallet } from 'lucide-react';
 import { Button, Field, Input, Select, Tabs } from '../../factory/ui';
 import { HostedError } from '../api';
-import { PLANS, adminApi, downloadsOf, field, planLabel, type CustomerDetail, type Downloads, type Purchase } from './api';
+import { PLANS, adminApi, downloadsOf, field, planLabel, type CustomerDetail, type Downloads, type Purchase, type TopupPurchase } from './api';
 import { Callout, CopyButton, Empty, Facts, LoadError, Modal, PageHeader, Panel, RowsSkeleton, Spin, TableScroll, agoText, centsText, dateText, dateTimeText, plural, useConfirm, useRun, usdText } from './parts';
 import { CUSTOMER_TABS, adminHash, type CustomerTab } from './route';
 import { CustomerState, METHOD_WORD, SOURCE_WORD, actionWord, tagsOf } from './words';
@@ -280,10 +280,100 @@ function PurchasesTab({ detail, onChanged }: { detail: CustomerDetail; onChanged
   const [recording, setRecording] = useState(false);
   const rows = detail.purchases ?? [];
   return (
-    <Panel title="Purchases" sub="Every money event for this customer: Stripe, Lemon Squeezy, and payments recorded by hand." right={<Button size="sm" onClick={() => setRecording(true)}><Plus /> Record a payment</Button>}>
-      {rows.length === 0 ? <Empty icon={<Receipt />} title="No purchases yet" why="Stripe payments show here by themselves. Record an invoice or a bank transfer by hand." /> : <PurchaseRows rows={rows} />}
-      <RecordPaymentDialog open={recording} onClose={() => setRecording(false)} accountId={detail.account.id} email={detail.account.email} onDone={() => void onChanged()} />
+    <div className="flex flex-col gap-4">
+      <Panel title="Purchases" sub="Every money event for this customer: Stripe, Lemon Squeezy, and payments recorded by hand." right={<Button size="sm" onClick={() => setRecording(true)}><Plus /> Record a payment</Button>}>
+        {rows.length === 0 ? <Empty icon={<Receipt />} title="No purchases yet" why="Stripe payments show here by themselves. Record an invoice or a bank transfer by hand." /> : <PurchaseRows rows={rows} />}
+        <RecordPaymentDialog open={recording} onClose={() => setRecording(false)} accountId={detail.account.id} email={detail.account.email} onDone={() => void onChanged()} />
+      </Panel>
+      <CreditRefunds accountId={detail.account.id} email={detail.account.email} onChanged={onChanged} />
+    </div>
+  );
+}
+
+const TOPUP_WORD: Record<string, string> = { topup: 'Credits bought', auto_recharge: 'Auto-recharge' };
+const TOPUP_STATUS: Record<string, { word: string; tone: string }> = {
+  paid: { word: 'Paid', tone: 'ok' }, refunded: { word: 'Refunded', tone: 'neutral' }, disputed: { word: 'Disputed', tone: 'danger' },
+  'dispute won': { word: 'Dispute won', tone: 'ok' }, 'disputed, cleared by admin': { word: 'Dispute cleared', tone: 'neutral' },
+};
+
+/**
+ * Credit purchases by card, each with "Refund" for its unused credits (the Cloud's billing/topups.ts
+ * refundTopup: the money goes back to the same card, in proportion to what was paid; Stripe keeps its
+ * fee). The "Refunds" row on Purchases comes later, from Stripe's charge.refunded webhook.
+ */
+function CreditRefunds({ accountId, email, onChanged }: { accountId: string; email: string; onChanged: () => Promise<void> }) {
+  const [data, setData] = useState<{ purchases: TopupPurchase[]; paused: boolean } | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [picked, setPicked] = useState<TopupPurchase | null>(null);
+  const [open, setOpen] = useState(false);
+  const load = useCallback(async () => {
+    try { setData(await adminApi.topups(accountId)); setError(null); } catch (caught) { setError(caught); }
+  }, [accountId]);
+  useEffect(() => { setData(null); void load(); }, [load]);
+  if (error) return <LoadError what="The credit purchases" error={error} onRetry={() => void load()} />;
+  if (!data) return <Panel title="Refund unused credits"><RowsSkeleton rows={2} label="Loading the credit purchases" /></Panel>;
+  if (data.purchases.length === 0) return null;
+  const done = async () => { setOpen(false); await Promise.all([load(), onChanged()]); };
+  return (
+    <Panel title="Refund unused credits" sub="Credits bought by card. A refund takes back credits that are not used yet and pays them back to the same card.">
+      {data.paused && <div className="mb-3"><Callout tone="warn" title="A payment is disputed">Buying credits and auto-recharge are paused for this customer. A disputed payment can't be refunded here: the card company has the money now.</Callout></div>}
+      <TableScroll>
+        <table className="adm-table">
+          <thead><tr><th>When</th><th>What</th><th className="is-num">Credits</th><th className="is-num">Taken back</th><th className="is-num">Can refund</th><th>Status</th><th><span className="sr-only">Refund</span></th></tr></thead>
+          <tbody>{data.purchases.map((row) => {
+            const status = TOPUP_STATUS[row.status] ?? { word: row.status, tone: 'neutral' };
+            return (
+              <tr key={row.sessionId}>
+                <td className="is-nowrap adm-num">{dateTimeText(row.at)}</td>
+                <td className="is-name">{TOPUP_WORD[row.item] ?? row.item}{row.test ? <> <span className="adm-pill" data-tone="warn" title="Stripe test mode: no real money"><i />Test</span></> : null}</td>
+                <td className="is-num">{usdText(row.creditsUsd)}</td>
+                <td className="is-num">{row.takenBackUsd > 0 ? usdText(row.takenBackUsd) : '—'}</td>
+                <td className="is-num">{usdText(row.refundableUsd)}</td>
+                <td><span className="adm-pill" data-tone={status.tone}><i />{status.word}</span></td>
+                <td className="is-nowrap"><Button size="sm" variant="outline" disabled={row.refundableUsd < 0.01} onClick={() => { setPicked(row); setOpen(true); }} aria-label={`Refund credits bought ${dateTimeText(row.at)}`}><Undo2 /> Refund</Button></td>
+              </tr>
+            );
+          })}</tbody>
+        </table>
+      </TableScroll>
+      <RefundDialog open={open} purchase={picked} accountId={accountId} email={email} onClose={() => setOpen(false)} onDone={() => void done()} />
     </Panel>
+  );
+}
+
+function RefundDialog({ open, purchase, accountId, email, onClose, onDone }: { open: boolean; purchase: TopupPurchase | null; accountId: string; email: string; onClose: () => void; onDone: () => void }) {
+  const [amount, setAmount] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const { busy, run } = useRun();
+  const max = purchase?.refundableUsd ?? 0;
+  useEffect(() => { if (open && purchase) { setAmount(purchase.refundableUsd.toFixed(2)); setError(null); } }, [open, purchase]);
+  const value = Number(amount);
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!purchase) return;
+    if (!Number.isFinite(value) || value < 0.01 || value > max + 0.005) { setError(`Enter an amount from $0.01 to ${usdText(max)}.`); return; }
+    setError(null);
+    // All of it: send no amount, so the Cloud refunds what is free at that moment.
+    const all = Math.abs(value - max) < 0.005;
+    const answer = await run('refund', () => adminApi.refundTopup(accountId, purchase.sessionId, all ? undefined : Math.round(value * 100) / 100),
+      (result) => `${usdText(result.refundedCreditsUsd)} of credits refunded: ${usdText(result.refundUsd)} back to the card`);
+    if (answer) onDone();
+  };
+  return (
+    <Modal open={open} onClose={onClose} busy={busy === 'refund'} title="Refund unused credits"
+      description={purchase ? <>For {email}: {TOPUP_WORD[purchase.item]?.toLowerCase() ?? purchase.item} on {dateTimeText(purchase.at)}, {usdText(purchase.creditsUsd)} of credits.{purchase.test ? ' Test mode: no real money moves.' : ''}</> : null}>
+      <form className="adm-form" onSubmit={(event) => void submit(event)}>
+        <div className="adm-span"><Field label="Credits to refund (USD)" help={`Up to ${usdText(max)}: the unused credits of this purchase.`}>
+          <Input type="number" step="0.01" min={0.01} max={max} value={amount} onChange={(event) => setAmount(event.target.value)} required />
+        </Field></div>
+        <p className="adm-span text-[13px] text-muted-foreground">The balance goes down by this amount now. The card gets back the same share of what they paid (tax included); Stripe keeps its fee. A refund can't be undone.</p>
+        {error && <p className="adm-span text-[13px] font-semibold text-destructive" role="alert">{error}</p>}
+        <div className="adm-span flex flex-wrap justify-end gap-2.5 pt-1">
+          <Button variant="outline" onClick={onClose} disabled={busy === 'refund'}>Cancel</Button>
+          <Button type="submit" variant="destructive" disabled={busy === 'refund'}>{busy === 'refund' ? <Spin /> : <Undo2 />} Refund {Number.isFinite(value) && value > 0 ? usdText(value) : ''}</Button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 
@@ -305,7 +395,7 @@ function CreditsTab({ detail, onChanged }: { detail: CustomerDetail; onChanged: 
   const ledger = detail.credits?.ledger ?? [];
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-[2fr_3fr]">
-      <Panel title="Add or remove credits" sub={`Web builds spend credits. Balance now: ${usdText(balanceOf(detail))}.`}>
+      <Panel title="Add or remove credits" sub={`Web builds spend credits. Balance now: ${usdText(balanceOf(detail))}.${(detail.account.credits?.testUsd ?? 0) > 0 ? ` Of it, ${usdText(detail.account.credits!.testUsd!)} are test credits (Stripe test mode).` : ''}${detail.account.autoRecharge?.enabled ? ` Auto-recharge is on${detail.account.autoRecharge.card?.last4 ? ` (card •••• ${detail.account.autoRecharge.card.last4})` : ''}.` : ''}`}>
         <form className="flex flex-col gap-3" onSubmit={(event) => void submit(event)}>
           <Field label="Amount (USD)" help="Negative to remove, for example -5."><Input type="number" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="20" /></Field>
           <Field label="Note (the customer sees it)"><Input value={note} onChange={(event) => setNote(event.target.value)} maxLength={200} placeholder="Welcome credits" /></Field>
@@ -318,7 +408,7 @@ function CreditsTab({ detail, onChanged }: { detail: CustomerDetail; onChanged: 
             <table className="adm-table">
               <thead><tr><th>When</th><th>What</th><th className="is-num">Amount</th></tr></thead>
               <tbody>{ledger.map((row) => (
-                <tr key={row.id}><td className="is-nowrap adm-num">{dateTimeText(row.at)}</td><td className="is-name">{row.note || row.kind}<span className="is-sub">{row.kind}</span></td>
+                <tr key={row.id}><td className="is-nowrap adm-num">{dateTimeText(row.at)}</td><td className="is-name">{row.note || row.kind}{row.test ? <> <span className="adm-pill" data-tone="warn" title="Stripe test mode: no real money"><i />Test</span></> : null}<span className="is-sub">{row.kind}</span></td>
                   <td className="is-num" style={row.amountUsd < 0 ? { color: 'var(--mm-red)' } : undefined}>{row.amountUsd > 0 ? '+' : ''}{usdText(row.amountUsd)}</td></tr>
               ))}</tbody>
             </table>

@@ -1,0 +1,910 @@
+{
+ "cut": "main",
+ "fps": 30,
+ "durationInFrames": 1848,
+ "duration": 61.6,
+ "lines": [
+  {
+   "id": "hook1",
+   "text": "You built a beautiful website with AI.",
+   "start": 0.55,
+   "end": 2.662,
+   "words": [
+    {
+     "w": "You",
+     "start": 0.55,
+     "end": 0.691
+    },
+    {
+     "w": "built",
+     "start": 0.691,
+     "end": 0.972
+    },
+    {
+     "w": "a",
+     "start": 0.972,
+     "end": 1.113
+    },
+    {
+     "w": "beautiful",
+     "start": 1.113,
+     "end": 1.676
+    },
+    {
+     "w": "website",
+     "start": 1.676,
+     "end": 2.169
+    },
+    {
+     "w": "with",
+     "start": 2.169,
+     "end": 2.38
+    },
+    {
+     "w": "AI.",
+     "start": 2.38,
+     "end": 2.662
+    }
+   ]
+  },
+  {
+   "id": "hook2",
+   "text": "But to sell on Shopify, you need a real theme.",
+   "start": 3.012,
+   "end": 5.791,
+   "words": [
+    {
+     "w": "But",
+     "start": 3.012,
+     "end": 3.247
+    },
+    {
+     "w": "to",
+     "start": 3.247,
+     "end": 3.403
+    },
+    {
+     "w": "sell",
+     "start": 3.403,
+     "end": 3.638
+    },
+    {
+     "w": "on",
+     "start": 3.638,
+     "end": 3.794
+    },
+    {
+     "w": "Shopify,",
+     "start": 3.794,
+     "end": 4.342
+    },
+    {
+     "w": "you",
+     "start": 4.642,
+     "end": 4.806
+    },
+    {
+     "w": "need",
+     "start": 4.806,
+     "end": 5.053
+    },
+    {
+     "w": "a",
+     "start": 5.053,
+     "end": 5.217
+    },
+    {
+     "w": "real",
+     "start": 5.217,
+     "end": 5.546
+    },
+    {
+     "w": "theme.",
+     "start": 5.546,
+     "end": 5.792
+    }
+   ]
+  },
+  {
+   "id": "meet",
+   "text": "Meet Manasites.",
+   "start": 6.391,
+   "end": 7.484,
+   "words": [
+    {
+     "w": "Meet",
+     "start": 6.391,
+     "end": 6.664
+    },
+    {
+     "w": "Manasites.",
+     "start": 6.664,
+     "end": 7.483
+    }
+   ]
+  },
+  {
+   "id": "bring",
+   "text": "Bring in your site. Paste its link, and add the project files if you have them.",
+   "start": 8.434,
+   "end": 12.782,
+   "words": [
+    {
+     "w": "Bring",
+     "start": 8.434,
+     "end": 8.726
+    },
+    {
+     "w": "in",
+     "start": 8.726,
+     "end": 8.872
+    },
+    {
+     "w": "your",
+     "start": 8.872,
+     "end": 9.092
+    },
+    {
+     "w": "site.",
+     "start": 9.092,
+     "end": 9.384
+    },
+    {
+     "w": "Paste",
+     "start": 9.784,
+     "end": 10.101
+    },
+    {
+     "w": "its",
+     "start": 10.101,
+     "end": 10.291
+    },
+    {
+     "w": "link,",
+     "start": 10.291,
+     "end": 10.544
+    },
+    {
+     "w": "and",
+     "start": 10.754,
+     "end": 10.957
+    },
+    {
+     "w": "add",
+     "start": 10.957,
+     "end": 11.092
+    },
+    {
+     "w": "the",
+     "start": 11.092,
+     "end": 11.227
+    },
+    {
+     "w": "project",
+     "start": 11.227,
+     "end": 11.768
+    },
+    {
+     "w": "files",
+     "start": 11.768,
+     "end": 12.106
+    },
+    {
+     "w": "if",
+     "start": 12.106,
+     "end": 12.241
+    },
+    {
+     "w": "you",
+     "start": 12.241,
+     "end": 12.376
+    },
+    {
+     "w": "have",
+     "start": 12.376,
+     "end": 12.579
+    },
+    {
+     "w": "them.",
+     "start": 12.579,
+     "end": 12.782
+    }
+   ]
+  },
+  {
+   "id": "plan",
+   "text": "The AI engine plans every page, and every section.",
+   "start": 13.232,
+   "end": 16.453,
+   "words": [
+    {
+     "w": "The",
+     "start": 13.232,
+     "end": 13.389
+    },
+    {
+     "w": "AI",
+     "start": 13.389,
+     "end": 13.703
+    },
+    {
+     "w": "engine",
+     "start": 13.703,
+     "end": 14.174
+    },
+    {
+     "w": "plans",
+     "start": 14.174,
+     "end": 14.566
+    },
+    {
+     "w": "every",
+     "start": 14.566,
+     "end": 14.88
+    },
+    {
+     "w": "page,",
+     "start": 14.88,
+     "end": 15.272
+    },
+    {
+     "w": "and",
+     "start": 15.542,
+     "end": 15.752
+    },
+    {
+     "w": "every",
+     "start": 15.752,
+     "end": 16.033
+    },
+    {
+     "w": "section.",
+     "start": 16.033,
+     "end": 16.454
+    }
+   ]
+  },
+  {
+   "id": "map",
+   "text": "Then you watch it build, live, on the build map.",
+   "start": 16.853,
+   "end": 19.477,
+   "words": [
+    {
+     "w": "Then",
+     "start": 16.853,
+     "end": 17.053
+    },
+    {
+     "w": "you",
+     "start": 17.053,
+     "end": 17.186
+    },
+    {
+     "w": "watch",
+     "start": 17.186,
+     "end": 17.453
+    },
+    {
+     "w": "it",
+     "start": 17.453,
+     "end": 17.586
+    },
+    {
+     "w": "build,",
+     "start": 17.586,
+     "end": 17.853
+    },
+    {
+     "w": "live,",
+     "start": 18.023,
+     "end": 18.543
+    },
+    {
+     "w": "on",
+     "start": 18.643,
+     "end": 18.795
+    },
+    {
+     "w": "the",
+     "start": 18.795,
+     "end": 18.946
+    },
+    {
+     "w": "build",
+     "start": 18.946,
+     "end": 19.249
+    },
+    {
+     "w": "map.",
+     "start": 19.249,
+     "end": 19.477
+    }
+   ]
+  },
+  {
+   "id": "check",
+   "text": "Each page is checked against your original, section by section.",
+   "start": 19.977,
+   "end": 23.626,
+   "words": [
+    {
+     "w": "Each",
+     "start": 19.977,
+     "end": 20.168
+    },
+    {
+     "w": "page",
+     "start": 20.168,
+     "end": 20.486
+    },
+    {
+     "w": "is",
+     "start": 20.486,
+     "end": 20.613
+    },
+    {
+     "w": "checked",
+     "start": 20.613,
+     "end": 20.932
+    },
+    {
+     "w": "against",
+     "start": 20.932,
+     "end": 21.313
+    },
+    {
+     "w": "your",
+     "start": 21.313,
+     "end": 21.504
+    },
+    {
+     "w": "original,",
+     "start": 21.504,
+     "end": 22.077
+    },
+    {
+     "w": "section",
+     "start": 22.407,
+     "end": 22.895
+    },
+    {
+     "w": "by",
+     "start": 22.895,
+     "end": 23.138
+    },
+    {
+     "w": "section.",
+     "start": 23.138,
+     "end": 23.626
+    }
+   ]
+  },
+  {
+   "id": "fix",
+   "text": "Anything that's off gets fixed automatically, round after round.",
+   "start": 23.976,
+   "end": 27.623,
+   "words": [
+    {
+     "w": "Anything",
+     "start": 23.976,
+     "end": 24.411
+    },
+    {
+     "w": "that's",
+     "start": 24.411,
+     "end": 24.702
+    },
+    {
+     "w": "off",
+     "start": 24.702,
+     "end": 24.847
+    },
+    {
+     "w": "gets",
+     "start": 24.847,
+     "end": 25.137
+    },
+    {
+     "w": "fixed",
+     "start": 25.137,
+     "end": 25.5
+    },
+    {
+     "w": "automatically,",
+     "start": 25.5,
+     "end": 26.226
+    },
+    {
+     "w": "round",
+     "start": 26.566,
+     "end": 26.943
+    },
+    {
+     "w": "after",
+     "start": 26.943,
+     "end": 27.245
+    },
+    {
+     "w": "round.",
+     "start": 27.245,
+     "end": 27.623
+    }
+   ]
+  },
+  {
+   "id": "theme",
+   "text": "You get a real Shopify theme. Native sections and blocks you edit in the theme editor. No code.",
+   "start": 28.173,
+   "end": 34.147,
+   "words": [
+    {
+     "w": "You",
+     "start": 28.173,
+     "end": 28.335
+    },
+    {
+     "w": "get",
+     "start": 28.335,
+     "end": 28.578
+    },
+    {
+     "w": "a",
+     "start": 28.578,
+     "end": 28.74
+    },
+    {
+     "w": "real",
+     "start": 28.74,
+     "end": 29.063
+    },
+    {
+     "w": "Shopify",
+     "start": 29.063,
+     "end": 29.63
+    },
+    {
+     "w": "theme.",
+     "start": 29.63,
+     "end": 29.873
+    },
+    {
+     "w": "Native",
+     "start": 30.243,
+     "end": 30.665
+    },
+    {
+     "w": "sections",
+     "start": 30.665,
+     "end": 31.156
+    },
+    {
+     "w": "and",
+     "start": 31.156,
+     "end": 31.367
+    },
+    {
+     "w": "blocks",
+     "start": 31.367,
+     "end": 31.718
+    },
+    {
+     "w": "you",
+     "start": 31.718,
+     "end": 31.859
+    },
+    {
+     "w": "edit",
+     "start": 31.859,
+     "end": 32.14
+    },
+    {
+     "w": "in",
+     "start": 32.14,
+     "end": 32.28
+    },
+    {
+     "w": "the",
+     "start": 32.28,
+     "end": 32.421
+    },
+    {
+     "w": "theme",
+     "start": 32.421,
+     "end": 32.632
+    },
+    {
+     "w": "editor.",
+     "start": 32.632,
+     "end": 32.983
+    },
+    {
+     "w": "No",
+     "start": 33.453,
+     "end": 33.75
+    },
+    {
+     "w": "code.",
+     "start": 33.75,
+     "end": 34.147
+    }
+   ]
+  },
+  {
+   "id": "draft",
+   "text": "It lands as a draft. Your current theme stays live until you publish.",
+   "start": 34.647,
+   "end": 38.608,
+   "words": [
+    {
+     "w": "It",
+     "start": 34.647,
+     "end": 34.802
+    },
+    {
+     "w": "lands",
+     "start": 34.802,
+     "end": 35.189
+    },
+    {
+     "w": "as",
+     "start": 35.189,
+     "end": 35.345
+    },
+    {
+     "w": "a",
+     "start": 35.345,
+     "end": 35.5
+    },
+    {
+     "w": "draft.",
+     "start": 35.5,
+     "end": 35.887
+    },
+    {
+     "w": "Your",
+     "start": 36.287,
+     "end": 36.492
+    },
+    {
+     "w": "current",
+     "start": 36.492,
+     "end": 36.901
+    },
+    {
+     "w": "theme",
+     "start": 36.901,
+     "end": 37.106
+    },
+    {
+     "w": "stays",
+     "start": 37.106,
+     "end": 37.447
+    },
+    {
+     "w": "live",
+     "start": 37.447,
+     "end": 37.72
+    },
+    {
+     "w": "until",
+     "start": 37.72,
+     "end": 38.062
+    },
+    {
+     "w": "you",
+     "start": 38.062,
+     "end": 38.198
+    },
+    {
+     "w": "publish.",
+     "start": 38.198,
+     "end": 38.608
+    }
+   ]
+  },
+  {
+   "id": "mont1",
+   "text": "Download it as a zip, or build it in your store, with pages and menus set up.",
+   "start": 39.358,
+   "end": 43.964,
+   "words": [
+    {
+     "w": "Download",
+     "start": 39.358,
+     "end": 39.918
+    },
+    {
+     "w": "it",
+     "start": 39.918,
+     "end": 40.058
+    },
+    {
+     "w": "as",
+     "start": 40.058,
+     "end": 40.198
+    },
+    {
+     "w": "a",
+     "start": 40.198,
+     "end": 40.338
+    },
+    {
+     "w": "zip,",
+     "start": 40.338,
+     "end": 40.548
+    },
+    {
+     "w": "or",
+     "start": 40.808,
+     "end": 40.937
+    },
+    {
+     "w": "build",
+     "start": 40.937,
+     "end": 41.196
+    },
+    {
+     "w": "it",
+     "start": 41.196,
+     "end": 41.326
+    },
+    {
+     "w": "in",
+     "start": 41.326,
+     "end": 41.455
+    },
+    {
+     "w": "your",
+     "start": 41.455,
+     "end": 41.649
+    },
+    {
+     "w": "store,",
+     "start": 41.649,
+     "end": 41.908
+    },
+    {
+     "w": "with",
+     "start": 42.218,
+     "end": 42.436
+    },
+    {
+     "w": "pages",
+     "start": 42.436,
+     "end": 42.946
+    },
+    {
+     "w": "and",
+     "start": 42.946,
+     "end": 43.164
+    },
+    {
+     "w": "menus",
+     "start": 43.164,
+     "end": 43.601
+    },
+    {
+     "w": "set",
+     "start": 43.601,
+     "end": 43.819
+    },
+    {
+     "w": "up.",
+     "start": 43.819,
+     "end": 43.964
+    }
+   ]
+  },
+  {
+   "id": "mont2",
+   "text": "Compare side by side. Watch the code being written. Pause any time, and keep everything built.",
+   "start": 44.264,
+   "end": 49.859,
+   "words": [
+    {
+     "w": "Compare",
+     "start": 44.264,
+     "end": 44.805
+    },
+    {
+     "w": "side",
+     "start": 44.805,
+     "end": 45.166
+    },
+    {
+     "w": "by",
+     "start": 45.166,
+     "end": 45.437
+    },
+    {
+     "w": "side.",
+     "start": 45.437,
+     "end": 45.798
+    },
+    {
+     "w": "Watch",
+     "start": 45.798,
+     "end": 46.159
+    },
+    {
+     "w": "the",
+     "start": 46.159,
+     "end": 46.339
+    },
+    {
+     "w": "code",
+     "start": 46.339,
+     "end": 46.7
+    },
+    {
+     "w": "being",
+     "start": 46.7,
+     "end": 47.061
+    },
+    {
+     "w": "written.",
+     "start": 47.061,
+     "end": 47.422
+    },
+    {
+     "w": "Pause",
+     "start": 47.422,
+     "end": 47.693
+    },
+    {
+     "w": "any",
+     "start": 47.693,
+     "end": 47.964
+    },
+    {
+     "w": "time,",
+     "start": 47.964,
+     "end": 48.325
+    },
+    {
+     "w": "and",
+     "start": 48.325,
+     "end": 48.595
+    },
+    {
+     "w": "keep",
+     "start": 48.595,
+     "end": 48.866
+    },
+    {
+     "w": "everything",
+     "start": 48.866,
+     "end": 49.498
+    },
+    {
+     "w": "built.",
+     "start": 49.498,
+     "end": 49.859
+    }
+   ]
+  },
+  {
+   "id": "mont3",
+   "text": "On the web, on your phone, or in the desktop app for agencies.",
+   "start": 50.159,
+   "end": 53.782,
+   "words": [
+    {
+     "w": "On",
+     "start": 50.159,
+     "end": 50.342
+    },
+    {
+     "w": "the",
+     "start": 50.342,
+     "end": 50.525
+    },
+    {
+     "w": "web,",
+     "start": 50.525,
+     "end": 50.799
+    },
+    {
+     "w": "on",
+     "start": 50.889,
+     "end": 51.033
+    },
+    {
+     "w": "your",
+     "start": 51.033,
+     "end": 51.25
+    },
+    {
+     "w": "phone,",
+     "start": 51.25,
+     "end": 51.539
+    },
+    {
+     "w": "or",
+     "start": 51.839,
+     "end": 51.983
+    },
+    {
+     "w": "in",
+     "start": 51.983,
+     "end": 52.127
+    },
+    {
+     "w": "the",
+     "start": 52.127,
+     "end": 52.271
+    },
+    {
+     "w": "desktop",
+     "start": 52.271,
+     "end": 52.775
+    },
+    {
+     "w": "app",
+     "start": 52.775,
+     "end": 52.919
+    },
+    {
+     "w": "for",
+     "start": 52.919,
+     "end": 53.135
+    },
+    {
+     "w": "agencies.",
+     "start": 53.135,
+     "end": 53.782
+    }
+   ]
+  },
+  {
+   "id": "cta",
+   "text": "Your site, rebuilt in Shopify. Manasites dot com.",
+   "start": 55.232,
+   "end": 58.697,
+   "words": [
+    {
+     "w": "Your",
+     "start": 55.232,
+     "end": 55.991
+    },
+    {
+     "w": "site,",
+     "start": 55.991,
+     "end": 57.002
+    },
+    {
+     "w": "rebuilt",
+     "start": 57.332,
+     "end": 57.676
+    },
+    {
+     "w": "in",
+     "start": 57.676,
+     "end": 57.791
+    },
+    {
+     "w": "Shopify.",
+     "start": 57.791,
+     "end": 58.192
+    },
+    {
+     "w": "Manasites",
+     "start": 58.272,
+     "end": 58.527
+    },
+    {
+     "w": "dot",
+     "start": 58.527,
+     "end": 58.612
+    },
+    {
+     "w": "com.",
+     "start": 58.612,
+     "end": 58.697
+    }
+   ]
+  }
+ ]
+}

@@ -13,6 +13,7 @@ vi.hoisted(() => {
 });
 
 import { HostedNav, staffNav } from '../src/hosted/HostedNav';
+import { WorkspaceRail } from '../src/hosted/WorkspaceRail';
 import { superAdminNav } from '../src/hosted/admin/superNav';
 import { StaffAdminApp, staffRoute } from '../src/hosted/admin/AdminApp';
 import { ConsoleProvider, staffPageFromHash, type ConsoleInfo } from '../src/hosted/admin/console';
@@ -36,6 +37,9 @@ function expectNoSuperAdmin(html: string, { workspace = false } = {}) {
 
 const noop = () => {};
 const nav = (props: Partial<Parameters<typeof HostedNav>[0]>) => renderToStaticMarkup(createElement(HostedNav, { view: 'admin', hash: '#admin/purchases', role: 'admin', dark: false, onToggleTheme: noop, onSignOut: noop, email: 'patrick@example.com', ...props }));
+/** The customer pages' menus (Builds home v2, 2026-12-07): the side rail and the phone tabs. */
+const rail = (role: 'admin' | null) => renderToStaticMarkup(createElement(WorkspaceRail, { view: 'builds', role, roleLabel: null, email: 'patrick@example.com', demo: false, reconnecting: false, credits: undefined, holds: undefined, request: null, dark: false, onToggleTheme: noop, onOpenSettings: noop, onChanged: noop, onSignOut: noop }));
+const workspaceNav = (role: 'admin' | null) => rail(role) + nav({ view: 'builds', hash: '#builds', role });
 
 describe('the menu as an admin', () => {
   it('shows only Purchases, Invite codes, Build stores and the way back, on every admin address', () => {
@@ -54,15 +58,17 @@ describe('the menu as an admin', () => {
     expectNoSuperAdmin(nav({ superNav: superAdminNav, hash: '#admin/purchases' }));
   });
 
-  it('the workspace menu has "Back to admin" but no Usage', () => {
-    const html = nav({ view: 'builds', hash: '#builds' });
-    expect(html).toContain('Back to admin');
+  it('the workspace menu has a way back to the console (Admin) but no Usage', () => {
+    const html = workspaceNav('admin');
+    expect(html).toContain('href="#admin/purchases"');
+    expect(html).toMatch(/>\s*Admin( console)?</);
     expectNoSuperAdmin(html, { workspace: true });
   });
 
   it('a customer sees no console links at all', () => {
-    const html = nav({ view: 'builds', hash: '#builds', role: null });
-    expect(html).not.toContain('Back to admin');
+    const html = workspaceNav(null);
+    expect(html).not.toContain('href="#admin');
+    expect(html).not.toMatch(/>\s*Admin( console)?</);
     expectNoSuperAdmin(html, { workspace: true });
   });
 

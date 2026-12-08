@@ -7,18 +7,24 @@ import { config } from '../config';
 import { db, type FactoryJobRecord } from '../db';
 import { decrypt } from '../security';
 import { CloudPassError, CloudRequestError, cloudFetch, cloudRequired } from '../cloud-client';
-import { runQa, summarizeCheck } from './qa';
+import { checkIssues, runQa, summarizeCheck } from './qa';
+import { appendFixRecord, countBy, fixPagesOf, jobValues, meanStepCost, planFixRound, roundStopReason, readFixRecords, recordRoundResult, renderFixStepPrompt, savePromptCopy, sectionFilesFor, sharedFixStep, type PlannedFixStep } from './fix-steps';
+import { hostedEngineCap } from '../hosted/holds';
+import { guardedLedgerTotal } from './ledger-guard';
 import { QaCaptureError, runQaViaCloud } from './qa-cloud';
-import { buildSpawnEnv, clearSignalFiles, cloneBlockerSignals, effectiveModel, forgetCloneSession, modelCapNote, noteActivity, removeWorkspaceTranscripts, resumableCloneSession, spawnClone, spawnFix, spawnStep, stepSignalPath, type CloudStep, type RunHandle } from './runner';
-import { trustWorkspace } from './scaffolder';
+import { buildSpawnEnv, clearSignalFiles, cloneBlockerSignals, effectiveModel, engineLedgerPath, forgetCloneSession, modelCapNote, noteActivity, removeWorkspaceTranscripts, resumableCloneSession, spawnClone, spawnFix, spawnFixStep, spawnStep, stepSignalPath, type CloudStep, type RunHandle } from './runner';
+import { ensureThemeConfig, refreshMintWiring, trustWorkspace } from './scaffolder';
+import { mintKeyEnv } from './mint-keys';
+import { DraftThemeError, draftTheme, uploadToDraft } from './theme-sync';
+import { rememberJobToken } from './redact';
 import { getFactorySettings } from './settings';
-import { pageProgress, readLocalBuild, readStepProgress, stepsDir, writeLocalBuild, writeStepProgress, type LocalBuild, type StepEntry, type StepProgress } from './progress';
+import { dropOpenStepTimes, pageProgress, readLocalBuild, readStepProgress, stampSteps, stepsDir, writeLocalBuild, writeStepProgress, type LocalBuild, type StepEntry, type StepProgress } from './progress';
 import type { FactorySettings, RunResult, SessionUsage } from './types';
 import { resourcePath } from '../runtime-paths';
 import { killTree, ownProcessGroup } from '../platform/proc';
 import { hostedConfig } from '../hosted/config';
 import { exportWhenFinished } from './theme-export';
-import { localStepService, type StepCall } from './step-service';
+import { localRecipe, localStepService, type StepCall } from './step-service';
 import { envAny } from '../../engine/src/env-names';
 
 const min = (minutes: number) => minutes * 60_000;
@@ -48,11 +54,16 @@ async function publishDevThemeToLive(job: FactoryJobRecord): Promise<{ ok: boole
     const api = `https://${shop}/admin/api/${config.shopify.apiVersion}`;
     const headers = { 'X-Shopify-Access-Token': token, 'Content-Type': 'application/json' };
 
+    rememberJobToken(job.id, token);
+    // SEC-07: the theme the server confirmed for this build (database), never only the workspace's word.
+    // A different id in qa/state/theme.json stops the publish. The name lookup is for a build with no
+    // draft theme on record at all.
     let devThemeId: number | undefined;
     try {
-      const state = JSON.parse(await readFile(path.join(job.workspace_path, 'qa', 'state', 'theme.json'), 'utf8')) as { dev_theme_id?: number };
-      devThemeId = state.dev_theme_id;
-    } catch { /* fall through to name lookup */ }
+      devThemeId = (await draftTheme(job, shop, token, { allowLive: true })).id;
+    } catch (error) {
+      if (!(error instanceof DraftThemeError) || error.code !== 'none') return { ok: false, detail: error instanceof Error ? error.message : 'draft theme check failed' };
+    }
     if (!devThemeId) {
       const list = (await (await fetch(`${api}/themes.json`, { headers })).json()) as { themes?: Array<{ id: number; name: string }> };
       devThemeId = list.themes?.find((theme) => theme.name === job.dev_theme_name)?.id;
@@ -112,7 +123,8 @@ async function runSnapshot(job: FactoryJobRecord, action: 'save' | 'restore', it
   return new Promise((resolve) => {
     const finish = (ok: boolean, detail: string) => { void log(`[factory ${new Date().toISOString()}] snapshot ${action} ${iteration}: ${ok ? 'ok' : `FAILED — ${detail}`}\n`); resolve({ ok, detail }); };
     let child: ReturnType<typeof spawn>;
-    try { child = spawn(process.execPath, [script, action, String(iteration)], { cwd: job.workspace_path, shell: false, windowsHide: true, detached: ownProcessGroup, env: buildSpawnEnv() }); }
+    // snapshot.mjs mints a store token: it gets the run's key (SEC-01, mint-keys.ts).
+    try { child = spawn(process.execPath, [script, action, String(iteration)], { cwd: job.workspace_path, shell: false, windowsHide: true, detached: ownProcessGroup, env: buildSpawnEnv(mintKeyEnv(job.id)) }); }
     catch (error) { finish(false, error instanceof Error ? error.message : 'spawn failed'); return; }
     let settled = false;
     const once = (ok: boolean, detail: string) => { if (!settled) { settled = true; clearTimeout(timer); finish(ok, detail); } };
@@ -181,7 +193,12 @@ async function firstLines(target: string, count = 6) {
 export type RunMode = { kind: 'check' } | { kind: 'fix'; rounds: number };
 /** registerKill: the hook that stops whatever runs right now (resolves once the process trees were
  *  told to stop — the scheduler waits for that on quit, so nothing outlives the app). */
-export interface DriveControl { signal: AbortSignal; registerKill: (kill: ((reason?: string) => void | Promise<void>) | null) => void; onUsageLimit?: () => void; mode?: RunMode; }
+export interface DriveControl { signal: AbortSignal; registerKill: (kill: ((reason?: string) => void | Promise<void>) | null) => void; onUsageLimit?: (detail?: string) => void; mode?: RunMode; }
+
+/** A limit stop's status line: the runner's own words when it knows which limit and when it opens
+ *  again (runner.ts limitDetail), else the general line. */
+export const limitStopText = (detail: string | undefined, general = 'Usage limit reached — retry later') =>
+  detail && /^AI (?:plan|engine spending) limit/.test(detail) ? detail : general;
 
 async function transition(jobId: string, status: string, detail: string | null = null, extra: Partial<FactoryJobRecord> = {}) {
   const job = await db.updateFactoryJob(jobId, { status, status_detail: detail, ...extra });
@@ -251,6 +268,9 @@ export async function driveJob(jobId: string, control: DriveControl) {
     // Headless `claude -p` ignores the scoped allowlist unless the workspace is trusted.
     // Ensure it on every run (idempotent) so resumed jobs are covered too.
     await trustWorkspace(job.workspace_path);
+    // SEC-01: an older workspace still has the permanent mint key in job.json and a qa/lib.mjs that
+    // reads it. Take the key out and give it the current lib.mjs (reads FACTORY_MINT_KEY).
+    await refreshMintWiring(job.workspace_path);
 
     // Hand-started check / fix rounds: straight to the loop, never the first build step.
     if (control.mode) { await runConvergenceLoop(job, settings, control); return; }
@@ -308,7 +328,7 @@ async function runLocalClone(job: FactoryJobRecord, settings: FactorySettings, c
   // An interrupted build (a restart, Pause → Resume, a stuck session restarted) carries on in its
   // own AI session, so the work already done isn't paid for again. Claude Code only: Manasites
   // Engine keeps no session to resume.
-  const resumeId = settings.buildEngine !== 'themebot' ? await resumableCloneSession(job) : null;
+  const resumeId = settings.buildEngine !== 'manasites' ? await resumableCloneSession(job) : null;
   if (resumeId) await noteActivity(job.workspace_path, 'Carrying on in the same AI session, from where the build stopped', 'clone-0', 'step');
   let handle = spawnClone(job, settings.secretScrub, timeouts, settings.cloneModel, resumeId ? { sessionId: resumeId } : undefined);
   let outcome = await awaitRun(handle, control);
@@ -339,8 +359,9 @@ async function runLocalClone(job: FactoryJobRecord, settings: FactorySettings, c
   if (outcome.outcome === 'usage_limit') {
     await db.finishFactoryIteration(iterationRow.id, 'failed');
     // "AI plan limit reached — resets at <time>" when the plan said when; the panel shows the time.
-    await transition(job.id, 'blocked', outcome.detail?.startsWith('AI plan limit') ? outcome.detail : 'Usage limit reached — retry later');
-    control.onUsageLimit?.();
+    const detail = limitStopText(outcome.detail);
+    await transition(job.id, 'blocked', detail);
+    control.onUsageLimit?.(detail);
     return false;
   }
   if (outcome.outcome === 'budget') {
@@ -434,6 +455,13 @@ export const recipeFromCloud = () => cloudRequired;
  */
 export const hostedStepBuilds = () => config.hosted && !/^(off|0|false|no)$/i.test(envAny('MANASITES_HOSTED_STEP_BUILDS')?.trim() ?? '');
 
+/**
+ * True when web (hosted) fix rounds run in short steps (fix-steps.ts; the default). One long fix
+ * session re-read the whole report and its own history on every AI call ($10 for one round of a
+ * 10-page site). MANASITES_HOSTED_FIX_STEPS=off goes back to that single session.
+ */
+export const hostedFixSteps = () => config.hosted && !/^(off|0|false|no)$/i.test(envAny('MANASITES_HOSTED_FIX_STEPS')?.trim() ?? '');
+
 /** Where a step build gets its steps: Manasites Cloud over HTTP, or the local step service. */
 export interface StepSource { call: StepCall; local: boolean }
 
@@ -476,7 +504,11 @@ function cloudProblem(error: unknown): string {
   return error instanceof Error ? error.message : 'Manasites Cloud could not be reached.';
 }
 
-const sameInstant = (a: unknown, b: unknown) => a != null && b != null && new Date(String(a)).getTime() === new Date(String(b)).getTime();
+/** Postgres hands back started_at as a Date, and String(Date) drops the milliseconds: the old
+ *  `new Date(String(x))` never matched the ISO time saved in build.json, so on the web server every
+ *  Resume and every restart started a new step build from step 1 (found 2026-11-29). */
+const instant = (value: unknown) => (value instanceof Date ? value.getTime() : new Date(String(value)).getTime());
+export const sameInstant = (a: unknown, b: unknown) => a != null && b != null && instant(a) === instant(b);
 
 /** The page list from qa/state/inventory.json, in the compact shape POST /v1/builds/:id/pages takes. */
 async function inventoryPages(workspace: string): Promise<Array<Record<string, unknown>> | null> {
@@ -508,6 +540,8 @@ async function createCloudBuild(job: FactoryJobRecord, startedAt: string, keepSt
   const created = await call<{ buildId: string; recipeVersion?: string; plan?: PlanEntry[] }>('/v1/builds', {
     name: job.name, prefix: job.prefix, storeHost: new URL(job.store_url).host, reactUrl: job.react_url,
     root: job.workspace_path, devThemeName: job.dev_theme_name, qaEngine: job.qa_engine, rebuiltRoutes,
+    // Web builds: no AI check step after each page (cost plan C5); the free check runs after the build.
+    ...(config.hosted ? { verifySteps: false } : {}),
   });
   const build: LocalBuild = { buildId: created.buildId, jobStartedAt: startedAt, createdAt: new Date().toISOString(), recipeVersion: created.recipeVersion ?? null, pagesHash: null };
   await writeLocalBuild(job.workspace_path, build);
@@ -589,6 +623,10 @@ async function runStepBuild(job: FactoryJobRecord, settings: FactorySettings, co
   const startedAt = job.started_at ?? new Date().toISOString();
   // Resume after a blocker: the old BLOCKED.md / ABORTED.md must not end the new run at once.
   await clearSignalFiles(cloneBlockerSignals(job));
+  // A build made before the app wrote the theme's config files: add them, and put them on its draft
+  // theme now (its skeleton push is long done), or Shopify won't preview it (scaffolder.ts).
+  const configAdded = await ensureThemeConfig(workspace, job.name).catch(() => []);
+  if (configAdded.length && await fileExists(path.join(workspace, 'qa', 'state', 'theme.json'))) await uploadToDraft(job).catch(() => {});
 
   // Same run (Resume, a restart) → the same Cloud build, continuing at its first unfinished step.
   // A Rebuild resets started_at → a new build.
@@ -607,18 +645,23 @@ async function runStepBuild(job: FactoryJobRecord, settings: FactorySettings, co
 
   const session = randomUUID();
   const saved = await readStepProgress(workspace);
-  const progress: StepProgress = saved?.buildId === build.buildId ? { ...saved, unacked: saved.unacked ?? [] } : { buildId: build.buildId, recipeVersion: build.recipeVersion, updatedAt: '', state: 'running', detail: null, steps: [], unacked: [] };
+  // A step left "running" by a crash has no known end: its time is dropped, never guessed.
+  const progress: StepProgress = saved?.buildId === build.buildId ? { ...saved, steps: dropOpenStepTimes(Array.isArray(saved.steps) ? saved.steps : []), unacked: saved.unacked ?? [] } : { buildId: build.buildId, recipeVersion: build.recipeVersion, updatedAt: '', state: 'running', detail: null, steps: [], unacked: [] };
   progress.state = 'running';
   progress.detail = null;
   const running = new Map<string, { step: CloudStep; handle: RunHandle; ended: Promise<{ id: string; result: RunResult }> }>();
-  // Web builds run at most 2 steps side by side: the server runs a few builds at once.
-  const limit = Math.min(source.local ? 2 : 4, Math.max(1, settings.pageConcurrency ?? 2));
+  // Builds from the local recipe (web builds, desktop step builds) run at most 3 steps side by side:
+  // the server runs a few builds at once. The setting picks 1 to 3 (web default 3, desktop 2).
+  const limit = Math.min(source.local ? 3 : 4, Math.max(1, settings.pageConcurrency ?? 2));
   let ranSteps = 0;
   let recreated = false;
 
   const save = async (plan?: PlanEntry[]) => {
+    // The times (build map) live only here: the Cloud's plan has none, so they carry over by step id.
+    const previous = progress.steps;
     if (plan) progress.steps = plan.map((entry) => ({ id: entry.id, kind: entry.kind, title: entry.title, status: entry.status, ...(entry.page ? { page: entry.page } : {}) }));
     progress.steps = progress.steps.map((entry) => (running.has(entry.id) ? { ...entry, status: 'running' as const } : entry.status === 'running' ? { ...entry, status: 'pending' as const } : entry));
+    progress.steps = stampSteps(progress.steps, previous, new Set(running.keys()), Date.now());
     progress.updatedAt = new Date().toISOString();
     await writeStepProgress(workspace, progress).catch(() => {});
   };
@@ -759,7 +802,7 @@ async function runStepBuild(job: FactoryJobRecord, settings: FactorySettings, co
       // Anything else stops the build once the steps still running have ended (no new ones start).
       if (result.outcome === 'aborted') stop = { status: 'aborted', detail: detail || 'Identity mismatch (ABORTED.md)', iteration: 'failed' };
       else if (result.outcome === 'blocked') stop = { status: 'blocked', detail: detail || 'Blocked (BLOCKED.md)', iteration: 'failed' };
-      else if (result.outcome === 'usage_limit') stop = { status: 'blocked', detail: 'Usage limit reached — retry later', iteration: 'failed', usageLimit: true };
+      else if (result.outcome === 'usage_limit') stop = { status: 'blocked', detail: limitStopText(result.detail), iteration: 'failed', usageLimit: true };
       else if (result.outcome === 'budget') stop = { status: 'blocked', detail: result.detail ?? 'Build budget reached', iteration: 'failed' };
       else if (result.outcome === 'spawn_error') stop = { status: 'failed', detail: result.detail ?? 'Could not launch the Claude CLI — check the path in Settings.', iteration: 'failed' };
       else stop = { status: 'blocked', detail: `CLI stalled: ${result.detail ?? result.outcome}`, iteration: 'timed_out' };
@@ -793,7 +836,7 @@ async function runStepBuild(job: FactoryJobRecord, settings: FactorySettings, co
   const reason = stop ?? { status: 'blocked' as const, detail: 'The build stopped.', iteration: 'failed' as const };
   await db.finishFactoryIteration(iterationRow.id, reason.iteration);
   await transition(job.id, reason.status, reason.detail, reason.status === 'blocked' ? {} : { error: reason.status === 'failed' ? reason.detail : null, finished_at: new Date().toISOString() });
-  if (reason.usageLimit) control.onUsageLimit?.();
+  if (reason.usageLimit) control.onUsageLimit?.(reason.detail);
   return false;
 }
 
@@ -895,6 +938,8 @@ async function runConvergenceLoop(job: FactoryJobRecord, settings: FactorySettin
     await db.finishFactoryIteration(qaRow.id, regressed ? 'regressed' : 'succeeded', { score: qa.score, breakdown: qa.breakdown, report_path: qa.summaryPath });
     const scored = await db.updateFactoryJob(job.id, { last_score: qa.score, score_history: history });
     if (scored) await db.syncCloneProjectFromJob(scored).catch(() => {}); // mirror the fresh score immediately
+    // What the fix round before this check changed and cost (fix-rounds.jsonl), before old reports are pruned.
+    if (iteration > 1) await recordRoundResult(job, iteration - 1, iteration, previousScore, qa.score).catch(() => null);
 
     const qaLogPath = path.join(job.workspace_path, 'factory', 'logs', `qa-${iteration}.log`);
 
@@ -947,6 +992,17 @@ async function runConvergenceLoop(job: FactoryJobRecord, settings: FactorySettin
       await transition(job.id, mode ? 'checked' : 'exhausted', NOTHING_TO_FIX(qa.score), { finished_at: new Date().toISOString() });
       return;
     }
+    // Stop rules of the automatic loop (web builds; cost plan C4): no round that cannot reach the goal,
+    // none after a flat round that already used Opus, none at more than $3 per point far from the goal.
+    if (!mode && hostedFixSteps()) {
+      const listed = await checkIssues(job, iteration).catch(() => null);
+      const why = listed ? await roundStopReason(job, iteration, qa.score, qa.subscores, job.score_threshold, listed, settings.scoreWeights).catch(() => null) : null;
+      if (why) {
+        const restoreNote = await maybeRestoreBest(job, best, qa.score, iteration, qaLogPath);
+        await transition(job.id, 'exhausted', `${why}${restoreNote}`, { finished_at: new Date().toISOString() });
+        return;
+      }
+    }
     if (!(await runFixSession(job, iteration, qa.summaryPath, qa.issueCount, regressed, settings, control, fixLabel(iteration)))) return;
   }
 }
@@ -959,6 +1015,11 @@ async function runFixSession(job: FactoryJobRecord, iteration: number, summaryPa
   await runSnapshot(job, 'save', iteration, qaLogPath);
   // The snapshot can take minutes: a pause/cancel meanwhile set the status — keep it.
   if (control.signal.aborted) return false;
+  // Web builds: the round in short steps (null = this build can't, so one session as before).
+  if (hostedFixSteps() && !recipeFromCloud()) {
+    const stepped = await runFixSteps(job, iteration, regressed, settings, control, label);
+    if (stepped !== null) return stepped;
+  }
   await transition(job.id, 'fixing', `${label} — fixing ${issueCount} issue(s)`);
   // Manasites Cloud builds get the fix prompt from the Cloud, on stdin; others render the local template.
   let cloudFix: { prompt: string; model: string } | null = null;
@@ -980,7 +1041,15 @@ async function runFixSession(job: FactoryJobRecord, iteration: number, summaryPa
   const fixModel = cloudFix ? effectiveModel(cloudFix.model, fixCap) : fixCap;
   const capNote = cloudFix && !config.hosted ? modelCapNote(cloudFix.model, fixCap, 'fix rounds') : null;
   if (capNote) await noteActivity(job.workspace_path, capNote, `fix-${iteration}`);
+  const singleStarted = Date.now();
+  await appendFixRecord(job, { v: 1, type: 'round', at: new Date().toISOString(), jobId: job.id, jobName: job.name, iteration, mode: 'single', issues: issueCount });
   const outcome = await awaitRun(spawnFix(job, iteration, settings.secretScrub, { inactivityMs: min(settings.inactivityTimeoutMin), wallClockMs: min(settings.fixTimeoutMin) }, fixModel, cloudFix?.prompt), control);
+  await appendFixRecord(job, {
+    v: 1, type: 'step', at: new Date().toISOString(), jobId: job.id, jobName: job.name, iteration, stepId: `fix-${iteration}`, kind: 'single', label: 'One session',
+    pages: [], model: fixModel, escalated: false, maxTurns: null, issues: issueCount, omitted: 0, issuesByPage: {}, issueKinds: {}, promptChars: cloudFix?.prompt.length ?? null,
+    outcome: outcome.outcome, detail: outcome.detail ?? null, startedAt: new Date(singleStarted).toISOString(), durationMs: Date.now() - singleStarted,
+    session: outcome.usage?.session ?? null, usage: outcome.usage ?? null, summary: null,
+  });
   if (cloudFix) {
     await cleanTranscripts(job);
     const buildId = (await readLocalBuild(job.workspace_path))?.buildId;
@@ -995,8 +1064,9 @@ async function runFixSession(job: FactoryJobRecord, iteration: number, summaryPa
   }
   if (outcome.outcome === 'usage_limit') {
     await db.finishFactoryIteration(fixRow.id, 'failed');
-    await transition(job.id, 'blocked', 'Usage limit reached during fix session — retry later');
-    control.onUsageLimit?.();
+    const detail = limitStopText(outcome.detail, 'Usage limit reached during fix session — retry later');
+    await transition(job.id, 'blocked', detail);
+    control.onUsageLimit?.(detail);
     return false;
   }
   if (outcome.outcome === 'budget') {
@@ -1011,6 +1081,174 @@ async function runFixSession(job: FactoryJobRecord, iteration: number, summaryPa
   }
   // sentinel or exit-without-sentinel: proceed to re-QA either way — QA is the ground truth.
   await db.finishFactoryIteration(fixRow.id, outcome.outcome === 'sentinel' ? 'succeeded' : 'failed', { report_path: path.join('qa', 'reports', `fix-complete-${iteration}.md`) });
+  return true;
+}
+
+/**
+ * A web build's fix round in short steps (fix-steps.ts, planner version 2): a one-session or pattern
+ * step alone first, page steps two at a time, the shared step alone last. Each step's cost, findings
+ * and outcome go to fix-rounds.jsonl. Returns false when the run must stop, true to check again, and
+ * null when this build can't run steps (no check data, or no fixStep in the recipe): the caller then
+ * runs one session as before.
+ */
+async function runFixSteps(job: FactoryJobRecord, iteration: number, regressed: boolean, settings: FactorySettings, control: DriveControl, label: string): Promise<boolean | null> {
+  const workspace = job.workspace_path;
+  const issues = await checkIssues(job, iteration);
+  const recipe = localRecipe();
+  if (!issues?.length || !recipe.fixStep({})) return null;
+  const pages = await fixPagesOf(workspace);
+  const previous = await readFixRecords(workspace);
+  const fixCap = settings.fixModel ?? settings.cloneModel;
+  const planOptions = { iteration, fixCap, previous };
+  const round = planFixRound(issues, pages, planOptions);
+  const plan = round.steps;
+
+  // Nothing a step can work on (only notes, or parts Opus could not improve either): no paid round.
+  if (!plan.length) {
+    const fresh = await db.getFactoryJob(job.id);
+    const why = round.skipped.length ? ' The differences left did not improve with the strongest model either, so no more AI time is spent on them.' : '';
+    await transition(job.id, control.mode ? 'checked' : 'exhausted', `${NOTHING_TO_FIX(fresh?.last_score ?? job.last_score ?? 0)}${why}`, { finished_at: new Date().toISOString() });
+    return false;
+  }
+
+  // Stop rule (cost plan C4.2): never start a round the budget cannot finish.
+  const capUsd = config.hosted ? await hostedEngineCap(job.id).catch(() => null) : null;
+  // SEC-04: never less than the highest total the server has seen for the build (ledger-guard.ts).
+  const spentUsd = config.hosted ? await guardedLedgerTotal(job.id, engineLedgerPath(job.id)).then((spent) => spent.total).catch(() => null) : null;
+  const budgetLeftUsd = capUsd != null && spentUsd != null ? Math.max(0, capUsd - spentUsd) : null;
+  const estimateUsd = Math.round(plan.length * Math.min(meanStepCost(previous), 1.5) * 100) / 100;
+  if (budgetLeftUsd != null && budgetLeftUsd < estimateUsd) {
+    await appendFixRecord(job, { v: 1, type: 'round', at: new Date().toISOString(), jobId: job.id, jobName: job.name, iteration, mode: 'steps', issues: issues.length, recipeVersion: recipe.version, planner: 2, fixable: round.fixable, notes: round.notes, skipped: round.skipped, estimateUsd, budgetLeftUsd, steps: [] });
+    await transition(job.id, 'blocked', `Build budget reached: the next fix round needs about $${estimateUsd.toFixed(2)} of AI and $${budgetLeftUsd.toFixed(2)} is left. Raise "Budget per build" in Settings, then press Resume.`);
+    return false;
+  }
+
+  const base = jobValues(job, recipe);
+  const requestsFile = path.join(workspace, 'qa', 'reports', `fix-${iteration}-shared-requests.md`);
+  const completeFile = path.join(workspace, 'qa', 'reports', `fix-complete-${iteration}.md`);
+  const signalOf = (step: PlannedFixStep) => path.join(workspace, ...step.signal.split('/'));
+  await clearSignalFiles([...plan.map(signalOf), signalOf(sharedFixStep([], planOptions)), requestsFile, completeFile]);
+
+  await appendFixRecord(job, {
+    v: 1, type: 'round', at: new Date().toISOString(), jobId: job.id, jobName: job.name, iteration, mode: 'steps', issues: issues.length, recipeVersion: recipe.version,
+    planner: 2, fixable: round.fixable, notes: round.notes, skipped: round.skipped, estimateUsd, budgetLeftUsd,
+    steps: plan.map((step) => ({ id: step.id, kind: step.kind, pages: step.pages.map((page) => page.route), model: step.model, escalated: step.escalated, issues: step.issues.length, omitted: step.omitted, maxTurns: step.maxTurns, capUsd: step.capUsd })),
+  });
+  const fixRow = await recordIteration(job, iteration, 'fix', path.join('factory', 'logs', `fix-${iteration}.log`));
+  const modelName = (model: string) => model.charAt(0).toUpperCase() + model.slice(1);
+  await noteActivity(workspace, `Fixing ${round.fixable} difference(s) in ${plan.length} short step(s)${round.notes ? ` (${round.notes} note(s) not counted)` : ''}: ${plan.map((step) => `${step.label} (${step.issues.length + step.omitted}, ${modelName(step.model)})`).join(' · ')}`, `fix-${iteration}`);
+
+  type Running = { step: PlannedFixStep; handle: RunHandle; startedAt: number; promptChars: number; ended: Promise<{ id: string; result: RunResult }> };
+  const running = new Map<string, Running>();
+  const finished: Array<{ step: PlannedFixStep; outcome: string; summary: string | null }> = [];
+  let stop: { status: 'blocked' | 'failed'; detail: string; usageLimit?: boolean } | null = null;
+  let parts = plan.length;
+  const describe = () => {
+    const titles = [...running.values()].map((entry) => entry.step.label);
+    return `${label} — ${titles.length ? `fixing ${titles.slice(0, 2).join(' · ')}` : 'fixing'} (${finished.length} of ${parts} parts done)`;
+  };
+  const killAll = (reason?: string) => Promise.all([...running.values()].map((entry) => entry.handle.kill(reason))).then(() => {});
+  control.registerKill(killAll);
+  const onAbort = () => { void killAll('killed'); };
+  control.signal.addEventListener('abort', onAbort);
+
+  const start = async (step: PlannedFixStep) => {
+    if (control.signal.aborted) return;
+    const requests = step.kind === 'shared' ? (await readFile(requestsFile, 'utf8').catch(() => '')).trim() || null : null;
+    const sectionFiles = await sectionFilesFor(workspace, step).catch(() => null);
+    const prompt = renderFixStepPrompt(recipe, base, step, { iteration, regressed, allIssues: issues, requests, sectionFiles });
+    if (!prompt) return;
+    await savePromptCopy(workspace, step.id, prompt);
+    const handle = spawnFixStep(job, { id: step.id, kind: step.kind, iteration, prompt, signal: step.signal, maxTurns: step.maxTurns, label: step.label, capUsd: step.capUsd, maxContext: step.maxContext }, step.model, settings.secretScrub, { inactivityMs: min(settings.inactivityTimeoutMin), wallClockMs: min(settings.fixTimeoutMin) });
+    running.set(step.id, { step, handle, startedAt: Date.now(), promptChars: prompt.length, ended: handle.result.then((result) => ({ id: step.id, result })) });
+    if (control.signal.aborted) { void handle.kill('killed'); return; }
+    await transition(job.id, 'fixing', describe());
+  };
+  const settle = async (id: string, result: RunResult) => {
+    const entry = running.get(id)!;
+    running.delete(id);
+    const { step } = entry;
+    const summary = await readFile(signalOf(step), 'utf8').then((text) => text.trim().slice(0, 1500), () => null);
+    await appendFixRecord(job, {
+      v: 1, type: 'step', at: new Date().toISOString(), jobId: job.id, jobName: job.name, iteration, stepId: step.id, kind: step.kind, label: step.label,
+      pages: step.pages.map((page) => page.route), model: step.model, escalated: step.escalated, maxTurns: step.maxTurns, capUsd: step.capUsd, maxContext: step.maxContext,
+      issues: step.issues.length, omitted: step.omitted, issuesByPage: step.keyCounts, issueKinds: countBy(step.issues, (issue) => issue.kind), promptChars: entry.promptChars,
+      outcome: result.outcome, detail: result.detail ?? null, startedAt: new Date(entry.startedAt).toISOString(), durationMs: Date.now() - entry.startedAt,
+      session: result.usage?.session ?? entry.handle.sessionId(), usage: result.usage ?? null, summary,
+    });
+    finished.push({ step, outcome: result.outcome, summary });
+    const cost = result.usage?.costUsd != null ? ` — $${result.usage.costUsd.toFixed(2)}` : '';
+    await noteActivity(workspace, `${step.label}: ${result.outcome === 'sentinel' ? 'done' : `ended (${result.detail && /step (?:cost|context) limit/.test(result.detail) ? result.detail : result.outcome})`}${cost}`, `fix-${iteration}`);
+    if (result.outcome === 'usage_limit') stop = { status: 'blocked', detail: limitStopText(result.detail, 'Usage limit reached during a fix round — retry later'), usageLimit: true };
+    else if (result.outcome === 'budget') stop ??= { status: 'blocked', detail: result.detail ?? 'Build budget reached during a fix round' };
+    else if (result.outcome === 'spawn_error') stop ??= { status: 'failed', detail: result.detail ?? 'Could not launch the AI for the fix round.' };
+    if (!control.signal.aborted && running.size) await transition(job.id, 'fixing', describe());
+  };
+  const waitOne = async () => {
+    const ended = await Promise.race([...running.values()].map((entry) => entry.ended));
+    await settle(ended.id, ended.result);
+  };
+  const runAlone = async (step: PlannedFixStep) => {
+    if (stop || control.signal.aborted) return;
+    await start(step);
+    if (running.size) await waitOne();
+  };
+  // The factory pushes too (plan I6 stage 1, 2026-12-02): a step that ends on a limit before its own
+  // push lost all its edits on the theme (T7: the second try pushed nothing). At each quiet point (no
+  // step running, so no half-done files of another step) every local file that differs from the
+  // draft theme goes up. Steps that pushed themselves leave nothing to send.
+  const pushLeftovers = async (where: string) => {
+    if (control.signal.aborted || running.size) return;
+    try {
+      const { uploaded, failed, stopped } = await uploadToDraft(job);
+      // SEC-06: a link in a theme folder stops the push; say which file.
+      if (stopped) await noteActivity(workspace, `${stopped} (${failed[0]?.error ?? 'a theme file'})`, `fix-${iteration}`);
+      else if (uploaded.length || failed.length) await noteActivity(workspace, `Pushed ${uploaded.length} file(s) the ${where} left unpushed${failed.length ? `; ${failed.length} refused by Shopify (${failed[0].key})` : ''}`, `fix-${iteration}`);
+    } catch (error) {
+      await noteActivity(workspace, `Could not check for unpushed files after the ${where}: ${error instanceof Error ? error.message : String(error)}`, `fix-${iteration}`);
+    }
+  };
+
+  try {
+    await transition(job.id, 'fixing', describe());
+    // 1. A one-session round, or the pattern step: alone (they may change many pages).
+    for (const step of plan.filter((entry) => entry.kind === 'all' || entry.kind === 'pattern')) { await runAlone(step); await pushLeftovers(step.kind === 'all' ? 'fix session' : 'pattern step'); }
+    // 2. Page steps, two at a time (each one changes only its own pages' files).
+    const queue = plan.filter((step) => step.kind === 'pages');
+    const limit = Math.min(2, Math.max(1, settings.pageConcurrency ?? 2));
+    while (queue.length || running.size) {
+      while (!stop && !control.signal.aborted && running.size < limit && queue.length) await start(queue.shift()!);
+      if (!running.size) break;
+      await waitOne();
+    }
+    if (plan.some((step) => step.kind === 'pages')) await pushLeftovers('page steps');
+    // 3. The shared step: alone and last, so it also takes the page steps' requests for shared files.
+    if (!stop && !control.signal.aborted && !plan.some((step) => step.kind === 'all')) {
+      const requested = (await readFile(requestsFile, 'utf8').catch(() => '')).trim();
+      let shared = plan.find((step) => step.kind === 'shared') ?? null;
+      if (!shared && requested) { shared = sharedFixStep([], planOptions); parts += 1; }
+      if (shared) { await runAlone(shared); await pushLeftovers('shared step'); }
+    }
+  } finally {
+    control.signal.removeEventListener('abort', onAbort);
+  }
+
+  // One completion file for the round (the build page's reports and the next round read it).
+  const lines = [`# Fix round ${iteration} (in ${finished.length} steps)`, ''];
+  for (const entry of finished) lines.push(`## ${entry.step.label} — ${entry.step.model}, ${entry.outcome === 'sentinel' ? 'done' : entry.outcome}`, '', entry.summary ?? '(no summary)', '');
+  if (round.skipped.length) lines.push('## Not worked on', '', ...round.skipped.map((entry) => `- ${entry.key}: ${entry.findings} finding(s) — ${entry.reason}`), '');
+  await writeFile(completeFile, lines.join('\n')).catch(() => {});
+  await cleanTranscripts(job);
+
+  if (control.signal.aborted) { await db.finishFactoryIteration(fixRow.id, 'killed'); return false; }
+  const halted = stop as { status: 'blocked' | 'failed'; detail: string; usageLimit?: boolean } | null;
+  if (halted) {
+    await db.finishFactoryIteration(fixRow.id, 'failed');
+    await transition(job.id, halted.status, halted.detail, halted.status === 'failed' ? { error: halted.detail, finished_at: new Date().toISOString() } : {});
+    if (halted.usageLimit) control.onUsageLimit?.(halted.detail);
+    return false;
+  }
+  await db.finishFactoryIteration(fixRow.id, finished.some((entry) => entry.outcome === 'sentinel') ? 'succeeded' : 'failed', { report_path: path.join('qa', 'reports', `fix-complete-${iteration}.md`) });
   return true;
 }
 

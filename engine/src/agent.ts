@@ -6,15 +6,17 @@
 // stop on the runner's kill, and run sub-agents in-process on their own (cheaper) tier.
 //
 // The history is append-only — nothing sent is ever edited or removed — which keeps the prompt cache
-// warm and keeps preserved thinking blocks valid. Assistant turns go back exactly as received
+// warm and keeps preserved thinking blocks valid. (One exception, for OpenRouter routes only, which have
+// no server-side compaction and no thinking check: old tool outputs are cleared, see context-guard.ts.) Assistant turns go back exactly as received
 // (thinking blocks included), apart from the documented rule for a mid-output refusal fallback.
 import Anthropic from '@anthropic-ai/sdk';
-import type { BetaContentBlock, BetaContentBlockParam, BetaMessage, BetaMessageParam, BetaMessageStreamParams, BetaTextBlockParam, BetaToolResultBlockParam, BetaToolUseBlock } from '@anthropic-ai/sdk/resources/beta/messages/messages';
+import type { BetaContentBlock, BetaContentBlockParam, BetaMessage, BetaMessageParam, BetaMessageStreamParams, BetaTextBlockParam, BetaToolResultBlockParam, BetaToolUseBlock, BetaUsage } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { randomUUID } from 'node:crypto';
 import type { ModelClient } from './client';
-import { BudgetExceeded, billableParts, type CostMeter, type Reservation } from './cost';
+import { BudgetExceeded, billableParts, cutOffParts, type CostMeter, type Reservation } from './cost';
 import type { Emitter } from './events';
-import { BETAS, capTier, resolveModel, worstCaseRates, type ModelSpec, type Tier } from './models';
+import { TRIM_TO, clearOldToolResults, clipToFit, estimateTokens, fitResults } from './context-guard';
+import { BETAS, capTier, promptLimit, resolveModel, worstCaseRates, type ModelSpec, type Tier } from './models';
 import type { Permissions } from './permissions';
 import { subAgentPrompt, systemPrompt, type PromptEnv } from './prompt';
 import type { BrowserHub, BrowserSession } from './tools/browser-session';
@@ -23,14 +25,12 @@ import type { AgentRequest, Todo, ToolContext, ToolResult } from './tools/types'
 
 /** Below this many output tokens a request is not worth sending (thinking alone can use more). */
 export const MIN_REQUEST_TOKENS = 4096;
-const IMAGE_TOKENS = 5000;           // generous: high-resolution vision on the newest models
-const CHARS_PER_TOKEN = 3;           // conservative (code and JSON tokenize densely)
 const MAX_JSON_RETRIES = 2;
 const MAX_CONTINUATIONS = 3;
 
 const COMPACTION_INSTRUCTIONS = 'Summarize for an autonomous build agent that will continue this exact task with no other memory. Keep: the task and every rule it set; the completion/signal files it must write; every file created or changed (paths) and why; what has been verified and how; what is still to do, in order; ids, URLs, handles and theme ids discovered; errors seen and how they were resolved. Omit file contents that can be re-read from disk.';
 
-export type AgentStatus = 'done' | 'budget' | 'refusal' | 'max_turns' | 'error' | 'aborted' | 'context';
+export type AgentStatus = 'done' | 'budget' | 'refusal' | 'max_turns' | 'error' | 'aborted' | 'context' | 'step_limit';
 export interface AgentOutcome { status: AgentStatus; text: string; turns: number; detail?: string }
 
 export interface SessionOptions {
@@ -47,6 +47,10 @@ export interface SessionOptions {
   /** Per agent. */
   maxTurns?: number;
   subAgentMaxTurns?: number;
+  /** The step's own spend cap (this session, all agents). Reached: status 'step_limit'; the build is not stopped. */
+  maxSessionUsd?: number;
+  /** End before a request whose estimated context passes this many tokens: status 'step_limit'. */
+  maxContext?: number;
   maxConcurrentAgents?: number;
   /** For per-tier overrides (models.ts resolveModel). */
   env?: NodeJS.ProcessEnv;
@@ -56,15 +60,23 @@ export interface SessionOptions {
   browser?: BrowserHub | null;
 }
 
-/** Rough upper estimate of tokens in request content (images counted flat, not by their base64). */
-export function estimateTokens(value: unknown): number {
-  let images = 0;
-  const text = JSON.stringify(value, (key, entry) => {
-    if (entry && typeof entry === 'object' && (entry as { type?: unknown }).type === 'image') { images++; return null; }
-    return entry;
-  }) ?? '';
-  return Math.ceil(text.length / CHARS_PER_TOKEN) + images * IMAGE_TOKENS;
+/**
+ * The "finish now" note for a step close to one of its limits (plan B2), or null. Close = 3 turns
+ * left, or 85% of the step's cost cap or context cap used. Sessions without limits get no note
+ * until their last 3 turns.
+ */
+export function wrapUpNotice(state: { turns: number; maxTurns: number; sessionUsd: number; maxSessionUsd?: number; context: number; maxContext?: number }): string | null {
+  const turnsLeft = state.maxTurns - state.turns;
+  const why = turnsLeft <= 3 ? `${Math.max(0, turnsLeft)} turn(s) left`
+    : state.maxSessionUsd != null && state.sessionUsd >= state.maxSessionUsd * 0.85 ? 'almost all of this step\'s cost limit used'
+    : state.maxContext != null && state.context >= state.maxContext * 0.85 ? 'almost all of this step\'s context limit used'
+    : null;
+  if (!why) return null;
+  return `Note from the factory: ${why}. Finish now. Push the files you changed (once, only those files), then write your signal or completion file with what you fixed and what you skipped. Do not start new work. If you stop without pushing, everything you changed in this step is lost.`;
 }
+
+/** Rough upper estimate of tokens in request content (lives in context-guard.ts). */
+export { estimateTokens };
 
 /**
  * Assistant content to send back. After a mid-output refusal fallback, the blocks before the last
@@ -176,17 +188,28 @@ export class Session {
   private async request(spec: ModelSpec, params: BetaMessageStreamParams, reservation: Reservation, parentToolUseId: string | null): Promise<BetaMessage> {
     const { meter, client, emitter, signal } = this.options;
     const started = Date.now();
+    // What the stream has reported so far: a request cut off after it started is billed too.
+    let reported: { model: string; usage: BetaUsage } | null = null;
+    let streamedChars = 0;
+    const flight = meter.begin(reservation, () => (reported ? cutOffParts(reported.usage, reported.model, spec.id, streamedChars) : []));
     let message: BetaMessage;
     try {
-      message = await client.send(params, { signal, onActivity: () => emitter.heartbeat() });
+      message = await client.send(params, {
+        signal,
+        onActivity: (chars) => { streamedChars += chars; emitter.heartbeat(); },
+        onUsage: (model, usage) => { reported = { model, usage }; },
+      });
     } catch (error) {
-      meter.release(reservation);
+      // Network drop, in-stream error, a stop, or a tool input the SDK could not parse: record the
+      // usage reported before it ended (kind `cut_off`); nothing reported = nothing billed.
+      await meter.settleCutOff(flight);
       throw error;
     } finally {
       this.apiMs += Date.now() - started;
     }
     const parts = billableParts(message.usage, message.model, spec.id);
-    await meter.settle(reservation, parts);
+    // A stop signal may have recorded this request already (flushInFlightSync); never count it twice.
+    if (meter.end(flight)) await meter.settle(reservation, parts);
     emitter.assistant(message, parentToolUseId, parts.slice(1));
     for (const block of message.content) {
       if (block.type === 'thinking' && block.thinking.trim()) emitter.progress(block.thinking);
@@ -231,6 +254,7 @@ export class Session {
     let jsonRetries = 0;
     let continuations = 0;
     let lastText = '';
+    let wrapUpSent = false;
     // Next request's input estimate: the last response's prompt + its output + what was appended since.
     let estInput = estimateTokens({ system, tools: toolDefs, messages });
 
@@ -238,6 +262,9 @@ export class Session {
       if (options.signal.aborted) return { status: 'aborted', text: lastText, turns };
       if (this.budgetHit) return { status: 'budget', text: lastText, turns, detail: this.budgetHit.message };
       if (turns >= agent.maxTurns) return { status: 'max_turns', text: lastText, turns, detail: `stopped after ${turns} turns` };
+      // Per-step limits (fix steps, 2026-12-01): a step that grows too big ends; the next check shows what it did.
+      if (this.options.maxSessionUsd != null && this.options.meter.sessionUsd >= this.options.maxSessionUsd) return { status: 'step_limit', text: lastText, turns, detail: `step cost limit $${this.options.maxSessionUsd.toFixed(2)} reached` };
+      if (this.options.maxContext != null && turns > 0 && estInput > this.options.maxContext) return { status: 'step_limit', text: lastText, turns, detail: `step context limit of ${this.options.maxContext} tokens reached` };
 
       let message: BetaMessage;
       let maxTokens: number;
@@ -304,9 +331,30 @@ export class Session {
         if (options.signal.aborted) return { status: 'aborted', text: lastText, turns };
         throw error;
       }
+      // Price step / context window (context-guard.ts): this turn's new outputs may not push the next
+      // prompt past promptLimit. Cut before they are shown or sent, so the log shows what the model saw.
+      const fitted = fitResults(results, promptLimit(spec) - estInput);
+      if (fitted.cut) {
+        results = fitted.results;
+        options.emitter.progress(`Shortened ${fitted.cut} long tool output(s) to keep the next AI request small.`);
+      }
       options.emitter.toolResults(results.map((result) => ({ id: result.tool_use_id, content: (result.content ?? '') as ToolResult['content'], isError: Boolean(result.is_error) })), agent.parentToolUseId);
-      messages.push({ role: 'user', content: results });
+      // Wrap-up notice (plan B2): once, when the step is close to one of its limits, the next turn is
+      // told to finish: push what it changed and write its signal file. A step that hit its limit with
+      // no warning lost all its work (T7: the second try ended at its context limit with nothing pushed).
+      const notice = agent.kind === 'main' && !wrapUpSent ? wrapUpNotice({ turns, maxTurns: agent.maxTurns, sessionUsd: options.meter.sessionUsd, maxSessionUsd: options.maxSessionUsd, context: estInput + estimateTokens(results), maxContext: options.maxContext }) : null;
+      if (notice) { wrapUpSent = true; options.emitter.progress('Close to this step\'s limit: asked the AI to finish now.'); }
+      messages.push({ role: 'user', content: notice ? [...results, { type: 'text', text: notice }] : results });
       estInput += estimateTokens(results);
+      // No server-side compaction (OpenRouter routes): clear the oldest tool outputs past contextTrimAt.
+      if (spec.contextTrimAt != null && estInput > spec.contextTrimAt) {
+        const fixed = estimateTokens({ system, tools: toolDefs });
+        const cleared = clearOldToolResults(messages, Math.floor(spec.contextTrimAt * TRIM_TO), fixed);
+        if (cleared) {
+          estInput = fixed + estimateTokens(messages);
+          options.emitter.progress(`Cleared ${cleared} old tool output(s) to keep the AI conversation small.`);
+        }
+      }
     }
   }
 
@@ -352,11 +400,16 @@ export class Session {
   /** WebFetch over a long page: one small-model request answering the caller's prompt. */
   private async summarize(text: string, prompt: string, url: string, parentToolUseId: string | null): Promise<string> {
     const spec = resolveModel('haiku', this.options.env);
-    const messages: BetaMessageParam[] = [{ role: 'user', content: `<page url="${url}">\n${text}\n</page>\n\nUsing only the page above, answer: ${prompt}\nQuote exact text, links and image URLs where they matter. Say plainly if the page does not contain the answer.` }];
     const system: BetaTextBlockParam[] = [{ type: 'text', text: 'You read one web page and answer a question about it for an automated build agent. Be complete and exact; no preamble.' }];
-    const plan = await this.plan({ ...spec, requestMaxTokens: 8000 }, estimateTokens(messages));
+    const ask = (page: string) => `<page url="${url}">\n${page}\n</page>\n\nUsing only the page above, answer: ${prompt}\nQuote exact text, links and image URLs where they matter. Say plainly if the page does not contain the answer.`;
+    // One request, no compaction: read only as much page as fits under the model's price step
+    // (web.ts hands over up to 400,000 characters, which can pass Haiku 5.5's 100K-token step).
+    const page = clipToFit(text, promptLimit(spec), estimateTokens({ system, content: ask('') }));
+    const messages: BetaMessageParam[] = [{ role: 'user', content: ask(page.text) }];
+    const plan = await this.plan({ ...spec, requestMaxTokens: 8000 }, estimateTokens({ system, messages }));
     const message = await this.request(spec, this.params({ ...spec, compaction: false }, system, [], messages, plan.maxTokens), plan.reservation, parentToolUseId);
-    return textOf(message.content) || '(no answer)';
+    const answer = textOf(message.content) || '(no answer)';
+    return page.clipped ? `${answer}\n\n[Answered from the first ${page.text.length} of ${text.length} characters of page text.]` : answer;
   }
 }
 

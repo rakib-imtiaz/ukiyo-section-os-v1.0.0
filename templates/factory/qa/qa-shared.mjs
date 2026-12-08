@@ -1,7 +1,8 @@
 // Shared QA library: Playwright loading, page settling, route discovery,
 // section segmentation + fingerprinting, similarity + alignment, report writers.
 // Pure functions (similarity, alignment, scoring) are exported for unit tests.
-import { readFileSync, writeFileSync, mkdirSync, existsSync, renameSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync, renameSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -85,16 +86,24 @@ export async function dismissOverlays(page) {
   return false;
 }
 
-/** Settle protocol: networkidle -> scroll-through (lazy load + reveals) -> quiet wait -> freeze animations. */
+/**
+ * Settle protocol: networkidle -> animations and smooth scroll off -> scroll-through (lazy load +
+ * reveals) -> quiet wait -> animations off again (for styles added late) and every running animation
+ * set to its end. Animations used to be turned off only after the scroll, so a section could be
+ * measured half-way through its reveal (plan A3, 2026-12-02: the same theme scored 4 points apart).
+ */
+const STILL_CSS = '*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}';
 export async function settle(page, { quietMs = 1200 } = {}) {
   await page.waitForLoadState('networkidle').catch(() => {});
+  await page.addStyleTag({ content: STILL_CSS }).catch(() => {});
   await page.evaluate(async () => {
     const step = window.innerHeight;
     for (let y = 0; y < document.body.scrollHeight; y += step) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 80)); }
     window.scrollTo(0, 0);
   }).catch(() => {});
   await page.waitForTimeout(quietMs);
-  await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}' }).catch(() => {});
+  await page.addStyleTag({ content: STILL_CSS }).catch(() => {});
+  await page.evaluate(() => { for (const animation of document.getAnimations?.() ?? []) { try { animation.finish(); } catch { /* infinite: leave it */ } } }).catch(() => {});
 }
 
 /**
@@ -115,7 +124,143 @@ export async function openShopify(page, url, password = process.env.STORE_PASSWO
  * Navigate to a route with SPA fallback: if a non-home route serves the home shell
  * (client-side routing without SSR), navigate by clicking the matching nav link instead.
  */
+/** True when the React source in this workspace routes by hash (HashRouter / createHashRouter /
+ *  wouter's useHashLocation); null when there is no React source here to read. */
+function sourceUsesHashRouter() {
+  const src = path.join(ROOT, 'react_files', 'src');
+  if (!existsSync(src)) return null;
+  const pattern = /\b(?:HashRouter|createHashRouter|useHashLocation)\b/;
+  const stack = [src];
+  let seen = 0;
+  while (stack.length && seen < 400) {
+    const dir = stack.pop();
+    let entries = [];
+    try { entries = readdirSync(dir, { withFileTypes: true }); } catch { continue; }
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) { if (entry.name !== 'node_modules') stack.push(full); continue; }
+      if (!/\.(?:[jt]sx?|mjs)$/.test(entry.name)) continue;
+      seen++;
+      try { if (pattern.test(readFileSync(full, 'utf8'))) return true; } catch { /* unreadable: skip */ }
+    }
+  }
+  return false;
+}
+
+/*
+ * Hash-routed sites ("…/#/tables") answer "/tables" with HTTP 200 and their HOME page, so every page
+ * was compared with the home page (2026-11-29, a kimi.page site: 0 of 7 sections matched on 9 of 10
+ * pages). A site counts as hash-routed when its React source says so (React site only), or when a
+ * page opened by its path shows the home page while its "#/" address shows another page.
+ * (Same rule as templates/factory/qa-capture/capture-lib.mjs.)
+ */
+const hashRouting = new Map();   // site → true / false once known
+const homeText = new Map();      // site → what its home page shows
+const baseKey = (base) => base.replace(/\/$/, '');
+
+/** "/tables" on a hash-routed site: "https://site/#/tables". */
+export const hashRouteUrl = (base, route) => `${baseKey(base)}/#${route}`;
+
+/** What a page shows, for "is this the home page again?": its headings and how many sections it has. */
+async function pageText(page) {
+  await page.waitForTimeout(1200);   // let the single-page app draw
+  return page.evaluate(() => {
+    const text = (el) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    return [text(document.querySelector('h1')), ...[...document.querySelectorAll('h2')].slice(0, 4).map(text), document.querySelectorAll('section').length].join('|');
+  }).catch(() => '');
+}
+
+async function homeTextOf(page, base) {
+  const key = baseKey(base);
+  if (!homeText.has(key)) {
+    const home = await page.context().newPage();
+    try { await home.goto(base, { waitUntil: 'domcontentloaded', timeout: 45_000 }); homeText.set(key, await pageText(home)); }
+    catch { homeText.set(key, null); }
+    finally { await home.close().catch(() => {}); }
+  }
+  return homeText.get(key);
+}
+
+/** True / false when known for this site, else undefined. */
+export function usesHashRouting(base) {
+  const key = baseKey(base);
+  if (!hashRouting.has(key) && process.env.REACT_BASE && key === baseKey(process.env.REACT_BASE)) {
+    const fromSource = sourceUsesHashRouter();
+    if (fromSource !== null) hashRouting.set(key, fromSource);
+  }
+  return hashRouting.get(key);
+}
+
 export async function gotoRoute(page, base, route, { password } = {}) {
+  if (route !== '/' && usesHashRouting(base) === true) {
+    // A "#/" change is a same-document navigation: an open pop-up or menu of the page before stays
+    // open. Load a blank page first so every route starts fresh (2026-12-01: an open quick view
+    // showed on 7 pages of 3d furniture).
+    // The blank page must finish loading first, and a load that is cut off is tried once more: in
+    // the click check a "#/" load was often "interrupted by another navigation to about:blank", and
+    // 10 of 11 React pages of 3d furniture counted as unreachable (T7, checks 3 and 4).
+    const open = async () => {
+      await page.goto('about:blank', { waitUntil: 'load' }).catch(() => {});
+      await page.waitForLoadState('load').catch(() => {});
+      return page.goto(hashRouteUrl(base, route), { waitUntil: 'domcontentloaded', timeout: 45_000 });
+    };
+    // A slow load is tried once more too (2026-12-02: "/about" of 3d furniture timed out once after
+    // 45 s while the other 10 pages opened).
+    let response;
+    try { response = await open(); } catch (error) {
+      if (!/interrupted by another navigation|timeout/i.test(String(error?.message))) throw error;
+      await page.waitForTimeout(500);
+      response = await open();
+    }
+    return { ok: true, status: response?.status() ?? 200 };
+  }
+  const result = await gotoPath(page, base, route, { password });
+  // Not known yet: a page that shows the home page may live at its "#/" address instead.
+  if (result.ok && route !== '/' && !password && usesHashRouting(base) === undefined) {
+    const home = await homeTextOf(page, base);
+    if (home && await pageText(page) === home) {
+      const response = await page.goto(hashRouteUrl(base, route), { waitUntil: 'domcontentloaded', timeout: 45_000 }).catch(() => null);
+      const viaHash = await pageText(page);
+      if (viaHash && viaHash !== home) { hashRouting.set(baseKey(base), true); return { ok: true, status: response?.status() ?? 200 }; }
+      hashRouting.set(baseKey(base), false);
+      return gotoPath(page, base, route, { password });
+    }
+    if (home) hashRouting.set(baseKey(base), false);   // the path showed its own page: path routing
+  }
+  return result;
+}
+
+/**
+ * What a captured page really shows, for the capture-health guard: the visible text length of
+ * main (or body), whether Shopify's password form is showing, the path the browser ended on, and
+ * whether the page reads as a "not found" page.
+ */
+export async function readPageHealth(page) {
+  return page.evaluate(() => {
+    const root = document.querySelector('main') || document.body;
+    const text = (root?.innerText || '').replace(/\s+/g, ' ').trim();
+    const heading = (document.querySelector('h1')?.textContent || '').trim();
+    return {
+      textLength: text.length,
+      passwordForm: Boolean(document.querySelector('form[action*="/password"], input[type="password"][name="password"]')),
+      path: location.pathname,
+      notFound: /\b(404|page not found|not found)\b/i.test(`${document.title} ${heading}`) && text.length < 1500,
+    };
+  }).catch(() => ({ textLength: 0, passwordForm: false, path: '', notFound: false }));
+}
+
+/**
+ * Second way to open a React route: load the home page, then move to the route inside the app
+ * (history.pushState + popstate, what a router link does). For hosts that answer a direct load of
+ * a deep path with an error page (cinamtic flight /pathways/*, 2026-11-29).
+ */
+export async function clientSideNavigate(page, base, route) {
+  await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 45_000 });
+  await page.evaluate((target) => { history.pushState({}, '', target); dispatchEvent(new PopStateEvent('popstate', { state: {} })); }, route);
+  await page.waitForTimeout(1500);
+}
+
+async function gotoPath(page, base, route, { password } = {}) {
   const url = base.replace(/\/$/, '') + route;
   let response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45_000 });
   // After the password Shopify lands on the home page: open the page again (see openShopify).
@@ -127,7 +272,15 @@ export async function gotoRoute(page, base, route, { password } = {}) {
     await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 45_000 });
     await handlePassword(page, password);
     const link = page.locator(`a[href="${routePath}"], a[href="${routePath}/"]`).first();
-    if (await link.count() === 0) return { ok: false, status: response?.status() ?? 0 };
+    if (await link.count() === 0) {
+      // A hash-routed site whose host answers 404 for paths: its links read "#/tables".
+      if (!password && await page.locator(`a[href="#${routePath}"], a[href="/#${routePath}"]`).count() > 0) {
+        hashRouting.set(baseKey(base), true);
+        const viaHash = await page.goto(hashRouteUrl(base, route), { waitUntil: 'domcontentloaded', timeout: 45_000 }).catch(() => null);
+        return { ok: true, status: viaHash?.status() ?? 200 };
+      }
+      return { ok: false, status: response?.status() ?? 0 };
+    }
     await link.click({ timeout: 5000 });
     await page.waitForURL((current) => current.pathname.replace(/\/$/, '') === routePath.replace(/\/$/, ''), { timeout: 10_000 }).catch(() => {});
   }
@@ -201,7 +354,8 @@ export async function discoverRoutes(page, reactBase, handles) {
   const links = await page.evaluate(() =>
     [...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')).filter(Boolean),
   ).catch(() => []);
-  for (const href of links) {
+  for (const raw of links) {
+    const href = raw.startsWith('#/') ? raw.slice(1) : raw;   // a hash-routed link: "#/tables"
     if (!href.startsWith('/') || href.startsWith('//')) continue;
     const clean = href.split(/[?#]/)[0].replace(/\/$/, '') || '/';
     if (/\.(pdf|jpg|jpeg|png|webp|svg|zip|xml)$/i.test(clean)) continue;
@@ -209,6 +363,38 @@ export async function discoverRoutes(page, reactBase, handles) {
     routes.add(clean);
   }
   return [...routes].sort();
+}
+
+// ---------- Saved React side (plan I8/A5) ----------
+
+/**
+ * A stamp of the React side a check reads: the given parts (address, versions) plus the React source
+ * files by content (large files by size only). A saved React side is reused only while the stamp is
+ * the same. A copied folder gets new file times but the same stamp.
+ */
+export function reactSourceStamp(parts) {
+  const hash = createHash('sha1').update(String(parts));
+  const walk = (dir, depth = 0) => {
+    if (!existsSync(dir) || depth > 8) return;
+    for (const name of readdirSync(dir).sort()) {
+      if (['node_modules', 'dist', 'build', '.git'].includes(name)) continue;
+      const full = path.join(dir, name);
+      const info = statSync(full);
+      if (info.isDirectory()) walk(full, depth + 1);
+      else hash.update(`${path.relative(ROOT, full)}:${info.size}:${info.size < 1_000_000 && /\.(tsx?|jsx?|css|scss|html|json|md)$/i.test(name) ? createHash('sha1').update(readFileSync(full)).digest('hex') : ''}`);
+    }
+  };
+  walk(path.join(ROOT, 'react_files'));
+  return hash.digest('hex').slice(0, 16);
+}
+
+/** A saved React-side file, or null when missing, stale (24 h), from another stamp, or switched off. */
+export function loadReactCache(file, stamp) {
+  if (process.env.QA_REACT_CACHE === '0' || !existsSync(file)) return null;
+  try {
+    const saved = JSON.parse(readFileSync(file, 'utf8'));
+    return saved.stamp === stamp && Date.now() - Date.parse(saved.savedAt) < 24 * 3600_000 ? saved : null;
+  } catch { return null; }
 }
 
 // ---------- Section segmentation + fingerprints (runs in-page) ----------
@@ -222,11 +408,17 @@ export async function segmentSections(page) {
       || el.matches('.shopify-section-group-header-group, .shopify-section-group-footer-group, [id$="__announcement-bar"], [id$="__header"], [id$="__footer"]')
       || (el.children.length === 1 && chrome.includes(el.children[0].tagName));
     const root = document.querySelector('main') || document.body;
-    let candidates = [...root.children].filter((el) => el instanceof HTMLElement && !isSkippable(el));
+    // A wrapper with `display: contents` has no box of its own (a theme can set it on
+    // `.shopify-section` to put each section on the page grid): its children are the bands.
+    // Measured as is, every section is 0 px tall and the page "has no sections" (2026-12-01).
+    const flat = (els) => els.flatMap((el) => (getComputedStyle(el).display === 'contents'
+      ? flat([...el.children].filter((child) => child instanceof HTMLElement && !isSkippable(child)))
+      : [el]));
+    let candidates = flat([...root.children].filter((el) => el instanceof HTMLElement && !isSkippable(el)));
     // unwrap single-child wrappers (page containers) up to 4 levels
     for (let depth = 0; depth < 4 && candidates.length === 1; depth++) {
       const only = candidates[0];
-      const children = [...only.children].filter((el) => el instanceof HTMLElement && !isSkippable(el));
+      const children = flat([...only.children].filter((el) => el instanceof HTMLElement && !isSkippable(el)));
       if (children.length <= 1) break;
       candidates = children;
     }
@@ -255,6 +447,33 @@ export async function segmentSections(page) {
     }
     return sections;
   });
+}
+
+/**
+ * Where each Shopify section sits on the theme page (build chat, 2026-12-07): the page's width and
+ * full height, and per top-level `shopify-section-*` wrapper its id, top, height and first heading.
+ * A wrapper with `display: contents` has no box of its own: its children's boxes are joined. Hidden
+ * sections (under 8 px) are left out. null when the page can't be read.
+ */
+export async function themeLayout(page) {
+  return page.evaluate(() => {
+    const boxOf = (el) => {
+      if (getComputedStyle(el).display !== 'contents') return el.getBoundingClientRect();
+      let top = Infinity; let bottom = -Infinity;
+      for (const child of el.children) { const rect = child.getBoundingClientRect(); if (rect.height > 0) { top = Math.min(top, rect.top); bottom = Math.max(bottom, rect.bottom); } }
+      return top === Infinity ? { top: 0, height: 0, width: 0 } : { top, height: bottom - top, width: innerWidth };
+    };
+    const sections = [];
+    for (const el of document.querySelectorAll('[id^="shopify-section-"]')) {
+      if (el.parentElement && el.parentElement.closest('[id^="shopify-section-"]')) continue;
+      const box = boxOf(el);
+      if (box.height < 8 || box.width < 40) continue;
+      const heading = (el.querySelector('h1,h2,h3')?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80) || null;
+      sections.push({ id: el.id.slice('shopify-section-'.length).slice(0, 160), top: Math.round(box.top + scrollY), height: Math.round(box.height), heading });
+      if (sections.length >= 80) break;
+    }
+    return { width: innerWidth, height: Math.round(document.documentElement.scrollHeight), sections };
+  }).catch(() => null);
 }
 
 // ---------- Similarity + alignment (pure — unit tested) ----------
@@ -492,6 +711,30 @@ export function isAcceptedIssue(issue, accepted, group = null) {
  * subscore and the issues (no ids yet). `accepted` holds issue keys the customer marked "It's
  * fine": those count as matched and come back in `accepted`, not in `issues`.
  */
+/** [images, links, headings] of a band (stored per pair in the report, for later replays). */
+export function countsOf(section) {
+  return [section.imgCount || 0, section.linkCount || 0, (section.headings || []).length];
+}
+
+/** Two counts are "about the same": within 1, or within 25% of the larger one. */
+const nearCount = (a, b) => Math.abs(a - b) <= Math.max(1, Math.round(0.25 * Math.max(a, b)));
+
+/**
+ * The structure part of a pair's score: both bands hold about the same number of images, links and
+ * headings. (The old rule compared HTML tag fingerprints 3 levels deep; React and Liquid markup never
+ * match there.) Scoring version 2.
+ */
+export function structureAlike(a, b) {
+  const [ai, al, ah] = countsOf(a);
+  const [bi, bl, bh] = countsOf(b);
+  return nearCount(ai, bi) && nearCount(al, bl) && nearCount(ah, bh);
+}
+
+/** The scoring rules of this check (stored in every report, so rounds are only compared like for like). */
+// Version 3 (2026-12-02): the layout-tree section finder (qa-visual.mjs) is the default. Scores of
+// version 2 and 3 reports are not compared as like for like.
+export const SCORING_VERSION = 3;
+
 export function comparePageSections(route, reactSections, shopifySections, { driftThreshold = 0.9, accepted = new Set(), group = null } = {}) {
   const alignment = joinSplitSections(reactSections, shopifySections, alignSections(reactSections, shopifySections));
   const issues = []; const acceptedIssues = []; const sections = []; const pairScores = [];
@@ -505,14 +748,16 @@ export function comparePageSections(route, reactSections, shopifySections, { dri
     const reactSection = mergeSections(reactSections, pair.as);
     const shopifySection = mergeSections(shopifySections, pair.bs);
     const textScore = pair.score;
-    const structureMatch = pair.as.length === 1 && pair.bs.length === 1 && reactSections[pair.a].shapeHash === shopifySections[pair.b].shapeHash;
+    const structureMatch = structureAlike(reactSection, shopifySection);
     const title = sectionTitle(reactSections[pair.a]);
-    const row = { react: title, order: [pair.a, pair.b], textScore: Number(textScore.toFixed(3)), structureMatch };
+    const row = { react: title, order: [pair.a, pair.b], textScore: Number(textScore.toFixed(3)), structureMatch, counts: { react: countsOf(reactSection), shopify: countsOf(shopifySection) } };
     if (pair.as.length > 1 || pair.bs.length > 1) row.joined = { react: pair.as, shopify: pair.bs };
     if (isRelatedSection(reactSections[pair.a])) row.related = true;
     sections.push(row);
     // Per-pair score folds in a modest structure component: 0.8*text + 0.2*(structure ? 1 : 0).
-    // A perfect text match with divergent DOM shape scores 0.96 — near-perfect clones still pass.
+    // "Structure" = about the same number of images, links and headings (structureAlike). Until
+    // 2026-12-01 it compared HTML tag fingerprints, which a React page and a Liquid page never share
+    // (0 of 466 pairs): every pair lost 0.2, and a perfect theme scored about 94%.
     const scoreIndex = pairScores.push(0.8 * textScore + 0.2 * (structureMatch ? 1 : 0)) - 1;
     if (textScore < driftThreshold) {
       const samples = textDiffSamples(reactSection, shopifySection);
@@ -548,6 +793,8 @@ export function sharedTemplateOf(shopifyPath) {
   const clean = (shopifyPath || '').split(/[?#]/)[0];
   if (/^\/products\/[^/]+\/?$/.test(clean)) return 'product';
   if (/^\/collections\/[^/]+\/?$/.test(clean)) return 'collection';
+  // The blog page and its tag pages ("/blogs/journal/tagged/rose-rituals") render with blog.json.
+  if (/^\/blogs\/[^/]+(\/tagged\/[^/]+)?\/?$/.test(clean)) return 'blog';
   if (/^\/blogs\/[^/]+\/[^/]+\/?$/.test(clean)) return 'article';
   return null;
 }
@@ -664,7 +911,8 @@ export function effectsEquivalent(reactEffect, shopifyEffect, handles = {}) {
 /** A React href matches a Shopify href when equal, or when Shopify carries the mapped path. */
 export function linkTargetMatches(reactHref, shopifyHref, handles = {}) {
   if (!reactHref || !shopifyHref) return false;
-  const clean = (href) => href.split(/[?#]/)[0].replace(/\/$/, '') || '/';
+  // "#/tables" and "/#/tables" are a hash-routed site's address of "/tables" (2026-11-29).
+  const clean = (href) => href.replace(/^\/?#(?=\/)/, '').split(/[?#]/)[0].replace(/\/$/, '') || '/';
   const react = clean(reactHref);
   const shopify = clean(shopifyHref);
   if (/^https?:|^mailto:|^tel:/.test(react)) return react === shopify;

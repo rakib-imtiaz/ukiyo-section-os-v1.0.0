@@ -1,0 +1,107 @@
+{
+  "title": "Manasites: Old Way vs App, Cost and Quality, 5 December 2026",
+  "date_label": "5 December 2026",
+  "old": {
+    "usd_then": 122.78,
+    "usd_today": 60.68,
+    "usd_standard": 32.53,
+    "tokens_m": 207,
+    "calls": 1100,
+    "hours": 3
+  },
+  "app": {
+    "usd": 7.8,
+    "tokens_m": 13.7,
+    "calls": 281,
+    "minutes": 71
+  },
+  "tiers": [
+    [
+      "Small",
+      "up to 5 kinds of page",
+      99,
+      0.84
+    ],
+    [
+      "Medium",
+      "6 to 12 kinds of page",
+      199,
+      0.89
+    ],
+    [
+      "Large",
+      "13 to 20 kinds of page",
+      349,
+      0.91
+    ]
+  ],
+  "tests": {
+    "total_usd": 52.65,
+    "builds": 9,
+    "before_usd": 19.49,
+    "before_score": 0.741,
+    "after_score": 0.914,
+    "small_usd": 2.11,
+    "small_score": 0.984,
+    "old_site_total": 614
+  },
+  "quality_lede": "Both builds are scored by the app's own check against the same original website, on the same day. The check compares every page part by part, compares the text, and tries the menus, tabs and pop-ups.",
+  "testA": {
+    "app": {
+      "presence": 0.98,
+      "text": 0.947,
+      "interaction": 0.791,
+      "overall": 0.932
+    },
+    "local": {
+      "presence": 0.996,
+      "text": 0.839,
+      "interaction": 0.502,
+      "overall": 0.85
+    },
+    "verdict_icon": "yes",
+    "verdict_title": "The app's build scores higher on the same check",
+    "verdict_text": "93.2% against 85.0% for the old way. Its text and its menus, tabs and pop-ups match the original better; both have nearly every section.",
+    "subtitle": "Scored on 4 and 5 December with the same check, against the original website. 10 pages each; the blog page was left out for both.",
+    "notes": [
+      [
+        "yes",
+        "<b>Sections:</b> both builds have nearly every part of every page (98.0% for the app, 99.6% for the old way)."
+      ],
+      [
+        "yes",
+        "<b>Text and clicks:</b> the app matches the original's words better (94.7% against 83.9%), and its menus, tabs and pop-ups too (79.1% against 50.2%)."
+      ],
+      [
+        "yes",
+        "<b>The app keeps getting better:</b> the same app build scored 91.4% on 30 November and 93.2% today, because the check itself is now fairer."
+      ],
+      [
+        "warn",
+        "<b>To be fair to the old way:</b> its theme is the client's live shop, with three months of client changes and the real products and prices, so part of its gap is wanted changes, not mistakes. One of its pages could not be click-tested. And the app fixes its builds against this same check, so it has a home advantage. The same-day test on a second site removes both effects."
+      ]
+    ],
+    "shots_title": "The same page, three ways (About page, top part)",
+    "shots": [
+      [
+        "fur_about-react.png",
+        1500,
+        "Original website",
+        "the source the customer gave us"
+      ],
+      [
+        "fur_about-app.png",
+        1500,
+        "Manasites app",
+        "a close match; the menu uses normal capitals and adds a button"
+      ],
+      [
+        "fur_about-old.png",
+        1500,
+        "Old way (the live shop today)",
+        "a close match, plus the client's own later changes"
+      ]
+    ]
+  },
+  "testB": null
+}

@@ -72,3 +72,36 @@
 .wd-accepted li svg { width: 13px; height: 13px; }
 .wd-dev { border-top: 1px dashed var(--border, #e3e6ee); padding-top: 8px; }
 .wd-dev__body { margin-top: 10px; }
+
+/* A refused start (StartRefusedBox): red, above the tabs. */
+.pb-refused { padding: 16px; border: 1px solid color-mix(in srgb, var(--destructive, #d33) 45%, transparent); border-radius: 12px; background: color-mix(in srgb, var(--destructive, #d33) 7%, transparent); font-size: 13.5px; font-weight: 500; line-height: 1.5; color: var(--foreground, #0f1b3d); margin-bottom: 12px; }
+.pb-refused p { margin: 0; }
+.pb-refused__title { font-size: 15px; font-weight: 700; margin-bottom: 4px !important; color: var(--destructive, #c22); }
+.pb-refused__do { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.pb-refused__do > span { color: var(--muted-foreground, #5a6b88); }
+.pb-refused__note { margin-top: 10px !important; font-size: 12.5px; color: var(--muted-foreground, #5a6b88); }
+
+/* One bar under the header (owner 2026-12-08): credits on the left, the match check (or, while the
+   first copy runs, the step it is on) on the right, split by a line. The two parts lose their own
+   card frames inside it. Narrow panels stack them. */
+.jd-bar { display: flex; align-items: stretch; border: 1px solid var(--border, #e3e6ee); border-radius: 12px; background: var(--card, #fff); }
+.jd-bar:empty { display: none; }
+.mm-jd .jd-bar > * { min-width: 0; margin: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+.mm-jd .jd-bar > .cm { flex: 0 1 380px; gap: 6px; padding: 12px 16px; }
+.mm-jd .jd-bar > :not(.cm) { flex: 1 1 0; padding: 12px 16px; }
+.mm-jd .jd-bar > * + * { border-left: 1px solid var(--border, #e3e6ee); }
+.jd-bar__now { display: flex; align-items: center; gap: 10px; }
+.jd-bar__now p { margin: 0; min-width: 0; }
+.jd-bar__now b { display: block; color: var(--foreground, #0f1b3d); font-size: 14px; font-weight: 700; }
+.jd-bar__now span { display: block; overflow: hidden; color: var(--muted-foreground, #5a6b88); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.jd-bar__now .jd-spin { width: 16px; height: 16px; flex: none; color: var(--muted-foreground, #5a6b88); }
+@media (max-width: 760px) {
+  .jd-bar { flex-direction: column; }
+  .mm-jd .jd-bar > .cm { flex-basis: auto; }
+  .mm-jd .jd-bar > * + * { border-left: 0; border-top: 1px solid var(--border, #e3e6ee); }
+}
+
+/* Chat: the whole box fits on screen under the header and the bar, so the message box is visible
+   without scrolling the panel. BuildChat sets --bc-top (where the box starts with the panel at the
+   top); the 24 px is the panel's bottom padding. */
+.mm-jd .bc { height: clamp(460px, calc(100dvh - var(--bc-top, 440px) - 24px), 920px); min-height: 460px; }

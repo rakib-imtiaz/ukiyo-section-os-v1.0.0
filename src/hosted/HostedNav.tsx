@@ -1,12 +1,15 @@
-// The web app's rail and phone tabs, as links: every page is its own browser-history entry.
+// The web app's menus, as links: every page is its own browser-history entry. Customer pages: the
+// side rail on wide screens (WorkspaceRail.tsx) and the bottom tabs on phones. Console pages: the side rail and the phone tabs.
 //   customer     Builds, Stores, Settings.
 //   admin        + "Back to admin"; in the console only Purchases, Invite codes, Build stores and
 //                "Back to workspace". Nothing else of the console is named here.
 //   super admin  + Usage; the console menu comes from admin/superNav.tsx (a chunk only super
 //                admins load), passed in as `superNav`.
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, BarChart3, Layers, LogOut, Receipt, Settings, ShieldCheck, Store, Ticket, Warehouse } from 'lucide-react';
 import Sidebar, { MobileTabBar, type NavEntry } from '../Sidebar';
 import type { HostedView } from './mode';
+import { usePresence } from './usePresence';
 import type { ConsoleNav } from './admin/superNav';
 import { staffPageFromHash } from './admin/console';
 
@@ -29,17 +32,60 @@ export function staffNav(hash: string): ConsoleNav {
   };
 }
 
+/** Console mode (Admin pages, and the super admin's Usage page): the menu holds only the admin work
+ *  (owner 2026-11-28: "an admin is only for doing administrative work"). No builds, stores or credits.
+ *  Console pages keep the side rail; customer pages use the top bar (clean look, 2026-12-07). */
+export const isConsoleView = (role: HostedRole, view: HostedView) => (role === 'admin' && view === 'admin') || (role === 'super_admin' && (view === 'admin' || view === 'usage'));
+
+/** The customer pages' menu: Builds, Stores, Settings, plus the console links for admins. */
+export function customerLinks(view: HostedView, role: HostedRole) {
+  const link = (id: HostedView, label: string, icon: NavEntry['icon']): NavEntry => ({ id, label, icon, href: `#${id}`, active: view === id });
+  const builds = link('builds', 'Builds', Layers);
+  const stores = link('store', 'Stores', Store);
+  const usage = link('usage', 'Usage', BarChart3);
+  // An admin's console starts at Purchases (the super admin's at Home).
+  const admin = { ...link('admin', 'Back to admin', ShieldCheck), href: role === 'admin' ? '#admin/purchases' : '#admin' };
+  const settings = link('settings', 'Settings', Settings);
+  const consoleLinks = role === 'super_admin' ? [admin, usage] : role === 'admin' ? [admin] : [];
+  return { builds, stores, settings, consoleLinks };
+}
+
+/** The round account button at the right of the top bar: who is signed in, and Sign out. */
+export function AccountMenu({ email, onSignOut }: { email?: string; onSignOut: () => void }) {
+  const [open, setOpen] = useState(false);
+  const pop = usePresence(open);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (event: MouseEvent) => { if (box.current && !box.current.contains(event.target as Node)) setOpen(false); };
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [open]);
+  return (
+    <div className="cl-account" ref={box}>
+      <button type="button" className="cl-avatar" aria-haspopup="menu" aria-expanded={open} aria-label="Account" title={email} onClick={() => setOpen((value) => !value)}>
+        {(email ?? '?').trim().charAt(0) || '?'}
+      </button>
+      {pop.mounted && (
+        <div className="cl-menu cs-pop" data-state={pop.state} role="menu">
+          {email && <div className="cl-menu__who"><small>Signed in as</small><b title={email}>{email}</b></div>}
+          <a role="menuitem" href="#settings" onClick={() => setOpen(false)}><Settings size={16} aria-hidden /> Settings</a>
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); onSignOut(); }}><LogOut size={16} aria-hidden /> Sign out</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function HostedNav({ view, hash, role, superNav, email, openRequests = 0, dark, onToggleTheme, onSignOut }: {
   view: HostedView; hash: string; role: HostedRole; superNav?: ((view: string, page: string, openRequests: number) => ConsoleNav) | null;
   email?: string; openRequests?: number; dark: boolean; onToggleTheme: () => void; onSignOut: () => void;
 }) {
   // Phones hide the top bar's email pill, so the More sheet says who is signed in, above Sign out.
   const signOutRow = <>{email && <div className="mm-more__who" title={email}>Signed in as <b>{email}</b></div>}<button type="button" className="mm-nav__item" onClick={onSignOut}><LogOut size={18} strokeWidth={1.7} aria-hidden /><span>Sign out</span></button></>;
-  const link = (id: HostedView, label: string, icon: NavEntry['icon']): NavEntry => ({ id, label, icon, href: `#${id}`, active: view === id });
-  // Console mode (Admin pages, and the super admin's Usage page): the menu holds only the admin work
-  // (owner 2026-11-28: "an admin is only for doing administrative work"). No builds, stores or credits.
-  const consoleView = (role === 'admin' && view === 'admin') || (role === 'super_admin' && (view === 'admin' || view === 'usage'));
-  if (consoleView) {
+  if (isConsoleView(role, view)) {
     const page = hash.replace(/^#\/?/, '').split(/[/?]/)[1] ?? '';
     // Until the super admin's menu chunk arrives, the shared part shows (no flash of a wrong menu).
     const nav = role === 'super_admin' && superNav ? superNav(view, page, openRequests) : staffNav(hash);
@@ -50,24 +96,10 @@ export function HostedNav({ view, hash, role, superNav, email, openRequests = 0,
       </>
     );
   }
-  const builds = link('builds', 'Builds', Layers);
-  const stores = link('store', 'Stores', Store);
-  const usage = link('usage', 'Usage', BarChart3);
-  // An admin's console starts at Purchases (the super admin's at Home).
-  const admin = { ...link('admin', 'Back to admin', ShieldCheck), href: role === 'admin' ? '#admin/purchases' : '#admin' };
-  const settings = link('settings', 'Settings', Settings);
-  const consoleLinks = role === 'super_admin' ? [admin, usage] : role === 'admin' ? [admin] : [];
+  // Customer pages: the menu is in the side rail (WorkspaceRail.tsx); phones keep the bottom tabs.
+  const { builds, stores, settings, consoleLinks } = customerLinks(view, role);
   return (
     <>
-      <Sidebar
-        groups={[
-          { label: 'Workspace', entries: [builds, stores] },
-          ...(consoleLinks.length ? [{ label: 'Admin', entries: consoleLinks }] : []),
-          { label: 'Settings', entries: [settings] },
-        ]}
-        dark={dark}
-        onToggleTheme={onToggleTheme}
-      />
       <MobileTabBar
         tabs={[builds, stores, settings]}
         more={consoleLinks.map((entry) => (entry.id === 'admin' ? { ...entry, label: 'Admin' } : entry))}

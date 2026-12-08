@@ -1,0 +1,1238 @@
+{
+ "signin-1440-light.png": {
+  "page": "signin",
+  "theme": "light",
+  "width": 1440,
+  "height": 900,
+  "full": true,
+  "bytes": 175655
+ },
+ "signin-390-light.png": {
+  "page": "signin",
+  "theme": "light",
+  "width": 390,
+  "height": 844,
+  "full": true,
+  "bytes": 51803
+ },
+ "signin-1440-dark.png": {
+  "page": "signin",
+  "theme": "dark",
+  "width": 1440,
+  "height": 900,
+  "full": true,
+  "bytes": 176912
+ },
+ "signin-390-dark.png": {
+  "page": "signin",
+  "theme": "dark",
+  "width": 390,
+  "height": 844,
+  "full": true,
+  "bytes": 51752
+ },
+ "signin-create-account-1440-light.png": {
+  "page": "signin-create-account",
+  "theme": "light",
+  "width": 1440,
+  "height": 900,
+  "full": true,
+  "bytes": 180507
+ },
+ "signin-create-account-390-light.png": {
+  "page": "signin-create-account",
+  "theme": "light",
+  "width": 390,
+  "height": 844,
+  "full": true,
+  "bytes": 57145
+ },
+ "signin-email-error-1440-light.png": {
+  "page": "signin",
+  "state": "email error",
+  "width": 1440,
+  "height": 900,
+  "full": true,
+  "bytes": 177492
+ },
+ "signin-code-1440-light.png": {
+  "page": "signin",
+  "state": "code step",
+  "width": 1440,
+  "height": 900,
+  "full": true,
+  "bytes": 182677
+ },
+ "signin-wrong-code-1440-light.png": {
+  "page": "signin",
+  "state": "wrong code",
+  "width": 1440,
+  "height": 900,
+  "full": true,
+  "bytes": 189999
+ },
+ "signin-code-390-light.png": {
+  "page": "signin",
+  "state": "code step",
+  "width": 390,
+  "height": 844,
+  "full": true,
+  "bytes": 60449
+ },
+ "signin-code-1440-dark.png": {
+  "page": "signin",
+  "state": "code step",
+  "width": 1440,
+  "height": 900,
+  "full": true,
+  "bytes": 184622
+ },
+ "builds-empty-1440-light.png": {
+  "page": "builds-empty",
+  "theme": "light",
+  "width": 1440,
+  "height": 1115,
+  "full": true,
+  "bytes": 171494
+ },
+ "builds-empty-390-light.png": {
+  "page": "builds-empty",
+  "theme": "light",
+  "width": 390,
+  "height": 1636,
+  "full": true,
+  "bytes": 150088
+ },
+ "builds-empty-1440-dark.png": {
+  "page": "builds-empty",
+  "theme": "dark",
+  "width": 1440,
+  "height": 1115,
+  "full": true,
+  "bytes": 159708
+ },
+ "builds-empty-390-dark.png": {
+  "page": "builds-empty",
+  "theme": "dark",
+  "width": 390,
+  "height": 1636,
+  "full": true,
+  "bytes": 139434
+ },
+ "credits-menu-1440-light.png": {
+  "page": "credits menu",
+  "theme": "light",
+  "width": 1440,
+  "height": 900,
+  "mobile": false,
+  "full": false,
+  "bytes": 204393
+ },
+ "credits-menu-add-credits-1440-light.png": {
+  "page": "credits menu",
+  "state": "Add credits form",
+  "theme": "light",
+  "width": 1440,
+  "height": 900,
+  "mobile": false,
+  "full": false,
+  "bytes": 253831
+ },
+ "credits-menu-1440-dark.png": {
+  "page": "credits menu",
+  "theme": "dark",
+  "width": 1440,
+  "height": 900,
+  "mobile": false,
+  "full": false,
+  "bytes": 189784
+ },
+ "credits-menu-390-light.png": {
+  "page": "credits menu",
+  "theme": "light",
+  "width": 390,
+  "height": 844,
+  "mobile": true,
+  "full": false,
+  "bytes": 111233
+ },
+ "credits-menu-add-credits-390-light.png": {
+  "page": "credits menu",
+  "state": "Add credits form",
+  "theme": "light",
+  "width": 390,
+  "height": 844,
+  "mobile": true,
+  "full": false,
+  "bytes": 118092
+ },
+ "phone-more-sheet-390-light.png": {
+  "page": "phone More sheet",
+  "theme": "light",
+  "width": 390,
+  "height": 844,
+  "mobile": true,
+  "full": false,
+  "bytes": 94884
+ },
+ "phone-more-sheet-390-dark.png": {
+  "page": "phone More sheet",
+  "theme": "dark",
+  "width": 390,
+  "height": 844,
+  "mobile": true,
+  "full": false,
+  "bytes": 84434
+ },
+ "stores-empty-1440-light.png": {
+  "page": "stores-empty",
+  "theme": "light",
+  "width": 1440,
+  "height": 1632,
+  "full": true,
+  "bytes": 264559
+ },
+ "stores-empty-390-light.png": {
+  "page": "stores-empty",
+  "theme": "light",
+  "width": 390,
+  "height": 2155,
+  "full": true,
+  "bytes": 222524
+ },
+ "stores-empty-1440-dark.png": {
+  "page": "stores-empty",
+  "theme": "dark",
+  "width": 1440,
+  "height": 1632,
+  "full": true,
+  "bytes": 242513
+ },
+ "stores-empty-390-dark.png": {
+  "page": "stores-empty",
+  "theme": "dark",
+  "width": 390,
+  "height": 2155,
+  "full": true,
+  "bytes": 214786
+ },
+ "stores-guide-open-1440-light.png": {
+  "page": "stores",
+  "state": "detailed steps open",
+  "width": 1440,
+  "height": 2174,
+  "full": true,
+  "bytes": 355434
+ },
+ "stores-validation-1440-light.png": {
+  "page": "stores",
+  "state": "field errors",
+  "width": 1440,
+  "height": 2227,
+  "full": true,
+  "bytes": 363042
+ },
+ "settings-new-1440-light.png": {
+  "page": "settings-new",
+  "theme": "light",
+  "width": 1440,
+  "height": 1699,
+  "full": true,
+  "bytes": 231116
+ },
+ "settings-new-390-light.png": {
+  "page": "settings-new",
+  "theme": "light",
+  "width": 390,
+  "height": 2258,
+  "full": true,
+  "bytes": 195479
+ },
+ "settings-new-1440-dark.png": {
+  "page": "settings-new",
+  "theme": "dark",
+  "width": 1440,
+  "height": 1699,
+  "full": true,
+  "bytes": 207424
+ },
+ "settings-new-390-dark.png": {
+  "page": "settings-new",
+  "theme": "dark",
+  "width": 390,
+  "height": 2258,
+  "full": true,
+  "bytes": 188418
+ },
+ "new-1-website-1440-light.png": {
+  "page": "new-1-website",
+  "theme": "light",
+  "width": 1440,
+  "height": 1000,
+  "full": true,
+  "bytes": 144638
+ },
+ "new-1-website-390-light.png": {
+  "page": "new-1-website",
+  "theme": "light",
+  "width": 390,
+  "height": 1218,
+  "full": true,
+  "bytes": 129171
+ },
+ "new-1-website-1440-dark.png": {
+  "page": "new-1-website",
+  "theme": "dark",
+  "width": 1440,
+  "height": 1000,
+  "full": true,
+  "bytes": 127067
+ },
+ "new-1-website-390-dark.png": {
+  "page": "new-1-website",
+  "theme": "dark",
+  "width": 390,
+  "height": 1218,
+  "full": true,
+  "bytes": 119655
+ },
+ "new-1-website-errors-1440-light.png": {
+  "page": "new build",
+  "state": "step 1 errors",
+  "width": 1440,
+  "height": 997,
+  "full": true,
+  "bytes": 142769
+ },
+ "new-1-website-errors-390-light.png": {
+  "page": "new build",
+  "state": "step 1 errors",
+  "width": 390,
+  "height": 1190,
+  "full": true,
+  "bytes": 127404
+ },
+ "new-1-website-filled-1440-light.png": {
+  "page": "new build",
+  "state": "step 1 filled, project zip received",
+  "width": 1440,
+  "height": 929,
+  "full": true,
+  "bytes": 154864
+ },
+ "new-1b-website-check-working-1440-light.png": {
+  "page": "new build",
+  "state": "Is this your website? (working)",
+  "width": 1440,
+  "height": 900,
+  "full": true,
+  "bytes": 187779
+ },
+ "new-1b-website-check-result-1440-light.png": {
+  "page": "new build",
+  "state": "Is this your website? (outcome)",
+  "width": 1440,
+  "height": 900,
+  "full": true,
+  "bytes": 187779
+ },
+ "new-1b-website-check-result-390-light.png": {
+  "page": "new build",
+  "state": "Is this your website? (outcome)",
+  "width": 390,
+  "height": 886,
+  "full": true,
+  "bytes": 133384
+ },
+ "new-2-delivery-1440-light.png": {
+  "page": "new-2-delivery",
+  "theme": "light",
+  "width": 1440,
+  "height": 900,
+  "full": true,
+  "bytes": 175339
+ },
+ "new-2-delivery-390-light.png": {
+  "page": "new-2-delivery",
+  "theme": "light",
+  "width": 390,
+  "height": 1277,
+  "full": true,
+  "bytes": 136420
+ },
+ "new-2-delivery-1440-dark.png": {
+  "page": "new-2-delivery",
+  "theme": "dark",
+  "width": 1440,
+  "height": 900,
+  "full": true,
+  "bytes": 165829
+ },
+ "new-2-delivery-390-dark.png": {
+  "page": "new-2-delivery",
+  "theme": "dark",
+  "width": 390,
+  "height": 1277,
+  "full": true,
+  "bytes": 126915
+ },
+ "new-2b-store-no-saved-store-1440-light.png": {
+  "page": "new build",
+  "state": "store step, no saved store",
+  "width": 1440,
+  "height": 900,
+  "full": true,
+  "bytes": 166336
+ },
+ "new-2c-permissions-keys-1440-light.png": {
+  "page": "new build",
+  "state": "store connection keys",
+  "width": 1440,
+  "height": 900,
+  "full": true,
+  "bytes": 156437
+ },
+ "new-3-review-1440-light.png": {
+  "page": "new-3-review",
+  "theme": "light",
+  "width": 1440,
+  "height": 1304,
+  "full": true,
+  "bytes": 215798
+ },
+ "new-3-review-390-light.png": {
+  "page": "new-3-review",
+  "theme": "light",
+  "width": 390,
+  "height": 2246,
+  "full": true,
+  "bytes": 184818
+ },
+ "new-3-review-1440-dark.png": {
+  "page": "new-3-review",
+  "theme": "dark",
+  "width": 1440,
+  "height": 1304,
+  "full": true,
+  "bytes": 216437
+ },
+ "new-3-review-390-dark.png": {
+  "page": "new-3-review",
+  "theme": "dark",
+  "width": 390,
+  "height": 2246,
+  "full": true,
+  "bytes": 181036
+ },
+ "new-3-review-rights-ticked-1440-light.png": {
+  "page": "new build",
+  "state": "review, rights ticked (not started)",
+  "width": 1440,
+  "height": 1304,
+  "full": true,
+  "bytes": 237019
+ },
+ "new-discard-dialog-1440-light.png": {
+  "page": "new build",
+  "state": "throw away dialog",
+  "width": 1440,
+  "height": 900,
+  "mobile": false,
+  "full": false,
+  "bytes": 178702
+ },
+ "builds-draft-card-1440-light.png": {
+  "page": "builds",
+  "state": "draft card",
+  "width": 1440,
+  "height": 1167,
+  "full": true,
+  "bytes": 195988
+ },
+ "settings-add-credits-ready-1440-light.png": {
+  "page": "settings",
+  "state": "Add credits filled, ready to pay",
+  "width": 1440,
+  "height": 1699,
+  "full": true,
+  "bytes": 233943
+ },
+ "pay-test-checkout-1440-light.png": {
+  "page": "test pay page",
+  "state": "local stand-in for Stripe Checkout",
+  "width": 1440,
+  "height": 900,
+  "full": true,
+  "bytes": 19905
+ },
+ "pay-test-checkout-390-light.png": {
+  "page": "test pay page",
+  "width": 390,
+  "height": 844,
+  "full": true,
+  "bytes": 16325
+ },
+ "pay-return-credits-added-1440-light.png": {
+  "page": "settings",
+  "state": "back from payment: Credits added toast",
+  "width": 1440,
+  "height": 900,
+  "mobile": false,
+  "full": false,
+  "bytes": 150000
+ },
+ "settings-after-topup-1440-light.png": {
+  "page": "settings",
+  "state": "after a test top-up",
+  "width": 1440,
+  "height": 2104,
+  "full": true,
+  "bytes": 275297
+ },
+ "settings-auto-recharge-consent-1440-light.png": {
+  "page": "settings",
+  "state": "auto-recharge consent",
+  "width": 1440,
+  "height": 2174,
+  "full": true,
+  "bytes": 283653
+ },
+ "settings-paid-1440-light.png": {
+  "page": "settings-paid",
+  "theme": "light",
+  "width": 1440,
+  "height": 2104,
+  "full": true,
+  "bytes": 265876
+ },
+ "settings-paid-390-light.png": {
+  "page": "settings-paid",
+  "theme": "light",
+  "width": 390,
+  "height": 2801,
+  "full": true,
+  "bytes": 225894
+ },
+ "settings-paid-1440-dark.png": {
+  "page": "settings-paid",
+  "theme": "dark",
+  "width": 1440,
+  "height": 2104,
+  "full": true,
+  "bytes": 239266
+ },
+ "settings-paid-390-dark.png": {
+  "page": "settings-paid",
+  "theme": "dark",
+  "width": 390,
+  "height": 2801,
+  "full": true,
+  "bytes": 220300
+ },
+ "pay-billing-portal-standin-1440-light.png": {
+  "page": "Manage billing",
+  "state": "local stand-in for the Stripe portal",
+  "width": 1440,
+  "height": 900,
+  "full": true,
+  "bytes": 16574
+ },
+ "pay-return-back-to-your-build-1440-light.png": {
+  "page": "settings",
+  "state": "back from payment: Back to your build banner",
+  "width": 1440,
+  "height": 900,
+  "mobile": false,
+  "full": false,
+  "bytes": 169310
+ },
+ "pay-return-back-to-your-build-390-light.png": {
+  "page": "settings",
+  "state": "back from payment: banner (phone)",
+  "width": 390,
+  "height": 844,
+  "mobile": true,
+  "full": false,
+  "bytes": 131024
+ },
+ "builds-finished-1440-light.png": {
+  "page": "builds-finished",
+  "theme": "light",
+  "width": 1440,
+  "height": 1025,
+  "full": true,
+  "bytes": 254585
+ },
+ "builds-finished-390-light.png": {
+  "page": "builds-finished",
+  "theme": "light",
+  "width": 390,
+  "height": 1519,
+  "full": true,
+  "bytes": 183287
+ },
+ "builds-finished-1440-dark.png": {
+  "page": "builds-finished",
+  "theme": "dark",
+  "width": 1440,
+  "height": 1025,
+  "full": true,
+  "bytes": 244613
+ },
+ "builds-finished-390-dark.png": {
+  "page": "builds-finished",
+  "theme": "dark",
+  "width": 390,
+  "height": 1519,
+  "full": true,
+  "bytes": 174864
+ },
+ "builds-card-menu-1440-light.png": {
+  "page": "builds",
+  "state": "card menu",
+  "width": 1440,
+  "height": 900,
+  "mobile": false,
+  "full": false,
+  "bytes": 229087
+ },
+ "builds-delete-dialog-1440-light.png": {
+  "page": "builds",
+  "state": "delete dialog (cancelled)",
+  "width": 1440,
+  "height": 900,
+  "mobile": false,
+  "full": false,
+  "bytes": 220076
+ },
+ "panel-done-overview-1440-light.png": {
+  "page": "panel-done-overview",
+  "theme": "light",
+  "width": 1440,
+  "height": 1796,
+  "full": true,
+  "bytes": 206687
+ },
+ "panel-done-overview-390-light.png": {
+  "page": "panel-done-overview",
+  "theme": "light",
+  "width": 390,
+  "height": 2586,
+  "full": true,
+  "bytes": 173646
+ },
+ "panel-done-overview-1440-dark.png": {
+  "page": "panel-done-overview",
+  "theme": "dark",
+  "width": 1440,
+  "height": 1796,
+  "full": true,
+  "bytes": 231858
+ },
+ "panel-done-overview-390-dark.png": {
+  "page": "panel-done-overview",
+  "theme": "dark",
+  "width": 390,
+  "height": 2586,
+  "full": true,
+  "bytes": 176332
+ },
+ "panel-done-livecode-1440-light.png": {
+  "page": "panel-done-livecode",
+  "theme": "light",
+  "width": 1440,
+  "height": 1096,
+  "full": true,
+  "bytes": 114790
+ },
+ "panel-done-livecode-1440-dark.png": {
+  "page": "panel-done-livecode",
+  "theme": "dark",
+  "width": 1440,
+  "height": 1096,
+  "full": true,
+  "bytes": 129986
+ },
+ "panel-done-livecode-390-light.png": {
+  "page": "panel-done-livecode",
+  "theme": "light",
+  "width": 390,
+  "height": 1519,
+  "full": true,
+  "bytes": 87021
+ },
+ "panel-more-menu-1440-light.png": {
+  "page": "build panel",
+  "state": "… menu",
+  "width": 1440,
+  "height": 900,
+  "mobile": false,
+  "full": false,
+  "bytes": 130608
+ },
+ "panel-fix-menu-1440-light.png": {
+  "page": "build panel",
+  "state": "Fix differences menu (before a check)",
+  "width": 1440,
+  "height": 900,
+  "mobile": false,
+  "full": false,
+  "bytes": 130075
+ },
+ "stores-saved-1440-light.png": {
+  "page": "stores-saved",
+  "theme": "light",
+  "width": 1440,
+  "height": 1880,
+  "full": true,
+  "bytes": 293919
+ },
+ "stores-saved-390-light.png": {
+  "page": "stores-saved",
+  "theme": "light",
+  "width": 390,
+  "height": 2510,
+  "full": true,
+  "bytes": 247382
+ },
+ "stores-saved-1440-dark.png": {
+  "page": "stores-saved",
+  "theme": "dark",
+  "width": 1440,
+  "height": 1880,
+  "full": true,
+  "bytes": 270901
+ },
+ "stores-saved-390-dark.png": {
+  "page": "stores-saved",
+  "theme": "dark",
+  "width": 390,
+  "height": 2510,
+  "full": true,
+  "bytes": 241009
+ },
+ "stores-test-result-1440-light.png": {
+  "page": "stores",
+  "state": "saved store Test result (demo)",
+  "width": 1440,
+  "height": 1941,
+  "full": true,
+  "bytes": 301865
+ },
+ "settings-customer-1440-light.png": {
+  "page": "settings-customer",
+  "theme": "light",
+  "width": 1440,
+  "height": 1902,
+  "full": true,
+  "bytes": 254573
+ },
+ "settings-customer-390-light.png": {
+  "page": "settings-customer",
+  "theme": "light",
+  "width": 390,
+  "height": 2551,
+  "full": true,
+  "bytes": 217914
+ },
+ "builds-waiting-1440-light.png": {
+  "page": "builds-waiting",
+  "theme": "light",
+  "width": 1440,
+  "height": 1123,
+  "full": true,
+  "bytes": 273669
+ },
+ "builds-waiting-390-light.png": {
+  "page": "builds-waiting",
+  "theme": "light",
+  "width": 390,
+  "height": 2094,
+  "full": true,
+  "bytes": 200022
+ },
+ "panel-waiting-themezip-1440-light.png": {
+  "page": "panel-waiting-themezip",
+  "theme": "light",
+  "width": 1440,
+  "height": 1123,
+  "full": true,
+  "bytes": 91084
+ },
+ "panel-waiting-themezip-390-light.png": {
+  "page": "panel-waiting-themezip",
+  "theme": "light",
+  "width": 390,
+  "height": 2094,
+  "full": true,
+  "bytes": 78421
+ },
+ "panel-waiting-themezip-1440-dark.png": {
+  "page": "panel-waiting-themezip",
+  "theme": "dark",
+  "width": 1440,
+  "height": 1123,
+  "full": true,
+  "bytes": 108080
+ },
+ "builds-two-1440-light.png": {
+  "page": "builds-two",
+  "theme": "light",
+  "width": 1440,
+  "height": 1025,
+  "full": true,
+  "bytes": 267109
+ },
+ "builds-two-1440-dark.png": {
+  "page": "builds-two",
+  "theme": "dark",
+  "width": 1440,
+  "height": 1025,
+  "full": true,
+  "bytes": 251089
+ },
+ "admin-admin-1440-light.png": {
+  "page": "admin-admin",
+  "theme": "light",
+  "width": 1440,
+  "height": 1413,
+  "full": true,
+  "bytes": 352818
+ },
+ "admin-admin-390-light.png": {
+  "page": "admin-admin",
+  "theme": "light",
+  "width": 390,
+  "height": 1924,
+  "full": true,
+  "bytes": 228785
+ },
+ "admin-admin-1440-dark.png": {
+  "page": "admin-admin",
+  "theme": "dark",
+  "width": 1440,
+  "height": 1413,
+  "full": true,
+  "bytes": 318151
+ },
+ "admin-admin-customers-1440-light.png": {
+  "page": "admin-admin-customers",
+  "theme": "light",
+  "width": 1440,
+  "height": 2118,
+  "full": true,
+  "bytes": 468374
+ },
+ "admin-admin-customers-390-light.png": {
+  "page": "admin-admin-customers",
+  "theme": "light",
+  "width": 390,
+  "height": 6484,
+  "full": true,
+  "bytes": 461884
+ },
+ "admin-admin-customers-1440-dark.png": {
+  "page": "admin-admin-customers",
+  "theme": "dark",
+  "width": 1440,
+  "height": 2118,
+  "full": true,
+  "bytes": 447100
+ },
+ "admin-admin-customers-customer-1440-light.png": {
+  "page": "admin-admin-customers-customer",
+  "theme": "light",
+  "width": 1440,
+  "height": 1201,
+  "full": true,
+  "bytes": 364383
+ },
+ "admin-admin-customers-customer-390-light.png": {
+  "page": "admin-admin-customers-customer",
+  "theme": "light",
+  "width": 390,
+  "height": 2234,
+  "full": true,
+  "bytes": 213986
+ },
+ "admin-admin-customers-customer-1440-dark.png": {
+  "page": "admin-admin-customers-customer",
+  "theme": "dark",
+  "width": 1440,
+  "height": 1201,
+  "full": true,
+  "bytes": 335770
+ },
+ "admin-admin-customers-customer-credits-1440-light.png": {
+  "page": "admin-admin-customers-customer-credits",
+  "theme": "light",
+  "width": 1440,
+  "height": 1376,
+  "full": true,
+  "bytes": 364981
+ },
+ "admin-admin-customers-customer-credits-390-light.png": {
+  "page": "admin-admin-customers-customer-credits",
+  "theme": "light",
+  "width": 390,
+  "height": 2295,
+  "full": true,
+  "bytes": 220435
+ },
+ "admin-admin-customers-customer-builds-1440-light.png": {
+  "page": "admin-admin-customers-customer-builds",
+  "theme": "light",
+  "width": 1440,
+  "height": 1894,
+  "full": true,
+  "bytes": 392502
+ },
+ "admin-admin-customers-customer-builds-390-light.png": {
+  "page": "admin-admin-customers-customer-builds",
+  "theme": "light",
+  "width": 390,
+  "height": 3224,
+  "full": true,
+  "bytes": 278886
+ },
+ "admin-admin-builds-1440-light.png": {
+  "page": "admin-admin-builds",
+  "theme": "light",
+  "width": 1440,
+  "height": 3581,
+  "full": true,
+  "bytes": 567952
+ },
+ "admin-admin-builds-390-light.png": {
+  "page": "admin-admin-builds",
+  "theme": "light",
+  "width": 390,
+  "height": 9000,
+  "full": true,
+  "bytes": 590022
+ },
+ "admin-admin-purchases-1440-light.png": {
+  "page": "admin-admin-purchases",
+  "theme": "light",
+  "width": 1440,
+  "height": 1287,
+  "full": true,
+  "bytes": 344258
+ },
+ "admin-admin-purchases-390-light.png": {
+  "page": "admin-admin-purchases",
+  "theme": "light",
+  "width": 390,
+  "height": 3444,
+  "full": true,
+  "bytes": 273961
+ },
+ "admin-admin-purchases-1440-dark.png": {
+  "page": "admin-admin-purchases",
+  "theme": "dark",
+  "width": 1440,
+  "height": 1287,
+  "full": true,
+  "bytes": 318116
+ },
+ "admin-admin-invites-1440-light.png": {
+  "page": "admin-admin-invites",
+  "theme": "light",
+  "width": 1440,
+  "height": 900,
+  "full": true,
+  "bytes": 257660
+ },
+ "admin-admin-invites-390-light.png": {
+  "page": "admin-admin-invites",
+  "theme": "light",
+  "width": 390,
+  "height": 1286,
+  "full": true,
+  "bytes": 163928
+ },
+ "admin-admin-activity-1440-light.png": {
+  "page": "admin-admin-activity",
+  "theme": "light",
+  "width": 1440,
+  "height": 4071,
+  "full": true,
+  "bytes": 732929
+ },
+ "admin-admin-activity-390-light.png": {
+  "page": "admin-admin-activity",
+  "theme": "light",
+  "width": 390,
+  "height": 8875,
+  "full": true,
+  "bytes": 684559
+ },
+ "admin-admin-security-1440-light.png": {
+  "page": "admin-admin-security",
+  "theme": "light",
+  "width": 1440,
+  "height": 900,
+  "full": true,
+  "bytes": 310573
+ },
+ "admin-admin-security-390-light.png": {
+  "page": "admin-admin-security",
+  "theme": "light",
+  "width": 390,
+  "height": 844,
+  "full": true,
+  "bytes": 144147
+ },
+ "admin-admin-build-stores-1440-light.png": {
+  "page": "admin-admin-build-stores",
+  "theme": "light",
+  "width": 1440,
+  "height": 900,
+  "full": true,
+  "bytes": 324532
+ },
+ "admin-admin-build-stores-390-light.png": {
+  "page": "admin-admin-build-stores",
+  "theme": "light",
+  "width": 390,
+  "height": 844,
+  "full": true,
+  "bytes": 168415
+ },
+ "admin-admin-settings-1440-light.png": {
+  "page": "admin-admin-settings",
+  "theme": "light",
+  "width": 1440,
+  "height": 3458,
+  "full": true,
+  "bytes": 575217
+ },
+ "admin-admin-settings-390-light.png": {
+  "page": "admin-admin-settings",
+  "theme": "light",
+  "width": 390,
+  "height": 5433,
+  "full": true,
+  "bytes": 464651
+ },
+ "admin-admin-ai-engine-1440-light.png": {
+  "page": "admin-admin-ai-engine",
+  "theme": "light",
+  "width": 1440,
+  "height": 4301,
+  "full": true,
+  "bytes": 701123
+ },
+ "admin-admin-ai-engine-390-light.png": {
+  "page": "admin-admin-ai-engine",
+  "theme": "light",
+  "width": 390,
+  "height": 7100,
+  "full": true,
+  "bytes": 569353
+ },
+ "admin-admin-credit-requests-1440-light.png": {
+  "page": "admin-admin-credit-requests",
+  "theme": "light",
+  "width": 1440,
+  "height": 900,
+  "full": true,
+  "bytes": 312853
+ },
+ "admin-admin-credit-requests-390-light.png": {
+  "page": "admin-admin-credit-requests",
+  "theme": "light",
+  "width": 390,
+  "height": 844,
+  "full": true,
+  "bytes": 141318
+ },
+ "admin-usage-1440-light.png": {
+  "page": "admin-usage",
+  "theme": "light",
+  "width": 1440,
+  "height": 2226,
+  "full": true,
+  "bytes": 367795
+ },
+ "admin-usage-390-light.png": {
+  "page": "admin-usage",
+  "theme": "light",
+  "width": 390,
+  "height": 3147,
+  "full": true,
+  "bytes": 239214
+ },
+ "admin-usage-1440-dark.png": {
+  "page": "admin-usage",
+  "theme": "dark",
+  "width": 1440,
+  "height": 2226,
+  "full": true,
+  "bytes": 356139
+ },
+ "landing-pricing-public-1440.png": {
+  "page": "landing pricing",
+  "state": "public (Card checkout soon)",
+  "width": 1440,
+  "height": 900,
+  "mobile": false,
+  "full": false,
+  "bytes": 110967
+ },
+ "landing-pricing-pilot-390.png": {
+  "page": "landing pricing",
+  "state": "pilot (Subscribe shown)",
+  "width": 390,
+  "height": 844,
+  "mobile": true,
+  "full": false,
+  "bytes": 60630
+ },
+ "landing-pricing-pilot-1440.png": {
+  "page": "landing pricing",
+  "state": "pilot (Subscribe shown)",
+  "width": 1440,
+  "height": 900,
+  "mobile": false,
+  "full": false,
+  "bytes": 115623
+ },
+ "fixture-buildmap-planning-1440-light.png": {
+  "page": "build map (panel lab fixture)",
+  "state": "planning",
+  "theme": "light",
+  "width": 1440,
+  "height": 900,
+  "full": true,
+  "bytes": 37627
+ },
+ "fixture-buildmap-building-1440-light.png": {
+  "page": "build map (panel lab fixture)",
+  "state": "building",
+  "theme": "light",
+  "width": 1440,
+  "height": 900,
+  "full": true,
+  "bytes": 81825
+ },
+ "fixture-buildmap-checking-1440-light.png": {
+  "page": "build map (panel lab fixture)",
+  "state": "checking",
+  "theme": "light",
+  "width": 1440,
+  "height": 900,
+  "full": true,
+  "bytes": 60188
+ },
+ "fixture-buildmap-fixing-1440-light.png": {
+  "page": "build map (panel lab fixture)",
+  "state": "fixing",
+  "theme": "light",
+  "width": 1440,
+  "height": 900,
+  "full": true,
+  "bytes": 101525
+ },
+ "fixture-buildmap-done-1440-light.png": {
+  "page": "build map (panel lab fixture)",
+  "state": "done",
+  "theme": "light",
+  "width": 1440,
+  "height": 900,
+  "full": true,
+  "bytes": 81544
+ },
+ "fixture-buildmap-building-1440-dark.png": {
+  "page": "build map (panel lab fixture)",
+  "state": "building",
+  "theme": "dark",
+  "width": 1440,
+  "height": 900,
+  "full": true,
+  "bytes": 82869
+ },
+ "fixture-buildmap-checking-390-light.png": {
+  "page": "build map (panel lab fixture)",
+  "state": "checking",
+  "theme": "light",
+  "width": 390,
+  "height": 933,
+  "full": true,
+  "bytes": 52878
+ },
+ "fixture-buildmap-fixing-390-dark.png": {
+  "page": "build map (panel lab fixture)",
+  "state": "fixing",
+  "theme": "dark",
+  "width": 390,
+  "height": 1513,
+  "full": true,
+  "bytes": 92841
+ },
+ "pay-subscribe-checkout-error-1440.png": {
+  "page": "test pay page",
+  "state": "Subscribe: the fake Stripe cannot start a subscription checkout (Cloud wants an https Stripe page); plain-text error page",
+  "width": 1440,
+  "height": 900,
+  "full": true,
+  "bytes": 7727
+ },
+ "panel-rebuild-dialog-1440-light.png": {
+  "page": "build panel",
+  "state": "Rebuild dialog (cancelled)",
+  "width": 1440,
+  "height": 900,
+  "mobile": false,
+  "full": false,
+  "bytes": 137299
+ },
+ "new-1b-website-check-working-b-1440-light.png": {
+  "page": "new build",
+  "state": "Is this your website? (working, second account)",
+  "width": 1440,
+  "height": 900,
+  "full": true,
+  "bytes": 187950
+ },
+ "new-2b-store-picked-1440-light.png": {
+  "page": "new build",
+  "state": "store step, saved store picked",
+  "width": 1440,
+  "height": 900,
+  "full": true,
+  "bytes": 167664
+ },
+ "new-3-review-store-build-1440-light.png": {
+  "page": "new build",
+  "state": "review (store build)",
+  "width": 1440,
+  "height": 1318,
+  "full": true,
+  "bytes": 238472
+ },
+ "builds-building-1440-light.png": {
+  "page": "builds",
+  "state": "a build running",
+  "width": 1440,
+  "height": 1025,
+  "full": true,
+  "bytes": 267109
+ },
+ "panel-fern-after-1440-light.png": {
+  "page": "panel-fern-after",
+  "theme": "light",
+  "width": 1440,
+  "height": 1146,
+  "full": true,
+  "bytes": 104652
+ },
+ "panel-fern-after-390-light.png": {
+  "page": "panel-fern-after",
+  "theme": "light",
+  "width": 390,
+  "height": 1866,
+  "full": true,
+  "bytes": 89101
+ }
+}

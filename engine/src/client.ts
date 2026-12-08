@@ -11,6 +11,11 @@ export interface SendHooks {
   signal: AbortSignal;
   /** Called on every stream event (`chars` = generated characters in a delta, 0 for other events). */
   onActivity?: (chars: number) => void;
+  /**
+   * The usage the API has reported so far (at message_start, then each message_delta; cumulative).
+   * Lets the meter bill a request that is cut off before its final message.
+   */
+  onUsage?: (model: string, usage: BetaUsage) => void;
 }
 
 export interface ModelClient {
@@ -22,7 +27,9 @@ export class AnthropicModelClient implements ModelClient {
 
   async send(params: BetaMessageStreamParams, hooks: SendHooks): Promise<BetaMessage> {
     const stream = this.client.beta.messages.stream(params, { signal: hooks.signal });
-    stream.on('streamEvent', (event) => {
+    stream.on('streamEvent', (event, snapshot) => {
+      // The SDK keeps the snapshot's usage cumulative (message_delta counts overwrite, never add).
+      if (event.type === 'message_start' || event.type === 'message_delta') hooks.onUsage?.(snapshot.model, snapshot.usage);
       if (event.type !== 'content_block_delta') { hooks.onActivity?.(0); return; }
       const delta = event.delta;
       const chars = delta.type === 'text_delta' ? delta.text.length
@@ -67,6 +74,8 @@ export interface ScriptedTurn {
   model?: string;
   stop_details?: Record<string, unknown> | null;
   delayMs?: number;
+  /** Fails after the API "started answering" (`usage` reported, content streamed): a cut-off request. */
+  failAfterStart?: 'abort' | 'network' | 'bad_json';
 }
 export type ScriptHandler = (params: BetaMessageStreamParams, call: number) => ScriptedTurn | Promise<ScriptedTurn>;
 
@@ -107,7 +116,12 @@ export class ScriptedModelClient implements ModelClient {
       });
     }
     if (hooks.signal.aborted) throw new Anthropic.APIUserAbortError();
+    const message = fakeMessage(turn, params.model);
+    hooks.onUsage?.(message.model, message.usage);
     hooks.onActivity?.(JSON.stringify(turn.content).length);
-    return fakeMessage(turn, params.model);
+    if (turn.failAfterStart === 'abort') throw new Anthropic.APIUserAbortError();
+    if (turn.failAfterStart === 'network') throw new Anthropic.APIConnectionError({ message: 'Connection reset mid-stream (scripted)' });
+    if (turn.failAfterStart === 'bad_json') throw new SyntaxError('Unexpected end of JSON input (scripted tool input)');
+    return message;
   }
 }

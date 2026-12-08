@@ -15,15 +15,40 @@ import { killTree, ownProcessGroup } from '../platform/proc';
 import { resourcePath } from '../runtime-paths';
 import { ledgerTotal } from '../../engine/src/cost';
 import { hostedEngineCap } from '../hosted/holds';
-import { hostedEngineKey, hostedEngineSpawn } from '../hosted/ai-engine';
+import { hostedEngineKey, hostedEngineSpawn, testPageRoute } from '../hosted/ai-engine';
 import { openLiveSession } from './live-status';
 import { sessionUsage } from './session-usage';
 import { envAny, isSettingName, settingSuffix } from '../../engine/src/env-names';
+import { mintKeyEnv } from './mint-keys';
+import { recordLedgerHigh } from './ledger-guard';
+import { engineResult, engineSubtype, isEngineId, isFinalReply, withEngineStatus } from '../../engine/src/engine-names';
+import { appendLedgerLines, appendUsageLines, costParts, ledgerLines, readableLedgerPath, watchBuildSpend } from './build-ledger';
+import { jobRedactor, scrubSecrets } from './redact';
+import { db } from '../db';
+import { serverPermissionPolicy } from './scaffolder';
 
-const SECRET_PATTERNS = [/shpat_[a-zA-Z0-9]+/g, /shpss_[a-zA-Z0-9]+/g, /shpca_[a-zA-Z0-9]+/g, /vso_live_[a-zA-Z0-9]+/g, /sk-ant-[\w-]+/g];
+// SEC-11: the pattern layer moved to redact.ts (with more prefixes); callers still import it from here.
+export { scrubSecrets };
 // Narrowly scoped so ordinary prose like "respects rate limits" does not false-positive:
 // require an explicit limit/quota-exceeded phrasing or a 429 status token.
 const USAGE_LIMIT_PATTERNS = [/usage limit (reached|exceeded|hit)/i, /\blimit reached\b/i, /rate[_ ]limit(_error| reached| exceeded| hit)/i, /too many requests/i, /overloaded_error/i, /quota exceeded/i];
+/** The AI provider ACCOUNT is out of room: its spending limit, or no credit left. Every build then
+ *  stops at its first AI call until the limit is raised or credit is added. Seen 2026-11-29 (HTTP 400):
+ *  "You have reached your specified API usage limits. You will regain access on 2026-12-01 at 00:00 UTC."
+ *  It matched none of the patterns above, so each step was tried twice and the build said "Check qa/reports". */
+const ACCOUNT_LIMIT_PATTERNS = [/reached your specified API usage limits?/i, /credit balance is too low/i, /insufficient credits/i, /\bbilling_error\b/i];
+
+/** The stop line for a session that hit a limit: `text` is what the AI program said, `resetsAt` when
+ *  its plan window opens again (rate_limit_event). Scheduler and customer-text.ts read these openings. */
+export function limitDetail(text: string | null, resetsAt: number | null): string {
+  if (resetsAt) return `AI plan limit reached — resets at ${new Date(resetsAt).toISOString()}`;
+  if (text && ACCOUNT_LIMIT_PATTERNS.some((pattern) => pattern.test(text))) {
+    const when = /regain access on (\d{4}-\d{2}-\d{2})(?: at (\d{2}:\d{2}) UTC)?/i.exec(text);
+    const opens = when ? ` — it opens again on ${when[1]}${when[2] ? ` at ${when[2]} UTC` : ''}` : '';
+    return `AI engine spending limit reached${opens}. Raise the limit or add credit with the AI provider, then press Resume.`;
+  }
+  return 'CLI output mentioned a usage/rate limit';
+}
 
 /** Only the AI program's OWN errors count as a usage limit — never the pages, files and command
  *  output the build reads (those are full of "429"s and the word "limit"). In stream-json that means
@@ -42,11 +67,7 @@ function limitMessage(line: string): string | null {
   } else {
     candidate = trimmed;
   }
-  return candidate && USAGE_LIMIT_PATTERNS.some((pattern) => pattern.test(candidate!)) ? candidate : null;
-}
-
-export function scrubSecrets(text: string) {
-  return SECRET_PATTERNS.reduce((value, pattern) => value.replace(pattern, (match) => `${match.slice(0, 6)}***`), text);
+  return candidate && [...USAGE_LIMIT_PATTERNS, ...ACCOUNT_LIMIT_PATTERNS].some((pattern) => pattern.test(candidate!)) ? candidate : null;
 }
 
 // SECURITY: never spread process.env into spawned child processes. The Claude CLI is an
@@ -119,7 +140,7 @@ interface RunSpec {
   /** Stream-json runs: readable activity events are appended here (one JSON object per line). */
   eventsPath?: string;
   /** Who this session belongs to, for the usage tracker. */
-  usageTag?: { jobId: string; jobName: string; kind: string; model: string };
+  usageTag?: { jobId: string; jobName: string; kind: string; model: string; tags?: Record<string, string> };
   /** The prompt, written to the CLI's stdin (`claude -p` with no prompt argument reads stdin). */
   stdin?: string;
   /** false: never write the CLI's raw output to the log (Cloud recipe builds — the raw stream can
@@ -130,6 +151,14 @@ interface RunSpec {
   /** Where the session's id is saved as soon as the stream reports it, so an interrupted build can
    *  carry on in the same session (`--resume`) instead of starting over. */
   sessionFile?: string;
+  /** 'page': a web build's page step; it runs on the build's test route if the owner set one
+   *  (hosted/ai-engine.ts testPageRoute). */
+  routeKind?: 'page';
+  /** A build chat run (chat.ts, 2026-12-07): always Manasites Engine, with the chat's own permission
+   *  policy (read-only for a plan; only the planned files for an apply), its own spend record
+   *  (`ledgerKey`, never the build's ledger, so a build's charge never counts chat spend) and its own
+   *  cap in engine dollars. `fakeScript`: a scripted model for tests and the local demo (no AI call). */
+  chat?: { policy: { allow: string[]; deny: string[]; readPaths?: string[]; writePaths?: string[] }; ledgerKey: string; capUsd: number; fakeScript?: string };
 }
 
 // TEST HOOK — only for the automated tests' fake Claude CLI (tests/fixtures/fake-claude.mjs).
@@ -143,8 +172,10 @@ function claudeLaunch(args: string[]): { command: string; args: string[] } {
 }
 
 // --- Manasites Engine -----------------------------------------------------------------------------
-// Opt-in replacement for the Claude Code CLI (factory setting `buildEngine: 'themebot'`, or
-// MANASITES_BUILD_ENGINE=themebot): our own agent on the Claude API (engine/), paid with Manasites' key.
+// Opt-in replacement for the Claude Code CLI (factory setting `buildEngine: 'manasites'`, or
+// MANASITES_BUILD_ENGINE=manasites; the old id "themebot" still works): our own agent on the Claude API
+// (engine/), paid with Manasites' key. Its stream fields are `manasites_*` (`themebot_*` in logs from
+// before 2026-12-06): read them only through engine/src/engine-names.ts.
 // It takes the same arguments, prints the same stream-json and ends on the same signal files, so
 // everything below treats both engines alike. On top: the build's budget cap (--max-budget-usd, shared
 // by every session of the build through its ledger) and the 'budget' outcome when it is reached.
@@ -152,7 +183,7 @@ function claudeLaunch(args: string[]): { command: string; args: string[] } {
 /** Which engine runs sessions now, and the per-build cap. Any failure reading settings → Claude Code.
  *  Hosted mode: always Manasites Engine, capped by the build run's credit hold (server/hosted/holds.ts). */
 async function buildEngineSelection(jobId?: string): Promise<{ engine: BuildEngine; budgetUsd: number }> {
-  if (config.hosted) return { engine: 'themebot', budgetUsd: await hostedEngineCap(jobId).catch(() => 0) };
+  if (config.hosted) return { engine: 'manasites', budgetUsd: await hostedEngineCap(jobId).catch(() => 0) };
   try {
     const settings = await getFactorySettings();
     return { engine: settings.buildEngine, budgetUsd: settings.engineBudgetUsd };
@@ -161,10 +192,12 @@ async function buildEngineSelection(jobId?: string): Promise<{ engine: BuildEngi
   }
 }
 
-/** One build's spend ledger. It lives outside the workspace, so nothing a build does to its own
- *  folder (a Rebuild, a cleanup) can reset what the build has spent. */
+/** One build's spend ledger, to read. It lives outside the workspace, so nothing a build does to its
+ *  own folder (a Rebuild, a cleanup) can reset what the build has spent. Since SEC-04 (2026-12-06) the
+ *  runner writes it from the engine's cost events, and hosted mode keeps it in the data folder
+ *  (build-ledger.ts). */
 export function engineLedgerPath(jobId: string): string {
-  return path.join(config.factory.workspaceRoot, '.factory', 'engine-ledger', `${jobId.replace(/[^\w-]/g, '_')}.jsonl`);
+  return readableLedgerPath(jobId);
 }
 
 /** The server-wide AI usage log: every priced AI response of every Manasites Engine session (builds,
@@ -204,6 +237,9 @@ function engineEnv(): Record<string, string> {
     // with the value envAny picks (the new name wins).
     const suffix = value == null ? null : settingSuffix(key);
     if (!suffix || !/^ENGINE_/i.test(suffix) || /API_KEY/i.test(suffix)) continue;
+    // SEC-04/SEC-10: the engine never gets a file to bill to, nor a policy from the env: the runner
+    // writes the usage log, and passes the policy itself.
+    if (/^ENGINE_(USAGE_LOG|USAGE_TAGS|REQUIRE_POLICY)$/i.test(suffix)) continue;
     const name = `MANASITES_${suffix.toUpperCase()}`;
     const effective = envAny(name);
     if (effective != null) out[name] = effective;
@@ -276,9 +312,9 @@ export function describeStreamEvent(message: Record<string, unknown>, cwd: strin
   const out: Array<Omit<BuildEvent, 'at'>> = [];
   const type = message.type;
   // Online, customers see "AI engine", never a model name (it is in the owner's Usage page).
-  if (type === 'system' && message.subtype === 'init') out.push({ kind: 'step', text: config.hosted ? 'Session started (AI engine)' : message.engine === 'themebot' ? `Session started (Manasites Engine · ${String(message.model ?? 'claude')})` : `Session started (${String(message.model ?? 'claude')})` });
+  if (type === 'system' && message.subtype === 'init') out.push({ kind: 'step', text: config.hosted ? 'Session started (AI engine)' : isEngineId(message.engine) ? `Session started (Manasites Engine · ${String(message.model ?? 'claude')})` : `Session started (${String(message.model ?? 'claude')})` });
   // Manasites Engine's own notes (progress between tool calls, helpers starting, budget). Claude Code never sends these.
-  if (type === 'system' && message.subtype === 'themebot_progress' && typeof message.text === 'string' && message.text.trim()) {
+  if (engineSubtype(message) === 'progress' && typeof message.text === 'string' && message.text.trim()) {
     const kind = message.kind === 'step' || message.kind === 'err' ? message.kind : 'info';
     out.push({ kind, text: message.text.trim().replace(/\s+/g, ' ').slice(0, 220) });
   }
@@ -317,7 +353,7 @@ export function describeStreamEvent(message: Record<string, unknown>, cwd: strin
     }
   }
   if (type === 'result') {
-    const budget = (message.themebot as { status?: string } | undefined)?.status === 'budget';
+    const budget = engineResult(message)?.status === 'budget';
     out.push({ kind: message.is_error ? 'err' : 'ok', text: !message.is_error ? 'Session finished' : budget ? 'Session stopped at the build budget' : 'Session ended with an error' });
   }
   return out;
@@ -334,10 +370,10 @@ const SUCCESS_SIGNALS = new Set<RunResult['outcome']>(['sentinel', 'final']);
  */
 export function finishedResult(message: Record<string, unknown>, stoppedAfterSignal: boolean): Record<string, unknown> {
   if (!stoppedAfterSignal || message.type !== 'result' || !message.is_error) return message;
-  const status = (message.themebot as { status?: string } | undefined)?.status;
+  const status = engineResult(message)?.status;
   if (message.subtype !== 'error_during_execution' && status !== 'aborted') return message;
   if (status === 'budget') return message;
-  return { ...message, is_error: false, subtype: 'success', stopped_after_finish: true, ...(message.themebot ? { themebot: { ...(message.themebot as object), status: 'success' } } : {}) };
+  return { ...withEngineStatus(message, 'success'), is_error: false, subtype: 'success', stopped_after_finish: true };
 }
 
 /** The session's last line, once the run's outcome is known: a session that wrote its completion
@@ -352,6 +388,7 @@ function run(spec: RunSpec): RunHandle {
   let log: WriteStream;
   let killedReason: string | null = null;
   let usageLimitSeen = false;
+  let limitText: string | null = null;   // what the AI program said when it hit the limit
   let sessionId: string | null = null;
   // Manasites Engine sessions only: set from its final result message.
   let useEngine = false;
@@ -363,7 +400,12 @@ function run(spec: RunSpec): RunHandle {
   // then ends with "error_during_execution / aborted", but it did its job (see finishedResult).
   let stoppedAfterSignal = false;
   const rawLog = spec.rawLog !== false;
-  const clean = (value: string) => (spec.scrub ? scrubSecrets(value) : value);
+  // SEC-11: the build's own secret values (redact.ts jobRedactor) are hidden too, once the run knows them.
+  let clean = (value: string) => (spec.scrub ? scrubSecrets(value) : value);
+  // SEC-04: the runner's own record of the engine's spend (build-ledger.ts).
+  let ledgerWrites: Promise<unknown> = Promise.resolve();
+  let spendWatch: ReturnType<typeof watchBuildSpend> | null = null;
+  let usageTags: Record<string, string> = {};
 
   // `child` doesn't exist until the awaits below are done: a kill in that window (pause, cancel, quit
   // right as a session starts) is remembered, and the session then never starts. One sweep of the
@@ -384,8 +426,14 @@ function run(spec: RunSpec): RunHandle {
     log.on('error', () => {});
     const writeLog = (text: string) => { if (!logClosed) { try { log.write(text); } catch { /* stream ended */ } } };
     // Which engine runs this session: Claude Code unless the factory settings opted into Manasites Engine.
-    const selection = await buildEngineSelection(spec.usageTag?.jobId);
-    useEngine = selection.engine === 'themebot';
+    const selection = spec.chat ? { engine: 'manasites' as const, budgetUsd: spec.chat.capUsd } : await buildEngineSelection(spec.usageTag?.jobId);
+    useEngine = selection.engine === 'manasites';
+    // The spend record this run writes and checks: the build's ledger, or the chat's own (spec.chat).
+    const ledgerId = spec.chat?.ledgerKey ?? spec.usageTag?.jobId ?? null;
+    if (spec.scrub && spec.usageTag) {
+      const redact = await jobRedactor(spec.usageTag.jobId).catch(() => null);
+      if (redact) clean = redact;
+    }
     program = useEngine ? 'Manasites Engine' : config.factory.claudePath;
     writeLog(`\n[factory ${new Date().toISOString()}] spawn ${program} ${spec.args.join(' ')}${spec.stdin !== undefined ? ' (prompt on stdin)' : ''}\n`);
     const stopBeforeStart = (outcome: RunResult['outcome'], detail: string): RunResult => {
@@ -399,39 +447,79 @@ function run(spec: RunSpec): RunHandle {
       let env: NodeJS.ProcessEnv;
       let launch: { command: string; args: string[] };
       if (useEngine) {
-        const ledger = spec.usageTag ? engineLedgerPath(spec.usageTag.jobId) : null;
-        const spent = await ledgerTotal(ledger);
+        const ledger = ledgerId ? engineLedgerPath(ledgerId) : null;
+        // SEC-04: the build's spend is the higher of its ledger file and the highest total the server
+        // has seen for it (ledger-guard.ts). A cut or emptied ledger cannot give the build more budget.
+        const fileSpent = await ledgerTotal(ledger);
+        const spent = ledgerId ? Math.max(fileSpent, await recordLedgerHigh(ledgerId, fileSpent)) : fileSpent;
+        // A chat run's cap is its own: what the chat spent before plus this run's cap.
+        if (spec.chat) selection.budgetUsd = Math.round((spent + spec.chat.capUsd) * 1e6) / 1e6;
         if (spent >= selection.budgetUsd) return stopBeforeStart('budget', budgetText(spent, selection.budgetUsd));
+        // SEC-10: hosted builds get the permission policy from the server (scaffolder.ts), never from
+        // the workspace's .claude/settings.json. No policy: no session.
+        let policy: string | null = spec.chat ? JSON.stringify(spec.chat.policy) : null;
+        if (config.hosted && !spec.chat) {
+          try {
+            const job = spec.usageTag ? await db.getFactoryJob(spec.usageTag.jobId) : null;
+            policy = JSON.stringify(await serverPermissionPolicy(job));
+          } catch (error) {
+            return stopBeforeStart('spawn_error', `The build's permission policy could not be made, so the session did not start: ${error instanceof Error ? error.message : String(error)}`);
+          }
+        }
         // TEST HOOK: a scripted fake model (engine/src/cli.ts) needs no key.
-        const scripted = Boolean(envAny('MANASITES_ENGINE_FAKE_SCRIPT'));
+        const scripted = Boolean(envAny('MANASITES_ENGINE_FAKE_SCRIPT')) || Boolean(spec.chat?.fakeScript);
         const key = scripted ? null : await engineApiKey();
         if (!scripted && !key) return stopBeforeStart('spawn_error', 'Manasites Engine needs an Anthropic API key: add one in Settings → AI engines (Anthropic), or set MANASITES_ENGINE_API_KEY.');
-        const tags = spec.usageTag ? { job: spec.usageTag.jobId, jobName: spec.usageTag.jobName.slice(0, 120), purpose: spec.usageTag.kind } : { purpose: 'internal' };
+        const tags = spec.usageTag ? { ...(spec.usageTag.tags ?? {}), job: spec.usageTag.jobId, jobName: spec.usageTag.jobName.slice(0, 120), purpose: spec.usageTag.kind } : { purpose: 'internal' };
         // OpenRouter (non-Claude models): only when a tier is routed there (MANASITES_ENGINE_ROUTE_<TIER>).
         // Hosted mode: Admin → AI engine's routes, efforts, host order and key win over the env.
         const hostedAi = config.hosted ? await hostedEngineSpawn().catch(() => null) : null;
-        const openRouterKey = scripted ? undefined : hostedAi ? hostedAi.openRouterKey ?? undefined : Object.keys(process.env).some((name) => isSettingName(name, 'ENGINE_ROUTE_')) ? envAny("MANASITES_OPENROUTER_API_KEY")?.trim() : undefined;
-        env = buildSpawnEnv({ ...engineEnv(), ...(hostedAi?.env ?? {}), ...(key ?{ ANTHROPIC_API_KEY: key } : {}), ...(openRouterKey ? { OPENROUTER_API_KEY: openRouterKey } : {}), CLAUDE_FACTORY_JOB: '1', MANASITES_ENGINE_USAGE_LOG: aiUsageLogPath(), MANASITES_ENGINE_USAGE_TAGS: JSON.stringify(tags) });
+        // A per-build test route (owner test builds only): this page step's Opus and Sonnet tiers run on
+        // that OpenRouter model; its Haiku helpers stay on Claude.
+        const testRoute = spec.routeKind === 'page' && spec.usageTag && !scripted ? await testPageRoute(spec.usageTag.jobId).catch(() => null) : null;
+        // "haiku" = the page step runs on Claude Haiku (same key); any other value is an OpenRouter model.
+        const routed = testRoute && testRoute !== 'haiku' ? testRoute : null;
+        const routeEnv: Record<string, string> = routed ? { MANASITES_ENGINE_ROUTE_OPUS: routed, MANASITES_ENGINE_ROUTE_SONNET: routed } : {};
+        const openRouterKey = scripted ? undefined
+          : routed ? await hostedEngineKey('openrouter') ?? undefined
+          : hostedAi ? hostedAi.openRouterKey ?? undefined
+          : Object.keys(process.env).some((name) => isSettingName(name, 'ENGINE_ROUTE_')) ? envAny("MANASITES_OPENROUTER_API_KEY")?.trim() : undefined;
+        if (testRoute) writeLog(`[factory ${new Date().toISOString()}] test route: this page step runs on ${testRoute}\n`);
+        // FACTORY_MINT_KEY: the run's token-mint key for the workspace scripts the session runs (SEC-01).
+        // SEC-04: no usage log and no ledger for the engine. It reports its spend on stdout
+        // (`manasites_cost`), and the runner writes both records below.
+        env = buildSpawnEnv({ ...engineEnv(), ...(hostedAi?.env ?? {}), ...routeEnv, ...(key ?{ ANTHROPIC_API_KEY: key } : {}), ...(openRouterKey ? { OPENROUTER_API_KEY: openRouterKey } : {}), CLAUDE_FACTORY_JOB: '1', ...(config.hosted || spec.chat ? { MANASITES_ENGINE_REQUIRE_POLICY: '1' } : {}), ...(spec.chat?.fakeScript ? { MANASITES_ENGINE_FAKE_SCRIPT: spec.chat.fakeScript } : {}), ...(spec.chat ? {} : mintKeyEnv(spec.usageTag?.jobId)) });
+        usageTags = tags;
         // Sessions of one build running side by side (web step builds run 2 pages at once) each hold
         // back a reserve for the others, so together they pass the cap by one request at most.
-        sessionSlot = spec.usageTag ? holdSessionSlot(spec.usageTag.jobId) : null;
+        sessionSlot = ledgerId ? holdSessionSlot(ledgerId) : null;
         const sessionCap = sessionSlot ? sessionBudget(selection.budgetUsd, sessionSlot.others) : selection.budgetUsd;
-        launch = engineLaunch([...spec.args, '--max-budget-usd', String(sessionCap), ...(ledger ? ['--ledger', ledger] : [])]);
+        // The runner stops every session of the build once the build's total reaches its cap: the
+        // engine no longer sees what other sessions of the build spend (build-ledger.ts).
+        if (ledgerId) spendWatch = watchBuildSpend(ledgerId, spent, selection.budgetUsd, (total) => { budgetStop = spec.chat ? `This request reached its cost limit ($${spec.chat.capUsd.toFixed(2)} of AI).` : budgetText(total, selection.budgetUsd); void kill('budget'); });
+        // A routed page step gets more turns: DeepSeek works in many short turns (2026-12-01 test: Home hit
+        // the 36-turn Sonnet limit twice while checking its own work, at about $0.0025 a turn).
+        const args = testRoute === 'haiku' ? withModel(spec.args, 'haiku') : routed ? withMaxTurns(spec.args, ROUTED_PAGE_TURNS) : spec.args;
+        // --max-budget-usd: the build's cap; --spent-usd: what the build had spent before this session.
+        launch = engineLaunch([...args, '--max-budget-usd', String(sessionCap), '--spent-usd', String(Math.ceil(spent * 1_000_000) / 1_000_000), ...(policy ? ['--permissions', policy] : [])]);
       } else {
         // claudeEnv(): an API key the user connected in the app (otherwise the CLI's own sign-in).
-        env = buildSpawnEnv({ ...(await claudeEnv()), CLAUDE_FACTORY_JOB: '1' });
+        env = buildSpawnEnv({ ...(await claudeEnv()), CLAUDE_FACTORY_JOB: '1', ...mintKeyEnv(spec.usageTag?.jobId) });
         launch = claudeLaunch(spec.args);
       }
       if (killedReason) {
         sessionSlot?.release();
+        spendWatch?.release();
         writeLog(`[factory ${new Date().toISOString()}] stopped before the session started\n`);
         logClosed = true; log.end();
         return { outcome: 'killed', exitCode: null, detail: 'stopped before the session started' };
       }
       child = spawn(launch.command, launch.args, { cwd: spec.cwd, shell: false, windowsHide: true, detached: ownProcessGroup, env });
       child.on('close', () => sessionSlot?.release());
+      child.on('close', () => spendWatch?.release());
     } catch (error) {
       sessionSlot?.release();
+      spendWatch?.release();
       logClosed = true; log.end();
       return { outcome: 'spawn_error', exitCode: null, detail: error instanceof Error ? error.message : 'spawn failed' };
     }
@@ -453,17 +541,47 @@ function run(spec: RunSpec): RunHandle {
       if (!usageLimitSeen) {
         for (const line of lines) {
           const hit = limitMessage(line);
-          if (hit) { void recordLimit(hit); usageLimitSeen = true; break; }
+          if (hit) { void recordLimit(hit); usageLimitSeen = true; limitText = hit; break; }
         }
       }
-      if (rawLog) writeLog(clean(text));
+      // SEC-11: whole lines only, so a secret split across two chunks is still found and hidden.
+      if (rawLog) { if (lines.length) writeLog(clean(`${lines.join('\n')}\n`)); }
       // Summarized log: only the CLI's own error lines here (stdout becomes readable events below).
       else if (stream === 'err') for (const line of lines) if (line.trim()) writeLog(`[cli] ${clean(line.trim()).slice(0, 300)}\n`);
     };
     child.stdout?.on('data', onData('out'));
     child.stderr?.on('data', onData('err'));
+    // The last line of each stream may have no line break.
+    child.on('close', () => { if (rawLog) for (const stream of ['out', 'err'] as const) if (pending[stream]) { writeLog(clean(pending[stream])); pending[stream] = ''; } });
+    // SEC-04: the engine's cost reports (`manasites_cost`) become the build's ledger lines and the
+    // usage-log lines here, priced again by the runner. Read for every engine session, also without
+    // an events file.
+    const closed = new Promise<void>((resolve) => child.on('close', () => resolve()));
+    if (useEngine) {
+      let costBuffer = '';
+      child.stdout?.on('data', (chunk: Buffer) => {
+        costBuffer += chunk.toString('utf8');
+        let index: number;
+        while ((index = costBuffer.indexOf('\n')) >= 0) {
+          const line = costBuffer.slice(0, index).trim(); costBuffer = costBuffer.slice(index + 1);
+          if (!line.startsWith('{') || !line.includes('_cost"')) continue;
+          let message: Record<string, unknown>;
+          try { message = JSON.parse(line) as Record<string, unknown>; } catch { continue; }
+          if (engineSubtype(message) !== 'cost') continue;
+          const session = typeof message.session_id === 'string' ? message.session_id : sessionId ?? 'unknown';
+          const { usd, lines } = ledgerLines(costParts(message), session);
+          if (!lines.length) continue;
+          if (ledgerId) {
+            const jobId = ledgerId;
+            ledgerWrites = Promise.all([ledgerWrites, appendLedgerLines(jobId, lines).catch((error: unknown) => writeLog(`[factory] could not write the build ledger: ${error instanceof Error ? error.message : String(error)}\n`))]);
+          }
+          ledgerWrites = Promise.all([ledgerWrites, appendUsageLines(aiUsageLogPath(), lines, usageTags)]);
+          spendWatch?.add(usd);
+        }
+      });
+    }
     // The build panel's "what is it doing now" (live-status.ts) reads every stream-json message below.
-    const live = spec.usageTag ? openLiveSession(spec.usageTag.jobId) : null;
+    const live = spec.usageTag && !spec.chat ? openLiveSession(spec.usageTag.jobId) : null;
     child.on('close', () => live?.close());
     // When the AI plan said no (rate_limit_event "rejected"): when its window opens again.
     let limitResetsAt: number | null = null;
@@ -494,7 +612,7 @@ function run(spec: RunSpec): RunHandle {
         session_id: sessionId, modelUsage,
         usage: { input_tokens: sum.input, output_tokens: sum.output, cache_read_input_tokens: sum.cacheRead, cache_creation_input_tokens: sum.cacheWrite },
         ...extra,
-      }, useEngine ? { ...spec.usageTag, engine: 'themebot' } : spec.usageTag);
+      }, useEngine ? { ...spec.usageTag, engine: 'manasites' } : spec.usageTag);
     };
     const replyTotals = () => {
       const byModel = new Map<string, Tokens>();
@@ -555,7 +673,7 @@ function run(spec: RunSpec): RunHandle {
                 // (Manasites Engine prints each reply once, complete, with its final count: taken as is.)
                 const previous = replyUsage.get(reply.id);
                 const written = Math.round(JSON.stringify(reply.content ?? []).length / 4);
-                const output = message.themebot_final === true ? Number(reply.usage.output_tokens ?? 0) : Math.max(Number(reply.usage.output_tokens ?? 0), (previous?.output ?? 0) + written);
+                const output = isFinalReply(message) ? Number(reply.usage.output_tokens ?? 0) : Math.max(Number(reply.usage.output_tokens ?? 0), (previous?.output ?? 0) + written);
                 replyUsage.set(reply.id, { model: reply.model ?? 'unknown', input: Number(reply.usage.input_tokens ?? 0), output, cacheRead: Number(reply.usage.cache_read_input_tokens ?? 0), cacheWrite: Number(reply.usage.cache_creation_input_tokens ?? 0) });
               }
             }
@@ -577,7 +695,7 @@ function run(spec: RunSpec): RunHandle {
             }
             if (message.type === 'result' && useEngine) {
               engineResultSeen = true;
-              const status = (message.themebot as { status?: string } | undefined)?.status;
+              const status = engineResult(message)?.status;
               if (status === 'budget') budgetStop = clean(String(message.result ?? 'Build budget reached.')).split('\n')[0].slice(0, 300);
               else if (message.is_error) engineError = clean(String(message.result ?? '')).replace(/\s+/g, ' ').trim().slice(0, 300) || null;
             }
@@ -637,9 +755,10 @@ function run(spec: RunSpec): RunHandle {
             if (found) { settle({ outcome: spec.signals[found], exitCode: code, signalFile: found }); return; }
             if (attempt < looks - 1) await new Promise((wait) => setTimeout(wait, 4_000));
           }
+          if (killedReason === 'budget' && budgetStop) { settle({ outcome: 'budget', exitCode: code, detail: budgetStop }); return; }
           if (killedReason) { settle({ outcome: killedReason === 'timeout' ? 'timeout' : killedReason === 'inactivity' ? 'inactivity' : 'killed', exitCode: code }); return; }
           if (budgetStop) { settle({ outcome: 'budget', exitCode: code, detail: `${budgetStop} Raise "Budget per build" in Settings, then press Resume.` }); return; }
-          if (usageLimitSeen) { settle({ outcome: 'usage_limit', exitCode: code, detail: limitResetsAt ? `AI plan limit reached — resets at ${new Date(limitResetsAt).toISOString()}` : 'CLI output mentioned a usage/rate limit' }); return; }
+          if (usageLimitSeen) { settle({ outcome: 'usage_limit', exitCode: code, detail: limitDetail(limitText, limitResetsAt) }); return; }
           settle({ outcome: 'exit', exitCode: code, ...(engineError ? { detail: `Manasites Engine: ${engineError}` } : {}) });
         })();
       });
@@ -647,12 +766,25 @@ function run(spec: RunSpec): RunHandle {
 
     // Let any final buffered stdout flush, then stop writing before we end the stream.
     await new Promise((wait) => setTimeout(wait, 250));
+    if (useEngine) {
+      // SEC-04: the engine's last cost lines (a stop signal flushes the requests in flight) arrive
+      // before its stdout closes; the ledger has every line before the run reports its outcome.
+      await Promise.race([closed, new Promise((wait) => setTimeout(wait, 5_000))]);
+      await ledgerWrites.catch(() => {});
+      if (ledgerId) {
+        const jobId = ledgerId;
+        await ledgerTotal(engineLedgerPath(jobId)).then((total) => recordLedgerHigh(jobId, total)).catch(() => {});
+      }
+    }
     finishEvents(outcome.outcome);
     writeLog(`\n[factory ${new Date().toISOString()}] outcome=${outcome.outcome} exit=${outcome.exitCode ?? 'n/a'}${outcome.detail ? ` detail=${outcome.detail}` : ''}\n`);
     logClosed = true;
     log.end();
     const usage = sessionUsage(sessionResult, replyTotals(), sessionId);
-    return usage ? { ...outcome, usage } : outcome;
+    // A chat run's answer (the plan) is the engine's final text.
+    const final = sessionResult as Record<string, unknown> | null;   // set in the stdout handler
+    const answer = spec.chat && final && !final.is_error && typeof final.result === 'string' ? { resultText: final.result } : {};
+    return usage ? { ...outcome, ...answer, usage } : { ...outcome, ...answer };
   })();
 
   return { result, kill, logPath: spec.logPath, sessionId: () => sessionId };
@@ -735,6 +867,83 @@ export function spawnFix(job: FactoryJobRecord, iteration: number, scrub = true,
   });
 }
 
+/** One short step of a web build's fix round (fix-steps.ts): one page, a few small pages, or the shared parts. */
+export interface FixStepSpawn {
+  id: string; kind: 'pattern' | 'pages' | 'shared' | 'all'; iteration: number; prompt: string; signal: string; maxTurns: number; label: string;
+  /** The step's own spend cap and context cap (Manasites Engine; web builds only). Reached: the step ends, the build goes on. */
+  capUsd?: number; maxContext?: number;
+}
+
+/**
+ * Spawn one fix step: the prompt on stdin, a turn limit, the step's signal file as completion. Its
+ * events go into the round's fix-<iter> log (prefixed with the step's label, so the build panel shows
+ * which part each line is about). Every AI call is tagged with the step and round in the usage log.
+ */
+export function spawnFixStep(job: FactoryJobRecord, step: FixStepSpawn, model: BotModel, scrub = true, timeouts: RunTimeouts = {}): RunHandle {
+  const signal = stepSignalPath(job.workspace_path, step.signal);
+  if (!signal) throw new Error(`Invalid signal file for fix step ${step.id}.`);
+  return run({
+    cwd: job.workspace_path,
+    args: [
+      '-p', '--model', model, '--max-turns', String(step.maxTurns),
+      // Engine-only limits (fix steps run only in web builds, always on Manasites Engine).
+      ...(step.capUsd ? ['--max-session-usd', String(step.capUsd)] : []), ...(step.maxContext ? ['--max-context', String(step.maxContext)] : []),
+      ...(job.qa_engine === 'chrome' ? ['--chrome'] : []), '--no-session-persistence', ...STREAM_ARGS,
+    ],
+    stdin: step.prompt,
+    rawLog: false,
+    eventPrefix: `[${step.label}]`,
+    logPath: path.join(job.workspace_path, 'factory', 'logs', `fix-${step.iteration}.log`),
+    eventsPath: path.join(job.workspace_path, 'factory', 'logs', `fix-${step.iteration}.events.jsonl`),
+    usageTag: { jobId: job.id, jobName: job.name, kind: `fix:${step.kind}`, model, tags: { step: step.id.slice(0, 100), round: String(step.iteration) } },
+    // Only the step's own signal: steps run side by side, and a shared BLOCKED.md would stop them all.
+    signals: { [signal]: 'sentinel' },
+    inactivityMs: timeouts.inactivityMs ?? config.factory.inactivityTimeoutMin * 60_000,
+    wallClockMs: timeouts.wallClockMs ?? config.factory.fixTimeoutMin * 60_000,
+    scrub,
+  });
+}
+
+// --- Build chat runs (chat.ts, 2026-12-07) -----------------------------------------------------------
+
+export interface ChatRunSpawn {
+  /** The request's run id ("<request>-plan" / "<request>-apply"): names the log files. */
+  id: string;
+  kind: 'plan' | 'apply';
+  prompt: string;
+  model: BotModel;
+  maxTurns: number;
+  policy: { allow: string[]; deny: string[]; readPaths?: string[]; writePaths?: string[] };
+  /** This run's cap in engine dollars. */
+  capUsd: number;
+  /** The chat's own spend record (never the build's ledger). */
+  ledgerKey: string;
+  /** Where the run's log and readable events go (the chat's own folder, outside the workspace). */
+  logDir: string;
+  wallClockMs: number;
+  /** A scripted model for tests and the local demo. */
+  fakeScript?: string;
+}
+
+/** One build chat run: Manasites Engine in the build's folder, with the chat's own policy, cap and
+ *  spend record. It ends when the engine exits; its answer comes back in RunResult.resultText. */
+export function spawnChatRun(job: FactoryJobRecord, spec: ChatRunSpawn): RunHandle {
+  return run({
+    cwd: job.workspace_path,
+    args: ['-p', '--model', spec.model, '--max-turns', String(spec.maxTurns), '--no-session-persistence', ...STREAM_ARGS],
+    stdin: spec.prompt,
+    rawLog: false,
+    logPath: path.join(spec.logDir, `${spec.id}.log`),
+    eventsPath: path.join(spec.logDir, `${spec.id}.events.jsonl`),
+    usageTag: { jobId: job.id, jobName: job.name, kind: `chat:${spec.kind}`, model: spec.model, tags: { chat: spec.id.slice(0, 100) } },
+    signals: {},
+    inactivityMs: Math.min(spec.wallClockMs, 5 * 60_000),
+    wallClockMs: spec.wallClockMs,
+    scrub: true,
+    chat: { policy: spec.policy, ledgerKey: spec.ledgerKey, capUsd: spec.capUsd, ...(spec.fakeScript ? { fakeScript: spec.fakeScript } : {}) },
+  });
+}
+
 // --- Manasites Cloud build steps ------------------------------------------------------------------
 
 /** One step as Manasites Cloud hands it out (POST /v1/builds/:id/next). */
@@ -791,20 +1000,50 @@ export async function noteActivity(workspace: string, text: string, log = 'clone
  * signal file, or BLOCKED.md / ABORTED.md. Logs are summarized (clone-0.log + clone-0.events.jsonl,
  * shared by concurrent steps, each line prefixed with the page it is about).
  */
+/**
+ * Turn limits of web build steps (cost plan C7.3): a runaway step ends instead of spending on (one
+ * verify step cost $1.57 with no limit). The longest good page step on 2026-11-29 made 24 calls; the
+ * limits leave half again as much room. Desktop builds (the customer's own AI) keep no limit.
+ */
+export function buildStepTurns(step: Pick<CloudStep, 'kind'>): string[] {
+  if (!config.hosted) return [];
+  const turns = step.kind === 'page' ? 36 : step.kind === 'final' ? 20 : 30;
+  return ['--max-turns', String(turns)];
+}
+
+/** Turn limit of a page step that runs on a per-build test route (an OpenRouter model). */
+export const ROUTED_PAGE_TURNS = 90;
+
+/** The args with their `--max-turns` value set to `turns` (added when missing). */
+export function withMaxTurns(args: string[], turns: number): string[] {
+  const at = args.indexOf('--max-turns');
+  if (at === -1) return [...args, '--max-turns', String(turns)];
+  return [...args.slice(0, at + 1), String(turns), ...args.slice(at + 2)];
+}
+
+/** The args with their `--model` value set to `model` (added when missing). */
+export function withModel(args: string[], model: string): string[] {
+  const at = args.indexOf('--model');
+  if (at === -1) return [...args, '--model', model];
+  return [...args.slice(0, at + 1), model, ...args.slice(at + 2)];
+}
+
 export function spawnStep(job: FactoryJobRecord, step: CloudStep, model: BotModel, scrub = true, timeouts: RunTimeouts = {}): RunHandle {
   const reports = path.join(job.workspace_path, 'qa', 'reports');
   const signal = stepSignalPath(job.workspace_path, step.signal);
   if (!signal) throw new Error(`Manasites Cloud sent an invalid signal file for step ${step.id}.`);
   return run({
     cwd: job.workspace_path,
-    args: ['-p', '--model', model, ...(job.qa_engine === 'chrome' ? ['--chrome'] : []), '--no-session-persistence', ...STREAM_ARGS],
+    args: ['-p', '--model', model, ...buildStepTurns(step), ...(job.qa_engine === 'chrome' ? ['--chrome'] : []), '--no-session-persistence', ...STREAM_ARGS],
     stdin: step.prompt,
     rawLog: false,
+    ...(step.kind === 'page' ? { routeKind: 'page' as const } : {}),
     eventPrefix: step.page ? `[${step.page.name}]` : undefined,
     logPath: path.join(job.workspace_path, 'factory', 'logs', 'clone-0.log'),
     eventsPath: path.join(job.workspace_path, 'factory', 'logs', 'clone-0.events.jsonl'),
     // Purpose per step kind ("build:page", "build:verify", …): the Usage page sums the cost of each kind.
-    usageTag: { jobId: job.id, jobName: job.name, kind: `build:${/^[a-z-]{1,20}$/.test(step.kind) ? step.kind : 'step'}`, model },
+    // The step id rides along, so cost per page can be read from the usage log (cost plan, missing logging).
+    usageTag: { jobId: job.id, jobName: job.name, kind: `build:${/^[a-z-]{1,20}$/.test(step.kind) ? step.kind : 'step'}`, model, tags: { step: step.id.slice(0, 100) } },
     signals: {
       [signal]: 'sentinel',
       [path.join(reports, 'BLOCKED.md')]: 'blocked',

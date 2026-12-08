@@ -14,6 +14,8 @@ You're starting a new React→Shopify clone (third in this series after CA89 + B
 - **`hidden` is an HTMLElement property, not an SVGElement one.** `svg.hidden = true` is a no-op expando. Toggle SVG icon visibility with `setAttribute`/`removeAttribute('hidden')`.
 - **Liquid output tags can't do comparisons.** `{{ a == b }}` renders `a`, not a boolean. Use `{% if %}` + `assign`.
 - Source React apps often reference **dead external image/video URLs**. Verify every asset returns 200 and swap dead ones; don't ship broken media.
+- **Closed accordion, tab and modal text must really be hidden.** Give closed panels the `hidden` attribute (or `display:none` / `visibility:hidden`), not only `max-height:0` or `opacity:0`. The check reads each page's visible text (`innerText`): text that is only squeezed or faded still counts, and every closed panel then shows as text that differs from the React page.
+- **A shared template shows every item, so it must read the item from Shopify.** A `product`, `collection`, `article` or `blog` template is one file for all items: take the title, price, description, images and options from the `product` (or `collection`, `article`) object, never from section settings seeded with the first item's text. A product template that hard-codes one product shows that product on every product URL (2026-12-02 test). Before pushing, `grep` the item's name in its sections and template: it must not be there as a fixed string.
 
 Goal: One-shot completion of a new theme with **zero manual fix-ups** and **per-page verification** so nothing ships visibly broken.
 
@@ -41,19 +43,19 @@ The 2-3 char section prefix is derived from the project name (e.g., "Wild & Sacr
 
 ## Model assignment policy (cost control) — MANDATORY
 
-The orchestrator layer (this main session) runs on **Opus 4.8** and stays there — it holds all
+The orchestrator layer (this main session) runs on **Opus 5.5** and stays there — it holds all
 coordination, gate decisions, and the per-page routing logic. **Sub-agents must NOT inherit Opus
 by default.** Every sub-agent is spawned with the `Agent` tool's `model` parameter set explicitly
-to the cheapest tier that can do its job. Omitting `model` makes the sub-agent inherit Opus 4.8 and
+to the cheapest tier that can do its job. Omitting `model` makes the sub-agent inherit Opus 5.5 and
 burns the usage limit — that is the failure this policy prevents.
 
 Available tiers (pass the alias, not the full id):
 
 | Alias | Model | Use for |
 |---|---|---|
-| `opus` | Opus 4.8 (`claude-opus-4-8`) | Orchestrator + hardest creative/judgment work only |
-| `sonnet` | Sonnet 5 (`claude-sonnet-5`) | Moderate reasoning, simple code-gen, vision checks |
-| `haiku` | Haiku 4.5 (`claude-haiku-4-5`) | Mechanical/deterministic: HTTP calls, string/schema diff |
+| `opus` | Opus 5.5 (`claude-opus-5-5`) | Orchestrator + hardest creative/judgment work only |
+| `sonnet` | Sonnet 5.5 (`claude-sonnet-5-5`) | Moderate reasoning, simple code-gen, vision checks |
+| `haiku` | Haiku 5.5 (`claude-haiku-5-5`) | Mechanical/deterministic: HTTP calls, string/schema diff |
 
 **Per-layer assignment — set `model:` on every `Agent` spawn accordingly:**
 
@@ -266,7 +268,8 @@ A single agent walks the React source and produces a JSON inventory:
    - `assets/critical.css` (with `.full-width` rule and CSS grid container)
    - `push.mjs` (auto-discovers `sections/<prefix>-*.liquid` + `templates/page.<prefix>_*.json` + `snippets/<prefix>-*.liquid`, mints fresh token, PUTs each, supports `THEME_ID` env override, and an `ONLY=a,b` filter)
    - `seed/lib.mjs` (token mint + `gql()` helper) and `seed/create-menus.mjs` (see below)
-3. Push the skeleton to the dev theme.
+   - `config/settings_schema.json` + `config/settings_data.json` — the app already wrote minimal ones (a `theme_info` entry; `{"current":{}}`). Keep them: Shopify refuses to preview a theme without `config/settings_schema.json` (HTTP 422).
+3. Push the skeleton to the dev theme, then check that the preview does not answer 422 (a 422 means `layout/theme.liquid` or `config/settings_schema.json` is missing on the theme).
 
 ### Header & footer — MANDATORY pattern (menu-driven sections)
 

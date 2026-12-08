@@ -13,22 +13,37 @@
 //      pages, products, posts and menus from the saved setup data.
 // SAFETY: a build store is Manasites' own dev store. resetBuildStore() deletes every page, product,
 // blog and extra menu there, so it only ever runs on rows of the build_stores table.
-import { readFile, rm, writeFile, mkdir } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import { config } from '../config';
-import { db, type BuildStoreRecord, type FactoryJobRecord } from '../db';
-import { decrypt, encrypt } from '../security';
+import { PENDING_BUILD_STORE_URL, db, type BuildStoreRecord, type FactoryJobRecord } from '../db';
+import { decrypt, encrypt, normalizeShop } from '../security';
 import { scaffoldWorkspace } from './scaffolder';
 import { gql, type SetupData } from './setup-pack';
 import { applySetupData } from './setup-apply';
 import { uploadToDraft } from './theme-sync';
+import { readWorkspaceJson, writeWorkspaceFile } from './safe-files';
 import { exportTheme, setupDataPath } from './theme-export';
 
-/** The store a download build has before it gets a build store (never contacted). */
-export const PENDING_STORE_URL = 'https://pending-build-store.invalid';
+/** The store a download build has before it gets a build store, and again after it gives the store
+ *  back (never contacted). */
+export const PENDING_STORE_URL = PENDING_BUILD_STORE_URL;
 export const WAITING_DETAIL = 'Waiting for a free build slot. It starts by itself.';
 
 export const isDownloadJob = (job: Pick<FactoryJobRecord, 'delivery'>) => job.delivery === 'download';
+
+/**
+ * SEC-05 (2026-12-06): a download build may reach its build store (token mint, theme sync, theme
+ * export) only while it holds the store's lease. The store serves another customer's build once it is
+ * released. Returns why not, or null when the build may go on (any build that is not a download build).
+ */
+export async function leaseProblem(job: Pick<FactoryJobRecord, 'id' | 'delivery' | 'store_url'>): Promise<string | null> {
+  if (!isDownloadJob(job)) return null;
+  const store = await db.buildStoreForJob(job.id);
+  if (!store) return 'This build does not hold a build slot right now. It gets one again the next time it runs.';
+  if (normalizeShop(job.store_url) !== store.shop_domain) return 'This build is not linked to its build slot. Run it again to link it.';
+  return null;
+}
 
 /** A short-lived Admin API token for a build store. */
 export async function storeToken(store: BuildStoreRecord): Promise<string> {
@@ -73,7 +88,7 @@ export async function resetBuildStore(store: BuildStoreRecord): Promise<void> {
 
 /** True when this build already made a draft theme somewhere (it has run before). */
 async function hasBuiltBefore(job: FactoryJobRecord) {
-  try { return Boolean(Number((JSON.parse(await readFile(path.join(job.workspace_path, 'qa', 'state', 'theme.json'), 'utf8')) as { dev_theme_id?: number }).dev_theme_id)); }
+  try { return Boolean(Number((await readWorkspaceJson<{ dev_theme_id?: number }>(job.workspace_path, 'qa/state/theme.json'))?.dev_theme_id)); }
   catch { return false; }
 }
 
@@ -84,13 +99,14 @@ export async function rehydrate(job: FactoryJobRecord, store: BuildStoreRecord):
   const created = await rest(store, accessToken, 'themes.json', { method: 'POST', body: JSON.stringify({ theme: { name: job.dev_theme_name, role: 'unpublished' } }) });
   if (!created.ok) throw new Error(`Could not make the draft theme on the build store (HTTP ${created.status}).`);
   const theme = ((await created.json()) as { theme: { id: number } }).theme;
-  const stateDir = path.join(job.workspace_path, 'qa', 'state');
-  await mkdir(stateDir, { recursive: true });
-  const previous = await readFile(path.join(stateDir, 'theme.json'), 'utf8').then((text) => JSON.parse(text) as Record<string, unknown>).catch(() => ({}));
-  await writeFile(path.join(stateDir, 'theme.json'), JSON.stringify({ ...previous, host: store.shop_domain, dev_theme_id: theme.id, live_theme_id: null, preview_base: `https://${store.shop_domain}?preview_theme_id=${theme.id}` }, null, 2));
+  // SEC-07: the server made this theme, so it is the build's confirmed draft theme on this store.
+  await db.bindFactoryJobDraftTheme(job.id, store.shop_domain, theme.id);
+  // SEC-06: read and write the workspace file without following links.
+  const previous = (await readWorkspaceJson<Record<string, unknown>>(job.workspace_path, 'qa/state/theme.json')) ?? {};
+  await writeWorkspaceFile(job.workspace_path, 'qa/state/theme.json', JSON.stringify({ ...previous, host: store.shop_domain, dev_theme_id: theme.id, live_theme_id: null, preview_base: `https://${store.shop_domain}?preview_theme_id=${theme.id}` }, null, 2));
   const upload = await uploadToDraft(job);
   const problems = upload.failed.map((failure) => `${failure.key}: ${failure.error}`);
-  const data = await readFile(setupDataPath(job), 'utf8').then((text) => JSON.parse(text) as SetupData).catch(() => null);
+  const data = await readWorkspaceJson<SetupData>(job.workspace_path, path.relative(job.workspace_path, setupDataPath(job)), 50 * 1024 * 1024);
   if (data) problems.push(...(await applySetupData(store.shop_domain, accessToken, data)).errors);
   else problems.push('No saved setup data: pages, menus and products were not made again.');
   return problems;
@@ -107,7 +123,9 @@ export async function bindBuildStore(job: FactoryJobRecord): Promise<boolean> {
   }
   try {
     const storeUrl = `https://${store.shop_domain}`;
-    const moved = job.store_url !== storeUrl;
+    // A release clears the job's store address (SEC-05), so "the build's data is still on this store"
+    // comes from the store's own record (last_job_id): only a reset of the store clears it.
+    const moved = job.store_url !== storeUrl && store.last_job_id !== job.id;
     // Another build's data is still on this store: empty it first.
     if (store.dirty && store.last_job_id !== job.id) await resetBuildStore(store);
     const bound = await db.bindFactoryJobStore(job.id, {
@@ -137,7 +155,8 @@ export async function bindBuildStore(job: FactoryJobRecord): Promise<boolean> {
 const FINISHED_STATUSES = ['converged', 'exhausted', 'checked'];
 
 /** A download build's run ended (finished, failed, stopped or paused): save the theme zip and the
- *  setup pack while the build store is still this build's, then free the store. Owner 2026-11-29:
+ *  setup pack while the build store is still this build's, then free the store. Freeing it also takes
+ *  the store's address and keys off the job (db.releaseBuildStore, SEC-05). Owner 2026-11-29:
  *  "why can't I download the theme from here?" (a stopped build with 7 pages built had no zip).
  *  If the export fails, the store is still freed but keeps the data (dirty), so a retry of the export
  *  on the same store is possible until another build needs it. A build queued again meanwhile (Resume)

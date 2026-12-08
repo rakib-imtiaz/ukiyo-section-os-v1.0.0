@@ -1,0 +1,86 @@
+[
+  {
+    "route": "/",
+    "handle": "",
+    "shopify_path": "/",
+    "template": "templates/index.json"
+  },
+  {
+    "route": "/pathways",
+    "handle": "pathways",
+    "shopify_path": "/pages/pathways",
+    "template": "templates/page.cf_pathways.json"
+  },
+  {
+    "route": "/pathways/nile-cruise",
+    "handle": "nile-cruise",
+    "shopify_path": "/pages/nile-cruise",
+    "template": "templates/page.cf_nile_cruise.json"
+  },
+  {
+    "route": "/pathways/marsam",
+    "handle": "marsam",
+    "shopify_path": "/pages/marsam",
+    "template": "templates/page.cf_marsam.json"
+  },
+  {
+    "route": "/pathways/omda",
+    "handle": "omda",
+    "shopify_path": "/pages/omda",
+    "template": "templates/page.cf_omda.json"
+  },
+  {
+    "route": "/pathways/gathering",
+    "handle": "gathering",
+    "shopify_path": "/pages/gathering",
+    "template": "templates/page.cf_gathering.json"
+  },
+  {
+    "route": "/pathways/giza",
+    "handle": "giza",
+    "shopify_path": "/pages/giza",
+    "template": "templates/page.cf_giza.json"
+  },
+  {
+    "route": "/pathways/lions-gate",
+    "handle": "lions-gate",
+    "shopify_path": "/pages/lions-gate",
+    "template": "templates/page.cf_lions_gate.json"
+  },
+  {
+    "route": "/totality",
+    "handle": "totality",
+    "shopify_path": "/pages/totality",
+    "template": "templates/page.cf_totality.json"
+  },
+  {
+    "route": "/trilogy",
+    "handle": "trilogy",
+    "shopify_path": "/pages/trilogy",
+    "template": "templates/page.cf_trilogy.json"
+  },
+  {
+    "route": "/contact",
+    "handle": "contact",
+    "shopify_path": "/pages/contact",
+    "template": "templates/page.cf_contact.json"
+  },
+  {
+    "route": "/terms-and-conditions",
+    "handle": "terms-and-conditions",
+    "shopify_path": "/pages/terms-and-conditions",
+    "template": "templates/page.cf_terms_and_conditions.json"
+  },
+  {
+    "route": "/giveaway-rules",
+    "handle": "giveaway-rules",
+    "shopify_path": "/pages/giveaway-rules",
+    "template": "templates/page.cf_giveaway_rules.json"
+  },
+  {
+    "route": "/faq",
+    "handle": "faq",
+    "shopify_path": "/pages/faq",
+    "template": "templates/page.cf_faq.json"
+  }
+]

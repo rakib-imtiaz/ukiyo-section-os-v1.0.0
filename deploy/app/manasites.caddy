@@ -86,10 +86,22 @@ www.manasites.com {
 app.manasites.com {
 	import manasites_headers
 	encode zstd gzip
-	# The app accepts site uploads up to 200 MB (it enforces the exact limit itself).
-	request_body {
+	# SEC-16 (2026-12-06): body limits per route. Only the project upload may send a large body: the app
+	# accepts up to 200 MB there (it checks the exact limit itself and writes the file to disk as it
+	# arrives). Every other route gets 4 MB; the app's own JSON limit is 3 MB.
+	@upload path /api/factory/intake/upload
+	request_body @upload {
 		max_size 210MiB
 	}
+	@not_upload not path /api/factory/intake/upload
+	request_body @not_upload {
+		max_size 4MiB
+	}
+	# The token mint is for build scripts on this server only: they call 127.0.0.1:8797 directly, never
+	# through Caddy. Any path with "mint-token" (any case) stops here. The app also refuses a mint
+	# request that came through a proxy (SEC-01, 2026-12-06).
+	@mint_token path_regexp mint (?i)mint-token
+	respond @mint_token 404
 	reverse_proxy 127.0.0.1:8797 {
 		# Live build progress streams: pass data through as it arrives.
 		flush_interval -1
@@ -127,6 +139,14 @@ api.manasites.com {
 		-X-Powered-By
 		defer
 	}
+
+	# Admin and service routes: this server only (SEC-03, 2026-12-06). The same rule as the
+	# {$CLOUD_DOMAIN} block in the main Caddyfile; the comment there explains it.
+	@private_routes {
+		path /v1/admin /v1/admin/* /v1/web /v1/web/*
+		not remote_ip 127.0.0.1/8 ::1 {$SERVER_PUBLIC_IP:179.197.243.215}
+	}
+	respond @private_routes 404
 
 	# Everything the Cloud serves is under /v1/. Anything else (scanners, bots) stops here.
 	@not_api not path /v1/*

@@ -1,5 +1,6 @@
-// The credit hold of each build run in hosted mode, and what each build has been charged, kept in
-// the app database (two settings rows). The Cloud holds the money; this remembers which hold
+// The credit hold of each build run in hosted mode, what each build has been charged, and each
+// build's own budget (since 2026-12-08: set in the "Cost and budget" pop-up when it starts), kept in
+// the app database (three settings rows). The Cloud holds the money; this remembers which hold
 // belongs to which build run and what the engine had spent when the run started.
 //
 // The runner reads hostedEngineCap() to give Manasites Engine its budget for the build: everything
@@ -11,7 +12,7 @@ export interface RunHold {
   ref: string;
   accountId: string;
   jobName: string;
-  /** The account's "Budget per build" (credits) when the run started. */
+  /** The build's budget (credits) when the run started: its own, or the account's starting budget. */
   budgetUsd: number;
   /** Credits charged per engine dollar for this run. */
   markup: number;
@@ -27,6 +28,7 @@ export interface JobCharges { totalUsd: number; runs: number }
 
 const HOLDS_KEY = 'hosted_holds';
 const CHARGES_KEY = 'hosted_charges';
+const BUDGETS_KEY = 'hosted_budgets';
 
 // One writer at a time (read-modify-write of a settings row).
 let chain: Promise<unknown> = Promise.resolve();
@@ -36,17 +38,40 @@ function serialized<T>(work: () => Promise<T>): Promise<T> {
   return next;
 }
 
+/**
+ * One settings row as a map. SEC-13 (2026-12-06): a failed database read, or a row that is not a map,
+ * THROWS. Before, it gave an empty map, and the next write then saved that empty map: every other
+ * build's hold record was gone. Callers that only read (hostedEngineCap) catch the error and spend
+ * nothing; writers stop and change nothing.
+ */
 async function readMap<T>(key: string): Promise<Record<string, T>> {
-  const raw = await db.getSetting(key).catch(() => null);
-  if (!raw) return {};
-  try {
-    const parsed = (typeof raw === 'string' ? JSON.parse(raw) : raw) as unknown;
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, T> : {};
-  } catch { return {}; }
+  const raw = await db.getSetting(key);
+  if (raw == null) return {};
+  let parsed: unknown;
+  try { parsed = typeof raw === 'string' ? JSON.parse(raw) : raw; }
+  catch { throw new Error(`The stored ${key} record is not valid JSON.`); }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error(`The stored ${key} record is not a map.`);
+  return parsed as Record<string, T>;
 }
 
 export const readHolds = () => readMap<RunHold>(HOLDS_KEY);
 export const readCharges = () => readMap<JobCharges>(CHARGES_KEY);
+/** Each build's own budget in credits (builds made before 2026-12-08 have none: they use the account's). */
+export const readBudgets = () => readMap<number>(BUDGETS_KEY);
+
+/** This build's budget, or `fallback` (the account's starting budget) when it has none of its own. */
+export async function budgetFor(jobId: string, fallback: number): Promise<number> {
+  const own = (await readBudgets())[jobId];
+  return typeof own === 'number' && Number.isFinite(own) && own > 0 ? own : fallback;
+}
+
+export function writeBudget(jobId: string, usd: number | null): Promise<void> {
+  return serialized(async () => {
+    const budgets = await readBudgets();
+    if (usd == null) delete budgets[jobId]; else budgets[jobId] = Math.round(usd * 100) / 100;
+    await db.setSetting(BUDGETS_KEY, budgets);
+  });
+}
 
 export async function holdFor(jobId: string): Promise<RunHold | null> {
   return (await readHolds())[jobId] ?? null;
@@ -77,6 +102,8 @@ export function forgetJob(jobId: string): Promise<void> {
   return serialized(async () => {
     const charges = await readCharges();
     if (charges[jobId]) { delete charges[jobId]; await db.setSetting(CHARGES_KEY, charges); }
+    const budgets = await readBudgets();
+    if (budgets[jobId] != null) { delete budgets[jobId]; await db.setSetting(BUDGETS_KEY, budgets); }
   });
 }
 

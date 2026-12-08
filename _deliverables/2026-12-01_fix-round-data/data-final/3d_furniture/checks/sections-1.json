@@ -1,0 +1,1160 @@
+{
+  "presence": 0.934,
+  "text": 0.7603,
+  "catalogUnseeded": [],
+  "templates": [],
+  "pages": [
+    {
+      "route": "/",
+      "shopifyPath": "/",
+      "status": "ok",
+      "reactSections": 7,
+      "matched": 7,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.984,
+      "sections": [
+        {
+          "react": "Furniture with a past worth preserving.",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 0.902,
+          "structureMatch": false
+        },
+        {
+          "react": "from fallen trees to heirloom furniture every piece",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Solid wood, nothing else.",
+          "order": [
+            2,
+            2
+          ],
+          "textScore": 0.984,
+          "structureMatch": false
+        },
+        {
+          "react": "Every piece carriesthe tree it came fromand the hands that shaped it.",
+          "order": [
+            3,
+            3
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Local hardwoods, from Northern California to Oregon.",
+          "order": [
+            4,
+            4
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Showcase your craft.We handle the rest.",
+          "order": [
+            5,
+            5
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "The journal",
+          "order": [
+            6,
+            6
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        }
+      ]
+    },
+    {
+      "route": "/about",
+      "shopifyPath": "/pages/about",
+      "status": "ok",
+      "reactSections": 9,
+      "matched": 9,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 1,
+      "sections": [
+        {
+          "react": "Furniture should tell a story,not just fill a room.",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Not a furniture store.A showroom and consignment platform.",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "We're a startup.And we're honest about it.",
+          "order": [
+            2,
+            2
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "2026 founded in grass valley california founder at",
+          "order": [
+            3,
+            3
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "From fallen trees to heirloom furniture.",
+          "order": [
+            4,
+            4
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "good trees make good rooms good woodsmiths make",
+          "order": [
+            5,
+            5
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "What owners say.",
+          "order": [
+            6,
+            6
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "visit the workshop come touch the grain photos",
+          "order": [
+            7,
+            7
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Browse the collection.",
+          "order": [
+            8,
+            8
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        }
+      ]
+    },
+    {
+      "route": "/collection",
+      "shopifyPath": "/pages/collection",
+      "status": "ok",
+      "reactSections": 12,
+      "matched": 12,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.919,
+      "sections": [
+        {
+          "react": "Every piece,every maker,every tree.",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 0.942,
+          "structureMatch": false
+        },
+        {
+          "react": "New in the shop.",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 0.727,
+          "structureMatch": false
+        },
+        {
+          "react": "The kitchen edit.",
+          "order": [
+            2,
+            2
+          ],
+          "textScore": 0.941,
+          "structureMatch": false
+        },
+        {
+          "react": "For the bedroom.",
+          "order": [
+            3,
+            3
+          ],
+          "textScore": 0.8,
+          "structureMatch": false
+        },
+        {
+          "react": "six species standard on every piece white oak",
+          "order": [
+            4,
+            4
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "How the collection works.",
+          "order": [
+            5,
+            5
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "You'll know the maker and the tree.",
+          "order": [
+            6,
+            6
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "guests ask about the table before they ask",
+          "order": [
+            7,
+            7
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "who makes your furniture right now everything you",
+          "order": [
+            8,
+            8
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "What owners say.",
+          "order": [
+            9,
+            9
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Fair questions.",
+          "order": [
+            10,
+            10
+          ],
+          "textScore": 0.615,
+          "structureMatch": false
+        },
+        {
+          "react": "Rather talk it through?",
+          "order": [
+            11,
+            11
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        }
+      ]
+    },
+    {
+      "route": "/custom-furniture",
+      "shopifyPath": "/pages/custom-furniture",
+      "status": "ok",
+      "reactSections": 7,
+      "matched": 7,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.931,
+      "sections": [
+        {
+          "react": "perspective front side top tables coffee table white",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 0.893,
+          "structureMatch": false
+        },
+        {
+          "react": "six species standard on every piece white oak",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "species to choose from including goby walnut and",
+          "order": [
+            2,
+            2
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "From idea to delivery.",
+          "order": [
+            3,
+            3
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "we designed the conference table on tuesday had",
+          "order": [
+            4,
+            4
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "What owners say.",
+          "order": [
+            5,
+            5
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Fair questions.",
+          "order": [
+            6,
+            6
+          ],
+          "textScore": 0.621,
+          "structureMatch": false
+        }
+      ]
+    },
+    {
+      "route": "/dog-kennels",
+      "shopifyPath": "/pages/dog-kennels",
+      "status": "ok",
+      "reactSections": 12,
+      "matched": 12,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.958,
+      "sections": [
+        {
+          "react": "Dog kennels,built like furniture.",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Pick the size.",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 0.925,
+          "structureMatch": false
+        },
+        {
+          "react": "Frame",
+          "order": [
+            2,
+            2
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "The sizing guide.",
+          "order": [
+            3,
+            3
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Anatomy of a better den.",
+          "order": [
+            4,
+            4
+          ],
+          "textScore": 0.983,
+          "structureMatch": false
+        },
+        {
+          "react": "A kennel your living room doesn't mind.",
+          "order": [
+            5,
+            5
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "the dog doesn know it reclaimed oak from",
+          "order": [
+            6,
+            6
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "who makes your furniture right now everything you",
+          "order": [
+            7,
+            7
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "What owners say.",
+          "order": [
+            8,
+            8
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "six species standard on every piece white oak",
+          "order": [
+            9,
+            9
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Fair questions.",
+          "order": [
+            10,
+            10
+          ],
+          "textScore": 0.59,
+          "structureMatch": false
+        },
+        {
+          "react": "Not sure about size?",
+          "order": [
+            11,
+            11
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        }
+      ]
+    },
+    {
+      "route": "/journal",
+      "shopifyPath": "/blogs/field-notes",
+      "status": "missing_page",
+      "reactSections": 7,
+      "matched": 0,
+      "missing": 7,
+      "extra": 0,
+      "textScore": null
+    },
+    {
+      "route": "/kitchen",
+      "shopifyPath": "/pages/kitchen",
+      "status": "ok",
+      "reactSections": 11,
+      "matched": 11,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.947,
+      "sections": [
+        {
+          "react": "The kitchen,built like furniture.",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "The collection.",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 0.946,
+          "structureMatch": false
+        },
+        {
+          "react": "What each piece is for.",
+          "order": [
+            2,
+            2
+          ],
+          "textScore": 0.848,
+          "structureMatch": false
+        },
+        {
+          "react": "How kitchen pieces are made here.",
+          "order": [
+            3,
+            3
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "A gift with a tree's name on it.",
+          "order": [
+            4,
+            4
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "the knife rail is the most complimented thing",
+          "order": [
+            5,
+            5
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "who makes your furniture right now everything you",
+          "order": [
+            6,
+            6
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "What owners say.",
+          "order": [
+            7,
+            7
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "six species standard on every piece white oak",
+          "order": [
+            8,
+            8
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Fair questions.",
+          "order": [
+            9,
+            9
+          ],
+          "textScore": 0.623,
+          "structureMatch": false
+        },
+        {
+          "react": "The kitchen deserves the same trees.",
+          "order": [
+            10,
+            10
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        }
+      ]
+    },
+    {
+      "route": "/seating",
+      "shopifyPath": "/pages/seating",
+      "status": "ok",
+      "reactSections": 11,
+      "matched": 11,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.947,
+      "sections": [
+        {
+          "react": "Benches built forthe hours nobody counts.",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "The collection.",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 0.875,
+          "structureMatch": false
+        },
+        {
+          "react": "What holds you up.",
+          "order": [
+            2,
+            2
+          ],
+          "textScore": 0.976,
+          "structureMatch": false
+        },
+        {
+          "react": "How seating is made here.",
+          "order": [
+            3,
+            3
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "One tree, bench to table.",
+          "order": [
+            4,
+            4
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "the bench by the door is the first",
+          "order": [
+            5,
+            5
+          ],
+          "textScore": 0.955,
+          "structureMatch": false
+        },
+        {
+          "react": "who makes your furniture right now everything you",
+          "order": [
+            6,
+            6
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "What owners say.",
+          "order": [
+            7,
+            7
+          ],
+          "textScore": 0.979,
+          "structureMatch": false
+        },
+        {
+          "react": "six species standard on every piece white oak",
+          "order": [
+            8,
+            8
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Fair questions.",
+          "order": [
+            9,
+            9
+          ],
+          "textScore": 0.634,
+          "structureMatch": false
+        },
+        {
+          "react": "Sit in it first.",
+          "order": [
+            10,
+            10
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        }
+      ]
+    },
+    {
+      "route": "/storage",
+      "shopifyPath": "/pages/storage",
+      "status": "ok",
+      "reactSections": 11,
+      "matched": 11,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.91,
+      "sections": [
+        {
+          "react": "Storage that becomespart of the wall.",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "The collection.",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 0.857,
+          "structureMatch": false
+        },
+        {
+          "react": "What each piece is for.",
+          "order": [
+            2,
+            2
+          ],
+          "textScore": 0.603,
+          "structureMatch": false
+        },
+        {
+          "react": "How storage is made here.",
+          "order": [
+            3,
+            3
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Interiors configured to your life.",
+          "order": [
+            4,
+            4
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "two golf bags six pairs of shoes and",
+          "order": [
+            5,
+            5
+          ],
+          "textScore": 0.96,
+          "structureMatch": false
+        },
+        {
+          "react": "who makes your furniture right now everything you",
+          "order": [
+            6,
+            6
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "What owners say.",
+          "order": [
+            7,
+            7
+          ],
+          "textScore": 0.979,
+          "structureMatch": false
+        },
+        {
+          "react": "six species standard on every piece white oak",
+          "order": [
+            8,
+            8
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Fair questions.",
+          "order": [
+            9,
+            9
+          ],
+          "textScore": 0.614,
+          "structureMatch": false
+        },
+        {
+          "react": "The room finishes itself.",
+          "order": [
+            10,
+            10
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        }
+      ]
+    },
+    {
+      "route": "/tables",
+      "shopifyPath": "/pages/tables",
+      "status": "ok",
+      "reactSections": 10,
+      "matched": 10,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.989,
+      "sections": [
+        {
+          "react": "Tables, the center ofevery room worth remembering.",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "The collection.",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 0.893,
+          "structureMatch": false
+        },
+        {
+          "react": "Five ways to finish an edge.",
+          "order": [
+            2,
+            2
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "How tables are made here.",
+          "order": [
+            3,
+            3
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "A table that outlives the room.",
+          "order": [
+            4,
+            4
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "guests ask about the table before they ask",
+          "order": [
+            5,
+            5
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "who makes your furniture right now everything you",
+          "order": [
+            6,
+            6
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "What owners say.",
+          "order": [
+            7,
+            7
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "six species standard on every piece white oak",
+          "order": [
+            8,
+            8
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "The table your room has been waiting for.",
+          "order": [
+            9,
+            9
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        }
+      ]
+    },
+    {
+      "route": "/woodsmiths",
+      "shopifyPath": "/pages/woodsmiths",
+      "status": "ok",
+      "reactSections": 9,
+      "matched": 9,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.936,
+      "sections": [
+        {
+          "react": "You shape the wood.We find it a home.",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "the best furniture in the foothills is sitting",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "How consignment works.",
+          "order": [
+            2,
+            2
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Founding woodsmiths getthe early seats.",
+          "order": [
+            3,
+            3
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "What's yours stays yours.",
+          "order": [
+            4,
+            4
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "15 our commission on the gross sale everything",
+          "order": [
+            5,
+            5
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "the rolodex starts with few good benches and",
+          "order": [
+            6,
+            6
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        },
+        {
+          "react": "Fair questions.",
+          "order": [
+            7,
+            7
+          ],
+          "textScore": 0.426,
+          "structureMatch": false
+        },
+        {
+          "react": "Show us your bench.",
+          "order": [
+            8,
+            8
+          ],
+          "textScore": 1,
+          "structureMatch": false
+        }
+      ]
+    }
+  ],
+  "issues": [
+    {
+      "id": "s1-1",
+      "kind": "text_drift",
+      "page": "/collection",
+      "title": "\"New in the shop.\" text drifts from React (73% match)",
+      "detail": "React strings missing/different on Shopify:\n> NEW QUICK VIEW WHITE BLACK SMOKED HARD T01 Dining Table TABLES $8,000 NEW QUICK VIEW WHITE BLACK SMOKED HARD T08 Trestle Dining Table TABLES $6,200 NEW QUICK VIEW WHITE BLACK SMOKED HARD T09 Low Coffee Table TABLES $2,300 NEW QUICK VIEW WHITE BLACK SMOKED HARD S01 Slab Bench SEATING $1,450",
+      "key": "text_drift|/collection|\"new in the shop.\" text drifts from react"
+    },
+    {
+      "id": "s1-2",
+      "kind": "text_drift",
+      "page": "/collection",
+      "title": "\"For the bedroom.\" text drifts from React (80% match)",
+      "detail": "React strings missing/different on Shopify:\n> COMING SOON QUICK VIEW WHITE BLACK SMOKED HARD BD01 Floating Bed Frame BEDROOM $5,000 QUICK VIEW WHITE BLACK SMOKED HARD BD02 Nightstand BEDROOM $680 QUICK VIEW WHITE BLACK SMOKED HARD BD03 Live Edge Mirror BEDROOM $640",
+      "key": "text_drift|/collection|\"for the bedroom.\" text drifts from react"
+    },
+    {
+      "id": "s1-3",
+      "kind": "text_drift",
+      "page": "/collection",
+      "title": "\"Fair questions.\" text drifts from React (62% match)",
+      "detail": "Wording differs — compare the screenshots.",
+      "key": "text_drift|/collection|\"fair questions.\" text drifts from react"
+    },
+    {
+      "id": "s1-4",
+      "kind": "text_drift",
+      "page": "/custom-furniture",
+      "title": "\"perspective front side top tables coffee table white\" text drifts from React (89% match)",
+      "detail": "React strings missing/different on Shopify:\n> PERSPECTIVE FRONT SIDE TOP TABLES · COFFEE TABLE · WHITE OAK · SPRAY FINISH (STANDARD) ESTIMATED TOTAL $1,450 WOOD SPECIES VIEW GRAIN White Oak Black Walnut Smoked Oak Hard Maple American Cherry Pale Ash Mahogany White Oak No surcharge Cedar is available as a choice for outdoor custom orders only.\n> Mahogany carries no surcharge on custom orders..\n> SIZE Coffee table End table Sofa table Dining · 6' Dining · 8' 48 × 24 in COFFEE-TABLE DESIGN Upright table Low slab table Legacy S-curved base The Upright table follows the supplied 360-degree design: a contoured slab, two open trestle frames, and a low curved stretcher.",
+      "key": "text_drift|/custom-furniture|\"perspective front side top tables coffee table white\" text drifts from react"
+    },
+    {
+      "id": "s1-5",
+      "kind": "text_drift",
+      "page": "/custom-furniture",
+      "title": "\"Fair questions.\" text drifts from React (62% match)",
+      "detail": "Wording differs — compare the screenshots.",
+      "key": "text_drift|/custom-furniture|\"fair questions.\" text drifts from react"
+    },
+    {
+      "id": "s1-6",
+      "kind": "text_drift",
+      "page": "/dog-kennels",
+      "title": "\"Fair questions.\" text drifts from React (59% match)",
+      "detail": "Wording differs — compare the screenshots.",
+      "key": "text_drift|/dog-kennels|\"fair questions.\" text drifts from react"
+    },
+    {
+      "id": "s1-7",
+      "kind": "missing_page",
+      "page": "/journal",
+      "title": "Shopify page /blogs/field-notes does not exist (HTTP 404)",
+      "detail": "React route /journal (7 sections) has no working Shopify counterpart at /blogs/field-notes.",
+      "key": "missing_page|/journal|shopify page /blogs/field-notes does not exist (http #)"
+    },
+    {
+      "id": "s1-8",
+      "kind": "text_drift",
+      "page": "/kitchen",
+      "title": "\"What each piece is for.\" text drifts from React (85% match)",
+      "detail": "React strings missing/different on Shopify:\n> PIECE WHAT IT DOES WOOD PRICE SHIPS K01 Slab Cutting Board Set Three boards (16, 12, 8 in) cut from one flitch, finished in Odie's Oil Black walnut or maple $450 2 to 3 weeks K02 Magnetic Knife Holder A wall-mounted rail with rare-earth magnets for a full chef's set Black walnut $140 2 to 3 weeks K03 Coffee Pour-Over Stand Includes 100 filters and your choice of ceramic filter housing Black walnut $150 2 to 3 weeks K04 Kitchen Island Top Butcher-block or slab top, built to your kitchen plan All six standard species $2,400 8 to 12 weeks",
+      "key": "text_drift|/kitchen|\"what each piece is for.\" text drifts from react"
+    },
+    {
+      "id": "s1-9",
+      "kind": "text_drift",
+      "page": "/kitchen",
+      "title": "\"Fair questions.\" text drifts from React (62% match)",
+      "detail": "Wording differs — compare the screenshots.",
+      "key": "text_drift|/kitchen|\"fair questions.\" text drifts from react"
+    },
+    {
+      "id": "s1-10",
+      "kind": "text_drift",
+      "page": "/seating",
+      "title": "\"The collection.\" text drifts from React (88% match)",
+      "detail": "React strings missing/different on Shopify:\n> NEW QUICK VIEW WHITE BLACK SMOKED HARD S01 Slab Bench SEATING $1,450 COMING SOON QUICK VIEW WHITE BLACK SMOKED HARD S02 Mudroom Bench Cabinet SEATING $1,950",
+      "key": "text_drift|/seating|\"the collection.\" text drifts from react"
+    },
+    {
+      "id": "s1-11",
+      "kind": "text_drift",
+      "page": "/seating",
+      "title": "\"Fair questions.\" text drifts from React (63% match)",
+      "detail": "Wording differs — compare the screenshots.",
+      "key": "text_drift|/seating|\"fair questions.\" text drifts from react"
+    },
+    {
+      "id": "s1-12",
+      "kind": "text_drift",
+      "page": "/storage",
+      "title": "\"The collection.\" text drifts from React (86% match)",
+      "detail": "React strings missing/different on Shopify:\n> QUICK VIEW WHITE BLACK SMOKED HARD ST01 Wall Shelving STORAGE $3,200 QUICK VIEW WHITE BLACK SMOKED HARD ST02 Sideboard STORAGE $3,800 QUICK VIEW WHITE BLACK SMOKED HARD ST03 Bookshelf STORAGE $2,200 NEW QUICK VIEW WHITE BLACK SMOKED HARD ST04 Golf Bag Storage STORAGE $1,850 QUICK VIEW BLACK WHITE ST05 Coat Rack STORAGE $420",
+      "key": "text_drift|/storage|\"the collection.\" text drifts from react"
+    },
+    {
+      "id": "s1-13",
+      "kind": "text_drift",
+      "page": "/storage",
+      "title": "\"What each piece is for.\" text drifts from React (60% match)",
+      "detail": "React strings missing/different on Shopify:\n> PIECE WHAT IT DOES SIZING ST01 Wall Shelving Wall-mounted rails with floating shelves and a closed cabinet, 6 ft tall Widths fully adjustable ST02 Sideboard Four-door case with dovetailed casework Sized with you ST03 Bookshelf Architectural open shelves in an interlocking solid-timber frame 36 in wide, 78 in tall ST04 Golf Bag Storage Shelves, accessory drawer, and full-height open bag bay One, two, or four bags ST05 Coat Rack Five pegs on a solid hardwood wall-mounted rail 80 cm wide",
+      "key": "text_drift|/storage|\"what each piece is for.\" text drifts from react"
+    },
+    {
+      "id": "s1-14",
+      "kind": "text_drift",
+      "page": "/storage",
+      "title": "\"Fair questions.\" text drifts from React (61% match)",
+      "detail": "Wording differs — compare the screenshots.",
+      "key": "text_drift|/storage|\"fair questions.\" text drifts from react"
+    },
+    {
+      "id": "s1-15",
+      "kind": "text_drift",
+      "page": "/tables",
+      "title": "\"The collection.\" text drifts from React (89% match)",
+      "detail": "React strings missing/different on Shopify:\n> NEW QUICK VIEW WHITE BLACK SMOKED HARD T01 Dining Table TABLES $8,000 QUICK VIEW WHITE BLACK SMOKED HARD T02 Dining Table TABLES $5,000 QUICK VIEW WHITE BLACK SMOKED HARD T03 Coffee Table TABLES $2,300 QUICK VIEW WHITE BLACK SMOKED HARD T04 End Table TABLES $800 QUICK VIEW WHITE BLACK SMOKED HARD T05 Sofa Table TABLES SINGLE OR DOUBLE WATERFALL $1,400 QUICK VIEW WHITE BLACK SMOKED HARD T06 Coffee Table TABLES SINGLE OR DOUBLE WATERFALL $3,100 QUICK VIEW WHITE BLACK SMOKED HARD T07 Farmhouse Dining Table TABLES $3,600 NEW QUICK VIEW WHITE BLACK SMOKED HARD T08 Trestle Dining Table TABLES $6,200 NEW QUICK VIEW WHITE BLACK SMOKED HARD T09 Low Coffee Table TABLES $2,300",
+      "key": "text_drift|/tables|\"the collection.\" text drifts from react"
+    },
+    {
+      "id": "s1-16",
+      "kind": "text_drift",
+      "page": "/woodsmiths",
+      "title": "\"Fair questions.\" text drifts from React (43% match)",
+      "detail": "Wording differs — compare the screenshots.",
+      "key": "text_drift|/woodsmiths|\"fair questions.\" text drifts from react"
+    }
+  ],
+  "accepted": []
+}

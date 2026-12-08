@@ -8,7 +8,8 @@
 //   is applied once (webhook_events, source 'stripe', keyed by the event id).
 // - Shared Stripe account: other products (Manahouse) send events here too. Only our objects count:
 //   a price in the catalog, a session / subscription / customer / payment intent we stored, and the
-//   metadata.product = "vibeport" mark on every session we create. Everything else is answered 200
+//   metadata.product = "manasites" mark on every object we create (objects made before 2026-12-06
+//   carry the old mark "vibeport", which still counts). Everything else is answered 200
 //   and audited as "not a Manasites object", without reading anything from Stripe where possible.
 // - Catalog kinds (billing/catalog.ts):
 //     subscription  plan + seats; status and end date follow Stripe (below)
@@ -23,19 +24,33 @@
 //   under the same email never takes access away: it takes the account over when the account has no
 //   access, is on the web-only plan, or (no subscription) gets at least the same seats and end date;
 //   otherwise it is held for the admin (`billing.conflict`, the same list as Lemon Squeezy's).
-// - A full refund or a dispute takes a credit pack back once, takes a license's days back (ends it
-//   when nothing is left) and ends a subscription's access. Partial refunds change nothing.
+// - Credits (packs and in-app top-ups, billing/topups.ts): a refund takes credits back in proportion
+//   to the money given back (partial refunds too), a dispute takes back all that is left and pauses
+//   the account's top-ups and new builds; a won dispute gives them back. A full refund or a dispute
+//   takes a license's days back (ends it when nothing is left) and ends a subscription's access;
+//   partial refunds of those change nothing.
+// - In-app top-ups (metadata.kind = "topup") grant to metadata.account_id, never by email.
 // - Ending desktop access never locks paid web credits: an active account with credits left goes
 //   back to the web plan instead of becoming inactive. (Lemon Squeezy makes it inactive.)
+// - Test mode (a test key; production only with STRIPE_ALLOW_TEST_MODE=1; pilot plan
+//   docs/launch-setup/11-stripe-test-pilot.md): credits from a test payment are marked test in the
+//   ledger and an account may buy at most STRIPE_TEST_CREDIT_LIMIT_USD of them (D1, checked again
+//   here at grant time); a test purchase never creates an account: an email with no account is held
+//   for the admin (`billing.test_held`, D4), and a resend after the admin invites that email applies it.
+// - Auto-recharge (billing/auto-recharge.ts): a top-up with "save this card" ticked stores the card;
+//   payment_intent.succeeded / payment_failed with metadata.kind = "auto_recharge" grant or stop it,
+//   payment_method.detached forgets a saved card.
 // - Money events go to `purchases` too (src/purchases.ts), in the same transaction as the grant: the
 //   paid checkout (amount_total), renewals (invoice.paid amount_paid), refunds and disputes (negative
 //   rows). Each has a unique ref, so a retried webhook writes nothing twice.
 import { accountUsable, WEB_ONLY_PLANS } from '../accounts';
 import { normalizeEmail, type CloudContext } from '../context';
-import { addCredits, creditSummary, toMicros, toUsd } from '../credits';
+import { addCredits, creditSummary, testCreditsBoughtMicros, toMicros, toUsd } from '../credits';
 import type { AccountPatch, AccountRow, AccountStatus } from '../db';
 import { cents, currencyOf, originalPurchase, recordPurchase, refundedCents, setPurchaseStatus } from '../purchases';
+import { topupReceiptEmail, type MailMessage } from '../mailer';
 import { failover, type HeldPurchase } from '../webhooks';
+import { applyRechargeFailed, applyRechargeSucceeded, forgetCard, isRechargeIntent, saveCardFromSession } from './auto-recharge';
 import { mergeCatalogs, type Catalog, type CatalogItem, type CatalogKind } from './catalog';
 import { isStripeId, type StripeClient, type StripeObject } from './stripe-api';
 
@@ -56,7 +71,16 @@ export interface StripeOutcome {
   /** Ignored because of configuration (catalog, test mode, key mode): not marked delivered, so a resend applies it. */
   replayable?: boolean;
   duplicate?: boolean;
+  /** A top-up was applied: the confirmation email to send once the transaction has committed (sendTopupReceipt). */
+  receipt?: { to: string; creditsUsd: number; test?: boolean };
+  /** Another email to send once the transaction has committed (auto-recharge receipt or failure). */
+  notice?: MailMessage;
+  /** A test-mode payment not applied (D1 limit, or D4: no account for the email): audited as `billing.test_held`. */
+  testHeld?: TestHeld;
 }
+
+/** A test-mode payment held for the admin (`billing.test_held`, listed by heldTestPayments). */
+export interface TestHeld { session: string; email: string | null; item: string; reason: string }
 
 export interface CheckoutRow {
   session_id: string; account_id: string; catalog_key: string; price_id: string; kind: CatalogKind; outcome: string;
@@ -75,10 +99,16 @@ const idOf = (value: unknown): string | null => {
 const ms = (seconds: unknown): number | null => { const n = Number(seconds); return Number.isFinite(n) && n > 0 ? n * 1000 : null; };
 const items = (value: unknown): StripeObject[] => (value && typeof value === 'object' && Array.isArray((value as StripeObject).data) ? (value as StripeObject).data : []);
 const objectOr = (value: unknown): StripeObject | null => (value && typeof value === 'object' && !Array.isArray(value) ? value as StripeObject : null);
-/** The metadata.product tag on every Stripe object we create. Kept as "vibeport" after the rename to
- *  Manasites: sessions, subscriptions and invoices already in Stripe carry it. */
-export const STRIPE_PRODUCT_TAG = 'vibeport';
-export const isOurStripeObject = (object: StripeObject | null | undefined) => object?.metadata?.product === STRIPE_PRODUCT_TAG;
+/** The metadata.product mark on every Stripe object we create: "manasites" since 2026-12-06. */
+export const STRIPE_PRODUCT_TAG = 'manasites';
+/** Marks of objects made before 2026-12-06 (sessions, subscriptions, customers, payment intents and
+ *  refunds already in Stripe carry "vibeport"). They still count as ours. */
+export const OLD_STRIPE_PRODUCT_TAGS = ['vibeport'] as const;
+const OUR_STRIPE_TAGS: ReadonlySet<unknown> = new Set([STRIPE_PRODUCT_TAG, ...OLD_STRIPE_PRODUCT_TAGS]);
+/** Is this metadata.product value ours (the new or an old mark)? The Stripe account is shared with
+ *  Manahouse: any other value, or none, is not ours. */
+export const isOurStripeTag = (value: unknown) => OUR_STRIPE_TAGS.has(value);
+export const isOurStripeObject = (object: StripeObject | null | undefined) => isOurStripeTag(object?.metadata?.product);
 const maxOf = (...values: Array<number | null | undefined>) => { const known = values.filter((v): v is number => typeof v === 'number'); return known.length ? Math.max(...known) : null; };
 const endOf = (expiresAt: number | null | undefined) => expiresAt ?? Number.POSITIVE_INFINITY;
 
@@ -115,6 +145,23 @@ export function keyMode(secretKey: string): 'test' | 'live' | null {
 
 /** Production refuses test-mode payments unless STRIPE_ALLOW_TEST_MODE=1. Dev accepts them. */
 export const testModeRefused = (ctx: CloudContext, livemode: unknown) => ctx.config.production && !ctx.config.stripe.allowTestMode && livemode !== true;
+
+/**
+ * The Cloud takes test payments now: the key is a test key (production refuses test payments anyway
+ * unless STRIPE_ALLOW_TEST_MODE=1). The web app shows the test banner, the landing page keeps its
+ * prices hidden unless ?pilot=1 (D2, D4), and the D1 limits apply.
+ */
+export const stripeTestMode = (ctx: CloudContext) => keyMode(ctx.config.stripe.secretKey) === 'test';
+
+export const TEST_NO_ACCOUNT = 'a test-mode purchase for an email with no Manasites account; held for the admin (invite the email, then resend the event in Stripe)';
+
+/** D1: would `usd` more test credits take this account over its limit? → the reason, else null. */
+export function testLimitProblem(ctx: CloudContext, accountId: string, usd: number): string | null {
+  const limit = ctx.config.stripe.topups.testCreditLimitUsd;
+  const bought = toUsd(testCreditsBoughtMicros(ctx, accountId));
+  if (bought + usd <= limit + 1e-9) return null;
+  return `test credit limit: an account can buy at most $${limit} of test credits ($${bought.toFixed(2)} bought)`;
+}
 
 /** Printed by index.ts at start. */
 export function stripeStartupWarnings(ctx: CloudContext): string[] {
@@ -232,6 +279,11 @@ function placeSubscription(ctx: CloudContext, account: AccountRow, subId: string
     : 'the account already has access with more seats or a later end date; held for the admin', now);
 }
 
+/** D4: a test-mode purchase never creates an account. Replayable: once the admin invites the email, a resend applies it. */
+function heldTest(session: StripeObject, email: string, item: CatalogItem): StripeOutcome {
+  return { action: 'ignored', reason: TEST_NO_ACCOUNT, replayable: true, testHeld: { session: String(session.id), email, item: item.key, reason: TEST_NO_ACCOUNT } };
+}
+
 function grantSubscription(ctx: CloudContext, session: StripeObject, item: CatalogItem, email: string, now: number): StripeOutcome {
   const sub = objectOr(session.subscription);
   if (!sub || !isStripeId(sub.id)) return { action: 'ignored', reason: 'the checkout has no subscription' };
@@ -244,6 +296,7 @@ function grantSubscription(ctx: CloudContext, session: StripeObject, item: Catal
   const own = accountByStripe(ctx, 'stripe_subscription_id', sub.id);
   if (own) return { action: 'updated', account: ctx.db.updateAccount(own.id, grant, now).id, reason: 'the account already follows this subscription' };
   const account = ctx.db.accountByEmail(email);
+  if (!account && session.livemode !== true && !ctx.config.stripe.testNewAccounts) return heldTest(session, email, item);
   if (!account) return { action: 'created', account: ctx.db.createAccount(email, { source: 'stripe', ...grant }, now).id };
   return placeSubscription(ctx, account, sub.id, grant, now);
 }
@@ -257,6 +310,7 @@ function grantLicense(ctx: CloudContext, session: StripeObject, item: CatalogIte
     stripe_customer_id: idOf(session.customer) ?? undefined,
   });
   const account = ctx.db.accountByEmail(email);
+  if (!account && session.livemode !== true && !ctx.config.stripe.testNewAccounts) return heldTest(session, email, item);
   if (!account) return { action: 'created', account: ctx.db.createAccount(email, { source: 'stripe', ...grantFrom(now) }, now).id };
   const adopt = (grant: Grant, reason: string): StripeOutcome => ({ action: 'updated', account: ctx.db.updateAccount(account.id, grant, now).id, reason });
   if (!accountUsable(account, now)) return adopt(grantFrom(now), 'the account had no access; it now follows this license');
@@ -273,10 +327,16 @@ function grantLicense(ctx: CloudContext, session: StripeObject, item: CatalogIte
 
 function grantCredits(ctx: CloudContext, session: StripeObject, item: CatalogItem, quantity: number, email: string, now: number): StripeOutcome {
   const usd = Math.round((item.creditsUsd ?? 0) * quantity * 100) / 100;
+  const test = session.livemode !== true;
   let account = ctx.db.accountByEmail(email);
+  if (!account && test && !ctx.config.stripe.testNewAccounts) return heldTest(session, email, item);
+  if (account && test) {
+    const problem = testLimitProblem(ctx, account.id, usd);
+    if (problem) return { action: 'ignored', account: account.id, reason: `${problem}; held for the admin`, testHeld: { session: String(session.id), email, item: item.key, reason: problem } };
+  }
   const created = !account;
   if (!account) account = ctx.db.createAccount(email, { plan: 'web', seats: 1, status: 'active', source: 'stripe', stripe_customer_id: idOf(session.customer) }, now);
-  const applied = addCredits(ctx, account.id, usd, { kind: 'purchase', ref: `stripe-session:${String(session.id)}`, note: `Credit pack: ${item.key}` });
+  const applied = addCredits(ctx, account.id, usd, { kind: 'purchase', ref: `stripe-session:${String(session.id)}`, note: `Credit pack: ${item.key}`, test });
   if (!applied) return { action: 'ignored', account: account.id, reason: 'credit pack already applied' };
   return { action: created ? 'created' : 'updated', account: account.id, reason: `credit pack +$${usd.toFixed(2)}` };
 }
@@ -290,6 +350,7 @@ export function applyPaidSession(ctx: CloudContext, session: StripeObject, by: '
   if (session.status !== 'complete' || session.payment_status !== 'paid') return { action: 'ignored', reason: `not paid (payment status: ${String(session.payment_status ?? 'unknown')})` };
   const existing = checkoutBy(ctx, 'session_id', String(session.id));
   if (existing) return { action: 'ignored', account: existing.account_id, reason: 'checkout already applied' };
+  if (isTopupSession(session)) return applyTopup(ctx, session, by, now);
   const lines = items(session.line_items);
   if (lines.length !== 1) return { action: 'ignored', reason: `expected one line item, found ${lines.length}` };
   const price = idOf(lines[0].price);
@@ -437,13 +498,11 @@ function applyChargeProblem(ctx: CloudContext, charge: StripeObject, dispute: bo
   const full = dispute || charge.refunded === true || (amount > 0 && Number(charge.amount_refunded) >= amount);
   const row = checkoutBy(ctx, 'payment_intent_id', idOf(charge.payment_intent));
   if (row) {
+    if (row.kind === 'credits') return reverseCredits(ctx, row, charge, dispute, now);
     if (!full) return { action: 'ignored', account: row.account_id, reason: 'partial refund (nothing taken back)' };
     if (row.reversed_at != null) return { action: 'ignored', account: row.account_id, reason: `already taken back (${row.reversed_reason ?? 'refund'})` };
     ctx.db.sql.prepare('UPDATE stripe_checkouts SET reversed_at = ?, reversed_reason = ? WHERE session_id = ?').run(now, what, row.session_id);
-    if (row.kind === 'license') return reverseLicense(ctx, row, what, now);
-    const usd = toUsd(row.credits_micros ?? 0);
-    const taken = addCredits(ctx, row.account_id, -usd, { kind: 'refund', ref: `stripe-reversal:${row.session_id}`, note: `Credit pack ${what}` });
-    return taken ? { action: 'updated', account: row.account_id, reason: `credit pack ${what} −$${usd.toFixed(2)}` } : { action: 'ignored', account: row.account_id, reason: 'credit pack already taken back' };
+    return reverseLicense(ctx, row, what, now);
   }
   const invoice = objectOr(charge.invoice);
   const subId = invoice ? invoiceSubscriptionId(invoice) : null;
@@ -454,6 +513,136 @@ function applyChargeProblem(ctx: CloudContext, charge: StripeObject, dispute: bo
   }
   if (!full) return { action: 'ignored', account: account.id, reason: 'partial refund (nothing taken back)' };
   return endAccess(ctx, account, { status: 'inactive', expires_at: now, stripe_status: what }, now, `subscription payment ${what}`);
+}
+
+// ---- credits: in-app top-ups, refunds, disputes --------------------------------------------------
+
+const CENT_MICROS = 10_000;
+
+/** A Checkout Session the web app's "Add credits" made (billing/topups.ts). */
+export const isTopupSession = (session: StripeObject | null | undefined) => isOurStripeObject(session) && session?.metadata?.kind === 'topup';
+
+/**
+ * A paid top-up → credits for the account in its metadata (also its client_reference_id), never the
+ * Checkout email. The amount is the line item Stripe sent back (before tax) and must match what the
+ * Cloud asked for. One paid dollar = one dollar of credits.
+ */
+function applyTopup(ctx: CloudContext, session: StripeObject, by: 'webhook' | 'confirm', now: number): StripeOutcome {
+  const accountId = typeof session.metadata?.account_id === 'string' ? session.metadata.account_id : '';
+  if (!accountId || session.client_reference_id !== accountId) return { action: 'ignored', reason: 'a top-up without its account' };
+  const account = ctx.db.accountById(accountId);
+  if (!account) return { action: 'ignored', reason: 'the account is gone' };
+  if (session.mode !== 'payment') return { action: 'ignored', account: accountId, reason: `a top-up in ${String(session.mode)} mode` };
+  const lines = items(session.line_items);
+  if (lines.length !== 1) return { action: 'ignored', account: accountId, reason: `expected one line item, found ${lines.length}` };
+  const line = lines[0];
+  const currency = String(line.currency ?? session.currency ?? '').toLowerCase();
+  if (currency !== 'usd') return { action: 'ignored', account: accountId, reason: `paid in ${currency || 'an unknown currency'}, not US dollars` };
+  const paidCents = Number(line.amount_subtotal) - (Number(line.amount_discount) || 0);
+  const askedCents = Math.round(Number(session.metadata?.credits_usd) * 100);
+  if (!Number.isInteger(paidCents) || paidCents <= 0 || paidCents !== askedCents) return { action: 'ignored', account: accountId, reason: 'the paid amount does not match the top-up' };
+  const charge = objectOr(objectOr(session.payment_intent)?.latest_charge);
+  if (charge && (charge.refunded === true || charge.disputed === true)) return { action: 'ignored', account: accountId, reason: 'the payment was refunded or disputed before it was applied' };
+  const usd = paidCents / 100;
+  const test = session.livemode !== true;
+  if (test) {
+    const problem = testLimitProblem(ctx, accountId, usd);
+    if (problem) return { action: 'ignored', account: accountId, reason: `${problem}; held for the admin`, testHeld: { session: String(session.id), email: account.email, item: 'topup', reason: problem } };
+  }
+  if (!addCredits(ctx, accountId, usd, { kind: 'purchase', ref: `stripe-session:${String(session.id)}`, note: 'Credits bought', test })) return { action: 'ignored', account: accountId, reason: 'top-up already applied' };
+  ctx.db.sql.prepare(`INSERT INTO stripe_checkouts (session_id, account_id, catalog_key, price_id, kind, outcome, livemode, customer_id, subscription_id, payment_intent_id, credits_micros, days, applied_at, applied_by)
+    VALUES (?, ?, 'topup', ?, 'credits', 'updated', ?, ?, NULL, ?, ?, NULL, ?, ?)`).run(
+    String(session.id), accountId, idOf(line.price) ?? 'price_data', session.livemode === true ? 1 : 0, idOf(session.customer), idOf(session.payment_intent), toMicros(usd), now, by,
+  );
+  recordPurchase(ctx, {
+    accountId, at: now, source: 'stripe', kind: 'credits', ref: `stripe-session:${String(session.id)}`, item: 'topup', plan: null, seats: null,
+    amountCents: cents(session.amount_total), currency: currencyOf(session.currency), method: 'card', status: 'paid', livemode: session.livemode === true,
+    stripe: { sessionId: String(session.id), invoiceId: idOf(session.invoice), paymentIntentId: idOf(session.payment_intent), subscriptionId: null, customerId: idOf(session.customer) },
+    note: null, by: 'stripe',
+  });
+  // "Save this card for auto-recharge" was ticked: keep the card for off-session payments.
+  const saved = saveCardFromSession(ctx, accountId, session, now);
+  return { action: 'updated', account: accountId, reason: `top-up +$${usd.toFixed(2)}${saved ? '; card saved for auto-recharge' : ''}`, receipt: { to: account.email, creditsUsd: usd, ...(test ? { test: true } : {}) } };
+}
+
+/** The top-up confirmation email (mailer.ts topupReceiptEmail). Never throws: the credits are already added. */
+export function sendTopupReceipt(ctx: CloudContext, outcome: StripeOutcome): void {
+  const failed = (error: unknown) => ctx.log.error('billing email failed', { account: outcome.account ?? null, error: error instanceof Error ? error.message : String(error) });
+  if (outcome.receipt) ctx.mailer.send(topupReceiptEmail(outcome.receipt.to, outcome.receipt.creditsUsd, outcome.receipt.test === true)).catch(failed);
+  if (outcome.notice) ctx.mailer.send(outcome.notice).catch(failed);
+}
+
+/**
+ * What the ledger already took back from one credit purchase: refunds, disputes and admin refunds
+ * (refs `stripe-reversal:<session>` and `stripe-reversal:<session>:…`); undo entries count against it.
+ */
+export function reversalTakenMicros(ctx: CloudContext, sessionId: string): number {
+  const prefix = `stripe-reversal:${sessionId}`;
+  const row = ctx.db.sql.prepare('SELECT COALESCE(SUM(amount_micros), 0) AS n FROM credit_ledger WHERE ref = ? OR substr(ref, 1, ?) = ?').get(prefix, prefix.length + 1, `${prefix}:`) as { n: number };
+  return -Number(row.n);
+}
+
+/**
+ * A refund or a dispute of a credit purchase. A refund takes back credits in proportion to the money
+ * given back (Stripe's amount_refunded is a running total, so partial refunds add up and a retried
+ * event takes nothing twice); a dispute takes back all that is left and pauses the account's top-ups
+ * and new builds. What an admin refund already took (billing/topups.ts) counts. The balance may go
+ * below zero: the customer spent credits whose money went back.
+ */
+function reverseCredits(ctx: CloudContext, row: CheckoutRow, charge: StripeObject, dispute: boolean, now: number): StripeOutcome {
+  const credits = row.credits_micros ?? 0;
+  const amount = cents(charge.amount) ?? 0;
+  let target = credits;
+  let ref = `stripe-reversal:${row.session_id}:dispute`;
+  if (!dispute) {
+    const refunded = cents(charge.amount_refunded) ?? (charge.refunded === true ? amount : 0);
+    target = amount > 0 ? Math.round(credits * Math.min(1, refunded / amount)) : credits;
+    ref = `stripe-reversal:${row.session_id}:refund:${refunded}`;
+  }
+  if (dispute) ctx.db.sql.prepare("UPDATE stripe_checkouts SET reversed_at = ?, reversed_reason = 'disputed' WHERE session_id = ?").run(now, row.session_id);
+  else if (target >= credits) ctx.db.sql.prepare("UPDATE stripe_checkouts SET reversed_at = COALESCE(reversed_at, ?), reversed_reason = COALESCE(reversed_reason, 'refunded') WHERE session_id = ?").run(now, row.session_id);
+  const take = target - reversalTakenMicros(ctx, row.session_id);
+  const paused = dispute ? '; top-ups and new builds are paused' : '';
+  if (take < CENT_MICROS) return { action: dispute ? 'updated' : 'ignored', account: row.account_id, reason: `nothing left to take back${paused}` };
+  addCredits(ctx, row.account_id, -take / 1_000_000, { kind: 'refund', ref, note: dispute ? 'Credits taken back: payment disputed' : 'Credits taken back: payment refunded', test: row.livemode === 0 });
+  return { action: 'updated', account: row.account_id, reason: `credits ${dispute ? 'disputed' : 'refunded'} −$${toUsd(take).toFixed(2)}${paused}` };
+}
+
+/** charge.dispute.closed: a won dispute (or a closed inquiry) gives the credits back and ends the pause. */
+function applyDisputeClosed(ctx: CloudContext, dispute: StripeObject, charge: StripeObject, now: number): StripeOutcome {
+  const status = String(dispute.status ?? '');
+  const row = checkoutBy(ctx, 'payment_intent_id', idOf(charge.payment_intent));
+  if (!row) return { action: 'ignored', reason: `dispute ${status}; not a credit purchase (desktop access is restored by hand)` };
+  if (status !== 'won' && status !== 'warning_closed') return { action: 'ignored', account: row.account_id, reason: `dispute ${status}; the account stays paused until an admin clears it` };
+  if (row.kind !== 'credits') return { action: 'ignored', account: row.account_id, reason: `dispute ${status} on a ${row.kind}; restore access by hand` };
+  const taken = ctx.db.sql.prepare('SELECT amount_micros FROM credit_ledger WHERE ref = ?').get(`stripe-reversal:${row.session_id}:dispute`) as { amount_micros: number } | undefined;
+  const back = taken ? -taken.amount_micros : 0;
+  const restored = back > 0 && addCredits(ctx, row.account_id, back / 1_000_000, { kind: 'adjust', ref: `stripe-reinstate:${row.session_id}`, note: 'Dispute won: credits back', test: row.livemode === 0 });
+  ctx.db.sql.prepare("UPDATE stripe_checkouts SET reversed_at = NULL, reversed_reason = 'dispute won' WHERE session_id = ? AND reversed_reason = 'disputed'").run(row.session_id);
+  const chargeId = idOf(charge);
+  const lost = chargeId ? ctx.db.sql.prepare('SELECT amount_cents FROM purchases WHERE ref = ?').get(`stripe-dispute:${chargeId}`) as { amount_cents: number } | undefined : undefined;
+  if (chargeId && lost && lost.amount_cents < 0) {
+    const original = originalPurchase(ctx, { paymentIntentId: idOf(charge.payment_intent) });
+    const written = recordPurchase(ctx, {
+      accountId: row.account_id, at: now, source: 'stripe', kind: 'dispute', status: 'paid', ref: `stripe-dispute-won:${chargeId}`, amountCents: -lost.amount_cents,
+      item: original?.item ?? null, plan: null, seats: null, currency: currencyOf(charge.currency), method: 'card', livemode: charge.livemode === true,
+      stripe: { sessionId: row.session_id, invoiceId: null, paymentIntentId: idOf(charge.payment_intent), subscriptionId: null, customerId: idOf(charge.customer) },
+      note: `dispute ${status} on charge ${chargeId}`, by: 'stripe',
+    });
+    if (written && original) setPurchaseStatus(ctx, original.id, 'paid');
+  }
+  return { action: 'updated', account: row.account_id, reason: `dispute ${status}${restored ? `: +$${toUsd(back).toFixed(2)} of credits back` : ''}; the pause ends` };
+}
+
+/** refund.failed / charge.refund.updated: a failed admin refund (billing/topups.ts) gives its credits back, once. */
+function refundFailed(ctx: CloudContext, refund: StripeObject): StripeOutcome {
+  const ref = typeof refund.metadata?.ledger_ref === 'string' ? refund.metadata.ledger_ref : '';
+  if (refund.status !== 'failed') return { action: 'ignored', reason: `refund ${String(refund.status ?? 'unknown')}` };
+  if (!isOurStripeObject(refund) || !/^stripe-reversal:(cs|pi)_[A-Za-z0-9_]+:admin:[A-Za-z0-9_-]+$/.test(ref)) return { action: 'ignored', reason: NOT_OURS };
+  const entry = ctx.db.sql.prepare('SELECT account_id, amount_micros, test FROM credit_ledger WHERE ref = ?').get(ref) as { account_id: string; amount_micros: number; test: number } | undefined;
+  if (!entry) return { action: 'ignored', reason: 'no ledger entry for this refund' };
+  const back = addCredits(ctx, entry.account_id, -entry.amount_micros / 1_000_000, { kind: 'adjust', ref: `${ref}:undo`, note: 'Refund failed: credits back', test: entry.test === 1 });
+  return back ? { action: 'updated', account: entry.account_id, reason: `refund failed: +$${toUsd(-entry.amount_micros).toFixed(2)} of credits back` } : { action: 'ignored', account: entry.account_id, reason: 'credits already given back' };
 }
 
 // ---- events -----------------------------------------------------------------------------------------
@@ -526,6 +715,31 @@ export async function prepareStripeEvent(ctx: CloudContext, client: StripeClient
         return result;
       };
     }
+    case 'charge.dispute.closed': {
+      const chargeId = idOf(object.charge);
+      if (!isStripeId(object.id) || !isStripeId(chargeId)) return ignore(NOT_OURS);
+      const dispute = await client.get(`/v1/disputes/${object.id}`);
+      const charge = await client.get(`/v1/charges/${chargeId}`, { expand: ['invoice'] });
+      return (now) => (ourCharge(ctx, charge) ? applyDisputeClosed(ctx, dispute, charge, now) : { action: 'ignored', reason: NOT_OURS });
+    }
+    case 'payment_intent.succeeded':
+    case 'payment_intent.payment_failed': {
+      // Checkout payments fire these too: only auto-recharge payments (metadata.kind) count here.
+      if (!isRechargeIntent(object) || !isStripeId(object.id)) return ignore(isOurStripeObject(object) ? 'a checkout payment (applied by checkout.session.completed)' : NOT_OURS);
+      const intent = await client.get(`/v1/payment_intents/${object.id}`);
+      return (now) => (type === 'payment_intent.succeeded' ? applyRechargeSucceeded(ctx, intent, 'webhook', now) : applyRechargeFailed(ctx, intent, null, now));
+    }
+    case 'payment_method.detached': {
+      if (!isStripeId(object.id)) return ignore(NOT_OURS);
+      const id = object.id;
+      return (now) => forgetCard(ctx, id, 'the card was removed in Stripe', now);
+    }
+    case 'refund.failed':
+    case 'charge.refund.updated': {
+      if (!isOurStripeObject(object) || !isStripeId(object.id)) return ignore(NOT_OURS);
+      const refund = await client.get(`/v1/refunds/${object.id}`);
+      return () => refundFailed(ctx, refund);
+    }
     default:
       return ignore(`event ${type || 'unnamed'} not handled`);
   }
@@ -551,16 +765,19 @@ export async function handleStripeEvent(ctx: CloudContext, client: StripeClient,
   const audit = (now: number, result: StripeOutcome) => {
     ctx.db.audit(now, 'stripe', `billing.stripe.${type}`, result.account ?? null, { action: result.action, reason: result.reason ?? null, object, event: id, livemode: event.livemode === true, duplicate: result.duplicate ?? false });
     if (result.held) ctx.db.audit(now, 'stripe', 'billing.conflict', result.account ?? null, { ...result.held, event: `stripe:${type}` });
+    if (result.testHeld) ctx.db.audit(now, 'stripe', 'billing.test_held', result.account ?? null, { ...result.testHeld, event: `stripe:${type}` });
   };
   const duplicate = (): StripeOutcome => ({ action: 'ignored', duplicate: true, reason: 'already applied' });
   if (seen(ctx, id)) { const result = duplicate(); audit(ctx.now(), result); return result; }
   const gate = modeGate(ctx, event);
   const work: Work = gate ? () => gate : await prepareStripeEvent(ctx, client, event);
-  return ctx.db.transaction(() => {
+  const outcome = ctx.db.transaction(() => {
     const now = ctx.now();
     const result = seen(ctx, id) ? duplicate() : work(now);
     if (!result.duplicate && !result.replayable) ctx.db.sql.prepare('INSERT INTO webhook_events (id, source, event, received_at) VALUES (?, ?, ?, ?)').run(id, 'stripe', type, now);
     audit(now, result);
     return result;
   });
+  sendTopupReceipt(ctx, outcome);
+  return outcome;
 }

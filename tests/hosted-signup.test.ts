@@ -40,7 +40,8 @@ interface Answer { status: number; body: any; headers: Headers }
 async function call(cookie: string | null, method: string, route: string, body?: unknown): Promise<Answer> {
   const response = await fetch(`${base}${route}`, {
     method, redirect: 'manual',
-    headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(cookie ? { Cookie: cookie } : {}) },
+    // SEC-17: a browser sends Origin with every write; the app requires it when the session cookie is there.
+    headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(cookie ? { Cookie: cookie, Origin: base } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await response.text();
@@ -156,10 +157,10 @@ describe('sign-up info (public)', () => {
 describe('a new account', () => {
   it('sees the welcome card with its welcome credits; the budget is limited to the free credits', async () => {
     const newbie = await signIn('newbie@example.com');
-    expect((await call(newbie.cookie, 'GET', '/api/hosted/welcome')).body).toEqual({ show: true, welcomeCreditsUsd: 5, availableUsd: 5, supportEmail: 'help@example.com' });
+    expect((await call(newbie.cookie, 'GET', '/api/hosted/welcome')).body).toEqual({ show: true, welcomeCreditsUsd: 5, availableUsd: 5, supportEmail: 'help@example.com', canBuy: false });
     expect((await call(null, 'GET', '/api/hosted/welcome')).status).toBe(401);
     // Default budget $10, $5 free: one build may use $5. It holds the $5 when it starts, not while queued.
-    expect((await call(newbie.cookie, 'GET', '/api/hosted/settings')).body).toMatchObject({ budgetUsd: 10, availableUsd: 5, buildBudgetUsd: 5, budgetLimitedByCredits: true, minRunUsd: 1 });
+    expect((await call(newbie.cookie, 'GET', '/api/hosted/settings')).body).toMatchObject({ budgetUsd: 10, availableUsd: 5, buildBudgetUsd: 4.99, budgetLimitedByCredits: true, minRunUsd: 1 }); // one cent under the shown free credits (effectiveBudget)
     const created = await call(newbie.cookie, 'POST', '/api/factory/jobs', { name: 'First Try', reactUrl: 'http://127.0.0.1:9/site', storeUrl: 'newbie-demo.myshopify.com', clientId: 'b'.repeat(32), clientSecret: 'shpss_nnnnnnnnnnnnnnnn', rightsConfirmed: true });
     expect(created.status, JSON.stringify(created.body)).toBe(201);
     // Queued (the queue is paused in these tests): nothing is held yet.

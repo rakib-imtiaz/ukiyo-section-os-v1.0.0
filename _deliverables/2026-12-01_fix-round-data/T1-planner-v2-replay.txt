@@ -1,0 +1,49 @@
+
+3d_furniture — check 1: 234 findings, 0 notes (not work), 193 fixable → 9 step(s)
+  - pattern Repeated differences                                         sonnet · 13+0 findings · 47 turns · {"text_drift":1,"missing_interaction":10,"interaction_target":2}
+  - pages   Collection                                                   sonnet · 29+0 findings · 45 turns · {"text_drift":2,"missing_interaction":25,"interaction_target":2}
+  - pages   Tables                                                       sonnet · 28+0 findings · 45 turns · {"text_drift":1,"missing_interaction":27}
+  - pages   Storage                                                      sonnet · 18+0 findings · 39 turns · {"text_drift":3,"missing_interaction":15}
+  - pages   Kennels                                                      sonnet · 15+0 findings · 35 turns · {"text_drift":1,"missing_interaction":12,"interaction_target":2}
+  - pages   Home + Custom Furniture                                      sonnet · 23+0 findings · 45 turns · {"text_drift":1,"missing_interaction":19,"interaction_noop":2,"interaction_target":1}
+  - pages   Kitchen + Seating + For Woodsmiths                           sonnet · 23+0 findings · 45 turns · {"text_drift":4,"missing_interaction":13,"interaction_target":6}
+  - pages   About                                                        sonnet · 2+0 findings · 15 turns · {"missing_interaction":2}
+  - shared  Shared parts                                                 sonnet · 40+2 findings · 60 turns · {"missing_page":1,"missing_interaction":39}
+
+3d_furniture — check 2: 285 findings, 0 notes (not work), 192 fixable → 10 step(s)
+  - pattern Repeated differences                                         sonnet · 16+0 findings · 51 turns · {"text_drift":1,"missing_interaction":15}
+  - pages   Tables                                                       sonnet · 28+0 findings · 45 turns · {"text_drift":1,"missing_interaction":27}
+  - pages   Collection                                                   sonnet · 26+0 findings · 45 turns · {"text_drift":2,"missing_interaction":24}
+  - pages   Custom Furniture                                             sonnet · 20+0 findings · 42 turns · {"text_drift":1,"missing_interaction":6,"interaction_noop":5,"interaction_target":8}
+  - pages   Storage                                                      sonnet · 18+0 findings · 39 turns · {"text_drift":3,"missing_interaction":15}
+  - pages   Kennels                                                      sonnet · 16+0 findings · 36 turns · {"text_drift":1,"missing_interaction":12,"interaction_noop":3}
+  - pages   Kitchen                                                      sonnet · 16+0 findings · 36 turns · {"text_drift":1,"missing_interaction":7,"interaction_target":8}
+  - pages   Seating + Home                                               sonnet · 19+0 findings · 41 turns · {"text_drift":3,"missing_interaction":13,"interaction_target":3}
+  - pages   For Woodsmiths                                               sonnet · 8+0 findings · 24 turns · {"text_drift":1,"interaction_noop":1,"interaction_target":6}
+  - shared  Shared parts                                                 sonnet · 25+0 findings · 60 turns · {"missing_page":1,"missing_interaction":6,"interaction_target":18}
+
+3d_furniture — check 3: 46 findings, 0 notes (not work), 46 fixable → 4 step(s)
+  - pages   Custom Furniture                                             sonnet · 17+0 findings · 38 turns · {"text_drift":1,"missing_interaction":16}
+  - pages   Kennels                                                      sonnet · 16+0 findings · 36 turns · {"missing_interaction":16}
+  - pages   Home + /journal                                              sonnet · 4+0 findings · 18 turns · {"text_drift":2,"missing_interaction":2}
+  - shared  Shared parts                                                 sonnet · 9+0 findings · 41 turns · {"missing_interaction":6,"interaction_target":3}
+
+Hearth_and_Wick_after_ — check 1: 59 findings, 2 notes (not work), 45 fixable → 3 step(s)
+  - pages   Product pages (10)                                           sonnet · 20+0 findings · 42 turns · {"text_drift":9,"missing_interaction":11}
+  - pages   Shop + Contact + Home                                        sonnet · 19+0 findings · 41 turns · {"text_drift":1,"missing_interaction":10,"interaction_noop":4,"interaction_target":4}
+  - shared  Shared parts and repeated differences                        sonnet · 6+0 findings · 36 turns · {"missing_interaction":5,"interaction_target":1}
+
+Hearth_and_Wick_before_ — check 1: 115 findings, 52 notes (not work), 38 fixable → 3 step(s)
+  - pages   /contact + Home + /about + /product/cedar-and-smoke + /produ sonnet · 24+0 findings · 45 turns · {"missing_section":10,"text_drift":5,"missing_interaction":5,"interaction_target":4}
+  - pages   /product/winter-orchard-diffuser + /collections/bestsellers  sonnet · 8+0 findings · 24 turns · {"missing_section":3,"text_drift":4,"missing_interaction":1}
+  - shared  Shared parts and repeated differences                        sonnet · 6+0 findings · 36 turns · {"missing_section":1,"missing_interaction":3,"interaction_target":2}
+
+Hearth_and_Wick_fix_steps_test_ — check 1: 67 findings, 6 notes (not work), 51 fixable → 3 step(s)
+  - pages   Product pages (11)                                           sonnet · 20+0 findings · 42 turns · {"text_drift":9,"missing_interaction":11}
+  - pages   Collection pages (5) + Contact + Home                        sonnet · 21+0 findings · 44 turns · {"missing_interaction":12,"interaction_target":9}
+  - shared  Shared parts and repeated differences                        sonnet · 10+0 findings · 42 turns · {"missing_interaction":7,"interaction_target":3}
+
+cinamtic_flight — check 1: 83 findings, 58 notes (not work), 25 fixable → 1 step(s)
+  - all     All differences                                              sonnet · 25+0 findings · 60 turns · {"missing_section":3,"missing_interaction":20,"interaction_noop":2}
+
+cinamtic_flight — check 2: 58 findings, 58 notes (not work), 0 fixable → 0 step(s)

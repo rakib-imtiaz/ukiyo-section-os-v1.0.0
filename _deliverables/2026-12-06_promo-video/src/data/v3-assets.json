@@ -1,0 +1,244 @@
+{
+ "images": {
+  "cap/v3/cells/000.png": [
+   2352,
+   284
+  ],
+  "cap/v3/cells/001.png": [
+   2352,
+   284
+  ],
+  "cap/v3/cells/002.png": [
+   2352,
+   284
+  ],
+  "cap/v3/cells/003.png": [
+   2352,
+   284
+  ],
+  "cap/v3/cells/004.png": [
+   2352,
+   284
+  ],
+  "cap/v3/cells/005.png": [
+   2352,
+   284
+  ],
+  "cap/v3/cells/006.png": [
+   2352,
+   284
+  ],
+  "cap/v3/cells/007.png": [
+   2352,
+   284
+  ],
+  "cap/v3/cells/008.png": [
+   2352,
+   284
+  ],
+  "cap/v3/cells/009.png": [
+   2352,
+   284
+  ],
+  "cap/v3/cells/010.png": [
+   2352,
+   284
+  ],
+  "cap/v3/cells/011.png": [
+   2352,
+   284
+  ],
+  "cap/v3/cells/012.png": [
+   2352,
+   284
+  ],
+  "cap/v3/home-dark.png": [
+   2880,
+   2410
+  ],
+  "cap/v3/home-light.png": [
+   2880,
+   2410
+  ],
+  "cap/v3/livecode-win.png": [
+   2638,
+   975
+  ],
+  "cap/v3/livecode.png": [
+   2638,
+   1078
+  ],
+  "cap/v3/menu-closed.png": [
+   2400,
+   1044
+  ],
+  "cap/v3/menu-light.png": [
+   2400,
+   1044
+  ],
+  "cap/v3/new-delivery.png": [
+   2880,
+   1800
+  ],
+  "cap/v3/new-step1-empty.png": [
+   2880,
+   2028
+  ],
+  "cap/v3/new-step1.png": [
+   2880,
+   2028
+  ],
+  "cap/v3/panel-live-code.png": [
+   2880,
+   1800
+  ],
+  "cap/v3/panel-overview.png": [
+   2880,
+   1800
+  ],
+  "cap/v3/pcells/000.png": [
+   1170,
+   2532
+  ],
+  "cap/v3/pcells/001.png": [
+   1170,
+   2532
+  ],
+  "cap/v3/pcells/002.png": [
+   1170,
+   2532
+  ],
+  "cap/v3/pcells/003.png": [
+   1170,
+   2532
+  ],
+  "cap/v3/pcells/004.png": [
+   1170,
+   2532
+  ],
+  "cap/v3/pcells/005.png": [
+   1170,
+   2532
+  ],
+  "cap/v3/pcells/006.png": [
+   1170,
+   2532
+  ],
+  "cap/v3/pcells/007.png": [
+   1170,
+   2532
+  ],
+  "cap/v3/pcells/008.png": [
+   1170,
+   2532
+  ],
+  "cap/v3/pcells/009.png": [
+   1170,
+   2532
+  ],
+  "cap/v3/pcells/010.png": [
+   1170,
+   2532
+  ],
+  "cap/v3/pcells/011.png": [
+   1170,
+   2532
+  ],
+  "cap/v3/pcells/012.png": [
+   1170,
+   2532
+  ],
+  "cap/v3/phone-dark-live.png": [
+   1170,
+   2532
+  ],
+  "cap/v3/phone-dark.png": [
+   1170,
+   2532
+  ],
+  "cap/v3/phone-home-dark.png": [
+   1170,
+   5697
+  ],
+  "cap/v3/phone-home-light.png": [
+   1170,
+   5697
+  ],
+  "cap/v3/phone-light-live.png": [
+   1170,
+   2532
+  ],
+  "cap/v3/phone-light.png": [
+   1170,
+   2532
+  ],
+  "cap/v3/pmenu-light.png": [
+   1170,
+   2532
+  ],
+  "cap/v3/pnew-delivery.png": [
+   1170,
+   3816
+  ],
+  "cap/v3/pnew-step1-empty.png": [
+   1170,
+   3639
+  ],
+  "cap/v3/pnew-step1.png": [
+   1170,
+   3639
+  ],
+  "cap/v3/prow-r1.png": [
+   1170,
+   2532
+  ],
+  "cap/v3/prow-r2.png": [
+   1170,
+   2532
+  ],
+  "cap/v3/prow-r3.png": [
+   1170,
+   2532
+  ],
+  "cap/v3/psignin.png": [
+   1170,
+   2532
+  ],
+  "cap/v3/pstores-light.png": [
+   1170,
+   2532
+  ],
+  "cap/v3/row-r1.png": [
+   2376,
+   170
+  ],
+  "cap/v3/row-r2.png": [
+   2376,
+   170
+  ],
+  "cap/v3/row-r3.png": [
+   2376,
+   170
+  ],
+  "cap/v3/signin.png": [
+   2880,
+   1800
+  ],
+  "cap/v3/stores-dark.png": [
+   2880,
+   1800
+  ],
+  "cap/v3/stores-light.png": [
+   2880,
+   1800
+  ],
+  "cap/site/home-phone.webp": [
+   525,
+   1137
+  ]
+ },
+ "sequences": {
+  "cap/v3/cells": 13,
+  "cap/v3/pcells": 13
+ }
+}

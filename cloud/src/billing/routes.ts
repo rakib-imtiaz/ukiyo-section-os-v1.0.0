@@ -2,6 +2,10 @@
 //
 //   GET  /v1/billing/catalog                 what can be bought now (no price ids) — the landing page
 //   GET  /v1/billing/checkout/:key[?email=]  creates a Checkout Session → 303 to Stripe
+//
+// Credits are sold only inside the web app now (billing/topups.ts, POST /v1/web/topups), to a signed-in
+// account (owner decision 5, 2026-12-05): the catalog leaves credit packs out, and their checkout links
+// answer 410. Credit-pack sessions made before still apply (webhook and confirm).
 //   POST /v1/billing/confirm {sessionId}     the thanks page: reads the session back, applies it once
 //   POST /v1/webhooks/stripe                 Stripe events (Stripe-Signature, raw body)
 //
@@ -12,7 +16,7 @@ import { CloudError, bodyOf, handle, iso, normalizeEmail, type CloudContext } fr
 import { toUsd } from '../credits';
 import { clientKey, limitByIp } from '../rate-limit';
 import { publicItem, type CatalogItem } from './catalog';
-import { applyPaidSession, checkoutBy, fetchSession, handleStripeEvent, isOurStripeObject, STRIPE_PRODUCT_TAG, stripeCatalog, testModeRefused } from './stripe';
+import { applyPaidSession, checkoutBy, fetchSession, handleStripeEvent, isOurStripeObject, sendTopupReceipt, STRIPE_PRODUCT_TAG, stripeCatalog, stripeTestMode, testModeRefused } from './stripe';
 import { StripeApiError, isStripeId, stripeClient, verifyStripeSignature, type FetchLike, type StripeObject } from './stripe-api';
 
 const MINUTE = 60_000;
@@ -89,11 +93,15 @@ export function billingRouter(ctx: CloudContext, options: BillingOptions = {}) {
 
   router.use(siteCors(ctx));
 
-  /** GET /v1/billing/catalog → { enabled, items: { key: { kind, plan?, seats?, days?, creditsUsd? } } } */
+  /**
+   * GET /v1/billing/catalog → { enabled, testMode, items: { key: { kind, plan?, seats?, days?, creditsUsd? } } }.
+   * testMode: the key is a test key (pilot, D4): the landing page keeps its prices "Coming soon"
+   * unless it was opened with ?pilot=1 (site/main.js).
+   */
   router.get('/catalog', limitByIp(ctx, 'billing-catalog', 300, 5 * MINUTE), handle((_request, response) => {
     const catalog = ctx.config.stripe.secretKey ? stripeCatalog(ctx).catalog : {};
-    const items = Object.fromEntries(Object.values(catalog).map((item) => [item.key, publicItem(item)]));
-    response.json({ enabled: Object.keys(items).length > 0, items });
+    const items = Object.fromEntries(Object.values(catalog).filter((item) => item.kind !== 'credits').map((item) => [item.key, publicItem(item)]));
+    response.json({ enabled: Object.keys(items).length > 0, testMode: stripeTestMode(ctx), items });
   }));
 
   /** GET /v1/billing/checkout/:key[?email=] → 303 to Stripe Checkout. */
@@ -103,6 +111,7 @@ export function billingRouter(ctx: CloudContext, options: BillingOptions = {}) {
     const key = String(request.params.key ?? '').toLowerCase();
     const item = stripeCatalog(ctx).catalog[key];
     if (!item) throw new CloudError(404, 'NOT_FOUND', 'That plan or pack is not on sale. Go back to the pricing page and pick one there.');
+    if (item.kind === 'credits') throw new CloudError(410, 'BUY_IN_APP', 'Credits are bought inside the Manasites web app: sign in and open Settings → Credits.');
     const email = normalizeEmail(request.query.email);
     let session: StripeObject = {};
     try { session = await stripe.post('/v1/checkout/sessions', checkoutParams(ctx, item, email)); } catch (error) { stripeFailed(error, 'start the checkout'); }
@@ -136,11 +145,13 @@ export function billingRouter(ctx: CloudContext, options: BillingOptions = {}) {
       const outcome = applyPaidSession(ctx, session, 'confirm', now);
       ctx.db.audit(now, 'stripe', 'billing.stripe.confirm', outcome.account ?? null, { action: outcome.action, reason: outcome.reason ?? null, object: sessionId, livemode: session.livemode === true });
       if (outcome.held) ctx.db.audit(now, 'stripe', 'billing.conflict', outcome.account ?? null, { ...outcome.held, event: 'stripe:confirm' });
+      if (outcome.testHeld) ctx.db.audit(now, 'stripe', 'billing.test_held', outcome.account ?? null, { ...outcome.testHeld, event: 'stripe:confirm' });
       return outcome;
     });
+    sendTopupReceipt(ctx, result);
     const row = checkoutBy(ctx, 'session_id', sessionId);
     const account = row ? ctx.db.accountById(row.account_id) : null;
-    if (!row || !account) { response.json({ status: 'paid', applied: false, reason: result.reason ?? null }); return; }
+    if (!row || !account) { response.json({ status: 'paid', applied: false, reason: result.reason ?? null, ...(result.testHeld ? { testHeld: true } : {}) }); return; }
     const item = stripeCatalog(ctx).catalog[row.catalog_key];
     response.json({
       status: 'paid', applied: true, held: row.outcome === 'conflict', kind: row.kind, key: row.catalog_key,

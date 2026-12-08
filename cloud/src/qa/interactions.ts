@@ -109,14 +109,19 @@ export function planInteractions(input: PlanInput): ClickPlan {
     const shopifyNames = shopifyItems.map((item) => prepare(item.name));
     const fuzzyFind = (reactIndex: number) => {
       const reactItem = reactItems[reactIndex];
-      let best: InventoryItem | null = null; let bestScore = 0;
-      for (let index = 0; index < shopifyItems.length; index += 1) {
-        const candidate = shopifyItems[index];
-        if (candidate.kind !== reactItem.kind) continue;
-        const score = preparedDice(reactNames[reactIndex], shopifyNames[index]);
-        if (score > bestScore) { best = candidate; bestScore = score; }
-      }
-      return bestScore >= INTERACTION_RULES.fuzzyMatch ? best : null;
+      const bestOf = (allowed: (candidate: InventoryItem) => boolean) => {
+        let best: InventoryItem | null = null; let bestScore = 0;
+        for (let index = 0; index < shopifyItems.length; index += 1) {
+          const candidate = shopifyItems[index];
+          if (!allowed(candidate)) continue;
+          const score = preparedDice(reactNames[reactIndex], shopifyNames[index]);
+          if (score > bestScore) { best = candidate; bestScore = score; }
+        }
+        return bestScore >= INTERACTION_RULES.fuzzyMatch ? best : null;
+      };
+      // Same kind first. Then a React button may be a Shopify link: a single-page app draws its menus
+      // and cards as buttons, the theme as links (2026-11-29: 196 controls reported "missing").
+      return bestOf((candidate) => candidate.kind === reactItem.kind) ?? (reactItem.kind === 'action' ? bestOf((candidate) => candidate.kind === 'link') : null);
     };
 
     // Links: static target verification. Commerce/destructive actions: NEVER clicked — presence/
@@ -197,9 +202,18 @@ export function scoreInteractions(input: ScoreInput): { report: InteractionsRepo
 
   for (const planned of plan.routes) {
     const page: InteractionsPageResult = { ...planned.page };
+    const reactUnclickable: string[] = [];
     for (const event of planned.events) {
       if ('issue' in event) { issues.push({ id: issueId(), ...event.issue }); continue; }
       const captured = effectsByClick.get(event.click);
+      // The React original's own control could not be clicked (a timeout, something covering it):
+      // nothing the clone can fix, so it is not scored; one note per page. (2026-11-29: 49 header and
+      // card clicks timed out on a React site and counted against a theme whose links worked.)
+      if (captured?.react?.error && !captured.react.refused) {
+        page.clicked--; page.tested--; page.untested++;
+        reactUnclickable.push(event.name);
+        continue;
+      }
       const reactEffect: ClickEffect = captured?.react ?? { error: 'click not captured' };
       const shopifyEffect: ClickEffect = captured?.shopify ?? { error: 'click not captured' };
       if (reactEffect.refused || shopifyEffect.refused) {
@@ -214,6 +228,7 @@ export function scoreInteractions(input: ScoreInput): { report: InteractionsRepo
         issues.push({ id: issueId(), kind, page: page.route, title: `"${event.name}" behaves differently`, detail: `React: ${effectSummary(reactEffect)} · Shopify: ${effectSummary(shopifyEffect)}${shopifyEffect?.consoleErrors?.length ? `\nShopify console errors: ${shopifyEffect.consoleErrors.join(' | ')}` : ''}` });
       }
     }
+    if (reactUnclickable.length) issues.push({ id: issueId(), kind: 'coverage_gap', page: page.route, title: `${reactUnclickable.length} control(s) could not be clicked on the React site`, detail: `Not scored (the original itself did not respond to the click): ${reactUnclickable.slice(0, 8).join(', ')}${reactUnclickable.length > 8 ? ', …' : ''}.` });
     pages.push(page);
   }
 

@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, Code2, Eye, LayoutGrid, Link2, MoreHorizontal, Square, Store, Bug, CheckCircle2, CircleDashed, Columns2, Download, ExternalLink, FileText, Flag, FolderOpen, Globe, Hammer, LayoutDashboard, Palette, Pause, Play, RotateCcw, ScanSearch, ScrollText, Settings2, TerminalSquare, XCircle } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Activity, Code2, Eye, LayoutGrid, Link2, Loader2, MessagesSquare, MoreHorizontal, Square, Store, Bug, CheckCircle2, CircleDashed, Columns2, Download, ExternalLink, FileText, Flag, FolderOpen, Globe, Hammer, LayoutDashboard, Palette, Pause, Play, RotateCcw, ScanSearch, ScrollText, Settings2, TerminalSquare, XCircle } from 'lucide-react';
 import { Badge, ConfirmDialog, DropdownMenu, Select, Sheet, Skeleton, Tabs, useToast } from './ui';
 import { CostMeter, openBudgetSettings } from './CostMeter';
 import { WhatsDifferent } from './WhatsDifferent';
-import { friendlyError, isBudgetStop, matchMeter, visibleTabs, type PanelTab } from './panelModel';
+import { friendlyError, isBudgetStop, matchMeter, startRefusal, visibleTabs, type PanelTab } from './panelModel';
 import './build-panel.css';
 import { api, usePoll } from './api';
 import { ActivityFeed } from './ActivityFeed';
 import { LiveCode } from './LiveCode';
+import { BuildChat } from './BuildChat';
 import { BuildProgressCard } from './BuildProgressCard';
 import { CheckPanel } from './CheckPanel';
 import { CompareView } from './CompareView';
@@ -18,6 +19,9 @@ import {
 import { openTerminalSession } from '../TerminalPane';
 import { openBrowserCompare } from '../BrowserPane';
 import { brand, isHosted, money } from '../hosted/mode';
+import { AddCreditsPrompt } from '../hosted/CreditsPill';
+import { BudgetDialog, dollars } from '../hosted/BudgetDialog';
+import { hostedApi } from '../hosted/api';
 
 /** Best-available Shopify preview URL for a job: prefer an explicit preview URL or dev theme id
  * if the job detail payload carries one (backend-dependent), else the store URL as-is. */
@@ -36,8 +40,10 @@ const host = (url: string) => url.replace(/^https?:\/\//, '').replace(/\/+$/, ''
 function BuildSummary({ job }: { job: Job }) {
   const meta = STATUS_META[job.status] ?? { label: job.status, tone: 'secondary' as const };
   // A build that stopped says why in its own box right under this one.
-  const detail = ['failed', 'blocked', 'aborted'].includes(job.status) ? '' : plainDetail(job.status_detail);
-  const todo = job.status === 'draft' ? 'Press Start when you are ready.'
+  const refused = startRefusal(job);
+  const detail = refused || ['failed', 'blocked', 'aborted'].includes(job.status) ? '' : plainDetail(job.status_detail);
+  const todo = refused ? 'See the red box above: fix what it names, then press Start again.'
+    : job.status === 'draft' ? 'Press Start when you are ready.'
     : job.status === 'queued' ? 'Nothing — it starts by itself as soon as there is room.'
     : isBuilding(job) ? 'Nothing — it keeps going even if you close this page.'
     : job.status === 'paused' ? 'Press Resume to carry on from where it stopped.'
@@ -52,6 +58,33 @@ function BuildSummary({ job }: { job: Job }) {
         <dd>{todo}</dd>
       </>}
     </dl>
+  );
+}
+
+/** The server refused to start this build (credits, budget, AI limit): the reason, in red, and the
+ *  buttons that fix it. Shown above the tabs, so it is seen on every tab. */
+export function StartRefusedBox({ job, onLeave, onBudget }: { job: Job; onLeave?: () => void; /** Web app: opens the "Cost and budget" pop-up for this build. */ onBudget?: () => void }) {
+  const refused = startRefusal(job);
+  if (!refused) return null;
+  const fixRun = job.status === 'checked';
+  // The pop-up saves the budget and starts a Draft in one step.
+  const startsItself = Boolean(onBudget) && !fixRun;
+  return (
+    <div className="pb-refused" role="alert">
+      <p className="pb-refused__title">{fixRun ? 'The fix rounds could not start.' : 'This build could not start.'}</p>
+      <p>{friendlyError(refused.reason)}</p>
+      <div className="pb-refused__do">
+        {/* Too little free credit: a lower budget can't help (a run needs $1 free, and the budget is already
+            limited to what is free), so only Add credits. */}
+        {refused.fix === 'credits' && (isHosted() ? <AddCreditsPrompt /> : <button type="button" className="jd-btn" onClick={() => openBudgetSettings(onLeave)}>Open Settings</button>)}
+        {refused.fix === 'budget' && (onBudget
+          ? <button type="button" className="jd-btn jd-btn--primary" onClick={onBudget}>Raise this build’s budget</button>
+          : <button type="button" className="jd-btn" onClick={() => openBudgetSettings(onLeave)}>Raise “Budget per build”</button>)}
+        {refused.fix === 'wait' && <span>Nothing to change. Press Start again when the limit resets.</span>}
+        {refused.fix === 'support' && <span>Contact Manasites support. Nothing was charged.</span>}
+      </div>
+      {refused.fix !== 'wait' && refused.fix !== 'support' && <p className="pb-refused__note">{startsItself && refused.fix === 'budget' ? 'The build starts when you save the new budget.' : `Then press ${fixRun ? 'Fix' : 'Start'} again.`} Nothing was charged.</p>}
+    </div>
   );
 }
 
@@ -439,6 +472,48 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
   const { data, refresh } = usePoll(() => jobId ? api.getJob(jobId) : Promise.resolve(null), 3000, [jobId]);
   const toast = useToast();
   const [tab, setTab] = useState<PanelTab>('timeline');
+  // Switching tabs: the panel keeps its height (a shorter tab no longer pulls the page up under the
+  // pointer) and the new tab fades up into place. The tab bar sticks to the top of the panel; when it
+  // is stuck there (scrolled past the header), the new tab opens at its start right under the bar, so
+  // the bar stays where it is. Above that point the panel does not scroll at all (owner 2026-12-08:
+  // "whenever I click the buttons the screen shifts").
+  const panelBody = useRef<HTMLDivElement>(null);
+  const scrollAfterSwitch = useRef<number | null>(null);
+  const releaseHeight = useRef<number | undefined>(undefined);
+  const switchTab = (id: PanelTab) => {
+    const box = panelBody.current;
+    const scroller = box?.parentElement ?? null;
+    // The box is as tall as the panel (h-full) and its tab content overflows it, so keep its content
+    // height (scrollHeight, not offsetHeight): otherwise the new tab, short while it loads, lets the
+    // browser pull the panel back to the top (measured live 2026-12-08: every click went to 0).
+    if (box) { window.clearTimeout(releaseHeight.current); box.style.minHeight = `${box.scrollHeight}px`; }
+    const bar = box?.querySelector<HTMLElement>(':scope > [role="tablist"]');
+    if (scroller && bar) {
+      const stuck = bar.getBoundingClientRect().top - scroller.getBoundingClientRect().top < 1 && scroller.scrollTop > 0;
+      if (stuck) {
+        // Where the bar sits when it is not stuck (measured without sticky for one moment).
+        bar.style.position = 'static';
+        scrollAfterSwitch.current = Math.max(0, bar.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop);
+        bar.style.position = '';
+      } else {
+        scrollAfterSwitch.current = scroller.scrollTop;
+      }
+    }
+    setTab(id);
+  };
+  // A start refused while this panel is open gets a pop-up too (the box above the tabs stays).
+  const refusalSeen = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    const job = data?.job;
+    if (!job) return;
+    const refused = startRefusal(job);
+    const key = refused ? `${job.id}:${job.status_detail}` : null;
+    if (refusalSeen.current !== undefined && key && key !== refusalSeen.current) {
+      toast.push({ title: 'The build could not start', detail: refused!.reason, variant: 'destructive' });
+      setTab('timeline');
+    }
+    refusalSeen.current = key;
+  }, [data?.job, toast]);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [confirmRebuild, setConfirmRebuild] = useState(false);
   const [confirmFinish, setConfirmFinish] = useState(false);
@@ -448,7 +523,7 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
   const hosted = isHosted();
   // The draft theme's id, once the match card has looked it up (it powers the preview link).
   const [themeId, setThemeId] = useState<number | null>(null);
-  useEffect(() => { setTab('timeline'); setConfirmCancel(false); setConfirmFinish(false); setThemeId(null); setCompareFocus(null); }, [jobId]);
+  useEffect(() => { setTab('timeline'); setConfirmCancel(false); setConfirmFinish(false); setThemeId(null); setCompareFocus(null); if (panelBody.current) panelBody.current.style.minHeight = ''; }, [jobId]);
   const job: Job | undefined = data?.job;
   // A theme-zip build (web): no store links, the download is the finish step.
   const download = isDownloadJob(job);
@@ -483,6 +558,32 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
   // never send Pause/Resume twice (the server also guards against it). `done` null: no toast on
   // success, because the build list announces the new status itself (Stop).
   const [acting, setActing] = useState(false);
+  // Web app: the "Cost and budget" pop-up for this build. 'start' = a Draft (save, then start); 'resume'
+  // = stopped at its budget (save, then carry on); 'save' = only the budget (a running build: next run).
+  const [budgetAsk, setBudgetAsk] = useState<'start' | 'resume' | 'save' | null>(null);
+  const askBudget = (current: Job) => {
+    const can = buildActions(current);
+    setBudgetAsk(can.start ? 'start' : isBudgetStop(current) && (can.resume || can.retry) ? 'resume' : 'save');
+  };
+  const saveBudget = async (usd: number, remember: boolean) => {
+    if (!job || !budgetAsk) return;
+    const mode = budgetAsk;
+    try {
+      const saved = await hostedApi.setJobBudget(job.id, usd, remember);
+      if (mode === 'start') await api.start(job.id);
+      if (mode === 'resume') await api.retry(job.id);
+      setBudgetAsk(null);
+      if (mode !== 'save') setTab('code');
+      toast.push({
+        title: mode === 'start' ? 'Build started' : mode === 'resume' ? 'Build resumed' : 'Budget saved',
+        detail: mode === 'save' && saved.appliesNextRun ? `${dollars(usd)} applies when the build resumes.` : `This build can use up to ${dollars(usd)} of credits.`,
+        variant: 'default',
+      });
+      await refresh();
+    } catch (error) {
+      throw new Error(error instanceof Error ? friendlyError(error.message) : 'Something went wrong. Try again in a moment.');
+    }
+  };
   const act = async (done: string | null, failed: string, action: () => Promise<unknown>) => {
     if (acting) return;
     setActing(true);
@@ -515,7 +616,7 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
   const canFinish = job ? ['queued', 'scaffolding', 'cloning', 'blocked', 'paused'].includes(job.status) : false;
   const progressOnTop = running || canFinish || job?.status === 'draft';
   const progressCard = job ? (
-    <BuildProgressCard jobId={job.id} running={running} actions={{
+    <BuildProgressCard jobId={job.id} running={running} job={job} iterations={data?.iterations} reports={data?.reports} actions={{
       canFinish,
       busy: acting,
       onFinishNow: () => setConfirmFinish(true),
@@ -536,10 +637,10 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
         <div className="pb-budget__choices">
           <div className="pb-budget__choice">
             <b>Raise the budget and carry on</b>
-            <span>{raised ? `"Budget per build" is now ${money(current.cost!.budgetUsd)}, so ${money(left)} is left for this build.` : 'Raise "Budget per build" in Settings, then come back and press Resume.'}</span>
+            <span>{raised ? `This build’s budget is now ${money(current.cost!.budgetUsd)}, so ${money(left)} is left.` : isHosted() ? 'Pick a new budget for this build. It carries on from where it stopped.' : 'Raise "Budget per build" in Settings, then come back and press Resume.'}</span>
             {raised && resumable
               ? <button type="button" className="jd-btn jd-btn--primary" disabled={acting} onClick={() => { setTab('code'); void act('Build resumed', 'Could not resume the build', () => api.retry(current.id)); }}><Play /> Resume</button>
-              : <button type="button" className="jd-btn jd-btn--primary" onClick={() => openBudgetSettings(onClose)}><Settings2 /> Raise budget</button>}
+              : <button type="button" className="jd-btn jd-btn--primary" onClick={() => (isHosted() ? askBudget(current) : openBudgetSettings(onClose))}><Settings2 /> Raise budget</button>}
           </div>
           <div className="pb-budget__choice">
             <b>Keep what is built</b>
@@ -563,6 +664,10 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
         <div className={`rounded-xl border p-4 text-[13.5px] font-semibold leading-6 ${current.status === 'blocked' ? 'border-warning/40 bg-warning/10 text-warning' : 'border-destructive/40 bg-destructive/10 text-destructive'}`}>
           <p>{friendlyError(plainDetail(current.status_detail)) || 'The build stopped.'}</p>
           <p className="mt-1 font-medium text-muted-foreground">{current.status === 'blocked' ? blockedHint(current.status_detail) : isDownloadJob(current) ? 'Press Retry to try again. Anything already built is kept.' : 'Press Retry to try again. Anything already built on the draft theme is kept.'}</p>
+          {/* Online: a run that failed on our side is not charged (server/hosted/billing.ts waiveFor). */}
+          {isHosted() && current.status === 'failed' && <p className="mt-1 font-medium text-muted-foreground">The run that failed is not charged.</p>}
+          {/* Stopped for credits: "Add credits" right here, then Resume. */}
+          {isHosted() && current.status === 'blocked' && /credit/i.test(current.status_detail ?? '') && <div className="mt-2"><AddCreditsPrompt /></div>}
         </div>
       );
     }
@@ -571,8 +676,34 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
   };
 
   // Tabs appear only when they have something to show (panelModel.visibleTabs).
-  const tabs = job ? visibleTabs({ status: job.status, lastScore: job.last_score, reports: data?.reports ?? [], developer: devMode }) : ['timeline' as PanelTab];
+  const tabs = job ? visibleTabs({ status: job.status, lastScore: job.last_score, reports: data?.reports ?? [], developer: devMode, chat: hosted }) : ['timeline' as PanelTab];
   const shownTab: PanelTab = tabs.includes(tab) ? tab : 'timeline';
+  // After a tab switch: put the panel back where switchTab decided, before the browser paints.
+  useLayoutEffect(() => {
+    const target = scrollAfterSwitch.current;
+    const box = panelBody.current;
+    const scroller = box?.parentElement;
+    scrollAfterSwitch.current = null;
+    if (target == null || !box || !scroller) return;
+    scroller.scrollTop = target;
+    // Once the new tab has loaded, drop the extra height below the screen (a long tab no longer
+    // leaves blank space under a short one), but never above what is on screen now: nothing moves.
+    releaseHeight.current = window.setTimeout(() => {
+      const pad = parseFloat(getComputedStyle(scroller).paddingTop) + parseFloat(getComputedStyle(scroller).paddingBottom);
+      box.style.minHeight = `${Math.max(0, scroller.scrollTop + scroller.clientHeight - pad)}px`;
+    }, 1500);
+  }, [shownTab]);
+  useEffect(() => () => window.clearTimeout(releaseHeight.current), []);
+  const shownBefore = useRef<PanelTab | null>(null);
+  useEffect(() => {
+    const previous = shownBefore.current;
+    shownBefore.current = shownTab;
+    if (previous == null || previous === shownTab || !panelBody.current) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    panelBody.current.querySelectorAll<HTMLElement>(':scope > .job-tabs ~ *').forEach((part, index) => {
+      part.animate?.([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 280, delay: Math.min(index, 3) * 40, easing: 'cubic-bezier(.32, .72, 0, 1)', fill: 'backwards' });
+    });
+  }, [shownTab]);
   const meter = job ? matchMeter(job) : null;
   // The check / fix card: only once checking means something (not while the first copy runs).
   const showCheck = job ? !(['draft', 'queued', 'scaffolding', 'cloning'].includes(job.status) && job.last_score == null) : false;
@@ -581,7 +712,7 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
   return (
     <Sheet open={Boolean(jobId)} onClose={onClose} wide="full" title={job ? <span className="mm-jd-name">{download ? 'Theme zip build' : 'Store build'}</span> : 'Loading…'}>
       {!job ? <Skeleton className="h-40 w-full" /> : (
-        <div className="mm-jd flex h-full flex-col gap-5">
+        <div ref={panelBody} className="mm-jd flex h-full flex-col gap-5">
           {/* Header: the project name, where it goes, one status pill; the match only once it has a score. */}
           <header className="mm-jd-head">
             <div className="mm-jd-head__who">
@@ -613,7 +744,7 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
             {/* Hidden until there is a score; then the goal is a labelled marker, not a second number. */}
             {meter && <MatchRuler className="mm-jd-head__match pb-match" value={meter.value} target={job.score_threshold} caption={meter.caption} history={job.score_history.map((entry) => entry.score)} />}
           <div className="jd-actions">
-            {can?.start && <button type="button" disabled={acting} className="jd-btn jd-btn--primary" onClick={() => { setTab('code'); void act('Build started', 'Could not start the build', () => api.start(job.id)); }}><Play /> Start</button>}
+            {can?.start && <button type="button" disabled={acting} className="jd-btn jd-btn--primary" onClick={() => { if (isHosted()) { askBudget(job); return; } setTab('code'); void act('Build started', 'Could not start the build', () => api.start(job.id)); }}><Play /> Start</button>}
             {can?.pause && <button type="button" disabled={acting} className="jd-btn jd-btn--outline" title="Pause the build — you can resume it later" onClick={() => act('Build paused', 'Could not pause the build', () => api.pause(job.id))}><Pause /> Pause</button>}
             {(can?.resume || can?.retry) && (
               <button type="button" disabled={acting} className="jd-btn jd-btn--primary" title="Carry on from where it stopped" onClick={() => { setTab('code'); void act(can.resume ? 'Build resumed' : 'Retrying the build', can.resume ? 'Could not resume the build' : 'Could not retry the build', () => api.retry(job.id)); }}>
@@ -650,21 +781,30 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
           {/* Stopped by the budget: the two choices come first, before anything else. */}
           {isBudgetStop(job) && !running && budgetBox(job)}
 
-          {/* While it builds (or can still be finished) the progress card leads; once it has ended, it
-              moves into Overview so the match and the Compare view come first (design 04). */}
-          {progressOnTop && progressCard}
+          {/* The server refused to start it: why, and what fixes it. */}
+          {!running && <StartRefusedBox job={job} onLeave={onClose} onBudget={isHosted() ? () => askBudget(job) : undefined} />}
 
-          {/* What the build costs, live (credits and the AI engine's own cost). */}
-          {job.cost && <CostMeter job={job} running={running} budgetStopped={isBudgetStop(job) && !running} onLeave={onClose} />}
-
-          {/* Match + check / fix controls */}
-          {showCheck && <CheckPanel job={job} running={running} busy={acting} onChanged={() => { setTab('timeline'); void refresh(); }} onDraftTheme={setThemeId} />}
+          {/* One bar under the header (owner 2026-12-08: fewer boxes above the tabs): what the build
+              costs, live, next to the match check and its controls; while the first copy runs, the
+              step it is on. The progress card (steps and page bars) lives in Overview. */}
+          <div className="jd-bar">
+            {job.cost && <CostMeter job={job} running={running} budgetStopped={isBudgetStop(job) && !running} onLeave={onClose} onRaiseBudget={isHosted() ? () => askBudget(job) : undefined} />}
+            {showCheck
+              ? <CheckPanel job={job} running={running} busy={acting} onChanged={() => { setTab('timeline'); void refresh(); }} onDraftTheme={setThemeId} />
+              : running && (
+                <div className="jd-bar__now" role="status">
+                  <Loader2 className="jd-spin" aria-hidden />
+                  <p><b>Building now</b><span>{plainDetail(job.status_detail) || 'Getting ready…'}</span></p>
+                </div>
+              )}
+          </div>
 
           {/* What to do now (desktop: here; online: at the top of the first tab, with status). */}
           {!hosted && nextBox(job)}
 
-          {tabs.length > 1 && <Tabs className="job-tabs job-tabs--line" value={shownTab} onChange={(id) => setTab(id as PanelTab)} tabs={[
+          {tabs.length > 1 && <Tabs className="job-tabs job-tabs--line" value={shownTab} onChange={(id) => switchTab(id as PanelTab)} tabs={[
             { id: 'timeline', label: hosted ? <><LayoutDashboard className="size-4" /> Overview</> : <><Activity className="size-4" /> Activity</> },
+            ...(tabs.includes('chat') ? [{ id: 'chat', label: <><MessagesSquare className="size-4" /> Chat</> }] : []),
             ...(tabs.includes('compare') ? [{ id: 'compare', label: <><Columns2 className="size-4" /> Compare</> }] : []),
             ...(tabs.includes('issues') ? [{ id: 'issues', label: <><Bug className="size-4" /> Still different</> }] : []),
             { id: 'code', label: <><Code2 className="size-4" /> Live code{running && <span className="tab-live" title="Building now — watch it live" aria-label="live" />}</> },
@@ -672,6 +812,10 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
           ]} />}
 
           {shownTab === 'code' && <LiveCode jobId={job.id} running={running} />}
+          {shownTab === 'chat' && <BuildChat jobId={job.id} host={download ? null : host(job.store_url)} reports={data!.reports} onSeeCode={() => setTab('code')} />}
+          {/* Overview: while it builds (or can still be finished) the progress card leads; once it
+              has ended, the summary and the next steps come first. */}
+          {shownTab === 'timeline' && progressOnTop && progressCard}
           {shownTab === 'timeline' && hosted && (
             <div className="mb-5 flex flex-col gap-3">
               <BuildSummary job={job} />
@@ -728,6 +872,18 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
           {shownTab === 'reports' && <Reports jobId={job.id} reports={data!.reports} />}
           {shownTab === 'compare' && <CompareView jobId={job.id} reports={data!.reports} threshold={job.score_threshold} reactUrl={job.react_url} focus={compareFocus} />}
         </div>
+      )}
+      {isHosted() && job && (
+        <BudgetDialog
+          open={budgetAsk != null}
+          onClose={() => setBudgetAsk(null)}
+          subtitle={`${job.name} · ${job.react_url ? host(job.react_url) : 'your files'} → ${download ? 'theme zip' : host(job.store_url)}`}
+          chargedUsd={job.cost?.creditsUsd ?? 0}
+          currentUsd={job.cost?.budgetUsd ?? null}
+          running={running}
+          confirmLabel={(usd) => (budgetAsk === 'start' ? `Start build · up to ${dollars(usd)}` : budgetAsk === 'resume' ? `Resume · up to ${dollars(usd)}` : `Save budget · ${dollars(usd)}`)}
+          onConfirm={saveBudget}
+        />
       )}
       <ConfirmDialog
         open={confirmRebuild}

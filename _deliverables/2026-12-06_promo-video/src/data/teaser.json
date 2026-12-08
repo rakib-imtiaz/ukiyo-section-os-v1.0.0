@@ -1,0 +1,248 @@
+{
+ "cut": "teaser",
+ "fps": 30,
+ "durationInFrames": 570,
+ "duration": 19.0,
+ "lines": [
+  {
+   "id": "hook1",
+   "text": "You built a beautiful website with AI.",
+   "start": 0.45,
+   "end": 2.562,
+   "words": [
+    {
+     "w": "You",
+     "start": 0.45,
+     "end": 0.591
+    },
+    {
+     "w": "built",
+     "start": 0.591,
+     "end": 0.872
+    },
+    {
+     "w": "a",
+     "start": 0.872,
+     "end": 1.013
+    },
+    {
+     "w": "beautiful",
+     "start": 1.013,
+     "end": 1.576
+    },
+    {
+     "w": "website",
+     "start": 1.576,
+     "end": 2.069
+    },
+    {
+     "w": "with",
+     "start": 2.069,
+     "end": 2.28
+    },
+    {
+     "w": "AI.",
+     "start": 2.28,
+     "end": 2.562
+    }
+   ]
+  },
+  {
+   "id": "hook2",
+   "text": "But to sell on Shopify, you need a real theme.",
+   "start": 2.862,
+   "end": 5.641,
+   "words": [
+    {
+     "w": "But",
+     "start": 2.862,
+     "end": 3.097
+    },
+    {
+     "w": "to",
+     "start": 3.097,
+     "end": 3.253
+    },
+    {
+     "w": "sell",
+     "start": 3.253,
+     "end": 3.488
+    },
+    {
+     "w": "on",
+     "start": 3.488,
+     "end": 3.644
+    },
+    {
+     "w": "Shopify,",
+     "start": 3.644,
+     "end": 4.192
+    },
+    {
+     "w": "you",
+     "start": 4.492,
+     "end": 4.656
+    },
+    {
+     "w": "need",
+     "start": 4.656,
+     "end": 4.903
+    },
+    {
+     "w": "a",
+     "start": 4.903,
+     "end": 5.067
+    },
+    {
+     "w": "real",
+     "start": 5.067,
+     "end": 5.396
+    },
+    {
+     "w": "theme.",
+     "start": 5.396,
+     "end": 5.642
+    }
+   ]
+  },
+  {
+   "id": "meet",
+   "text": "Meet Manasites.",
+   "start": 6.141,
+   "end": 7.234,
+   "words": [
+    {
+     "w": "Meet",
+     "start": 6.141,
+     "end": 6.414
+    },
+    {
+     "w": "Manasites.",
+     "start": 6.414,
+     "end": 7.233
+    }
+   ]
+  },
+  {
+   "id": "teaser",
+   "text": "It rebuilds your site as an editable Shopify theme, checked against your original.",
+   "start": 7.834,
+   "end": 12.463,
+   "words": [
+    {
+     "w": "It",
+     "start": 7.834,
+     "end": 7.982
+    },
+    {
+     "w": "rebuilds",
+     "start": 7.982,
+     "end": 8.502
+    },
+    {
+     "w": "your",
+     "start": 8.502,
+     "end": 8.725
+    },
+    {
+     "w": "site",
+     "start": 8.725,
+     "end": 9.021
+    },
+    {
+     "w": "as",
+     "start": 9.021,
+     "end": 9.17
+    },
+    {
+     "w": "an",
+     "start": 9.17,
+     "end": 9.318
+    },
+    {
+     "w": "editable",
+     "start": 9.318,
+     "end": 9.912
+    },
+    {
+     "w": "Shopify",
+     "start": 9.912,
+     "end": 10.431
+    },
+    {
+     "w": "theme,",
+     "start": 10.431,
+     "end": 10.654
+    },
+    {
+     "w": "checked",
+     "start": 11.044,
+     "end": 11.353
+    },
+    {
+     "w": "against",
+     "start": 11.353,
+     "end": 11.723
+    },
+    {
+     "w": "your",
+     "start": 11.723,
+     "end": 11.908
+    },
+    {
+     "w": "original.",
+     "start": 11.908,
+     "end": 12.464
+    }
+   ]
+  },
+  {
+   "id": "cta",
+   "text": "Your site, rebuilt in Shopify. Manasites dot com.",
+   "start": 13.213,
+   "end": 16.678,
+   "words": [
+    {
+     "w": "Your",
+     "start": 13.213,
+     "end": 13.972
+    },
+    {
+     "w": "site,",
+     "start": 13.972,
+     "end": 14.983
+    },
+    {
+     "w": "rebuilt",
+     "start": 15.313,
+     "end": 15.657
+    },
+    {
+     "w": "in",
+     "start": 15.657,
+     "end": 15.772
+    },
+    {
+     "w": "Shopify.",
+     "start": 15.772,
+     "end": 16.173
+    },
+    {
+     "w": "Manasites",
+     "start": 16.253,
+     "end": 16.508
+    },
+    {
+     "w": "dot",
+     "start": 16.508,
+     "end": 16.593
+    },
+    {
+     "w": "com.",
+     "start": 16.593,
+     "end": 16.678
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,68 @@
+[
+  {
+    "route": "/",
+    "handle": "",
+    "shopify_path": "/",
+    "template": "templates/index.json"
+  },
+  {
+    "route": "/tables",
+    "handle": "tables",
+    "shopify_path": "/pages/tables",
+    "template": "templates/page.fur_tables.json"
+  },
+  {
+    "route": "/seating",
+    "handle": "seating",
+    "shopify_path": "/pages/seating",
+    "template": "templates/page.fur_seating.json"
+  },
+  {
+    "route": "/storage",
+    "handle": "storage",
+    "shopify_path": "/pages/storage",
+    "template": "templates/page.fur_storage.json"
+  },
+  {
+    "route": "/kitchen",
+    "handle": "kitchen",
+    "shopify_path": "/pages/kitchen",
+    "template": "templates/page.fur_kitchen.json"
+  },
+  {
+    "route": "/dog-kennels",
+    "handle": "dog-kennels",
+    "shopify_path": "/pages/dog-kennels",
+    "template": "templates/page.fur_dog_kennels.json"
+  },
+  {
+    "route": "/collection",
+    "handle": "collection",
+    "shopify_path": "/pages/collection",
+    "template": "templates/page.fur_collection.json"
+  },
+  {
+    "route": "/about",
+    "handle": "about",
+    "shopify_path": "/pages/about",
+    "template": "templates/page.fur_about.json"
+  },
+  {
+    "route": "/woodsmiths",
+    "handle": "woodsmiths",
+    "shopify_path": "/pages/woodsmiths",
+    "template": "templates/page.fur_woodsmiths.json"
+  },
+  {
+    "route": "/custom-furniture",
+    "handle": "custom-furniture",
+    "shopify_path": "/pages/custom-furniture",
+    "template": "templates/page.fur_custom_furniture.json"
+  },
+  {
+    "route": "/journal",
+    "handle": "field-notes",
+    "shopify_path": "/blogs/field-notes",
+    "template": "templates/blog.json"
+  }
+]

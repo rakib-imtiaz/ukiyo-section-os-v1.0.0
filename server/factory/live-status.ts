@@ -27,6 +27,8 @@ export interface LiveSnapshot {
   lastActivityAt: number;
   sessions: number;
   tasks: LiveTask[];
+  /** Helpers and background jobs that finished in the sessions still running (the build map's "N finished"). */
+  tasksDone: number;
   /** The command the session itself is waiting on (it runs in the foreground). */
   command: { label: string; since: number } | null;
   /** The AI plan's usage window, when it is close to or at its limit (Claude Code on a plan only). */
@@ -70,6 +72,8 @@ class LiveSession {
   turnAt: number;
   idleAt: number;
   tasks = new Map<string, LiveTask & { background: boolean }>();
+  /** Tasks that ended in this session. */
+  tasksDone = 0;
   commands = new Map<string, { label: string; since: number }>();
   aiLimit: LiveSnapshot['aiLimit'] & { at: number } | null = null;
   shopify: LiveSnapshot['shopify'] = null;
@@ -117,18 +121,23 @@ class LiveSession {
       const task = this.tasks.get(id);
       if (task) { task.lastLine = text(message.description).slice(0, 160) || task.lastLine; task.lastAt = now; }
     } else if (subtype === 'task_notification') {
-      this.tasks.delete(id);
+      this.endTask(id);
     } else if (subtype === 'task_updated') {
       const status = (message.patch as { status?: string } | undefined)?.status;
-      if (status && !['running', 'pending'].includes(status)) this.tasks.delete(id);
+      if (status && !['running', 'pending'].includes(status)) this.endTask(id);
     }
+  }
+
+  /** A task ended: it leaves the list and counts as finished (once). */
+  endTask(id: string) {
+    if (this.tasks.delete(id)) this.tasksDone += 1;
   }
 
   /** The full list of background jobs (Claude Code sends it whenever it changes). */
   syncBackground(message: Message, now: number) {
     const listed = (message.tasks ?? []) as Array<{ task_id?: string; task_type?: string; description?: string }>;
     const ids = new Set(listed.map((task) => task.task_id).filter((id): id is string => typeof id === 'string'));
-    for (const [id, task] of this.tasks) if (task.background && !ids.has(id)) this.tasks.delete(id);
+    for (const [id, task] of this.tasks) if (task.background && !ids.has(id)) this.endTask(id);
     for (const task of listed) {
       if (!task.task_id || this.tasks.has(task.task_id)) continue;
       this.tasks.set(task.task_id, { id: task.task_id, kind: task.task_type === 'local_agent' ? 'helper' : 'command', label: text(task.description) || 'A background job', startedAt: now, lastLine: null, lastAt: now, background: true });
@@ -193,7 +202,8 @@ export function liveSnapshot(jobId: string, now = Date.now()): LiveSnapshot | nu
   else if (!tasks.length && now - lastActivityAt >= QUIET_AFTER_MS) { state = 'quiet'; since = lastActivityAt; }
   else { state = 'working'; since = Math.min(...all.filter((session) => session.turnOpen).map((session) => session.turnAt).concat(now)); }
 
-  return { state, since, lastActivityAt, sessions: all.length, tasks, command, aiLimit, shopify };
+  const tasksDone = all.reduce((sum, session) => sum + session.tasksDone, 0);
+  return { state, since, lastActivityAt, sessions: all.length, tasks, tasksDone, command, aiLimit, shopify };
 }
 
 /** Test hook: forget every session. */

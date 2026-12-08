@@ -1,0 +1,8 @@
+findings 67, shared 6, steps 7
+- fix-1-shop | Shop | sonnet | 18+0 findings | {"missing_interaction":12,"interaction_target":5,"extra_section":1} | prompt 17298 chars (~4325 tokens)
+- fix-1-product-amber-hour | /product/amber-hour | sonnet | 8+0 findings | {"text_drift":1,"missing_interaction":7} | prompt 15772 chars (~3943 tokens)
+- fix-1-contact | Contact | sonnet | 7+0 findings | {"missing_interaction":2,"interaction_target":4,"extra_section":1} | prompt 14247 chars (~3562 tokens)
+- fix-1-home | Home | sonnet | 6+0 findings | {"missing_interaction":6} | prompt 14262 chars (~3566 tokens)
+- fix-1-pages-1 | Our Story + FAQ + /product/citrus-grove-spray + /product/linen-room-spray + /pro | sonnet | 12+0 findings | {"text_drift":4,"missing_interaction":8} | prompt 17620 chars (~4405 tokens)
+- fix-1-pages-2 | /product/the-slow-sunday-set + /product/winter-orchard-diffuser + /product/fig-l | sonnet | 10+0 findings | {"text_drift":4,"missing_interaction":2,"extra_section":4} | prompt 17809 chars (~4452 tokens)
+- fix-1-shared | Shared parts | sonnet | 6+0 findings | {"missing_interaction":3,"interaction_target":3} | prompt 13819 chars (~3455 tokens)

@@ -5,7 +5,7 @@
 // workspace may not have), so the zip is made from the store, not from the workspace folder.
 // SAFETY: only theme folders go into the zip. Workspace files (API.txt, job.json, .claude/, qa/, logs)
 // are never read here. Reading the theme is allowed even when it was published (autoswap).
-import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
+import { checkWorkspaceFile, readWorkspaceJson, writeWorkspaceFile } from './safe-files';
 import path from 'node:path';
 import archiver from 'archiver';
 import { config } from '../config';
@@ -142,7 +142,6 @@ export async function fetchThemeFiles(shop: string, accessToken: string, themeId
 /** Where a job's last export is kept (survives a store reset). */
 export function exportDir(job: FactoryJobRecord) { return path.join(job.workspace_path, 'export'); }
 const zipPath = (job: FactoryJobRecord) => path.join(exportDir(job), 'theme.zip');
-const manifestPath = (job: FactoryJobRecord) => path.join(exportDir(job), 'theme.json');
 /** The saved setup pack next to the theme zip. */
 export const setupZipPath = (job: FactoryJobRecord) => path.join(exportDir(job), 'setup.zip');
 /** The setup pack as data (pages, menus, posts, products, images). */
@@ -154,11 +153,11 @@ async function exportSetupPack(job: FactoryJobRecord, shop: string, accessToken:
   // Every image the theme links by file name must be in images/, or it never snaps in.
   for (const image of linkedImages) if (!data.images.some((known) => known.name === image.name)) data.images.push(image);
   // Kept as data too: a download build that moves to another build store is set up again from it.
-  await writeFile(setupDataPath(job), JSON.stringify(data, null, 2));
+  // SEC-06: the export folder is inside the workspace, so it is written without following links.
+  await writeWorkspaceFile(job.workspace_path, 'export/setup.json', JSON.stringify(data, null, 2));
   const { bytes, missing } = await downloadImages(data.images);
   const zip = await buildSetupZip(data, bytes);
-  await writeFile(`${setupZipPath(job)}.tmp`, zip);
-  await rename(`${setupZipPath(job)}.tmp`, setupZipPath(job));
+  await writeWorkspaceFile(job.workspace_path, 'export/setup.zip', zip);
   return { bytes: zip.length, pages: data.pages.length, menus: data.menus.length, products: data.products.length, posts: data.blogs.reduce((sum, blog) => sum + blog.articles.length, 0), images: bytes.size, missingImages: missing };
 }
 
@@ -170,11 +169,12 @@ export function downloadName(job: FactoryJobRecord) {
 
 const states = new Map<string, ExportState>();
 
-/** The last saved export of this job, if any. */
+/** The last saved export of this job, if any. SEC-06: a manifest or zip that is a link counts as none. */
 export async function savedExport(job: FactoryJobRecord): Promise<ExportResult | null> {
   try {
-    const result = JSON.parse(await readFile(manifestPath(job), 'utf8')) as ExportResult;
-    await stat(zipPath(job));
+    const result = await readWorkspaceJson<ExportResult>(job.workspace_path, 'export/theme.json');
+    if (!result || typeof result !== 'object') return null;
+    await checkWorkspaceFile(job.workspace_path, 'export/theme.zip');
     return { ...result, file: zipPath(job) };
   } catch { return null; }
 }
@@ -194,20 +194,21 @@ export async function exportTheme(job: FactoryJobRecord, options: { partial?: bo
   states.set(job.id, { state: 'running', startedAt: Date.now(), done: 0 });
   try {
     const { shop, accessToken } = await token(job);
-    const theme = await draftTheme(job, shop, accessToken, { allowLive: true });
+    // A connected store may have published the build's theme (autoswap): its export reads the live
+    // theme. A download build never exports a live theme (SEC-05): a build store's live theme is not
+    // the build's work.
+    const theme = await draftTheme(job, shop, accessToken, { allowLive: job.delivery !== 'download' });
     const files = await fetchThemeFiles(shop, accessToken, theme.id, (done) => states.set(job.id, { state: 'running', startedAt: Date.now(), done }));
     // Empty image pickers point at their image's file name, so the setup pack's images snap in after upload.
     const linkedTheme = linkShopImages(files);
     const { zip, keys, warnings } = await buildThemeZip(linkedTheme.files, job.name);
-    await mkdir(exportDir(job), { recursive: true });
-    await writeFile(`${zipPath(job)}.tmp`, zip);
-    await rename(`${zipPath(job)}.tmp`, zipPath(job));
+    await writeWorkspaceFile(job.workspace_path, 'export/theme.zip', zip);
     // The setup pack is a help, not a must: a failure is reported, the theme zip still counts.
     let setup: SetupSummary | null = null; let setupError: string | undefined;
     try { setup = await exportSetupPack(job, shop, accessToken, linkedTheme.images); }
     catch (error) { setupError = error instanceof Error ? error.message : 'Could not make the setup pack.'; }
     const result: ExportResult = { file: zipPath(job), bytes: zip.length, files: keys.length, themeId: theme.id, themeName: theme.name, warnings, exportedAt: Date.now(), setup, ...(setupError ? { setupError } : {}), ...(options.partial ? { partial: true } : {}) };
-    await writeFile(manifestPath(job), JSON.stringify({ ...result, file: undefined }, null, 2));
+    await writeWorkspaceFile(job.workspace_path, 'export/theme.json', JSON.stringify({ ...result, file: undefined }, null, 2));
     states.set(job.id, { state: 'done', result });
     return result;
   } catch (error) {
@@ -225,9 +226,7 @@ export function startExport(job: FactoryJobRecord) {
 /** After a build finishes: save the zip when the build made a draft theme (best effort, no wait). */
 export async function exportWhenFinished(job: FactoryJobRecord) {
   if (!['converged', 'exhausted'].includes(job.status)) return;
-  try {
-    const state = JSON.parse(await readFile(path.join(job.workspace_path, 'qa', 'state', 'theme.json'), 'utf8')) as { dev_theme_id?: number };
-    if (!Number(state.dev_theme_id)) return;
-  } catch { return; }
+  const state = await readWorkspaceJson<{ dev_theme_id?: number }>(job.workspace_path, 'qa/state/theme.json');
+  if (!Number(state?.dev_theme_id)) return;
   startExport(job);
 }

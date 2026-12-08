@@ -12,6 +12,7 @@
 // expired by the hourly prune (db.ts) — the customer is then not charged for that run.
 import { CloudError, iso, type CloudContext } from './context';
 import { claimSignupGrant } from './signup';
+import { csvCell } from './purchases';
 
 export const HOLD_TTL_MS = 48 * 60 * 60 * 1000;
 const MICROS = 1_000_000;
@@ -37,6 +38,23 @@ function heldMicros(ctx: CloudContext, accountId: string, now: number): number {
   return Number((ctx.db.sql.prepare("SELECT COALESCE(SUM(amount_micros), 0) AS n FROM credit_holds WHERE account_id = ? AND status = 'open' AND created_at > ?").get(accountId, now - HOLD_TTL_MS) as { n: number }).n);
 }
 
+/** Balance minus open holds: what a new build or a refund may use. */
+export function freeMicros(ctx: CloudContext, accountId: string): number {
+  return balanceMicros(ctx, accountId) - heldMicros(ctx, accountId, ctx.now());
+}
+
+/**
+ * A card payment of this account is disputed and not won (stripe_checkouts.reversed_reason): new
+ * builds and top-ups wait until the dispute is won or an admin clears it (owner decision 12,
+ * 2026-12-05). Returns the Checkout Session id, or null.
+ */
+export function disputedPayment(ctx: CloudContext, accountId: string): string | null {
+  const row = ctx.db.sql.prepare("SELECT session_id FROM stripe_checkouts WHERE account_id = ? AND reversed_reason = 'disputed' LIMIT 1").get(accountId) as { session_id: string } | undefined;
+  return row?.session_id ?? null;
+}
+
+export const pausedError = () => new CloudError(403, 'ACCOUNT_PAUSED', 'A card payment on this account is disputed. New builds and top-ups are paused until it is settled. Contact Manasites support.');
+
 /** What the account has: balance, what running builds hold, and what is free to start a build. */
 export function creditSummary(ctx: CloudContext, accountId: string) {
   const balance = balanceMicros(ctx, accountId);
@@ -44,10 +62,20 @@ export function creditSummary(ctx: CloudContext, accountId: string) {
   return { balanceUsd: toUsd(balance), heldUsd: toUsd(held), availableUsd: toUsd(balance - held), markup: creditMarkup(ctx) };
 }
 
-/** Newest first: grants, purchases, charges. */
+/** Newest first: grants, purchases, charges. `test`: credits from a Stripe test-mode payment (or their reversal). */
 export function creditLedger(ctx: CloudContext, accountId: string, limit = 50) {
-  const rows = ctx.db.sql.prepare('SELECT id, amount_micros, kind, ref, note, created_at FROM credit_ledger WHERE account_id = ? ORDER BY id DESC LIMIT ?').all(accountId, Math.min(500, Math.max(1, limit))) as Array<{ id: number; amount_micros: number; kind: string; ref: string | null; note: string | null; created_at: number }>;
-  return rows.map((row) => ({ id: row.id, amountUsd: toUsd(row.amount_micros), kind: row.kind, note: row.note, at: iso(row.created_at) }));
+  const rows = ctx.db.sql.prepare('SELECT id, amount_micros, kind, ref, note, created_at, test FROM credit_ledger WHERE account_id = ? ORDER BY id DESC LIMIT ?').all(accountId, Math.min(500, Math.max(1, limit))) as Array<{ id: number; amount_micros: number; kind: string; ref: string | null; note: string | null; created_at: number; test: number }>;
+  return rows.map((row) => ({ id: row.id, amountUsd: toUsd(row.amount_micros), kind: row.kind, note: row.note, at: iso(row.created_at), test: row.test === 1 }));
+}
+
+/** Test credits this account bought in all (test-mode top-ups, packs and auto-recharges), before any reversal: the D1 limit counts these. */
+export function testCreditsBoughtMicros(ctx: CloudContext, accountId: string): number {
+  return Number((ctx.db.sql.prepare("SELECT COALESCE(SUM(amount_micros), 0) AS n FROM credit_ledger WHERE account_id = ? AND test = 1 AND kind = 'purchase'").get(accountId) as { n: number }).n);
+}
+
+/** Test credits still on the account: every test row (purchases, reversals, reinstatements, earlier clean-ups) added up. */
+export function testCreditsNetMicros(ctx: CloudContext, accountId: string): number {
+  return Number((ctx.db.sql.prepare('SELECT COALESCE(SUM(amount_micros), 0) AS n FROM credit_ledger WHERE account_id = ? AND test = 1').get(accountId) as { n: number }).n);
 }
 
 /**
@@ -55,13 +83,13 @@ export function creditLedger(ctx: CloudContext, accountId: string, limit = 50) {
  * same ref changes nothing and returns false. A `signup` entry (welcome credits) is also applied only
  * once per email key (src/signup.ts claimSignupGrant). Plain SQL — safe inside a caller's transaction.
  */
-export function addCredits(ctx: CloudContext, accountId: string, usd: number, entry: { kind: CreditKind; ref?: string | null; note?: string | null }): boolean {
+export function addCredits(ctx: CloudContext, accountId: string, usd: number, entry: { kind: CreditKind; ref?: string | null; note?: string | null; test?: boolean }): boolean {
   const micros = toMicros(usd);
   if (!Number.isFinite(micros) || micros === 0) return false;
   // Welcome credits: once per person (email key), whatever path created the account.
   if (entry.kind === 'signup' && (creditRefExists(ctx, entry.ref ?? '') || !claimSignupGrant(ctx, accountId))) return false;
-  const result = ctx.db.sql.prepare('INSERT INTO credit_ledger (account_id, amount_micros, kind, ref, note, created_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (ref) DO NOTHING')
-    .run(accountId, micros, entry.kind, entry.ref ?? null, entry.note?.slice(0, 200) ?? null, ctx.now());
+  const result = ctx.db.sql.prepare('INSERT INTO credit_ledger (account_id, amount_micros, kind, ref, note, created_at, test) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (ref) DO NOTHING')
+    .run(accountId, micros, entry.kind, entry.ref ?? null, entry.note?.slice(0, 200) ?? null, ctx.now(), entry.test ? 1 : 0);
   return Number(result.changes) > 0;
 }
 
@@ -86,9 +114,10 @@ export function placeHold(ctx: CloudContext, accountId: string, ref: string, usd
     const existing = holdRow(ctx, accountId, ref);
     if (existing && existing.status === 'open' && existing.created_at > now - HOLD_TTL_MS) return existing;
     if (existing) throw new CloudError(409, 'HOLD_CLOSED', 'That build run was already settled — start a new run.');
+    if (disputedPayment(ctx, accountId)) throw pausedError();
     const available = balanceMicros(ctx, accountId) - heldMicros(ctx, accountId, now);
     if (available < amount) {
-      throw new CloudError(402, 'INSUFFICIENT_CREDITS', `This build needs $${toUsd(amount).toFixed(2)} of credits and $${toUsd(Math.max(0, available)).toFixed(2)} is free. Lower "Budget per build", or ask Manasites support to add credits.`, { neededUsd: toUsd(amount), availableUsd: toUsd(available) });
+      throw new CloudError(402, 'INSUFFICIENT_CREDITS', `This build needs $${toUsd(amount).toFixed(2)} of credits and $${toUsd(Math.max(0, available)).toFixed(2)} is free. Add credits in Settings → Credits, or lower "Budget per build".`, { neededUsd: toUsd(amount), availableUsd: toUsd(available) });
     }
     ctx.db.sql.prepare("INSERT INTO credit_holds (account_id, ref, amount_micros, status, note, created_at) VALUES (?, ?, ?, 'open', ?, ?)").run(accountId, ref, amount, note?.slice(0, 200) ?? null, now);
     ctx.db.audit(now, 'service', 'credits.hold', accountId, { ref, amountUsd: toUsd(amount) });
@@ -96,24 +125,30 @@ export function placeHold(ctx: CloudContext, accountId: string, ref: string, usd
   });
 }
 
+/** Why a run is not charged (phase 2): the build failed on Manasites' side (decision 8). */
+export const WAIVE_REASONS = ['platform_failure'] as const;
+export type WaiveReason = typeof WAIVE_REASONS[number];
+
 /**
  * Ends a run: charges engineUsd × markup (capped at the hold) and frees the rest. Idempotent: a
- * settled hold answers with what it charged. An expired hold charges nothing.
+ * settled hold answers with what it charged. An expired hold charges nothing. `waive`: the build
+ * failed on Manasites' side, so nothing is charged; the AI cost is still recorded (cost tracking)
+ * and the audit says why (`credits.waived`).
  */
-export function settleHold(ctx: CloudContext, accountId: string, ref: string, engineUsd: number): HoldRow {
+export function settleHold(ctx: CloudContext, accountId: string, ref: string, engineUsd: number, waive: WaiveReason | null = null): HoldRow {
   if (!Number.isFinite(engineUsd) || engineUsd < 0) throw new CloudError(400, 'BAD_REQUEST', 'engineUsd must be 0 or more.');
   return ctx.db.transaction(() => {
     const now = ctx.now();
     const hold = holdRow(ctx, accountId, ref);
     if (!hold) throw new CloudError(404, 'NOT_FOUND', 'No such hold.');
     if (hold.status !== 'open') return hold;
-    const charge = Math.min(hold.amount_micros, toMicros(engineUsd * creditMarkup(ctx)));
+    const charge = waive ? 0 : Math.min(hold.amount_micros, toMicros(engineUsd * creditMarkup(ctx)));
     ctx.db.sql.prepare("UPDATE credit_holds SET status = 'settled', charged_micros = ?, engine_micros = ?, settled_at = ? WHERE account_id = ? AND ref = ?").run(charge, toMicros(engineUsd), now, accountId, ref);
     if (charge > 0) {
       ctx.db.sql.prepare('INSERT INTO credit_ledger (account_id, amount_micros, kind, ref, note, created_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (ref) DO NOTHING')
         .run(accountId, -charge, 'charge', `hold:${accountId}:${ref}`, (hold.note ?? 'Build').slice(0, 200), now);
     }
-    ctx.db.audit(now, 'service', 'credits.charge', accountId, { ref, engineUsd: Math.round(engineUsd * 10_000) / 10_000, chargedUsd: toUsd(charge) });
+    ctx.db.audit(now, 'service', waive ? 'credits.waived' : 'credits.charge', accountId, { ref, engineUsd: Math.round(engineUsd * 10_000) / 10_000, chargedUsd: toUsd(charge), ...(waive ? { reason: waive } : {}) });
     return holdRow(ctx, accountId, ref)!;
   });
 }
@@ -204,7 +239,8 @@ export function usageReport(ctx: CloudContext, fromMs: number, toMs: number): Us
     });
   }
   const creditsIn: Record<string, number> = {};
-  const ledger = ctx.db.sql.prepare("SELECT kind, SUM(amount_micros) AS n FROM credit_ledger WHERE kind != 'charge' AND created_at >= ? AND created_at < ? GROUP BY kind").all(fromMs, toMs) as Array<{ kind: string; n: number }>;
+  // Test-mode credits (Stripe test payments) are no money: they are counted apart, under "test".
+  const ledger = ctx.db.sql.prepare("SELECT CASE WHEN test = 1 THEN 'test' ELSE kind END AS kind, SUM(amount_micros) AS n FROM credit_ledger WHERE kind != 'charge' AND created_at >= ? AND created_at < ? GROUP BY 1").all(fromMs, toMs) as Array<{ kind: string; n: number }>;
   for (const row of ledger) creditsIn[row.kind] = toUsd(Number(row.n));
   return {
     from: iso(fromMs) ?? '', to: iso(toMs) ?? '', markup: creditMarkup(ctx),
@@ -235,7 +271,7 @@ export function usageWindow(query: Record<string, unknown>, now: number): { from
 
 /** One CSV row per build run. */
 export function usageCsv(report: UsageReport): string {
-  const esc = (value: unknown) => { const text = value == null ? '' : String(value); return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text; };
-  const lines = report.runs.map((run) => [run.at, run.email, run.build, run.ref, run.status, run.heldUsd, run.aiCostUsd, run.chargedUsd, run.marginUsd].map(esc).join(','));
+  // csvCell: build names and emails come from customers; a cell that starts with "=" must not run as a formula (SEC-19).
+  const lines = report.runs.map((run) => [run.at, run.email, run.build, run.ref, run.status, run.heldUsd, run.aiCostUsd, run.chargedUsd, run.marginUsd].map(csvCell).join(','));
   return ['when,account,build,run,status,held_usd,ai_cost_usd,charged_usd,margin_usd', ...lines].join('\n');
 }

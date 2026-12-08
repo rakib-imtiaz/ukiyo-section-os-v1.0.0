@@ -14,8 +14,9 @@ import { db } from '../db';
 import { aiUsageLogPath } from '../factory/runner';
 import { hostedConfig } from './config';
 import { hostedCloud, type CloudUsageReport } from './cloud';
-import { ownerBuilds } from './owners';
+import { isOwnerAccount, ownerBuilds } from './owners';
 import { envAny } from '../../engine/src/env-names';
+import { csvCell } from '../csv';
 
 export interface UsageLine {
   at: number; session: string; model: string; kind: string; usd: number;
@@ -94,21 +95,67 @@ export async function spentNow(now = Date.now()): Promise<{ todayUsd: number; mo
   return { todayUsd: round4(todayUsd), monthUsd: round4(monthUsd) };
 }
 
+// ---- the daily cap per account (SEC-12, 2026-12-06) -------------------------------------------------
+// One account must not use up the whole service's daily AI limit. Its builds may use this many AI
+// dollars per UTC day (what the AI engine cost, not credits). Owner accounts have no account cap.
+
+/** The default daily cap per account, in AI dollars (about 2–3 normal builds a day at ×2 markup). */
+export const DEFAULT_ACCOUNT_DAILY_CAP_USD = 25;
+
+/** MANASITES_AI_ACCOUNT_DAILY_CAP_USD: AI dollars per account per UTC day. Empty = the default; 0 = no cap. */
+export function accountDailyCap(): number | null {
+  const raw = envAny('MANASITES_AI_ACCOUNT_DAILY_CAP_USD')?.trim();
+  if (!raw) return DEFAULT_ACCOUNT_DAILY_CAP_USD;
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < 0) return DEFAULT_ACCOUNT_DAILY_CAP_USD;
+  return value === 0 ? null : value;
+}
+
+/** AI dollars the account's builds used today (UTC). */
+export async function accountSpentToday(accountId: string, now = Date.now()): Promise<number> {
+  const [jobs, lines] = await Promise.all([db.listFactoryJobsForAccount(accountId), readUsageLog()]);
+  const ids = new Set(jobs.map((job) => job.id));
+  const today = dayStart(now);
+  let total = 0;
+  for (const line of lines) if (line.job && line.at >= today && ids.has(line.job)) total += line.usd;
+  return round4(total);
+}
+
 export class SpendLimitReached extends Error {
   readonly status = 429;
   readonly code = 'SPEND_LIMIT';
-  constructor(readonly period: 'day' | 'month') {
+  constructor(readonly period: 'day' | 'month' | 'account-day') {
     super(period === 'day'
       ? 'New builds are paused for today: the service has reached its daily AI limit. Please try again tomorrow.'
-      : 'New builds are paused for the rest of this month: the service has reached its monthly AI limit.');
+      : period === 'account-day'
+        ? 'Your account has reached its daily AI engine limit. New builds can start again tomorrow (UTC).'
+        : 'New builds are paused for the rest of this month: the service has reached its monthly AI limit.');
   }
 }
 
-/** Throws SpendLimitReached when today's or this month's AI cost has reached its limit. */
-export async function assertSpendAllowed(): Promise<void> {
+/**
+ * Refuses a run over the server's AI spend limits. `carryingOn`: a build that already spent on an
+ * earlier run (it carries on after a restart, a pause or a budget raise) passes the DAILY limits, which
+ * only guard new work; the monthly limit still applies (cost plan C10.4: on 2026-11-29 the daily
+ * limit refused a half-finished build after a restart, and its finished work sat unused).
+ * `accountId`: also the account's own daily cap (SEC-12; owner accounts have none).
+ */
+export async function assertSpendAllowed(options: { carryingOn?: boolean; accountId?: string | null } = {}): Promise<void> {
   const [limits, spent] = await Promise.all([spendLimits(), spentNow()]);
-  if (limits.dailyUsd != null && spent.todayUsd >= limits.dailyUsd) throw new SpendLimitReached('day');
+  if (!options.carryingOn && limits.dailyUsd != null && spent.todayUsd >= limits.dailyUsd) throw new SpendLimitReached('day');
   if (limits.monthlyUsd != null && spent.monthUsd >= limits.monthlyUsd) throw new SpendLimitReached('month');
+  const accountCap = accountDailyCap();
+  if (!options.carryingOn && options.accountId && accountCap != null && !(await isOwnerAccount(options.accountId))) {
+    if ((await accountSpentToday(options.accountId)) >= accountCap) throw new SpendLimitReached('account-day');
+  }
+}
+
+/** SEC-12: the start-up warning in hosted mode when the service has no daily or no monthly AI limit. */
+export async function spendLimitWarning(): Promise<string | null> {
+  const limits = await spendLimits();
+  const missing = [limits.dailyUsd == null ? 'daily' : null, limits.monthlyUsd == null ? 'monthly' : null].filter(Boolean);
+  if (!missing.length) return null;
+  return `[manasites] WARNING: no ${missing.join(' and no ')} AI spend limit is set. Set both on Admin → AI usage (or MANASITES_AI_DAILY_CAP_USD / MANASITES_AI_MONTHLY_CAP_USD).`;
 }
 
 // ---- the owner's dashboard -----------------------------------------------------------------------
@@ -218,11 +265,11 @@ export async function usageDashboard(fromMs: number, toMs: number, now = Date.no
 
 /** Every AI call in the window as CSV (one row per priced response). */
 export async function usageCsv(fromMs: number, toMs: number): Promise<string> {
-  const esc = (value: unknown) => { const text = value == null ? '' : String(value); return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text; };
+  // csvCell: build names come from customers; a name that starts with "=" must not run as a formula (SEC-19).
   const rows = (await readUsageLog(true)).filter((line) => line.at >= fromMs && line.at < toMs).map((line) => [
     new Date(line.at).toISOString(), line.jobName ?? '', line.job ?? '', line.purpose ?? (line.job ? 'build' : 'internal'), line.model, line.kind,
     line.input, line.output, line.cacheRead, line.cacheWrite, line.usd.toFixed(6), line.session,
-  ].map(esc).join(','));
+  ].map(csvCell).join(','));
   return ['when,build,build_id,purpose,model,part,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,cost_usd,session', ...rows].join('\n');
 }
 

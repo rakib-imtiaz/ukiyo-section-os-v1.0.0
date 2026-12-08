@@ -454,6 +454,52 @@ const MIGRATIONS: Migration[] = [
     if (!columns.has('remember')) sql.exec('ALTER TABLE web_sessions ADD COLUMN remember INTEGER NOT NULL DEFAULT 0');
     if (!columns.has('renewed_at')) sql.exec('ALTER TABLE web_sessions ADD COLUMN renewed_at INTEGER');
   },
+  // 10 — Stripe test pilot and auto-recharge (docs/launch-setup/11-stripe-test-pilot.md):
+  // credit_ledger.test = 1 marks credits from a test-mode payment (and their reversals), so the
+  // credit history and the Admin console say "test", the per-account test limit (D1) can count them
+  // and the go-live clean-up (D3) can remove them. Rows of test sessions already applied are marked.
+  // auto_recharge: one row per account (on/off, low mark, refill target, the saved card and the
+  // consent record); auto_recharge_attempts: one row per off-session payment (billing/auto-recharge.ts).
+  // Additive and idempotent.
+  (sql) => {
+    const columns = new Set((sql.prepare('PRAGMA table_info(credit_ledger)').all() as Array<{ name: string }>).map((column) => column.name));
+    if (!columns.has('test')) sql.exec('ALTER TABLE credit_ledger ADD COLUMN test INTEGER NOT NULL DEFAULT 0');
+    sql.exec(`
+      UPDATE credit_ledger SET test = 1 WHERE test = 0 AND (
+        ref IN (SELECT 'stripe-session:' || session_id FROM stripe_checkouts WHERE livemode = 0)
+        OR ref LIKE 'stripe-reversal:cs\\_test\\_%' ESCAPE '\\'
+        OR ref LIKE 'stripe-reinstate:cs\\_test\\_%' ESCAPE '\\'
+      );
+      CREATE TABLE IF NOT EXISTS auto_recharge (
+        account_id TEXT PRIMARY KEY REFERENCES accounts (id) ON DELETE CASCADE,
+        enabled INTEGER NOT NULL DEFAULT 0,
+        low_usd INTEGER NOT NULL,
+        target_usd INTEGER NOT NULL,
+        payment_method_id TEXT,
+        card_brand TEXT,
+        card_last4 TEXT,
+        card_country TEXT,
+        livemode INTEGER NOT NULL DEFAULT 0,
+        consent_version TEXT,
+        consent_at INTEGER,
+        off_reason TEXT,
+        updated_at INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS auto_recharge_attempts (
+        id TEXT PRIMARY KEY,
+        account_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+        amount_cents INTEGER NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('pending', 'succeeded', 'failed')),
+        payment_intent_id TEXT,
+        error TEXT,
+        livemode INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL,
+        finished_at INTEGER
+      );
+      CREATE INDEX IF NOT EXISTS auto_recharge_attempts_account ON auto_recharge_attempts (account_id, created_at);
+      CREATE INDEX IF NOT EXISTS auto_recharge_attempts_intent ON auto_recharge_attempts (payment_intent_id);
+    `);
+  },
 ];
 
 /** Columns an account update may touch (everything else is fixed or managed here). */

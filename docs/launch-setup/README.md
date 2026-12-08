@@ -14,6 +14,7 @@ server.
 | [06-deploy.md](06-deploy.md) | What was deployed, where it lives on the server, how to update or roll back |
 | [07-cost-tracking.md](07-cost-tracking.md) | The owner's Usage page: AI cost of every build and call, charges, margin, spend limits |
 | [08-stripe.md](08-stripe.md) | Card payments with Stripe: settings, catalog, webhook events, test purchase on this PC, going live |
+| [10-credit-terms-draft.md](10-credit-terms-draft.md) | DRAFT credit terms, checkout consent text, confirmation email and receipt settings, with questions for a lawyer |
 
 Related:
 - Day-by-day decisions: [../PROJECT-LOG.md](../PROJECT-LOG.md)

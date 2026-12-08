@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manasites — Builds (v2 mock-up)</title>
+<link rel="stylesheet" href="home-v2.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-builds" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></symbol>
+    <symbol id="i-store" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 9h16l-1.5-5h-13L4 9Z"/><path d="M5 9v11h14V9"/><path d="M10 20v-6h4v6"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></symbol>
+    <symbol id="i-coin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10.2c0-1 1.1-1.7 2.5-1.7s2.5.7 2.5 1.7-1.1 1.4-2.5 1.8-2.5.8-2.5 1.8 1.1 1.7 2.5 1.7 2.5-.7 2.5-1.7"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-rows" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  </defs>
+</svg>
+
+<div class="shell">
+  <aside class="side">
+    <a class="logo rise" style="--d:.02s" href="#">manasites<i></i></a>
+    <nav class="nav rise" style="--d:.08s" aria-label="Workspace">
+      <h6>Workspace</h6>
+      <a href="#" aria-current="page"><svg><use href="#i-builds"/></svg>Builds<span class="count num" id="navCount">8</span></a>
+      <a href="#"><svg><use href="#i-store"/></svg>Stores</a>
+    </nav>
+    <nav class="nav rise" style="--d:.14s" aria-label="Account">
+      <h6>Account</h6>
+      <a href="#"><svg><use href="#i-chart"/></svg>Usage</a>
+      <a href="#"><svg><use href="#i-gear"/></svg>Settings</a>
+    </nav>
+    <nav class="nav rise" style="--d:.2s" aria-label="Owner">
+      <h6>Owner</h6>
+      <a href="#"><svg><use href="#i-shield"/></svg>Admin</a>
+    </nav>
+    <div class="side__foot rise" style="--d:.26s">
+      <div class="wallet">
+        <div class="wallet__top"><b class="num" id="credits">$0.00</b><span>credits</span></div>
+        <div class="wallet__bar" title="$16.48 spent on builds, $33.51 left"><i id="walletBar"></i></div>
+        <p>$16.48 spent on builds so far</p>
+        <button class="btn btn--quiet btn--sm" type="button"><svg><use href="#i-plus"/></svg>Add credits</button>
+      </div>
+      <div class="me">
+        <span class="me__av">M</span>
+        <span class="me__who"><b>Manasites</b><span>Owner</span></span>
+        <button class="icobtn" type="button" id="theme" aria-label="Switch light or dark"><svg><use href="#i-moon"/></svg></button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="inner">
+      <section class="head">
+        <div>
+          <p class="hello rise" style="--d:.05s">Good evening</p>
+          <h1 id="headline" aria-live="polite"></h1>
+          <p class="lede rise" style="--d:.35s">Give the AI engine your website. It rebuilds every page as a Shopify theme and checks each page against the original.</p>
+          <div class="cta rise" style="--d:.42s">
+            <a class="btn btn--main" href="#"><svg><use href="#i-plus"/></svg>New build</a>
+            <a class="btn btn--quiet" href="#"><svg><use href="#i-store"/></svg>Connect a store</a>
+          </div>
+        </div>
+
+        <div class="board rise" style="--d:.2s" aria-label="Your builds at a glance">
+          <div class="board__head"><b>Your builds</b><span class="num" id="total">8 in all</span></div>
+          <div class="split" id="split" aria-hidden="true"><i class="s-build"></i><i class="s-needs"></i><i class="s-done"></i><i class="s-stop"></i></div>
+          <ul class="legend">
+            <li class="needs"><button type="button" data-filter="needs"><i class="dot"></i><b class="num" data-count="needs">0</b><span>Needs you</span></button></li>
+            <li class="build"><button type="button" data-filter="build"><i class="dot"></i><b class="num" data-count="build">0</b><span>Building</span></button></li>
+            <li class="done"><button type="button" data-filter="done"><i class="dot"></i><b class="num" data-count="done">0</b><span>Finished</span></button></li>
+            <li class="stop"><button type="button" data-filter="stop"><i class="dot"></i><b class="num" data-count="stop">0</b><span>Stopped</span></button></li>
+          </ul>
+          <div class="ruler">
+            <div class="ruler__label"><span>Match with your websites</span><span><b>5</b> checked · best <b>98%</b></span></div>
+            <div class="ruler__track" id="ruler"><span class="ruler__goal" style="left:84%"></span></div>
+            <div class="ruler__scale"><span style="left:0">50%</span><span style="left:50%">75%</span><span class="g" style="left:84%">goal 92%</span><span style="left:100%">100%</span></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="bar rise" style="--d:.5s">
+        <h2>All builds</h2>
+        <div class="tabs" role="tablist" id="tabs">
+          <span class="pill" aria-hidden="true"></span>
+          <button role="tab" aria-selected="true" data-filter="all">All<small class="num" data-count="all">8</small></button>
+          <button role="tab" aria-selected="false" data-filter="build">Building<small class="num" data-count="build">0</small></button>
+          <button role="tab" aria-selected="false" data-filter="needs">Needs you<small class="num" data-count="needs">4</small></button>
+          <button role="tab" aria-selected="false" data-filter="done">Finished<small class="num" data-count="done">2</small></button>
+          <button role="tab" aria-selected="false" data-filter="stop">Stopped<small class="num" data-count="stop">2</small></button>
+        </div>
+        <label class="search"><svg><use href="#i-search"/></svg>Search builds</label>
+        <div class="view" role="group" aria-label="View">
+          <button type="button" aria-pressed="true" data-view="cards" aria-label="Cards"><svg><use href="#i-grid"/></svg></button>
+          <button type="button" aria-pressed="false" data-view="rows" aria-label="Rows"><svg><use href="#i-rows"/></svg></button>
+        </div>
+      </div>
+
+      <div class="grid" id="grid"></div>
+    </div>
+  </main>
+</div>
+
+<nav class="tabbar" aria-label="Main">
+  <a href="#" aria-current="page"><svg><use href="#i-builds"/></svg>Builds</a>
+  <a href="#"><svg><use href="#i-store"/></svg>Stores</a>
+  <a href="#"><svg><use href="#i-chart"/></svg>Usage</a>
+  <a href="#"><svg><use href="#i-gear"/></svg>Settings</a>
+</nav>
+
+<div class="mock" aria-label="Mock-up controls">
+  <span>Mock-up</span>
+  <button class="btn btn--quiet btn--sm" type="button" id="runDemo">Show a running build</button>
+  <button class="btn btn--quiet btn--sm" type="button" id="replay">Replay</button>
+</div>
+
+<script>
+// Your 8 builds as the live app shows them (2026-12-07). Pictures: each website's home page.
+const BUILDS = [
+  { name: 'Hearth and Wick (Haiku pages test)', host: 'site1.179-197-243-215.sslip.io', pic: 'hearth', cat: 'stop', st: 'Stopped by you', what: 'Anything already built on the draft theme is kept.', match: 91, cost: '$0.00', time: '99 h 26 min run', round: '1 check' },
+  { name: 'Hearth and Wick (DeepSeek pages test)', host: 'site1.179-197-243-215.sslip.io', pic: 'hearth', cat: 'done', st: 'Checked', what: 'Checked — 67.0% match, 27 differences left.', match: 67, cost: '$0.00', time: '43 min run', round: 'Round 1 of 5' },
+  { name: '3d furniture (fresh test)', host: 'zapjjhodwyqyk.kimi.page', pic: 'furniture', pan: false, cat: 'needs', st: 'Needs a look', what: 'Stopped at 86.5% match: the last fix round, with the strongest model, gained under 1 point. Have a look at what is left.', match: 87, cost: '$0.00', time: '1 h 26 min run', round: 'Round 4 of 5' },
+  { name: 'Hearth and Wick (fix steps test)', host: 'site1.179-197-243-215.sslip.io', pic: 'hearth', cat: 'done', st: 'Done', what: 'Done — 98.4% match after 4 rounds.', match: 98, cost: '$0.00', time: '2 h 18 min run', round: '4 checks' },
+  { name: 'Hearth and Wick (after)', host: 'site1.179-197-243-215.sslip.io', pic: 'hearth', cat: 'needs', bad: true, st: 'Failed', what: 'The AI engine could not start. Press Retry in a few minutes.', match: 88, cost: '$3.69', time: '7 h 31 min run', round: '1 check' },
+  { name: 'Hearth and Wick (after)', host: 'site1.179-197-243-215.sslip.io', pic: 'hearth', cat: 'needs', st: 'Draft', what: 'This build needs $37.21 of credits and $37.21 is free. Lower “Budget per build”, or ask Manasites support.', match: null, cost: '$0.00', time: 'not run yet', round: 'Not started', id: 'draft' },
+  { name: 'Hearth and Wick (before)', host: 'site1.179-197-243-215.sslip.io', pic: 'hearth', cat: 'stop', st: 'Stopped by you', what: 'Anything already built on the draft theme is kept.', match: null, cost: '$3.35', time: '30 min run', round: 'Stopped' },
+  { name: 'Eco Eli', host: 'bkglxvhadenag.kimi.page', pic: 'ecoeli', cat: 'needs', st: 'Paused, needs you', what: 'This build stopped at its budget: what is left is not enough for its next step. Raise “Budget per build” in Settings.', match: null, cost: '$9.44', time: '28 min run', round: 'Paused' },
+];
+const GOAL = 92;
+const grid = document.getElementById('grid');
+const root = document.documentElement;
+let running = false;
+let filter = 'all';
+
+const stClass = (b) => b.cat === 'build' ? 'st-build' : b.bad ? 'st-bad' : b.cat === 'needs' ? 'st-needs' : b.cat === 'done' ? 'st-done' : 'st-stop';
+
+function card(b, i) {
+  const met = b.match != null && b.match >= GOAL;
+  const matchHtml = b.cat === 'build'
+    ? `<div class="match"><b class="num">${b.pagesDone}/${b.pages}</b><div class="cells">${Array.from({ length: b.pages }, (_, k) => `<i class="${k < b.pagesDone ? 'on' : k === b.pagesDone ? 'now' : ''}"></i>`).join('')}</div></div>`
+    : b.match == null ? `<div class="match"><span class="none">— not checked yet</span></div>`
+    : `<div class="match"><b class="num">${b.match}%</b><div class="meter${met ? ' met' : ''}"><i data-w="${b.match}"></i><em style="left:${GOAL}%"></em></div></div>`;
+  return `<article class="card rise" style="--d:${(0.55 + i * 0.06).toFixed(2)}s" data-cat="${b.cat}">
+    <div class="pic">
+      ${b.cat === 'build' ? '<i class="scan"></i>' : ''}
+      <img src="_assets/${b.pic}.jpg" alt="${b.host} home page" ${b.pan === false ? '' : 'data-pan'} loading="lazy">
+      <div class="pic__chips"><span class="chip ${stClass(b)}"><i class="dot"></i>${b.st}</span>${met ? `<span class="chip goal">Goal met</span>` : ''}</div>
+    </div>
+    <div class="body">
+      <div class="title"><div><h3>${b.name}</h3><p>${b.host}</p></div><button class="more" type="button" aria-label="Actions"><svg><use href="#i-more"/></svg></button></div>
+      <p class="what">${b.what}</p>
+      ${matchHtml}
+      <div class="foot"><span><svg><use href="#i-coin"/></svg><b class="num">${b.cost}</b></span><span><svg><use href="#i-clock"/></svg>${b.time}</span><span class="r">${b.round}</span></div>
+    </div>
+  </article>`;
+}
+
+function counts() {
+  const c = { all: BUILDS.length, build: 0, needs: 0, done: 0, stop: 0 };
+  for (const b of BUILDS) c[b.cat]++;
+  return c;
+}
+
+function countUp(el, to, ms = 900, fmt = (v) => String(Math.round(v))) {
+  const from = Number(el.dataset.v ?? 0); const start = performance.now();
+  const step = (t) => { const p = Math.min(1, (t - start) / ms); const e = 1 - Math.pow(1 - p, 3); el.textContent = fmt(from + (to - from) * e); if (p < 1) requestAnimationFrame(step); else el.dataset.v = to; };
+  requestAnimationFrame(step);
+}
+
+function headline() {
+  const c = counts();
+  const words = `${c.needs} builds need you.`.split(' ').map((w) => [w, false]);
+  if (c.build) words.push(...`${c.build} is building.`.split(' ').map((w) => [w, true]));
+  const h = document.getElementById('headline');
+  h.innerHTML = words.map(([w, quiet], i) => `<span class="w rise${quiet ? ' q' : ''}" style="--d:${(0.1 + i * 0.05).toFixed(2)}s">${w}</span>`).join(' ');
+}
+
+function paint(first) {
+  const c = counts();
+  grid.innerHTML = BUILDS.map(card).join('');
+  for (const el of document.querySelectorAll('[data-count]')) countUp(el, c[el.dataset.count], first ? 900 : 500);
+  const navCount = document.getElementById('navCount'); if (navCount) navCount.textContent = c.all;
+  const parts = ['build', 'needs', 'done', 'stop'];
+  document.querySelectorAll('#split i').forEach((bar, k) => { bar.style.flexGrow = 0; requestAnimationFrame(() => setTimeout(() => { bar.style.flexGrow = c[parts[k]]; }, first ? 450 + k * 120 : 0)); });
+  // Match dots: each checked build slides to its score.
+  const ruler = document.getElementById('ruler');
+  ruler.querySelectorAll('.ruler__dot').forEach((d) => d.remove());
+  // The scale runs 50–100% (every score is in it); dots closer than 3 points share a column, one above the other.
+  const at = (score) => Math.max(0, Math.min(100, (score - 50) * 2));
+  const lanes = [];
+  BUILDS.filter((b) => b.match != null && b.cat !== 'build').sort((a, b) => a.match - b.match).forEach((b, k) => {
+    let lane = 0;
+    while (lanes[lane] != null && b.match - lanes[lane] < 3) lane++;
+    lanes[lane] = b.match;
+    const dot = document.createElement('i');
+    dot.style.setProperty('--lane', lane);
+    dot.className = `ruler__dot${b.match >= GOAL ? ' met' : ''}`;
+    dot.dataset.tip = `${b.name.replace('Hearth and Wick', 'H&W')} · ${b.match}%`;
+    ruler.appendChild(dot);
+    setTimeout(() => { dot.style.left = `${at(b.match)}%`; }, first ? 600 + k * 110 : 50);
+  });
+  // Card bars fill, pictures pan on hover as far as the page goes.
+  setTimeout(() => {
+    grid.querySelectorAll('.meter i').forEach((bar) => { bar.style.width = `${bar.dataset.w}%`; });
+  }, first ? 900 : 60);
+  grid.querySelectorAll('.pic img[data-pan]').forEach((img) => {
+    const set = () => { const box = img.parentElement.clientHeight; img.style.setProperty('--pan', `${-Math.max(0, img.clientHeight - box) * 0.72}px`); };
+    img.complete ? set() : img.addEventListener('load', set, { once: true });
+  });
+  applyFilter();
+  document.body.classList.toggle('ready', true);
+}
+
+function applyFilter() {
+  grid.querySelectorAll('.card').forEach((el) => el.classList.toggle('is-hidden', filter !== 'all' && el.dataset.cat !== filter));
+  const tabs = document.getElementById('tabs');
+  let active = null;
+  tabs.querySelectorAll('button').forEach((t) => { const on = t.dataset.filter === filter; t.setAttribute('aria-selected', on); if (on) active = t; });
+  const pill = tabs.querySelector('.pill');
+  pill.style.left = `${active.offsetLeft}px`; pill.style.width = `${active.offsetWidth}px`;
+  document.querySelectorAll('.legend button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.filter === filter));
+}
+
+document.addEventListener('click', (event) => {
+  const f = event.target.closest('[data-filter]');
+  if (f) { filter = f.dataset.filter === filter && f.closest('.legend') ? 'all' : f.dataset.filter; applyFilter(); }
+  const v = event.target.closest('[data-view]');
+  if (v) { grid.classList.toggle('rows', v.dataset.view === 'rows'); document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', b === v)); }
+});
+document.getElementById('theme').addEventListener('click', () => { root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'; });
+
+// Mock-up only: the Draft build starts, so you can see the running state (page cells, scan line).
+let ticker = null;
+document.getElementById('runDemo').addEventListener('click', (event) => {
+  running = !running;
+  const b = BUILDS.find((x) => x.id === 'draft');
+  if (running) Object.assign(b, { cat: 'build', st: 'Building · page 8 of 20', what: 'Building the Collections page. 7 pages are done; the check starts when every page is built.', pages: 20, pagesDone: 7, time: '18 min run', round: 'about 25 min left' });
+  else Object.assign(b, { cat: 'needs', st: 'Draft', what: 'This build needs $37.21 of credits and $37.21 is free. Lower “Budget per build”, or ask Manasites support.', time: 'not run yet', round: 'Not started' });
+  event.currentTarget.textContent = running ? 'Stop the running build' : 'Show a running build';
+  document.querySelector('.nav a[aria-current] .count').outerHTML = running ? '<span class="live" title="1 building"></span>' : '<span class="count num" id="navCount">8</span>';
+  clearInterval(ticker);
+  if (running) ticker = setInterval(() => { b.pagesDone = Math.min(b.pages - 1, b.pagesDone + 1); b.st = `Building · page ${b.pagesDone + 1} of ${b.pages}`; const i = BUILDS.indexOf(b); const old = grid.children[i]; const tmp = document.createElement('div'); tmp.innerHTML = card(b, 0); tmp.firstElementChild.classList.remove('rise'); old.replaceWith(tmp.firstElementChild); }, 2400);
+  headline(); paint(false);
+});
+document.getElementById('replay').addEventListener('click', () => { document.body.classList.remove('ready'); document.querySelectorAll('[data-count]').forEach((el) => { el.dataset.v = 0; }); setTimeout(() => { headline(); paint(true); }, 60); });
+
+// Credits count up; the month's spend bar fills.
+countUp(document.getElementById('credits'), 33.51, 1100, (v) => `$${v.toFixed(2)}`);
+setTimeout(() => { document.getElementById('walletBar').style.width = '33%'; }, 50);
+headline();
+requestAnimationFrame(() => paint(true));
+</script>
+</body>
+</html>

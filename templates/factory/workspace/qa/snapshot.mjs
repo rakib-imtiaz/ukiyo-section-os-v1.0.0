@@ -99,7 +99,13 @@ if (action === 'save') {
     if (!existsSync(filePath)) return { ok: false, msg: `${file.key} -> snapshot file missing on disk` };
     const value = readFileSync(filePath, 'utf8');
     const res = await restWithBackoff(`themes/${THEME_ID}/assets.json`, { method: 'PUT', body: JSON.stringify({ asset: { key: file.key, value } }) });
-    if (res.ok) return { ok: true };
+    if (res.ok) {
+      // The workspace gets the same file (plan I6, 2026-12-02): before, the theme went back to the
+      // best round but the workspace kept the later round's files, and the next push undid the restore.
+      const local = path.join(ROOT, file.key);
+      try { mkdirSync(path.dirname(local), { recursive: true }); writeFileSync(local, value); } catch { /* the theme is restored; the workspace copy is best effort */ }
+      return { ok: true };
+    }
     if (res.status === 429) return { ok: false, msg: `${file.key} -> 429 after retries` };
     return { ok: false, msg: `${file.key} -> HTTP ${res.status} ${(await res.text()).slice(0, 200)}` };
   }

@@ -46,7 +46,7 @@ This document describes the web app as it exists on **2026-11-28**: every page, 
 4. watch it;
 5. download the zip and import it in Shopify, or review the draft theme in their store; then publish it in Shopify.
 
-**How they pay.** With **credits**, which are US dollars. New accounts get free credit (a server setting; $15 in the demo). Each build **holds** the account's "Budget per build", or all the free credit when that is less. The build is charged the **real AI cost × markup** (the markup is ×2 today), and whatever it did not use goes back to the balance. There is no way to buy credits in the app yet. See [Money in the UI](#6-money-in-the-ui).
+**How they pay.** With **credits**, which are US dollars. New accounts get free credit (a server setting; $15 in the demo). Each build **holds** its own budget (chosen in the **Cost and budget** pop-up when it starts, since 2026-12-08), or all the free credit when that is less. The build is charged the **real AI cost × markup** (the markup is ×2 today), and whatever it did not use goes back to the balance. There is no way to buy credits in the app yet. See [Money in the UI](#6-money-in-the-ui).
 
 **The core promise.** "Your website, as a Shopify theme." / "Sign in, give Manasites your website, and download the theme. Or connect your store and Manasites builds it there." (sign-in screen).
 
@@ -135,14 +135,14 @@ Routing rules:
 9. **Result.** The card turns **Done** (10). Store build: the panel's Overview says "Your draft theme is ready to look at." with how to preview and publish (15). Theme-zip build: "Your theme is ready to download." with **Download theme (.zip)**, the setup pack, and the Shopify import steps.
 10. **Publish in Shopify.** (Theme-zip build: they import the zip under Online Store → Themes → Import → Upload zip file, add what the setup pack lists, then preview and publish. The rest of this step is for store builds.) They press **Open Themes** (or **Themes** in the panel header). It opens the store's Shopify admin → Themes in a new tab. The draft theme is called "<project name> (Manasites draft)" by default. They preview and publish it there. Manasites itself has **no publish button**. The one exception is the optional "Publish live when it passes" switch in the wizard, which is hidden in the demo.
 
-**B. Add credits.** There is **no way to buy credits inside the app**.
+**B. Add credits.** Since 2026-12-05, when the Cloud has a Stripe key: **Add credits** in Settings → Credits or in the credits pill's panel → Stripe's payment page → back to Settings (section 4.6). Since 2026-12-06 the out-of-credits messages (wizard review, start error, a build blocked for credits) open the same form in place, and **auto-recharge** can refill credits by itself. While card payments are off, there is **no way to buy credits inside the app**:
 
 - The welcome card says: "Payments are coming soon. Until then, Manasites support adds credit for you on request." (With a support address set on the server, it shows "Ask us for more credit: <address>".)
 - Settings says: "You can't buy credits in the app yet: for now, credits are added by Manasites support."
 - Owners add credits in the Admin console or with an admin command (see `docs/HOSTED.md`).
 - In the app, the only effect is a new line in **Settings → Credits**. The balance in the top bar refreshes within about 5 seconds.
 
-**C. Change the budget.** Settings → **Budget per build** → type an amount from $1 to $500 → **Save**. The toast "Saved" appears with "Each build can use up to $X of credits." (43). The new budget applies to the next run that starts.
+**C. Change the budget.** Since 2026-12-08 each build has its own budget. Press **Start building** (or a Draft's **Start**), and the **Cost and budget** pop-up opens: pick a budget button or type an amount from $1 to $500, then press **Start build · up to $X**. To give a build more later, press **Raise budget** on "This build stopped at its budget" or on the cost meter. The pop-up's box "Use $X as my starting budget for new builds" changes the amount new builds start on. Settings has no budget card any more.
 
 **D. Delete a build.**
 
@@ -176,9 +176,24 @@ The top bar sits at the top of the main area and stays there while the page scro
 | **Email** pill | The signed-in email. Tooltip: "Signed in". | Hidden below 720 px wide. Long emails are cut with an ellipsis. |
 | **Sign out** button | A log-out icon and "Sign out". | See journey E. Below 560 px it is the icon only. |
 
+**Web app, wide screens (since 2026-12-08):** on customer pages wider than 900 px, the top bar is hidden. The side rail (3.2) holds the brand, the credits and the account instead. At 900 px and below, the top bar and the bottom tabs come back.
+
 ### 3.2 Rail
 
 See [2.2](#22-navigation).
+
+**Web app (since 2026-12-08, `src/hosted/WorkspaceRail.tsx`).** A 240 px rail on customer pages wider than 900 px:
+
+- Top: "manasites." and the "Local demo" or role tag.
+- **Workspace:** Builds (also lit on New build), Stores. **Account:** Usage (super admin only), Settings. **Admin:** "Admin console" (console users only).
+- Bottom: "Reconnecting…" when needed, a **credits card** (free credits that count up, "credits", "$X held by running builds" or "free to start builds", **+ Add credits**), then the account row (avatar menu, email, role).
+- Under a line: **Dark theme** / **White theme** and **Sign out** (own rows since 2026-12-08; Sign out turns red on hover). The avatar menu still has Sign out too.
+- **Fold (2026-12-08):** a round handle on the rail's edge, level with the logo ("Collapse menu" / "Expand menu"). The rail slides from 240 px to 68 px:
+  - the icons stay where they are; the words fade out, and each link's name shows as a tooltip;
+  - the logo becomes the "m." mark; group names become short lines;
+  - the credits card shows a wallet icon and a short amount ("$7.66", "$45", "$1.2k"; never rounded up).
+  - The choice is kept in this browser (`manasites-rail`). Reduce-motion turns the slide off.
+- The admin console keeps its own side layout.
 
 - The active page is highlighted. The New build page highlights nothing in the rail (on a phone, the **+ New build** tab is highlighted).
 - The rail has no badges or counts.
@@ -242,7 +257,7 @@ Every page except the New build wizard has a large title and a one-line descript
 | Account, credits and owner flag (the top bar) | Every **5 s** while signed in and the tab is visible. |
 | Builds list | Every 3 s. |
 | Open build panel (status, rounds) | Every 3 s. |
-| Build progress card | Every 3 s while building, every 30 s otherwise. |
+| Build progress card (build map) | Every 3 s while building, every 30 s otherwise. While it builds, also the Live code file list (names and times only) every 5 s. Check reports load again when a new check round appears. |
 | Live activity | Every 3 s while building, every 15 s otherwise. |
 | Live code | Every 2.5 s while building, every 15 s otherwise. |
 | Compare pictures | Every 15 s. |
@@ -344,7 +359,33 @@ Every refresh pauses while the browser tab is hidden. Settings and Stores load o
 
 **Who and when.** Every signed-in account. It is the home page.
 
-**Header.**
+**Web app: Builds home v2 (since 2026-12-08).** The web app shows the parts below. The desktop app keeps the header, stat tiles and cards described after them. Code: `src/factory/BuildsHome.tsx`, styles `cs-*` in `src/hosted/clean.css`.
+
+- **Headline (left).** A greeting ("Good morning", "Good afternoon", "Good evening"), then one big line that says what needs the owner first:
+  - "N build(s) need(s) you." with a quieter "N is/are building." when builds run;
+  - else "N build(s) is/are building." / "Nothing needs you.";
+  - else "N build(s) is/are waiting." / "Nothing needs you.";
+  - else "All builds are up to date." / "Nothing needs you.";
+  - with no builds: "Turn your website into a Shopify theme."
+  - Under it: the description line, **+ New build** and **Connect a store**. The words rise in one by one on load.
+- **"Your builds" board (right).** "N in all", then:
+  - a status bar (one coloured part per group: Building, Waiting, Needs you, Finished, Stopped);
+  - counts that count up on load: Needs you, Building, Waiting (only when above 0), Finished, Stopped. A click filters the list (tooltip "Show only: <label>"; "Show all builds" when active);
+  - **Match with your websites:** "N checked · best NN%", and every checked build as a dot on a line from 50% (or lower) to 100%, with a dashed mark at the goal ("goal 92%"). A dot's tooltip names the build and its match; a click opens the build. With nothing checked: "No build checked yet".
+- **All builds bar.** Filter buttons with counts (All, Needs you, Building, Waiting, Finished, Stopped; a pill slides to the active one), **Search builds**, and a **Cards / Rows** switch (remembered in this browser).
+- **Build cards.** 3 columns on wide screens, fewer when narrow.
+  - **Picture:** the website's home page (from the latest check, else one picture taken by the server). It scrolls down slowly on hover. Without a picture: the build's first letter. A scan line moves over it while the build runs.
+  - Top-left: the status chip. Top-right: **Goal met** when the match reached the goal.
+  - Title, website (or "Your uploaded files"), and the **…** menu (same items as below).
+  - The server's status text (2 lines at most).
+  - **Match meter** "87%" with the goal mark, or page cells while a check runs, or "Not checked yet · goal 92%" / "Checked after the build · goal 92%".
+  - Footer: credits used, run time, and progress ("Finished · 2 checks", "Paused · 1 check", "Round 1 of 5", "Not started", "First build").
+- **Rows view.** The same parts in one row per build, with a small picture.
+- **Empty filter or search:** "No builds here right now." or "No build matches “<words>”."
+- **Motion** turns off with the system's reduce-motion setting.
+- **Pictures:** `GET /api/factory/jobs/:id/thumb` (720 px JPEG, cached on the server in `<builds>/.factory/thumbs/`; see `docs/HOSTED.md`).
+
+**Header (desktop app).**
 
 - Title and description (3.3).
 - On the right:
@@ -362,7 +403,7 @@ Every refresh pauses while the browser tab is hidden. Settings and Stores load o
 - **Buying more credit** — "Payments are coming soon. Until then, Manasites support adds credit for you on request." (or "Ask us for more credit: <address>").
 - An × (aria "Hide this card", tooltip "Hide"). Hiding is remembered per account in this browser.
 
-**Stat tiles (10).** Four tiles. Each has an upper-case label, a large number that rolls when it changes, and an icon. **Every build counts in exactly one tile**, so the numbers add up to the cards.
+**Stat tiles (10, desktop app).** Four tiles. Each has an upper-case label, a large number that rolls when it changes, and an icon. **Every build counts in exactly one tile**, so the numbers add up to the cards.
 
 | Tile | Counts builds with status |
 |---|---|
@@ -380,12 +421,12 @@ Every refresh pauses while the browser tab is hidden. Settings and Stores load o
 - Text: "Draft in progress — "<name>"" / "You left off on step N of 4. Everything you entered is saved in this browser."
 - Buttons: **Resume where I left off →** and **Discard draft**.
 
-**Build cards (10, 94).** A grid of 3 columns on wide screens, 2 on medium, 1 on a phone. Each card has:
+**Build cards (10, 94, desktop app).** A grid of 3 columns on wide screens, 2 on medium, 1 on a phone. Each card has:
 
 - **A picture area.** Online there is no website picture: it shows a layout icon and the build name. A **status badge** sits in the top-left, with a live dot while running. A **match chip** ("88%") appears in the top-right once the build has been checked; tooltip "How closely the store matches your website".
 - **The name**, with an arrow, and a **⋮ menu** (aria "Actions for <name>").
 - **One line of detail**, cut to one line:
-  - the server's status text in plain words, for example "Theme built — automatic checking was off", "Building the theme…", "This build stopped at its budget: what is left is not enough for its next step. Raise "Budget per build" in Settings, then press Resume.", "Anything already built on the draft theme is kept.";
+  - the server's status text in plain words, for example "Theme built — automatic checking was off", "Building the theme…", "This build stopped at its budget: what is left is not enough for its next step. Raise this build's budget to carry on.", "Anything already built on the draft theme is kept.";
   - or, when there is none, "<website> → <store>.myshopify.com".
 - **A match bar** with "N rounds", only after a check.
 - **A footer:**
@@ -482,29 +523,32 @@ Failure toasts read "Could not pause the build", "Could not resume the build", "
 
 If an action fails, a toast "Could not <action>" carries the server's message.
 
-**2. Build progress card (88, 88b, 90, 93).** Shown above the match card while the build runs, waits, is a draft or can still be finished; otherwise it moves into the Overview tab.
+**2. Build progress card: the build map (88, 88b, 90, 93; rebuilt 2026-12-06).** Shown above the match card while the build runs, checks, fixes, waits, is a draft or can still be finished; otherwise it moves into the Overview tab. The top of the card is a dark console, the **build map** (dark in both app themes). The live line, the stuck box, the finish-now box and the step and page toggles follow under it. Code: `BuildProgressCard.tsx` (data), `BuildMapConsole.tsx` (drawing), `buildMap.ts` (view model, real data only), `build-map.css`. Layout lab: `/panel-lab.html?view=map&state=planning|building|checking|fixing|done&theme=light|dark` (dev server only).
 
-- Title **"Build progress"**, with a status line:
-  - while building: "Step N of M: <step>", "Step: <step>", "N of M steps done", "Working through the plan" or "Planning the pages first";
-  - when resting: "Every planned section is written — run a check to see how well it matches", "N sections still to write" or "Not planned yet".
-- A big percentage, "NN% WRITTEN" ("—" before planning). Tooltip: "Share of the planned sections that exist in the theme — not a quality score". A progress bar sits underneath.
-- **Cost line** (in the card on the desktop app; online the credits are in the Overview summary): "Cost so far **$X** of the $Y budget (credits)".
-- Four stat boxes: "N/M pages done", "N/M sections", "N theme files", and the time ("under 1 min", "12 min") with "so far", "About N min left", "Estimating time left…", "last run" or "last run · all built". Tooltip: "Time of the latest run — Rebuild starts the clock again".
-- Toggles:
+- **Header:** the Manasites mark, **manasites · <build name> · store build / theme zip**. On the right: the status word in colour (Not started, Waiting, Preparing, Planning, Building, Checking, Fixing, Done, Needs a look, Paused, Stopped, Failed, Checked) and the timer, "MM:SS so far" while it runs or "last run" when it rests. A draft that never ran has no timer.
+- **Status line** (the old card's words): "Step N of M: <step>", "Step: <step>", "N of M steps done", "Working through the plan", "Planning the pages first"; while checking, the check stage, for example "Comparing sections: 9 of 16 pages · about 15 min left". At rest: "Every planned page is built. The latest check: 94% match.", "Every planned page is built. Run a check to see how well it matches.", "N sections still to write" or "Not planned yet". A thin bar under it shows the share of planned sections written.
+- **Stage rail:** Prepare, Plan, Theme, Store, Pages N/M, Wrap up, Check (round N). A filled dot = done, a ringed dot that pulses = now, a hollow dot = not reached, an amber dot = failed. Under each stage: its time. Times come from the step start and end times the server records (`startedAt`/`endedAt` in the step list, since 2026-12-06) and, for Check, from this run's check and fix rounds. Older builds have no times: the space stays empty. Steps of an unknown kind get their own stage.
+- **Map** (a picture for screen readers, with a one-line summary as its label): one block per planned page (not the 404 page), in plan order, at most 24 (6 on a phone, then "+N more pages"). Each section is a row of braille texture (at most 10 rows per page, 120 in all; more sections share a row). Dim = not written, bright = written, a yellow cursor and blue glow = the page being built, a short flash = a section file that changed in the last seconds (Live code). After a check: green rows = sections that matched, amber rows with **D1…Dn** = sections with a difference; differences that are not about one section show as D tags under the page. Section marks only appear when the check saw as many sections as were planned. Notes under a page: "skipped for now", "will try again". A last block, **theme files**, counts files per folder (one lit dot per file).
+- **Counters:** N/M pages (or "N pages started"), N/M sections (or "N sections written"), N theme files, N helpers at work, N background jobs, N/M pages compared (while checking), the cost ("$X of $Y credits", or "AI cost $X" on the desktop app), and the time left ("About N min left", "Working out the time left", "All pages are built", "Waiting"). The cost line now shows online too.
+- **Funnel** (only after a check): "N differences found › N fix rounds › N fixed · N still open". It reads the last 3 check rounds.
+- **At work** (while helpers or background jobs run): each one as "Helper/Job <label> … <latest step> <time>", at most 4 rows, then **and N more** (opens the rest). On the right: "N at work · N finished".
+- **Differences** (after a check): D1…D6 with a state glyph (□ found, ◰ being fixed, ◩ fix tried, ■ fixed and struck through), the page and the plain-language difference. Under it: "and N more in “Still different”", "and N more fixed", or both counts. The legend shows only the glyphs in use. Differences marked "It's fine" are left out.
+- **Motion:** while something runs, the active stage ring pulses, the cursor writes along the row, changed files flash and a soft light sweeps the map during a check. CSS only (transform and opacity). At rest the map is still. `prefers-reduced-motion` stops all of it. There is no Calm setting in this app.
+- Toggles under the console:
   - **See all N steps (D done)** / **Hide steps**: only for builds that report a step list.
   - **See all N pages** / **Hide pages**: each page has a done tick or a dot, a small bar, and "built/planned" (88b).
-- **Live status** while building (one line under the bar):
+- **Live status** while building (one line under the console):
   - "Working · N min" or "Working, with N helpers · N min";
   - "Running: <command> · N min";
   - "Waiting for N helpers and N background jobs to finish · N min. Nothing for you to do.";
   - "Nothing has happened for N min and nothing is running. The build may be stuck." (amber; after 10 quiet minutes).
   - A note when Shopify limits page loads: "Shopify is limiting how fast the draft theme's pages can be loaded, so checks run slower for a while. The build waits and retries by itself."
-- **See what is running (N)** / **Hide what is running**: each helper or background job, its latest step and how long it has run.
 - **Stuck box** (after 10 quiet minutes): "You can carry on in the same AI session, from where it stopped — nothing built is lost. Or finish now and keep what is built." Buttons **Continue where it stopped** (toast "Carrying on in the same session") and **Finish now**.
 - **Finish now** box:
   - paused or waiting with pages built: "2 of 2 pages are built. You can finish the build here and keep what is built, or press Resume to carry on." with **Finish now**;
   - every page built and only checking: "Every planned page is built. The build is checking its work now — you can finish here and check it yourself later."
   - It asks first: "Finish "<name>" now?" / "The build stops where it is and counts as finished. Everything built so far stays on the draft theme, which is not published. The build's remaining checks don't run — press Run check (free) afterwards to see how well it matches." with **Finish now**; toast "Build finished".
+- Removed on 2026-12-06 (now in the console): the "Build progress" title, the big "NN% WRITTEN" figure (now the thin bar), the four stat boxes (now counters), the separate cost line (now a counter) and **See what is running** (now the At work list).
 
 **3. Match card (15, 18).**
 
@@ -524,6 +568,13 @@ If an action fails, a toast "Could not <action>" carries the server's message.
 
 **4. Tabs.** **Overview**, **Compare**, **Differences** (with a count badge after a check) and **Live code** (with a live dot while building; tooltip "Building now — watch it live"). The panel opens on Overview; a build that has been checked opens on Compare.
 
+- **Chat (the build chat, since 2026-12-07; named "Changes" until the evening of 2026-12-07; web app only; shows once the theme has been checked):** `src/factory/BuildChat.tsx`, API `GET/POST /jobs/:id/chat…`.
+  - **Left, the chat:** "Ask for a change" and one line on how it works; the thread (your messages with the part you pointed at, e.g. "Home · Hero"; the AI engine's cards); chips **From the last check** (up to 3 open differences on this page; a click puts "Fix this: …" in the box); the box ("Say what to change…", Enter sends, Shift+Enter is a new line), the part you pointed at with an × to clear it, the line "A plan costs at most $X" (owner: "Owner account: no credits are used.") and **Plan it**. When the build runs or is checked, a line above the box says why the chat waits.
+  - **Plan card:** "Plan · nothing changed yet", the plan cost, the steps, the files (a new file says "(new)"), warnings for files that affect every page, **Cost: about $X · at most $Y**, then **Apply change**, **Change the plan** (puts your request back in the box) and **Cancel**. Other states: Planning (with the last lines of what the AI engine does), Question (answer in the box), No plan, Applying, Applied, Cancelled, Replaced by a newer request, Old plan, Not applied.
+  - **Result card:** "Changed and checked" (or "Checking the page", "Changed", "Undone"), files and cost, **Page match: 3 of 4 parts, words 91% → 4 of 4 parts, words 93%**, notes (demo, upload problems), **Undo** (only the newest change, when nothing runs) and **See the code** (opens Live code).
+  - **Right, the page:** page picker, **Desktop / Phone**, "Click a part to point at it"; a browser frame ("store · draft theme", "From check round N" or "After your change, 3:41 PM") with the check's picture; each theme section is a click area with its name; the part being changed glows lime ("· changing now").
+  - **Narrow panel (under 820 px):** a **Chat / Page** switch shows one side at a time; clicking a part goes back to the chat.
+
 - **Overview (15, 16, 90, 93):**
   - A summary box: **STATUS** (the badge and the plain status text), **CREDITS** ("**$1.94** used of the $10.00 budget", plus " · updating live" while it runs), and **WHAT TO DO** when there is something to say:
     - Draft: "Press Start when you are ready."
@@ -532,10 +583,11 @@ If an action fails, a toast "Could not <action>" carries the server's message.
     - Paused by you: "Press Resume to carry on from where it stopped."
     - Stopped by you: "Press Rebuild to start it again, or delete the build."
   - **Problem box** (amber for Paused needs you, red for Failed and Stopped) (93). First line: the server's status text in plain words, or "The build stopped.". Second line:
-    - budget reached: "Everything built so far is kept." (If the budget was raised since: ""Budget per build" is now $X, so $Y is left for this build. Press Resume to carry on. Everything built so far is kept.")
+    - budget reached: "Everything built so far is kept." (If the budget was raised since: "This build's budget is now $X, so $Y is left." with **Resume**; else **Raise budget** opens the Cost and budget pop-up, since 2026-12-08.)
     - website or store could not be loaded: "Manasites couldn't load your website or the store to compare them — one may be down, behind a password, or showing a blank page. Open both in your browser, then press Resume. Nothing built so far is lost."
     - a failed check: "The check couldn't run. Press Resume to try again. Nothing built so far is lost."
     - otherwise: "Everything built so far is kept. Press Resume to carry on from where it stopped." (Failed or Stopped: "Press Retry to try again. Anything already built on the draft theme is kept.")
+    - online, since 2026-12-06: a **Failed** build adds "The run that failed is not charged." (the Cloud charges $0 for a run that ends as failed). A build that is paused or blocked because of credits shows an **Add credits** form in the box (with card payments on).
   - **Theme-zip build, "What next" box** for Done, Checked and Needs a look: "Your theme is ready to download." (Needs a look: "The match stopped short of its goal. Differences shows what is still off. You can download the theme as it is.") Then "Download the theme zip, then the setup pack below it.", **Download theme (.zip)** (or **Prepare download**), the **Download the setup pack** link, and "The zip holds the theme only. Pages, menus and products are not in the zip: the setup pack lists them, so you can add them in your store." Then **"Then, in Shopify"**: 1. "Go to Online Store → Themes → Import → Upload zip file, and pick the theme zip. It arrives as a draft theme." 2. "Open the setup pack and add the pages, menus and products it lists." 3. "Preview the theme. When you're happy, publish it. Your current theme stays live until you publish." Last line: "To see how each page turned out before you import it, open Compare. It shows each checked page next to your website."
   - **Store build, "What next" box** for Done, Checked and Needs a look (15): "Your draft theme is ready to look at." (Needs a look: "The match stopped short of its goal — Differences shows what is still off. You can look at the draft theme as it is.")
     1. "Preview it in Shopify: Online Store → Themes, then Preview on "<draft theme name>"." (With a known draft theme: "Preview it on your store: **Preview the draft theme ↗**".)
@@ -658,9 +710,9 @@ If an action fails, a toast "Could not <action>" carries the server's message.
 - Three cards side by side (81):
   - **"What we found on <host>"**: the home-page picture (when confirmed) or the link with a globe icon; the pages found in the .zip with "Pages found: N", or "The build lists the pages when it plans them, then checks each one against your website."
   - **"How it runs"**: with checking on, a small "Goal" ruler and "It compares the two sites and fixes differences, up to **5** rounds, until they match at least **92%**." plus "The match counts sections present (50%), text (30%) and interactions (20%)."; with checking off, "Automatic checking is turned off — you review the result yourself." Then the credit line:
-    - "It can use up to **$10.00** of credits (your "Budget per build"). You are charged only what it uses."
-    - when free credit is less than the budget: "It can use up to **$X** of credits: all your free credit. Your "Budget per build" is $Y, so this build is limited to what you have. You are charged only what it uses."
-    - when free credit is under $1 (red): "You have **$X** of free credit. A build needs at least **$1.00** to start. Ask Manasites support for more credit first."
+    - "You choose this build's budget when you press **Start building**. You are charged only what it uses." (since 2026-12-08)
+    - when free credit is under $1 (red): "You have **$X** of free credit. A build needs at least **$1.00** to start. Ask Manasites support for more credit first." With card payments on, an **Add credits** form opens right there (since 2026-12-06).
+    - **Credit estimate** (since 2026-12-06; only when the page count is known, that is for an uploaded project): a calculator icon and "Estimate: **$5.00 to $11.00** of credits for 7 pages, from past builds. It is not a fixed price: you pay only what the build uses. You set the budget on the next screen." When the free credit is below the low end: "You have **$X** of free credit, less than the estimate." and an **Add credits** form. Route: `GET /api/hosted/quote?pages=N`. Pilot screenshots `12` (1440 px) and `13` (390 px).
   - **Theme-zip build: "What you get"** instead of "Where it goes": "Delivery: theme zip download"; "A theme zip, "<name> (Manasites draft)", to download when the build finishes."; "A setup pack: the pages, menus and blog posts to add (and a products file, if your site shows products)."; "You import the zip in Shopify: Online Store → Themes → Import → Upload zip file. Your current theme stays live until you publish." The **Publish live when it passes** switch is not shown. The request is `POST /api/factory/jobs` with `delivery: 'download'` and no store fields.
   - **Store build: "Where it goes"**: the store; "Builds a new draft theme, "<name> (Manasites draft)"."; "Your current theme stays live until you publish." (or, with auto-publish on, "**When it passes, the new theme is published live automatically.**"); "It also adds the pages, menus and blog posts your site needs (and its products, if it shows any)."; a small "Live → Draft" picture.
 - **Options** card: "Everything below is a sensible default. Change it only if you know why."
@@ -675,9 +727,19 @@ If an action fails, a toast "Could not <action>" carries the server's message.
     - Production with checking on: **What to check** ("Layout + clickable things (recommended)", "Layout only", "Clickable things only"), **Maximum fix rounds** (slider 1–10, default 5), **Good enough when the match reaches** (slider 50–100%, default 92%; "Checking stops once the sites match at least this closely.").
 - **Rights checkbox** (82): "**I own this website, or I have the owner's permission**" / "Manasites copies the site's design and content into a Shopify theme. Only build sites you have the rights to." The server refuses builds without it.
 - **Start building**, a large button. Disabled until the box is ticked (tooltip "Confirm you have the rights to this site first").
-  - On press it creates the build: `POST /api/factory/jobs`. Credits are checked and it is queued. Its credits are held when it starts, not while it waits.
+  - Online, it opens the **Cost and budget** pop-up first (since 2026-12-08, `src/hosted/BudgetDialog.tsx`):
+    - Title "Cost and budget for this build", and "<name> · <site> → theme zip" (or the store).
+    - "Estimate: **$5 – $11** of credits for 7 pages, from past builds." Without a page count (a link-only build): "…for a typical site of 5 to 8 pages. The build counts the pages when it plans them." Route: `GET /api/hosted/quote?pages=N` (no `pages`: the typical range).
+    - **Budget for this build**: three buttons (the low end, the high end marked "recommended", and a roomy one, rounded to whole dollars, then to $5 above $10) and an **Other** amount field ($1 to $500). It starts on the account's chosen starting budget, else the recommended one.
+    - A bar with the estimate shaded in lime and a dot for the budget.
+    - "You pay only what the build uses. If it reaches the budget, it pauses and keeps everything. Raise the budget and press Resume to carry on."
+    - Below the high end of the estimate (amber): "This budget is below the high end of the estimate, so the build may pause before it finishes."
+    - "Free credits **$22.00** → **$7.00** while this build runs. What it does not use comes back when it ends." When the budget is more than the free credit: "Only $X is free, so this run can use up to $X. Add credits to give it the whole budget." and **Add credits**. Under $1 free (red): "You have $X of free credit. A build needs at least $1.00 to start." and **Add credits**; the start button is off.
+    - A box, unticked: "Use $15 as my starting budget for new builds".
+    - **Back** and **Start build · up to $15**. An error shows in red inside the pop-up.
+  - The button creates the build: `POST /api/factory/jobs` with `budgetUsd` (and `rememberBudget`). Credits are checked and it is queued. Its credits are held when it starts, not while it waits.
   - Success: the app goes to Builds, where the new card appears.
-  - Failure: a red box **"Could not start the build"** above the footer, with the server's reason (86). For a credits or budget reason it adds **Open Settings →**. Reasons include:
+  - Failure: a red box **"Could not start the build"** above the footer, with the server's reason (86). For a credits or budget reason it adds **Open Settings →**, and (with card payments on, since 2026-12-06) an **Add credits** form under the box. Reasons include:
     - "Another active job ("<name>") already targets <store>. Two clones writing one store would corrupt it." (this account already has an unfinished build on that store; 86)
     - "<store> already has a build running. Wait for it to finish, or use another store." (another account's build)
     - "New builds are paused for today: the service has reached its daily AI limit. Please try again tomorrow." (or "… for the rest of this month: the service has reached its monthly AI limit.")
@@ -758,35 +820,39 @@ If an action fails, a toast "Could not <action>" carries the server's message.
 
 ### 4.6 Settings
 
-**Purpose.** The build engine (fixed online), the budget per build, and credits with their history.
+**Purpose.** Credits with their history. Since 2026-12-08 the **Build engine** card (nothing to set) and the **Budget per build** card are gone: each build gets its own budget in the **Cost and budget** pop-up (section 4.4).
 
 **How you get there.** Rail or tab bar **Settings**, or the credits pill.
 
-**Card: Build engine (40, 62).**
-
-- "Every build runs on the Manasites AI engine. You don't need an AI account of your own; builds are paid with credits."
-- A box: "**Manasites AI engine**" / "Built in. There is nothing to set up." with a green **In use** badge. There is nothing to change.
-
-**Card: Budget per build (40, 42, 43).**
-
-- "The most one build may use, in credits. A build needs this much free credit to start; it is charged only what it actually uses, and stops (keeping everything it built) if it reaches the budget."
-- Field **Budget per build (USD)**: a number from 1 to 500 in steps of 0.5, pre-filled like "10.00".
-  - Help: "About $5.00 of AI work at today's rate (×2)." This is the budget ÷ the markup.
-  - Error: **"Between $1 and $500.00."** (42).
-- **Save** is enabled only when the value is valid and has changed.
-  - Toast **"Saved"** / "Each build can use up to $10.00 of credits." (43), or "Could not save" with the reason.
-  - Route: `PUT /api/hosted/settings`.
-- New accounts start at $10 (a server setting).
-
 **Card: Credits (41, 62).**
 
-- "Credits pay for builds. You can't buy credits in the app yet: for now, credits are added by Manasites support. A lower "Budget per build" (above) needs less free credit to start a build."
+- With card payments on: "Credits pay for builds. Buy more below by card. You choose each build's budget when you start it, and it is charged only what it uses." With them off: "…Ask for more below and Manasites adds them. …"
 - Three tiles: **BALANCE**, **IN USE BY RUNNING BUILDS** and **FREE TO START BUILDS**.
-- **Credit history:** the last 30 entries, newest first. Each row has a coin icon and a label, a date in the browser's short format ("11/28/2026"), and a signed amount ("+$15.00" in green, or "−$1.94").
-  - Labels: "Build: <name>" for build charges. Otherwise the entry's note, or a default: "Welcome credits", "Credit pack", "Credit pack refunded", "Added by Manasites", "Adjusted by Manasites".
-- **There is no button to add credits.**
+- One line (since 2026-12-08): "Starting budget for new builds: **$10.00**. You change it when you start a build: tick "Use as my starting budget" in the budget pop-up." New accounts start at $10 (a server setting).
+- **Add credits** (since 2026-12-05; only when the Cloud has a Stripe key, `GET /api/hosted/topups`):
+  - Preset buttons **$25**, **$50**, **$100**, **$250** (the chosen one is filled).
+  - Field **Or any amount (USD)**: whole dollars from $10 to $1,000. Errors: "Type an amount in dollars.", "Use whole dollars.", "From $10.00 to $1000.00."
+  - An unticked box: "Make these credits usable now. I understand that if I cancel within 14 days, I get a refund only for the credits I have not used."
+  - **Pay $25.00 by card**: off until the amount is valid and the box is ticked. It opens Stripe's payment page (`POST /api/hosted/topups`).
+  - Small print: "You pay on a secure Stripe page, then come back here. One dollar paid gives one dollar of credits; tax may be added where the law asks for it. Credits don't expire, and you can ask for a refund of unused credits within 14 days."
+  - Back from Stripe (`?topup=<session>` or `?topup=cancelled`): a toast **"Credits added"** / "$25.00 of credits are on your account now.", **"Payment in progress"**, **"Payment not finished"** or **"Payment cancelled"** / "Nothing was charged." The page then removes `?topup=` from the address.
+  - **Save this card for auto-recharge** (since 2026-12-06), an unticked, optional box under the first: "Save this card for auto-recharge. Stripe keeps the card. We charge it only after you turn on auto-recharge in Settings → Credits. You can remove the card there at any time. (Optional.)" Pay does not need it.
+  - **Test mode** (Stripe test key, the payment pilot): a sand-coloured note with a flask icon above the presets: "**Test mode: no real money is taken.** Pay with the test card **4242 4242 4242 4242**, any future date and any CVC. Each account can buy up to $50.00 of test credits; you can buy $X more." The presets are **$10** and **$25**, and the most per top-up is $25. Past the limit the form says so and Pay stays off. Screenshots: `_deliverables/2026-12-06_stripe-test-pilot/01`, `02`, `03`.
+- **Back to your build** (since 2026-12-06): a top-up started from a build's page or the new-build wizard remembers that page for the tab. Back from Stripe, a banner on top of Settings says "Your build is waiting. Go back to it to start or resume it." with **Back to your build** and **Stay here** (from any other page: "Credits added. Go back to where you were." with **Go back**) (pilot screenshot `14`).
+- **Auto-recharge** card (since 2026-12-06; only when card payments are on): a title with an **On**/**Off** badge and "When a build leaves your free credits below the low mark, your saved card pays to bring them up to the refill amount. Builds then don't stop for credits." (test mode adds "Test mode: the test card is charged, no real money.").
+  - No saved card: "To use it, add credits once with "Save this card for auto-recharge" ticked."
+  - With a card: "Saved card: Visa •••• 4242" and **Remove card** (toast "Card removed" / "Auto-recharge is off."). A card issued in India: "Cards issued in India can't be charged automatically. Add credits by hand instead."
+  - **Turn on auto-recharge** (checkbox), **Low mark (USD)** (whole dollars $5–$1,000) and **Refill to (USD)** (at least the low mark + $10, up to $2,000).
+  - When it is turned on, or the amounts change while it is on, an unticked consent box shows the full text with the amounts and limits ("I let Manasites charge my saved card when my free credits fall below $10.00 after a build: enough to bring them up to $50.00, at most $25.00 a payment, 2 payments a day and $200.00 a month. …"). **Save** stays off until it is ticked. Toasts: "Auto-recharge is on" / "Auto-recharge is off".
+  - After a failure: "Auto-recharge turned off: <reason>." in amber. After any attempt: "Last auto-recharge: $25.00, paid on 12/6/2026." (or "in progress", "did not go through").
+  - Routes: `GET` and `PUT /api/hosted/auto-recharge`. Screenshots: pilot `05`–`08`.
+- **Billing** card (since 2026-12-06; only once the account has paid by card): "See your invoices, change your card, or cancel a desktop plan on a secure Stripe page. You come back here after." (test mode adds "Test mode: the page shows test payments only.") and **Manage billing** (opens Stripe's customer portal; `POST /api/hosted/billing-portal`). Desktop-plan subscribers reach it here too, after they sign in to app.manasites.com with the same email.
+- **Request credits** (only when card payments are off): amount and note; one open request at a time.
+- **Credit history:** the last 30 entries, newest first. Each row has a coin icon and a label, a date in the browser's short format ("11/28/2026"), and a signed amount ("+$15.00" in green, or "−$1.94"). Test credits have a small amber **Test** badge after the label (since 2026-12-06).
+  - Labels: "Build: <name>" for build charges. Otherwise the entry's note, or a default: "Welcome credits", "Credits bought", "Credits refunded", "Added by Manasites", "Adjusted by Manasites", "Auto-recharge".
+- The credits pill's panel has the same **Add credits** form (narrow layout), opened by its **Add credits** button. Its text adds "A run that fails because of a problem on our side costs nothing."
 
-**Phone (44).** One column; the three tiles stay side by side.
+**Phone (44).** One column; the three tiles stay side by side. In the credit history the date moves under the label, so the label has room (pilot screenshot `07`).
 
 ---
 
@@ -869,10 +935,10 @@ Final statuses are Done, Needs a look, Stopped, Failed and Stopped by you. Delet
 
 **How cost and credits show during and after a build.**
 
-1. **Start, Resume, Retry, Rebuild, or Fix differences:** a **hold** is placed for the "Budget per build" minus what this build was already charged (never more than the free credits). The top bar shows "$X credits · $Y in use", and the free credits drop by the hold (87). "Run check" holds nothing.
+1. **Start, Resume, Retry, Rebuild, or Fix differences:** a **hold** is placed for the build's own budget (else the account's starting budget, for builds made before 2026-12-08) minus what this build was already charged (never more than the free credits). The top bar shows "$X credits · $Y in use", and the free credits drop by the hold (87). "Run check" holds nothing.
 2. **While running:** the card shows the coins figure and the Overview shows "**$X** used of the $Y budget · updating live". The figure is the credits already charged for earlier runs plus this run's AI cost × markup, never above the hold.
 3. **When the run ends** (done, paused, stopped, failed or blocked): the Cloud **charges the AI cost × markup**, never more than the hold, and **frees the rest**. The pill updates within about 5 s. Settings → Credit history gets a line "Build: <name> −$X". A build that runs several times (pause and resume, rebuild, fix) gets one line per run.
-4. **Budget reached:** the AI engine stops at hold ÷ markup. The build becomes "Paused, needs you" with "This build stopped at its budget: what is left is not enough for its next step. Raise "Budget per build" in Settings, then press Resume." (93). Resume holds only "budget − already charged".
+4. **Budget reached:** the AI engine stops at hold ÷ markup. The build becomes "Paused, needs you" with "This build stopped at its budget: what is left is not enough for its next step. Raise this build's budget to carry on." (93). **Raise budget** opens the pop-up as "Raise this build's budget" (buttons: the budget now +$5, +$10 recommended, +$20) and **Resume · up to $X** saves and resumes. Resume holds only "budget − already charged". On a running build the cost meter's **Raise budget** saves only ("This run keeps its budget. The new budget applies when the build resumes…"); route `PUT /api/hosted/jobs/:id/budget`.
 5. **Delete:** any open hold is settled first.
 
 ---
@@ -885,11 +951,12 @@ Final statuses are Done, Needs a look, Stopped, Failed and Stopped by you. Delet
 | **Balance** | Everything on the account. | Settings "Balance"; pill tooltip |
 | **Held / in use** | Credits reserved by running builds. | Pill " · $Y in use"; Settings "In use by running builds" |
 | **Free (available)** | Balance − held. **The pill shows this number.** | Pill; Settings "Free to start builds"; welcome card |
-| **Budget per build** | The most one build may charge. $1–$500 (input steps of $0.50); default $10 for new accounts. Applies to the next run that starts. | Settings; wizard review; Overview "of the $Y budget" |
+| **Build budget** | The most one build may charge, chosen per build in the Cost and budget pop-up (since 2026-12-08). $1–$500. A change applies to the next run that starts. | Cost and budget pop-up; Overview "of the $Y budget" |
+| **Starting budget** | What a new build's pop-up starts on when the account ticked "Use as my starting budget"; also the budget of builds made before 2026-12-08. Default $10 for new accounts. | Settings → Credits (one line) |
 | **Usable for one build** | The budget, or all the free credit when that is less. A build needs at least $1 of free credit to start. | Wizard review credit line |
 | **Hold** | Placed when a run starts: usable amount − already charged for this build. Holds left open by a crashed server expire after 48 h and are not charged. | Not named in the UI; seen as "in use" |
 | **Charge** | Real AI cost × **markup**, capped at the hold; the rest is released. | Credit history "Build: <name>"; card cost |
-| **Markup** | ×2 by default (`CLOUD_CREDIT_MARKUP`; the admin can change it). **It is shown to customers** in Settings: "About $5.00 of AI work at today's rate (×2)". | Settings help; owner Usage "×2 markup" |
+| **Markup** | ×3 by default since 2026-12-05 (`CLOUD_CREDIT_MARKUP`; the admin can change it). Customers no longer see it: the "= up to $X of AI work" help lines were removed on 2026-12-05. | Owner Usage "×3 markup" |
 | **"Run check"** | Free: a scripted comparison with no AI. | Match card "Run check · FREE" |
 | **Spend limits** | Owner-only daily and monthly AI-cost caps for the whole service. At a limit, new runs are refused: "New builds are paused for today: the service has reached its daily AI limit. Please try again tomorrow." Running builds finish. | Usage page; wizard start error |
 | **Credit sources** | Welcome credits at sign-up (once per person; $15 in the demo, a server/admin setting in production), invite codes that carry credits, credit packs (later), and credits added by Manasites support. | Credit history labels |
@@ -919,7 +986,7 @@ An honest list from the code and the 2026-11-28 walk-through, roughly by impact.
 
 **Status and money clarity**
 
-10. **The budget-reached box contradicts itself.** Its first line says "what is left is not enough for its next step. Raise "Budget per build"…", and the second line says ""Budget per build" is now $2.00, so $0.59 is left for this build. Press Resume to carry on." although the budget was not raised. The timeline also shows that stop as a red "First build · Failed" round (93).
+10. **The budget-reached box contradicts itself.** (Old wording; since 2026-12-08 the box sends people to the build's own budget pop-up.) Its first line says "what is left is not enough for its next step. Raise "Budget per build"…", and the second line says ""Budget per build" is now $2.00, so $0.59 is left for this build. Press Resume to carry on." although the budget was not raised. The timeline also shows that stop as a red "First build · Failed" round (93).
 11. **"Updating live" on a paused build.** A "Paused by you" build shows "$0.00 used of the $2.00 budget · updating live", and the status row repeats "Paused by you" twice (90).
 12. **The "×2" markup arithmetic is shown to customers** in Settings ("About $5.00 of AI work at today's rate (×2).").
 
@@ -967,7 +1034,7 @@ These exist in the same code but are switched off when `isHosted()` is true, or 
 2. **Hero:** "Your website, rebuilt as a *Shopify theme*." with **Start building** and "See pricing", a note that sign-in needs no password, and an illustration of a page broken into numbered sections next to a draft theme's section list.
 3. **How it works:** "Show it your website", "Connect your Shopify store", "Press start, then review".
 4. **What you get:** sections and blocks you can edit; pages, menus, blog and products; checked against your website; a themes mock-up with the new theme as a draft next to the current one.
-5. **Pricing:** one-time credit packs (Starter, Growth, Agency) that never expire, three promises ("Set a limit", "Pay what it uses", "Stopped early?") and a desktop offer.
+5. **Pricing:** one-time credit packs (Starter, Growth, Agency) that never expire, three promises ("Set a limit", "Pay what it uses", "Stopped early?") and a desktop offer. *(This item is older than the current pricing section: Desktop app plans Solo, Studio, Agency, and Web app sizes with "Price soon".)* **Payment pilot (since 2026-12-06):** while the Cloud has a Stripe **test** key, everyone sees "Card checkout soon" and no buy buttons. A visitor who opens the page with `?pilot=1` (remembered for the browser tab) sees the **Subscribe** buttons and the note "Test mode: no real money is taken. Pay with the test card 4242 4242 4242 4242, any future date and any CVC." Pilot screenshots `10` (public) and `11` (pilot).
 6. **FAQ ("Good to know before you start").**
 7. **Final call to action** with **Start building**.
 8. **Footer:** nav links, the trademark note, and a phone dock.

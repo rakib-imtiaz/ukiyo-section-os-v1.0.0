@@ -1,0 +1,976 @@
+{
+  "scoringVersion": 2,
+  "presence": 1,
+  "text": 0.9489,
+  "catalogUnseeded": [],
+  "templates": [
+    "product (10 pages)",
+    "collection (5 pages)"
+  ],
+  "notChecked": [
+    {
+      "route": "/contact",
+      "reason": "the React page shows no content bands"
+    },
+    {
+      "route": "/shop?cat=candles",
+      "reason": "the React page shows no content bands"
+    },
+    {
+      "route": "/shop?cat=diffusers",
+      "reason": "the React page shows no content bands"
+    },
+    {
+      "route": "/shop?cat=gift-sets",
+      "reason": "the React page shows no content bands"
+    },
+    {
+      "route": "/shop?cat=room-sprays",
+      "reason": "the React page shows no content bands"
+    }
+  ],
+  "captureProblems": [],
+  "captureFailed": null,
+  "pages": [
+    {
+      "route": "/",
+      "shopifyPath": "/",
+      "status": "ok",
+      "reactSections": 4,
+      "matched": 4,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 1,
+      "sections": [
+        {
+          "react": "Light something slow.",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              6,
+              2,
+              1
+            ],
+            "shopify": [
+              6,
+              2,
+              1
+            ]
+          }
+        },
+        {
+          "react": "Bestsellers",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              8,
+              5,
+              5
+            ],
+            "shopify": [
+              8,
+              5,
+              5
+            ]
+          }
+        },
+        {
+          "react": "Poured in a boatyard, ten candles at a time.",
+          "order": [
+            2,
+            2
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              1,
+              1,
+              1
+            ],
+            "shopify": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "react": "cedar smoke fills the whole flat without being",
+          "order": [
+            3,
+            3
+          ],
+          "textScore": 1,
+          "structureMatch": false,
+          "counts": {
+            "react": [
+              5,
+              0,
+              0
+            ],
+            "shopify": [
+              15,
+              0,
+              0
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "route": "/about",
+      "shopifyPath": "/pages/about",
+      "status": "ok",
+      "reactSections": 3,
+      "matched": 3,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 1,
+      "sections": [
+        {
+          "react": "A camping stove, a borrowed pot and a lot of cedar.",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              1,
+              0,
+              1
+            ],
+            "shopify": [
+              1,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "What we care about",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              0,
+              0,
+              4
+            ],
+            "shopify": [
+              0,
+              0,
+              4
+            ]
+          }
+        },
+        {
+          "react": "Visit the workshop",
+          "order": [
+            2,
+            2
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              1,
+              2,
+              1
+            ],
+            "shopify": [
+              1,
+              2,
+              1
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "route": "/contact",
+      "shopifyPath": "/pages/contact",
+      "status": "not_checked",
+      "reactSections": 0,
+      "matched": 0,
+      "missing": 0,
+      "extra": 0,
+      "textScore": null,
+      "reason": "the React page shows no content bands"
+    },
+    {
+      "route": "/faq",
+      "shopifyPath": "/pages/faq",
+      "status": "ok",
+      "reactSections": 1,
+      "matched": 1,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 1,
+      "sections": [
+        {
+          "react": "Questions, answered",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 1,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              7,
+              1,
+              1
+            ],
+            "shopify": [
+              7,
+              1,
+              1
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "route": "/product/amber-hour",
+      "shopifyPath": "/products/amber-hour",
+      "status": "ok",
+      "reactSections": 2,
+      "matched": 2,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.919,
+      "template": "product",
+      "sections": [
+        {
+          "react": "Amber Hour",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 0.838,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              7,
+              0,
+              1
+            ],
+            "shopify": [
+              7,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "You may also like",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 1,
+          "structureMatch": false,
+          "counts": {
+            "react": [
+              6,
+              3,
+              4
+            ],
+            "shopify": [
+              3,
+              3,
+              4
+            ]
+          },
+          "related": true
+        }
+      ]
+    },
+    {
+      "route": "/product/cedar-and-smoke",
+      "shopifyPath": "/products/cedar-and-smoke",
+      "status": "ok",
+      "reactSections": 2,
+      "matched": 2,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.992,
+      "template": "product",
+      "sections": [
+        {
+          "react": "Cedar & Smoke",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 0.983,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              7,
+              0,
+              1
+            ],
+            "shopify": [
+              7,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "You may also like",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 1,
+          "structureMatch": false,
+          "counts": {
+            "react": [
+              6,
+              3,
+              4
+            ],
+            "shopify": [
+              3,
+              3,
+              4
+            ]
+          },
+          "related": true
+        }
+      ]
+    },
+    {
+      "route": "/product/citrus-grove-spray",
+      "shopifyPath": "/products/citrus-grove-spray",
+      "status": "ok",
+      "reactSections": 2,
+      "matched": 2,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.902,
+      "template": "product",
+      "sections": [
+        {
+          "react": "Citrus Grove Spray",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 0.804,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              7,
+              0,
+              1
+            ],
+            "shopify": [
+              7,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "You may also like",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 1,
+          "structureMatch": false,
+          "counts": {
+            "react": [
+              2,
+              1,
+              2
+            ],
+            "shopify": [
+              4,
+              4,
+              5
+            ]
+          },
+          "related": true
+        }
+      ]
+    },
+    {
+      "route": "/product/fig-leaf",
+      "shopifyPath": "/products/fig-leaf",
+      "status": "ok",
+      "reactSections": 2,
+      "matched": 2,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.928,
+      "template": "product",
+      "sections": [
+        {
+          "react": "Fig Leaf",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 0.857,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              7,
+              0,
+              1
+            ],
+            "shopify": [
+              7,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "You may also like",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 1,
+          "structureMatch": false,
+          "counts": {
+            "react": [
+              6,
+              3,
+              4
+            ],
+            "shopify": [
+              3,
+              3,
+              4
+            ]
+          },
+          "related": true
+        }
+      ]
+    },
+    {
+      "route": "/product/linen-room-spray",
+      "shopifyPath": "/products/linen-room-spray",
+      "status": "ok",
+      "reactSections": 2,
+      "matched": 2,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.904,
+      "template": "product",
+      "sections": [
+        {
+          "react": "Linen Room Spray",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 0.808,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              7,
+              0,
+              1
+            ],
+            "shopify": [
+              7,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "You may also like",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 1,
+          "structureMatch": false,
+          "counts": {
+            "react": [
+              2,
+              1,
+              2
+            ],
+            "shopify": [
+              4,
+              4,
+              5
+            ]
+          },
+          "related": true
+        }
+      ]
+    },
+    {
+      "route": "/product/meadow-reed-diffuser",
+      "shopifyPath": "/products/meadow-reed-diffuser",
+      "status": "ok",
+      "reactSections": 2,
+      "matched": 2,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.908,
+      "template": "product",
+      "sections": [
+        {
+          "react": "Meadow Reed Diffuser",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 0.817,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              7,
+              0,
+              1
+            ],
+            "shopify": [
+              7,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "You may also like",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 1,
+          "structureMatch": false,
+          "counts": {
+            "react": [
+              2,
+              1,
+              2
+            ],
+            "shopify": [
+              4,
+              4,
+              5
+            ]
+          },
+          "related": true
+        }
+      ]
+    },
+    {
+      "route": "/product/salt-and-sage",
+      "shopifyPath": "/products/salt-and-sage",
+      "status": "ok",
+      "reactSections": 2,
+      "matched": 2,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.93,
+      "template": "product",
+      "sections": [
+        {
+          "react": "Salt & Sage",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 0.86,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              7,
+              0,
+              1
+            ],
+            "shopify": [
+              7,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "You may also like",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 1,
+          "structureMatch": false,
+          "counts": {
+            "react": [
+              6,
+              3,
+              4
+            ],
+            "shopify": [
+              3,
+              3,
+              4
+            ]
+          },
+          "related": true
+        }
+      ]
+    },
+    {
+      "route": "/product/the-cabin-trio",
+      "shopifyPath": "/products/the-cabin-trio",
+      "status": "ok",
+      "reactSections": 2,
+      "matched": 2,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.939,
+      "template": "product",
+      "sections": [
+        {
+          "react": "The Cabin Trio",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 0.877,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              7,
+              0,
+              1
+            ],
+            "shopify": [
+              7,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "You may also like",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 1,
+          "structureMatch": false,
+          "counts": {
+            "react": [
+              2,
+              1,
+              2
+            ],
+            "shopify": [
+              4,
+              4,
+              5
+            ]
+          },
+          "related": true
+        }
+      ]
+    },
+    {
+      "route": "/product/the-slow-sunday-set",
+      "shopifyPath": "/products/the-slow-sunday-set",
+      "status": "ok",
+      "reactSections": 2,
+      "matched": 2,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.933,
+      "template": "product",
+      "sections": [
+        {
+          "react": "The Slow Sunday Set",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 0.867,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              7,
+              0,
+              1
+            ],
+            "shopify": [
+              7,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "You may also like",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 1,
+          "structureMatch": false,
+          "counts": {
+            "react": [
+              2,
+              1,
+              2
+            ],
+            "shopify": [
+              4,
+              4,
+              5
+            ]
+          },
+          "related": true
+        }
+      ]
+    },
+    {
+      "route": "/product/winter-orchard-diffuser",
+      "shopifyPath": "/products/winter-orchard-diffuser",
+      "status": "ok",
+      "reactSections": 2,
+      "matched": 2,
+      "missing": 0,
+      "extra": 0,
+      "textScore": 0.912,
+      "template": "product",
+      "sections": [
+        {
+          "react": "Winter Orchard Diffuser",
+          "order": [
+            0,
+            0
+          ],
+          "textScore": 0.824,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              7,
+              0,
+              1
+            ],
+            "shopify": [
+              7,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "react": "You may also like",
+          "order": [
+            1,
+            1
+          ],
+          "textScore": 1,
+          "structureMatch": false,
+          "counts": {
+            "react": [
+              2,
+              1,
+              2
+            ],
+            "shopify": [
+              4,
+              4,
+              5
+            ]
+          },
+          "related": true
+        }
+      ]
+    },
+    {
+      "route": "/shop",
+      "shopifyPath": "/collections/all",
+      "status": "ok",
+      "reactSections": 1,
+      "matched": 1,
+      "missing": 0,
+      "extra": 1,
+      "textScore": 0.974,
+      "template": "collection",
+      "sections": [
+        {
+          "react": "Cedar & Smoke",
+          "order": [
+            0,
+            1
+          ],
+          "textScore": 0.974,
+          "structureMatch": true,
+          "counts": {
+            "react": [
+              20,
+              10,
+              10
+            ],
+            "shopify": [
+              20,
+              10,
+              10
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "route": "/shop?cat=candles",
+      "shopifyPath": "/collections/candles",
+      "status": "not_checked",
+      "reactSections": 0,
+      "matched": 0,
+      "missing": 0,
+      "extra": 0,
+      "textScore": null,
+      "template": "collection",
+      "reason": "the React page shows no content bands"
+    },
+    {
+      "route": "/shop?cat=diffusers",
+      "shopifyPath": "/collections/diffusers",
+      "status": "not_checked",
+      "reactSections": 0,
+      "matched": 0,
+      "missing": 0,
+      "extra": 0,
+      "textScore": null,
+      "template": "collection",
+      "reason": "the React page shows no content bands"
+    },
+    {
+      "route": "/shop?cat=gift-sets",
+      "shopifyPath": "/collections/gift-sets",
+      "status": "not_checked",
+      "reactSections": 0,
+      "matched": 0,
+      "missing": 0,
+      "extra": 0,
+      "textScore": null,
+      "template": "collection",
+      "reason": "the React page shows no content bands"
+    },
+    {
+      "route": "/shop?cat=room-sprays",
+      "shopifyPath": "/collections/room-sprays",
+      "status": "not_checked",
+      "reactSections": 0,
+      "matched": 0,
+      "missing": 0,
+      "extra": 0,
+      "textScore": null,
+      "template": "collection",
+      "reason": "the React page shows no content bands"
+    }
+  ],
+  "issues": [
+    {
+      "id": "s2-1",
+      "kind": "text_drift",
+      "page": "/product/amber-hour",
+      "title": "\"Amber Hour\" text drifts from React (84% match)",
+      "detail": "React strings missing/different on Shopify:\n> CANDLES Amber Hour Golden light, slow evenings $36 Resinous amber, tonka bean and a spoon of honey.\n> AMBER RESIN TONKA BEAN HONEY SIZE 4 oz travel tin 8 oz glass jar 14 oz three-wick 1 ADD TO CART · $36 Burn time 55 hours Wax 100% soy, cotton wick Poured Portland, Maine Free shipping over $60.",
+      "key": "text_drift|/product/amber-hour|\"amber hour\" text drifts from react"
+    },
+    {
+      "id": "s2-2",
+      "kind": "text_drift",
+      "page": "/product/citrus-grove-spray",
+      "title": "\"Citrus Grove Spray\" text drifts from React (80% match)",
+      "detail": "React strings missing/different on Shopify:\n> ROOM SPRAYS Citrus Grove Spray A bowl of oranges on the table $22 Blood orange, mandarin peel and a little neroli.\n> BLOOD ORANGE MANDARIN NEROLI SIZE 50 ml 100 ml 1 ADD TO CART · $22 Wax 100% soy, cotton wick Poured Portland, Maine Free shipping over $60.",
+      "key": "text_drift|/product/citrus-grove-spray|\"citrus grove spray\" text drifts from react"
+    },
+    {
+      "id": "s2-3",
+      "kind": "text_drift",
+      "page": "/product/fig-leaf",
+      "title": "\"Fig Leaf\" text drifts from React (86% match)",
+      "detail": "React strings missing/different on Shopify:\n> CANDLES Fig Leaf Green, milky and a little bit sunny $32 Crushed fig leaf, coconut milk and a hint of green tea.\n> FIG LEAF COCONUT MILK GREEN TEA SIZE 4 oz travel tin 8 oz glass jar 14 oz three-wick 1 ADD TO CART · $32 Burn time 50 hours Wax 100% soy, cotton wick Poured Portland, Maine Free shipping over $60.",
+      "key": "text_drift|/product/fig-leaf|\"fig leaf\" text drifts from react"
+    },
+    {
+      "id": "s2-4",
+      "kind": "text_drift",
+      "page": "/product/linen-room-spray",
+      "title": "\"Linen Room Spray\" text drifts from React (81% match)",
+      "detail": "React strings missing/different on Shopify:\n> ROOM SPRAYS Linen Room Spray Fresh sheets, any day of the week $22 Cotton blossom, lavender and a touch of bergamot.\n> COTTON BLOSSOM LAVENDER BERGAMOT SIZE 50 ml 100 ml 1 ADD TO CART · $22 Wax 100% soy, cotton wick Poured Portland, Maine Free shipping over $60.",
+      "key": "text_drift|/product/linen-room-spray|\"linen room spray\" text drifts from react"
+    },
+    {
+      "id": "s2-5",
+      "kind": "text_drift",
+      "page": "/product/meadow-reed-diffuser",
+      "title": "\"Meadow Reed Diffuser\" text drifts from React (82% match)",
+      "detail": "React strings missing/different on Shopify:\n> DIFFUSERS Meadow Reed Diffuser Quiet fragrance, no flame $54 Wild chamomile, cut grass and white clover in a fluted glass bottle with natural rattan reeds.\n> CHAMOMILE CUT GRASS WHITE CLOVER SIZE 100 ml 200 ml 1 ADD TO CART · $54 Wax 100% soy, cotton wick Poured Portland, Maine Free shipping over $60.",
+      "key": "text_drift|/product/meadow-reed-diffuser|\"meadow reed diffuser\" text drifts from react"
+    },
+    {
+      "id": "s2-6",
+      "kind": "text_drift",
+      "page": "/product/salt-and-sage",
+      "title": "\"Salt & Sage\" text drifts from React (86% match)",
+      "detail": "React strings missing/different on Shopify:\n> CANDLES Salt & Sage A walk along the harbour wall $32 Sea salt, wild sage and driftwood.\n> SEA SALT WILD SAGE DRIFTWOOD SIZE 4 oz travel tin 8 oz glass jar 14 oz three-wick 1 ADD TO CART · $32 Burn time 50 hours Wax 100% soy, cotton wick Poured Portland, Maine Free shipping over $60.",
+      "key": "text_drift|/product/salt-and-sage|\"salt & sage\" text drifts from react"
+    },
+    {
+      "id": "s2-7",
+      "kind": "text_drift",
+      "page": "/product/the-cabin-trio",
+      "title": "\"The Cabin Trio\" text drifts from React (88% match)",
+      "detail": "React strings missing/different on Shopify:\n> GIFT SETS The Cabin Trio Three 4 oz tins for cold weather $84 Cedar & Smoke, Amber Hour and Salt & Sage in travel tins.\n> CEDAR AMBER SEA SALT SIZE Gift boxed 1 ADD TO CART · $84 Burn time 3 x 20 hours Wax 100% soy, cotton wick Poured Portland, Maine Free shipping over $60.",
+      "key": "text_drift|/product/the-cabin-trio|\"the cabin trio\" text drifts from react"
+    },
+    {
+      "id": "s2-8",
+      "kind": "text_drift",
+      "page": "/product/the-slow-sunday-set",
+      "title": "\"The Slow Sunday Set\" text drifts from React (87% match)",
+      "detail": "React strings missing/different on Shopify:\n> GIFT SETS The Slow Sunday Set Candle, spray and matches $72 Our 8 oz Fig Leaf candle, a 50 ml Linen Room Spray and a box of long matches, wrapped in recycled paper with a handwritten card.\n> FIG LEAF COTTON BLOSSOM MATCHES INCLUDED SIZE Gift boxed 1 ADD TO CART · $72 Wax 100% soy, cotton wick Poured Portland, Maine Free shipping over $60.",
+      "key": "text_drift|/product/the-slow-sunday-set|\"the slow sunday set\" text drifts from react"
+    },
+    {
+      "id": "s2-9",
+      "kind": "text_drift",
+      "page": "/product/winter-orchard-diffuser",
+      "title": "\"Winter Orchard Diffuser\" text drifts from React (82% match)",
+      "detail": "React strings missing/different on Shopify:\n> DIFFUSERS Winter Orchard Diffuser Baked apple and clove $54 Spiced apple, clove bud and a little cinnamon bark.\n> BAKED APPLE CLOVE CINNAMON BARK SIZE 100 ml 200 ml 1 ADD TO CART · $54 Wax 100% soy, cotton wick Poured Portland, Maine Free shipping over $60.",
+      "key": "text_drift|/product/winter-orchard-diffuser|\"winter orchard diffuser\" text drifts from react"
+    },
+    {
+      "id": "s2-10",
+      "kind": "extra_section",
+      "page": "/shop",
+      "title": "Extra Shopify section not in React: \"all candles diffusers room sprays gift sets sort\"",
+      "detail": "Excerpt: All Candles Diffusers Room Sprays Gift Sets Sort by Featured Price: low to high Price: high to low Name A to Z 10 products",
+      "key": "extra_section|/shop|extra shopify section not in react: \"all candles diffusers room sprays gift sets sort\""
+    }
+  ],
+  "accepted": []
+}

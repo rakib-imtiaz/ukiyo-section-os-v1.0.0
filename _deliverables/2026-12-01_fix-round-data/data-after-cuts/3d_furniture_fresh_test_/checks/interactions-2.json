@@ -1,0 +1,606 @@
+{
+  "scoringVersion": 2,
+  "interaction": 0.8361,
+  "tested": 183,
+  "same": 153,
+  "untested": 134,
+  "reused": 138,
+  "issues": [
+    {
+      "id": "i2-2",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"View T01 Dining Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"view t# dining table\" (main)"
+    },
+    {
+      "id": "i2-3",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"View S01 Slab Bench\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"view s# slab bench\" (main)"
+    },
+    {
+      "id": "i2-4",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"View ST02 Sideboard\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"view st# sideboard\" (main)"
+    },
+    {
+      "id": "i2-5",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"View ST01 Wall Shelving\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"view st# wall shelving\" (main)"
+    },
+    {
+      "id": "i2-6",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"View T06 Coffee Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"view t# coffee table\" (main)"
+    },
+    {
+      "id": "i2-7",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"View T05 Sofa Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"view t# sofa table\" (main)"
+    },
+    {
+      "id": "i2-8",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"Explore the collection\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"explore the collection\" (main)"
+    },
+    {
+      "id": "i2-9",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"Watch the room take shape\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"watch the room take shape\" (main)"
+    },
+    {
+      "id": "i2-10",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"S01 Slab Bench · $1,450\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"s# slab bench · $#,#\" (main)"
+    },
+    {
+      "id": "i2-11",
+      "kind": "missing_interaction",
+      "page": "/",
+      "title": "Missing on Shopify: button \"Explore Seating, 2 pieces\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/|missing on shopify: button \"explore seating, # pieces\" (main)"
+    },
+    {
+      "id": "i2-19",
+      "kind": "interaction_target",
+      "page": "/about",
+      "title": "\"About\" behaves differently — on every page",
+      "detail": "React: no visible effect · Shopify: opens overlay/modal",
+      "key": "interaction_target|/about|\"about\" behaves differently — on every page"
+    },
+    {
+      "id": "i2-23",
+      "kind": "missing_interaction",
+      "page": "/seating",
+      "title": "Missing on Shopify: button \"Favorite S01 Slab Bench\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/seating|missing on shopify: button \"favorite s# slab bench\" (main)"
+    },
+    {
+      "id": "i2-24",
+      "kind": "missing_interaction",
+      "page": "/seating",
+      "title": "Missing on Shopify: button \"Quick add S01 Slab Bench to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/seating|missing on shopify: button \"quick add s# slab bench to bag\" (main)"
+    },
+    {
+      "id": "i2-30",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: div \"Quick view ST03 Bookshelf\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: div \"quick view st# bookshelf\" (main)"
+    },
+    {
+      "id": "i2-31",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: button \"Favorite ST03 Bookshelf\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: button \"favorite st# bookshelf\" (main)"
+    },
+    {
+      "id": "i2-32",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: button \"Quick add ST03 Bookshelf to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: button \"quick add st# bookshelf to bag\" (main)"
+    },
+    {
+      "id": "i2-33",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: button \"Quick add ST04 Golf Bag Storage to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: button \"quick add st# golf bag storage to bag\" (main)"
+    },
+    {
+      "id": "i2-34",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: button \"Favorite ST05 Coat Rack\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: button \"favorite st# coat rack\" (main)"
+    },
+    {
+      "id": "i2-35",
+      "kind": "missing_interaction",
+      "page": "/storage",
+      "title": "Missing on Shopify: button \"Quick add ST05 Coat Rack to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/storage|missing on shopify: button \"quick add st# coat rack to bag\" (main)"
+    },
+    {
+      "id": "i2-45",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: div \"Quick view T08 Trestle Dining Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: div \"quick view t# trestle dining table\" (main)"
+    },
+    {
+      "id": "i2-46",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Favorite T08 Trestle Dining Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"favorite t# trestle dining table\" (main)"
+    },
+    {
+      "id": "i2-47",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Quick add T08 Trestle Dining Table to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"quick add t# trestle dining table to bag\" (main)"
+    },
+    {
+      "id": "i2-48",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: div \"Quick view T09 Low Coffee Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: div \"quick view t# low coffee table\" (main)"
+    },
+    {
+      "id": "i2-49",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Favorite T09 Low Coffee Table\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"favorite t# low coffee table\" (main)"
+    },
+    {
+      "id": "i2-50",
+      "kind": "missing_interaction",
+      "page": "/tables",
+      "title": "Missing on Shopify: button \"Quick add T09 Low Coffee Table to bag\" (main)",
+      "detail": "Interactive element absent from the clone.",
+      "key": "missing_interaction|/tables|missing on shopify: button \"quick add t# low coffee table to bag\" (main)"
+    }
+  ],
+  "informational": [
+    {
+      "id": "i2-1",
+      "kind": "coverage_gap",
+      "page": "/",
+      "title": "38 interactive element(s) beyond the 15-click budget were not exercised",
+      "detail": "These elements are EXCLUDED from the interaction score (untested is not passed).",
+      "key": "coverage_gap|/|# interactive element(s) beyond the #-click budget were not exercised"
+    },
+    {
+      "id": "i2-12",
+      "kind": "coverage_gap",
+      "page": "/",
+      "title": "13 control(s) could not be clicked on the React site",
+      "detail": "Not scored (the original itself did not respond to the click): Vior Woodworks, Tables, Seating, Storage, Kitchen, Collection, Kennels, Custom Furniture, ….",
+      "key": "coverage_gap|/|# control(s) could not be clicked on the react site"
+    },
+    {
+      "id": "i2-13",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: a \"Skip to content\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: a \"skip to content\""
+    },
+    {
+      "id": "i2-14",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: a \"Shop the room\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: a \"shop the room\""
+    },
+    {
+      "id": "i2-15",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: a \"Design a custom piece\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: a \"design a custom piece\""
+    },
+    {
+      "id": "i2-16",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: a \"Instagram\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: a \"instagram\" — on every page"
+    },
+    {
+      "id": "i2-17",
+      "kind": "extra_interaction",
+      "page": "/",
+      "title": "Extra on Shopify: a \"Pinterest\" — on every page",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/|extra on shopify: a \"pinterest\" — on every page"
+    },
+    {
+      "id": "i2-18",
+      "kind": "coverage_gap",
+      "page": "/about",
+      "title": "2 interactive element(s) beyond the 15-click budget were not exercised",
+      "detail": "These elements are EXCLUDED from the interaction score (untested is not passed).",
+      "key": "coverage_gap|/about|# interactive element(s) beyond the #-click budget were not exercised"
+    },
+    {
+      "id": "i2-20",
+      "kind": "coverage_gap",
+      "page": "/kitchen",
+      "title": "6 interactive element(s) beyond the 15-click budget were not exercised",
+      "detail": "These elements are EXCLUDED from the interaction score (untested is not passed).",
+      "key": "coverage_gap|/kitchen|# interactive element(s) beyond the #-click budget were not exercised"
+    },
+    {
+      "id": "i2-21",
+      "kind": "coverage_gap",
+      "page": "/kitchen",
+      "title": "13 control(s) could not be clicked on the React site",
+      "detail": "Not scored (the original itself did not respond to the click): Vior Woodworks, Tables, Seating, Storage, Kitchen, Collection, Kennels, Custom Furniture, ….",
+      "key": "coverage_gap|/kitchen|# control(s) could not be clicked on the react site"
+    },
+    {
+      "id": "i2-22",
+      "kind": "extra_interaction",
+      "page": "/kitchen",
+      "title": "Extra on Shopify: a \"Skip to content\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/kitchen|extra on shopify: a \"skip to content\""
+    },
+    {
+      "id": "i2-25",
+      "kind": "coverage_gap",
+      "page": "/seating",
+      "title": "12 control(s) could not be clicked on the React site",
+      "detail": "Not scored (the original itself did not respond to the click): Vior Woodworks, Tables, Seating, Storage, Kitchen, Collection, Kennels, Custom Furniture, ….",
+      "key": "coverage_gap|/seating|# control(s) could not be clicked on the react site"
+    },
+    {
+      "id": "i2-26",
+      "kind": "extra_interaction",
+      "page": "/seating",
+      "title": "Extra on Shopify: a \"Skip to content\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/seating|extra on shopify: a \"skip to content\""
+    },
+    {
+      "id": "i2-27",
+      "kind": "extra_interaction",
+      "page": "/seating",
+      "title": "Extra on Shopify: button \"Favorite S03 Slab Bench\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/seating|extra on shopify: button \"favorite s# slab bench\""
+    },
+    {
+      "id": "i2-28",
+      "kind": "extra_interaction",
+      "page": "/seating",
+      "title": "Extra on Shopify: button \"Quick add S03 Slab Bench\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/seating|extra on shopify: button \"quick add s# slab bench\""
+    },
+    {
+      "id": "i2-29",
+      "kind": "coverage_gap",
+      "page": "/storage",
+      "title": "4 interactive element(s) beyond the 15-click budget were not exercised",
+      "detail": "These elements are EXCLUDED from the interaction score (untested is not passed).",
+      "key": "coverage_gap|/storage|# interactive element(s) beyond the #-click budget were not exercised"
+    },
+    {
+      "id": "i2-36",
+      "kind": "coverage_gap",
+      "page": "/storage",
+      "title": "12 control(s) could not be clicked on the React site",
+      "detail": "Not scored (the original itself did not respond to the click): Vior Woodworks, Tables, Seating, Storage, Kitchen, Collection, Kennels, Custom Furniture, ….",
+      "key": "coverage_gap|/storage|# control(s) could not be clicked on the react site"
+    },
+    {
+      "id": "i2-37",
+      "kind": "extra_interaction",
+      "page": "/storage",
+      "title": "Extra on Shopify: a \"Skip to content\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/storage|extra on shopify: a \"skip to content\""
+    },
+    {
+      "id": "i2-38",
+      "kind": "extra_interaction",
+      "page": "/storage",
+      "title": "Extra on Shopify: div \"Quick view BS01 Bookshelf\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/storage|extra on shopify: div \"quick view bs# bookshelf\""
+    },
+    {
+      "id": "i2-39",
+      "kind": "extra_interaction",
+      "page": "/storage",
+      "title": "Extra on Shopify: button \"Favorite BS01 Bookshelf\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/storage|extra on shopify: button \"favorite bs# bookshelf\""
+    },
+    {
+      "id": "i2-40",
+      "kind": "extra_interaction",
+      "page": "/storage",
+      "title": "Extra on Shopify: button \"Quick add BS01 Bookshelf\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/storage|extra on shopify: button \"quick add bs# bookshelf\""
+    },
+    {
+      "id": "i2-41",
+      "kind": "extra_interaction",
+      "page": "/storage",
+      "title": "Extra on Shopify: button \"Favorite D04 Coat Rack\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/storage|extra on shopify: button \"favorite d# coat rack\""
+    },
+    {
+      "id": "i2-42",
+      "kind": "extra_interaction",
+      "page": "/storage",
+      "title": "Extra on Shopify: button \"Quick add D04 Coat Rack\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/storage|extra on shopify: button \"quick add d# coat rack\""
+    },
+    {
+      "id": "i2-43",
+      "kind": "extra_interaction",
+      "page": "/storage",
+      "title": "Extra on Shopify: button \"Quick add ST03 Golf Bag Storage\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/storage|extra on shopify: button \"quick add st# golf bag storage\""
+    },
+    {
+      "id": "i2-44",
+      "kind": "coverage_gap",
+      "page": "/tables",
+      "title": "13 interactive element(s) beyond the 15-click budget were not exercised",
+      "detail": "These elements are EXCLUDED from the interaction score (untested is not passed).",
+      "key": "coverage_gap|/tables|# interactive element(s) beyond the #-click budget were not exercised"
+    },
+    {
+      "id": "i2-51",
+      "kind": "coverage_gap",
+      "page": "/tables",
+      "title": "12 control(s) could not be clicked on the React site",
+      "detail": "Not scored (the original itself did not respond to the click): Vior Woodworks, Tables, Seating, Storage, Kitchen, Collection, Kennels, Custom Furniture, ….",
+      "key": "coverage_gap|/tables|# control(s) could not be clicked on the react site"
+    },
+    {
+      "id": "i2-52",
+      "kind": "extra_interaction",
+      "page": "/tables",
+      "title": "Extra on Shopify: a \"Skip to content\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/tables|extra on shopify: a \"skip to content\""
+    },
+    {
+      "id": "i2-53",
+      "kind": "coverage_gap",
+      "page": "/woodsmiths",
+      "title": "12 control(s) could not be clicked on the React site",
+      "detail": "Not scored (the original itself did not respond to the click): Vior Woodworks, Tables, Seating, Storage, Kitchen, Collection, Kennels, Custom Furniture, ….",
+      "key": "coverage_gap|/woodsmiths|# control(s) could not be clicked on the react site"
+    },
+    {
+      "id": "i2-54",
+      "kind": "extra_interaction",
+      "page": "/woodsmiths",
+      "title": "Extra on Shopify: a \"Skip to content\"",
+      "detail": "Not present in the React original (informational).",
+      "key": "extra_interaction|/woodsmiths|extra on shopify: a \"skip to content\""
+    }
+  ],
+  "accepted": [],
+  "pages": [
+    {
+      "route": "/",
+      "elements": 55,
+      "tested": 12,
+      "same": 2,
+      "different": 0,
+      "missing": 10,
+      "clicked": 13,
+      "reused": 0,
+      "verifiedStatic": 2,
+      "untested": 43,
+      "skippedClicks": 38,
+      "seconds": 292
+    },
+    {
+      "route": "/about",
+      "elements": 32,
+      "tested": 13,
+      "same": 12,
+      "different": 1,
+      "missing": 0,
+      "clicked": 12,
+      "reused": 13,
+      "verifiedStatic": 2,
+      "untested": 13,
+      "skippedClicks": 2,
+      "status": "error",
+      "reason": "page.goto: Navigation to \"https://zapjjhodwyqyk.kimi.page/#/about\" is interrupted by another navigation to \"about:blank\"\nCall log:\n  - navigating to \"https://zapjjhodwyqyk.kimi.page/#/about\", waiting "
+    },
+    {
+      "route": "/collection",
+      "elements": 0,
+      "tested": 0,
+      "same": 0,
+      "different": 0,
+      "missing": 0,
+      "clicked": 0,
+      "reused": 0,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "status": "error",
+      "reason": "page.goto: Navigation to \"https://zapjjhodwyqyk.kimi.page/#/collection\" is interrupted by another navigation to \"about:blank\"\nCall log:\n  - navigating to \"https://zapjjhodwyqyk.kimi.page/#/collection\""
+    },
+    {
+      "route": "/custom-furniture",
+      "elements": 0,
+      "tested": 0,
+      "same": 0,
+      "different": 0,
+      "missing": 0,
+      "clicked": 0,
+      "reused": 0,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "status": "error",
+      "reason": "page.goto: Navigation to \"https://zapjjhodwyqyk.kimi.page/#/custom-furniture\" is interrupted by another navigation to \"about:blank\"\nCall log:\n  - navigating to \"https://zapjjhodwyqyk.kimi.page/#/custo"
+    },
+    {
+      "route": "/dog-kennels",
+      "elements": 0,
+      "tested": 0,
+      "same": 0,
+      "different": 0,
+      "missing": 0,
+      "clicked": 0,
+      "reused": 0,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "status": "error",
+      "reason": "page.goto: Navigation to \"https://zapjjhodwyqyk.kimi.page/#/dog-kennels\" is interrupted by another navigation to \"about:blank\"\nCall log:\n  - navigating to \"https://zapjjhodwyqyk.kimi.page/#/dog-kennel"
+    },
+    {
+      "route": "/journal",
+      "elements": 0,
+      "tested": 0,
+      "same": 0,
+      "different": 0,
+      "missing": 0,
+      "clicked": 0,
+      "reused": 0,
+      "verifiedStatic": 0,
+      "untested": 0,
+      "skippedClicks": 0,
+      "status": "error",
+      "reason": "page.goto: Navigation to \"https://zapjjhodwyqyk.kimi.page/#/journal\" is interrupted by another navigation to \"about:blank\"\nCall log:\n  - navigating to \"https://zapjjhodwyqyk.kimi.page/#/journal\", wait"
+    },
+    {
+      "route": "/kitchen",
+      "elements": 47,
+      "tested": 28,
+      "same": 27,
+      "different": 1,
+      "missing": 0,
+      "clicked": 15,
+      "reused": 22,
+      "verifiedStatic": 2,
+      "untested": 19,
+      "skippedClicks": 6,
+      "seconds": 104
+    },
+    {
+      "route": "/seating",
+      "elements": 41,
+      "tested": 29,
+      "same": 26,
+      "different": 1,
+      "missing": 2,
+      "clicked": 13,
+      "reused": 21,
+      "verifiedStatic": 3,
+      "untested": 12,
+      "skippedClicks": 0,
+      "seconds": 91
+    },
+    {
+      "route": "/storage",
+      "elements": 51,
+      "tested": 35,
+      "same": 28,
+      "different": 1,
+      "missing": 6,
+      "clicked": 9,
+      "reused": 28,
+      "verifiedStatic": 2,
+      "untested": 16,
+      "skippedClicks": 4,
+      "seconds": 70
+    },
+    {
+      "route": "/tables",
+      "elements": 59,
+      "tested": 40,
+      "same": 33,
+      "different": 1,
+      "missing": 6,
+      "clicked": 15,
+      "reused": 27,
+      "verifiedStatic": 2,
+      "untested": 19,
+      "skippedClicks": 13,
+      "seconds": 110
+    },
+    {
+      "route": "/woodsmiths",
+      "elements": 38,
+      "tested": 26,
+      "same": 25,
+      "different": 1,
+      "missing": 0,
+      "clicked": 8,
+      "reused": 27,
+      "verifiedStatic": 3,
+      "untested": 12,
+      "skippedClicks": 0,
+      "seconds": 57
+    }
+  ]
+}

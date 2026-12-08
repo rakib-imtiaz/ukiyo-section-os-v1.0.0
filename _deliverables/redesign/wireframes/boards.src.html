@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Manasites redesign: design boards and wireframes (step 1)</title>
+<style>
+/*FONTS*/
+/* ───────── Proposed tokens (the "Clear desk" direction) ───────── */
+:root, .light {
+  --frame:#F4F3EE; --canvas:#FBFAF7; --surface:#FFFFFF; --sunk:#EFEEE8; --line:#E3E1DA; --line-2:#CFCDC4;
+  --ink:#16181F; --ink-2:#4A4F5E; --ink-3:#63687A;
+  --blue:#4055E8; --blue-press:#3447D6; --blue-soft:#E9ECFD; --blue-text:#3447D6; --focus:#4055E8;
+  --lime:#D9F24A; --lime-soft:#F1F8CF;
+  --ok:#1E7A4A; --ok-soft:#E6F2EA; --warn:#8A5300; --warn-soft:#FBF0DC; --bad:#B4302A; --bad-soft:#FBE7E5;
+  --shadow: 0 14px 36px -10px rgba(22,24,31,.22), 0 2px 6px rgba(22,24,31,.06);
+  --pic: repeating-linear-gradient(135deg, #ECEBE5 0 8px, #F3F2EC 8px 16px);
+  color-scheme: light;
+}
+.dark {
+  --frame:#0E1016; --canvas:#13151C; --surface:#181B24; --sunk:#1D212C; --line:rgba(244,243,238,.08); --line-2:rgba(244,243,238,.16);
+  --ink:#F4F3EE; --ink-2:#AEB3C2; --ink-3:#8A90A0;
+  --blue:#4055E8; --blue-press:#5266F0; --blue-soft:rgba(139,147,248,.14); --blue-text:#8B93F8; --focus:#8B93F8;
+  --lime:#D9F24A; --lime-soft:rgba(217,242,74,.12);
+  --ok:#4ED08A; --ok-soft:rgba(78,208,138,.12); --warn:#F2B24A; --warn-soft:rgba(242,178,74,.12); --bad:#FF7A6E; --bad-soft:rgba(255,122,110,.12);
+  --shadow: 0 18px 40px -12px rgba(0,0,0,.6), 0 0 0 1px rgba(244,243,238,.06);
+  --pic: repeating-linear-gradient(135deg, #1B1E28 0 8px, #20232E 8px 16px);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #DCDAD2; font: 400 14px/22px 'Inter', sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; font-feature-settings: 'cv11','ss01'; }
+.board { padding: 40px; background: #E6E4DC; display: flex; gap: 40px; align-items: flex-start; width: max-content; margin-bottom: 30px; }
+.board.white { background: #FFFFFF; }
+.board-title { font: 600 13px 'DM Mono', monospace; letter-spacing: .04em; color: #4A4F5E; text-transform: uppercase; margin: 0 0 14px; }
+.col { display: flex; flex-direction: column; gap: 14px; }
+.cap { font: 500 12px/16px 'Inter'; color: #4A4F5E; max-width: 560px; }
+.cap b { color: #16181F; }
+.mono { font-family: 'DM Mono', monospace; font-size: 12.5px; letter-spacing: -.01em; }
+.num { font-variant-numeric: tabular-nums; }
+.h1 { font: 600 28px/34px 'Sora'; letter-spacing: -.02em; margin: 0; }
+.h1.big { font-size: 36px; line-height: 42px; letter-spacing: -.025em; }
+.h2 { font: 600 18px/24px 'Sora'; letter-spacing: -.01em; margin: 0; }
+.h3 { font: 600 15px/22px 'Inter'; margin: 0; }
+.sub { color: var(--ink-2); margin: 2px 0 0; }
+.small { font-size: 12.5px; line-height: 18px; color: var(--ink-3); }
+.label { font: 600 12px/16px 'Inter'; color: var(--ink-2); }
+.muted { color: var(--ink-3); }
+.row { display: flex; align-items: center; gap: 8px; }
+.between { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.grow { flex: 1; min-width: 0; }
+.stack { display: flex; flex-direction: column; }
+.gap4 { gap: 4px; } .gap8 { gap: 8px; } .gap12 { gap: 12px; } .gap16 { gap: 16px; } .gap24 { gap: 24px; } .gap32 { gap: 32px; }
+.hair { height: 1px; background: var(--line); }
+
+/* ───────── Device frames ───────── */
+.desk { width: 1440px; height: 900px; background: var(--frame); color: var(--ink); display: grid; grid-template-columns: 232px 1fr; overflow: hidden; position: relative; border-radius: 10px; box-shadow: 0 30px 60px -30px rgba(0,0,0,.35); }
+.desk.slim { grid-template-columns: 64px 1fr; }
+.desk.tall { height: 1000px; }
+.phone { width: 390px; height: 844px; background: var(--frame); color: var(--ink); border-radius: 34px; overflow: hidden; position: relative; display: flex; flex-direction: column; box-shadow: 0 30px 60px -30px rgba(0,0,0,.35), 0 0 0 8px #16181F; }
+.canvas { margin: 10px 10px 10px 0; background: var(--canvas); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+.page { padding: 32px 40px; display: flex; flex-direction: column; gap: 24px; min-height: 0; flex: 1; overflow: hidden; }
+.ph { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+
+/* Rail */
+.rail { padding: 20px 14px 14px; display: flex; flex-direction: column; gap: 4px; }
+.logo { font: 700 21px 'Sora'; letter-spacing: -.035em; display: flex; align-items: center; gap: 0; padding: 0 8px 18px; }
+.bcard .body .tag, .stack > .tag { align-self: flex-start; }
+.logo i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--ink); margin-left: 1px; align-self: flex-end; margin-bottom: 6px; }
+.dark .logo i { background: var(--lime); }
+.logo .tag { margin-left: auto; }
+.nav { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; font-weight: 500; color: var(--ink-2); }
+.nav.on { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
+.nav.on .ico { color: var(--blue); }
+.dark .nav.on .ico { color: var(--blue-text); }
+.nav .count { margin-left: auto; font: 500 12px 'Inter'; color: var(--ink-3); }
+.navgroup { font: 600 11.5px 'Inter'; color: var(--ink-3); padding: 14px 10px 4px; }
+.rail .bottom { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
+.creditbox { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.acct { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; color: var(--ink-2); font-size: 13px; }
+.av { width: 26px; height: 26px; border-radius: 8px; background: var(--blue-soft); color: var(--blue-text); display: grid; place-items: center; font: 600 12px 'Inter'; flex: none; }
+.ico { width: 18px; height: 18px; flex: none; display: inline-block; }
+.ico svg { width: 100%; height: 100%; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.slimrail { padding: 18px 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.slimrail .nav { padding: 9px; }
+.slimrail .m { font: 700 20px 'Sora'; letter-spacing: -.04em; margin-bottom: 14px; }
+
+/* Buttons, tags, fields */
+.btn { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 8px; font: 600 13.5px 'Inter'; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); white-space: nowrap; }
+.btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; box-shadow: 0 1px 0 rgba(255,255,255,.18) inset, 0 1px 2px rgba(22,24,31,.2); }
+.btn.quiet { background: transparent; border-color: transparent; color: var(--ink-2); padding: 0 8px; }
+.btn.link { background: transparent; border: 0; color: var(--blue-text); padding: 0; height: auto; }
+.btn.danger { color: var(--bad); }
+.btn.dis { background: var(--sunk); border-color: var(--sunk); color: var(--ink-3); box-shadow: none; }
+.btn.sm { height: 30px; padding: 0 10px; font-size: 12.5px; border-radius: 7px; }
+.btn.lg { height: 44px; padding: 0 18px; font-size: 14.5px; border-radius: 10px; }
+.btn.block { width: 100%; justify-content: center; }
+.btn.icon { width: 36px; padding: 0; justify-content: center; }
+.btn .ico { width: 16px; height: 16px; }
+.tag { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 999px; font: 600 12px 'Inter'; white-space: nowrap; }
+.tag::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.tag.plain::before { display: none; }
+.tag.run { background: var(--blue-soft); color: var(--blue-text); }
+.tag.ok { background: var(--ok-soft); color: var(--ok); }
+.tag.wait { background: var(--warn-soft); color: var(--warn); }
+.tag.bad { background: var(--bad-soft); color: var(--bad); }
+.tag.mut { background: var(--sunk); color: var(--ink-2); }
+.tag.demo { background: transparent; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink-3); font-weight: 500; }
+.tag.demo::before { display: none; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; font: 500 13px 'Inter'; color: var(--ink-2); border: 1px solid var(--line); background: transparent; }
+.chip b { font-weight: 600; color: var(--ink-3); }
+.chip.on { background: var(--ink); color: var(--frame); border-color: var(--ink); }
+.chip.on b { color: var(--frame); opacity: .7; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.input { height: 40px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); padding: 0 12px; display: flex; align-items: center; color: var(--ink); font-size: 14px; }
+.input.ph { color: var(--ink-3); }
+.input.focus { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 22%, transparent); }
+.help { font-size: 12.5px; line-height: 18px; color: var(--ink-3); }
+.check { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 19px; color: var(--ink-2); }
+.box { width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--line-2); flex: none; margin-top: 2px; background: var(--surface); }
+.box.on { background: var(--blue); border-color: var(--blue); position: relative; }
+.box.on::after { content: ''; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.seg { display: inline-flex; padding: 3px; gap: 2px; background: var(--sunk); border-radius: 9px; }
+.seg span { padding: 5px 12px; border-radius: 7px; font: 500 13px 'Inter'; color: var(--ink-2); display: inline-flex; gap: 6px; align-items: center; }
+.seg span.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(22,24,31,.12), 0 0 0 1px var(--line); }
+.tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--line); }
+.tabs span { padding: 0 2px 10px; font: 500 13.5px 'Inter'; color: var(--ink-3); display: inline-flex; gap: 6px; align-items: center; }
+.tabs span.on { color: var(--ink); box-shadow: inset 0 -2px 0 var(--blue); }
+.dark .tabs span.on { box-shadow: inset 0 -2px 0 var(--blue-text); }
+.tabs .n { font-size: 12px; color: var(--ink-3); }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.note { border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 19px; display: flex; gap: 10px; }
+.note.warn { background: var(--warn-soft); color: var(--ink); }
+.note.info { background: var(--blue-soft); color: var(--ink); }
+.note.ok { background: var(--ok-soft); color: var(--ink); }
+.pic { background: var(--pic); border-radius: 8px; display: grid; place-items: center; color: var(--ink-3); font: 500 12px 'Inter'; text-align: center; }
+.bar { height: 6px; border-radius: 6px; background: var(--sunk); overflow: hidden; position: relative; }
+.bar > i { display: block; height: 100%; background: var(--blue); border-radius: 6px; }
+.dark .bar > i { background: var(--blue-text); }
+.bar.thin { height: 4px; }
+.goal { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 1.5px dashed var(--ink-3); }
+.ring { --v: 80; --c: var(--ok); width: 40px; height: 40px; border-radius: 50%; background: conic-gradient(var(--c) calc(var(--v) * 1%), var(--sunk) 0); display: grid; place-items: center; flex: none; }
+.ring::after { content: attr(data-v); width: 32px; height: 32px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; font: 600 12px 'Inter'; font-variant-numeric: tabular-nums; color: var(--ink); }
+.ring.lg { width: 54px; height: 54px; } .ring.lg::after { width: 44px; height: 44px; font-size: 14px; }
+.segs { display: flex; gap: 3px; } .segs i { height: 4px; flex: 1; border-radius: 3px; background: var(--sunk); } .segs i.d { background: var(--ok); } .segs i.w { background: var(--blue); } .dark .segs i.w { background: var(--blue-text); }
+.toast { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 12px 14px; display: flex; gap: 10px; width: 340px; }
+.overlay { position: absolute; inset: 0; background: rgba(14,16,22,.36); }
+.dlg { position: absolute; background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); border: 1px solid var(--line); }
+.pop { position: absolute; background: var(--surface); border-radius: 14px; box-shadow: var(--shadow); border: 1px solid var(--line); }
+
+/* Build cards and rows */
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.bcard { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+.bcard .pic { height: 150px; border-radius: 0; }
+.bcard .body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 8px; }
+.meta { display: flex; gap: 12px; font-size: 12.5px; color: var(--ink-3); align-items: center; }
+.listrow { display: flex; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+
+/* Phone parts */
+.ptop { height: 56px; padding: 0 16px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); background: var(--frame); flex: none; }
+.ptop .logo { padding: 0; font-size: 19px; }
+.pbody { flex: 1; overflow: hidden; padding: 16px; display: flex; flex-direction: column; gap: 14px; background: var(--canvas); }
+.ptabs { height: 64px; border-top: 1px solid var(--line); background: var(--frame); display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; text-align: center; font: 500 11px 'Inter'; color: var(--ink-3); flex: none; padding-bottom: 4px; }
+.ptabs div { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.ptabs .on { color: var(--blue-text); }
+.ptabs .fab { width: 40px; height: 40px; border-radius: 12px; background: var(--blue); color: #fff; display: grid; place-items: center; }
+.pbar { padding: 12px 16px; border-top: 1px solid var(--line); background: var(--surface); display: flex; gap: 8px; flex: none; }
+
+/* Annotations */
+.ann { position: absolute; background: #16181F; color: #F4F3EE; font: 600 11.5px/15px 'Inter'; padding: 5px 9px; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,.25); max-width: 260px; z-index: 5; }
+.ann b { color: #D9F24A; font-weight: 700; margin-right: 4px; }
+.dock { border: 1.5px dashed var(--line-2); border-radius: 12px; color: var(--ink-3); display: grid; place-items: center; text-align: center; font: 500 12.5px/18px 'Inter'; padding: 12px; }
+
+/* Design boards */
+.sw { display: grid; grid-template-columns: 52px 1fr; gap: 12px; align-items: center; }
+.sw .c { width: 52px; height: 40px; border-radius: 9px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.1); }
+.sw .n { font: 600 13px 'Inter'; } .sw .x { font: 400 12px 'DM Mono', monospace; color: var(--ink-3); }
+.spec { display: grid; grid-template-columns: 170px 1fr; gap: 6px 24px; align-items: baseline; }
+.spec .k { font: 500 12px 'DM Mono', monospace; color: var(--ink-3); }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ DESIGN BOARD 1 · colour roles ═══════════════ -->
+<div class="board white" data-shot="dd-colours" data-scale="1">
+  <div class="col light" style="width: 620px; background: var(--frame); padding: 26px; border-radius: 16px;">
+    <div class="board-title">Light · colour roles</div>
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 14px 24px;">
+      <div class="sw"><div class="c" style="background:#F4F3EE"></div><div><div class="n">Frame (page)</div><div class="x">#F4F3EE porcelain</div></div></div>
+      <div class="sw"><div class="c" style="background:#FBFAF7"></div><div><div class="n">Canvas</div><div class="x">#FBFAF7</div></div></div>
+      <div class="sw"><div class="c" style="background:#FFFFFF"></div><div><div class="n">Surface (cards, inputs)</div><div class="x">#FFFFFF</div></div></div>
+      <div class="sw"><div class="c" style="background:#E3E1DA"></div><div><div class="n">Hairline</div><div class="x">#E3E1DA</div></div></div>
+      <div class="sw"><div class="c" style="background:#16181F"></div><div><div class="n">Ink · 16:1</div><div class="x">#16181F</div></div></div>
+      <div class="sw"><div class="c" style="background:#4A4F5E"></div><div><div class="n">Ink 2 · 7.3:1</div><div class="x">#4A4F5E</div></div></div>
+      <div class="sw"><div class="c" style="background:#63687A"></div><div><div class="n">Ink 3 · 5.0:1</div><div class="x">#63687A</div></div></div>
+      <div class="sw"><div class="c" style="background:#4055E8"></div><div><div class="n">Action blue · 5.7:1 white text</div><div class="x">#4055E8 — buttons, links, focus</div></div></div>
+      <div class="sw"><div class="c" style="background:#D9F24A"></div><div><div class="n">Signal lime</div><div class="x">#D9F24A — logo dot, goal reached, "now"</div></div></div>
+      <div class="sw"><div class="c" style="background:#E9ECFD"></div><div><div class="n">Blue soft</div><div class="x">#E9ECFD — selected, running</div></div></div>
+      <div class="sw"><div class="c" style="background:#1E7A4A"></div><div><div class="n">Done</div><div class="x">#1E7A4A on #E6F2EA</div></div></div>
+      <div class="sw"><div class="c" style="background:#8A5300"></div><div><div class="n">Waiting / needs you</div><div class="x">#8A5300 on #FBF0DC</div></div></div>
+      <div class="sw"><div class="c" style="background:#B4302A"></div><div><div class="n">Failed / danger</div><div class="x">#B4302A on #FBE7E5</div></div></div>
+    </div>
+  </div>
+  <div class="col dark" style="width: 620px; background: var(--frame); padding: 26px; border-radius: 16px; color: var(--ink);">
+    <div class="board-title" style="color:#AEB3C2">Dark · colour roles</div>
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 14px 24px;">
+      <div class="sw"><div class="c" style="background:#0E1016; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14)"></div><div><div class="n">Frame (page)</div><div class="x">#0E1016 night</div></div></div>
+      <div class="sw"><div class="c" style="background:#13151C; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14)"></div><div><div class="n">Canvas</div><div class="x">#13151C</div></div></div>
+      <div class="sw"><div class="c" style="background:#181B24; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14)"></div><div><div class="n">Surface</div><div class="x">#181B24</div></div></div>
+      <div class="sw"><div class="c" style="background:#1D212C; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14)"></div><div><div class="n">Raised (menus, sheets)</div><div class="x">#1D212C + hairline</div></div></div>
+      <div class="sw"><div class="c" style="background:#F4F3EE"></div><div><div class="n">Ink · 17:1</div><div class="x">#F4F3EE</div></div></div>
+      <div class="sw"><div class="c" style="background:#AEB3C2"></div><div><div class="n">Ink 2 · 9.1:1</div><div class="x">#AEB3C2</div></div></div>
+      <div class="sw"><div class="c" style="background:#8A90A0"></div><div><div class="n">Ink 3 · 6.0:1</div><div class="x">#8A90A0</div></div></div>
+      <div class="sw"><div class="c" style="background:#4055E8"></div><div><div class="n">Action blue (fills)</div><div class="x">#4055E8 — same button as light</div></div></div>
+      <div class="sw"><div class="c" style="background:#8B93F8"></div><div><div class="n">Periwinkle · 6.9:1</div><div class="x">#8B93F8 — links, focus, selected text</div></div></div>
+      <div class="sw"><div class="c" style="background:#D9F24A"></div><div><div class="n">Signal lime</div><div class="x">#D9F24A — same job as light</div></div></div>
+      <div class="sw"><div class="c" style="background:#4ED08A"></div><div><div class="n">Done</div><div class="x">#4ED08A</div></div></div>
+      <div class="sw"><div class="c" style="background:#F2B24A"></div><div><div class="n">Waiting / needs you</div><div class="x">#F2B24A</div></div></div>
+      <div class="sw"><div class="c" style="background:#FF7A6E"></div><div><div class="n">Failed / danger</div><div class="x">#FF7A6E</div></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ DESIGN BOARD 2 · type ═══════════════ -->
+<div class="board white" data-shot="dd-type" data-scale="1">
+  <div class="col light" style="width: 1260px; padding: 8px 6px; gap: 18px;">
+    <div class="board-title">Type scale · Sora for titles and big numbers, Inter for everything else, DM Mono only for code and addresses</div>
+    <div class="spec">
+      <div class="k">Hero · Sora 600 36/42</div><div style="font: 600 36px/42px 'Sora'; letter-spacing: -.025em;">Turn your website into a Shopify theme</div>
+      <div class="k">Page title · Sora 600 28/34</div><div style="font: 600 28px/34px 'Sora'; letter-spacing: -.02em;">Builds</div>
+      <div class="k">Section · Sora 600 18/24</div><div style="font: 600 18px/24px 'Sora'; letter-spacing: -.01em;">Credits and billing</div>
+      <div class="k">Item title · Inter 600 15/22</div><div style="font: 600 15px/22px 'Inter';">Wild &amp; Sacred</div>
+      <div class="k">Body · Inter 400 14/22</div><div style="font: 400 14px/22px 'Inter'; max-width: 640px; color: #4A4F5E;">A build holds its budget while it runs. When it ends, you pay only what it used and the rest is free again.</div>
+      <div class="k">Label · Inter 600 12/16</div><div style="font: 600 12px/16px 'Inter'; color: #4A4F5E;">Budget per build</div>
+      <div class="k">Small · Inter 500 12.5/18</div><div style="font: 500 12.5px/18px 'Inter'; color: #63687A;">Last run 17 s · $1.94 of $10.00</div>
+      <div class="k">Big number · Sora 600 32</div><div style="font: 600 32px/36px 'Sora'; letter-spacing: -.02em; font-variant-numeric: tabular-nums;">$40.00 <span style="font: 500 14px 'Inter'; color:#63687A; letter-spacing:0">free to start builds</span></div>
+      <div class="k">Code · DM Mono 400 12.5</div><div style="font: 400 12.5px/18px 'DM Mono', monospace; color: #4A4F5E;">wild-sacred-demo.myshopify.com · sections/demo-hero.liquid</div>
+    </div>
+    <div class="hair" style="background:#E3E1DA"></div>
+    <div class="row gap24" style="font: 500 12.5px 'Inter'; color:#4A4F5E;">
+      <span><b style="color:#16181F">Rules:</b> sentence case everywhere (no upper-case labels)</span>
+      <span>money in Inter tabular numbers, not mono</span>
+      <span>body text max 64 characters wide</span>
+      <span>ratio about 1.2 between steps</span>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ DESIGN BOARD 3 · components ═══════════════ -->
+<div class="board white" data-shot="dd-components" data-scale="1">
+  <div class="col light" style="width: 640px; background: var(--canvas); padding: 24px; border-radius: 16px; border: 1px solid var(--line); gap: 18px;">
+    <div class="board-title">Light · components</div>
+    <div class="row gap8"><span class="btn primary"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>New build</span><span class="btn">Run check</span><span class="btn quiet">Cancel</span><span class="btn danger">Stop</span><span class="btn dis">Pay $10.00 by card</span></div>
+    <div class="row gap8"><span class="tag run">Building · page 3 of 7</span><span class="tag ok">Ready</span><span class="tag wait">Waiting for a build slot</span><span class="tag bad">Stopped: budget used</span><span class="tag demo">Demo</span></div>
+    <div class="row gap12"><span class="chip on">All <b>4</b></span><span class="chip">Building <b>1</b></span><span class="chip">Needs you <b>1</b></span><span class="seg"><span class="on">Light</span><span>Dark</span><span>System</span></span></div>
+    <div class="field" style="max-width: 420px;"><span class="label">Budget per build</span><div class="input focus num">$10.00</div><span class="help">The most one build may use. It stops at this amount and keeps what it built.</span></div>
+    <div class="row gap16" style="align-items:center;">
+      <div class="stack gap4" style="width: 260px;"><div class="between small"><span><b style="color:var(--ink)" class="num">$1.94</b> of $10.00</span><span>credits</span></div><div class="bar thin"><i style="width:19%"></i></div></div>
+      <div class="ring" style="--v:91; --c: var(--blue)" data-v="91"></div><div class="ring" style="--v:96" data-v="96"></div><div class="ring" style="--v:70; --c: var(--warn)" data-v="70"></div>
+    </div>
+    <div class="toast"><span class="ico" style="color:var(--ok)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span><div class="grow"><div class="h3" style="font-size:14px">Credits added</div><div class="small">$25.00 of credits are on your account now.</div></div></div>
+  </div>
+  <div class="col dark" style="width: 640px; background: var(--canvas); padding: 24px; border-radius: 16px; border: 1px solid var(--line); gap: 18px; color: var(--ink);">
+    <div class="board-title" style="color:#AEB3C2">Dark · components</div>
+    <div class="row gap8"><span class="btn primary"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>New build</span><span class="btn">Run check</span><span class="btn quiet">Cancel</span><span class="btn danger">Stop</span><span class="btn dis">Pay $10.00 by card</span></div>
+    <div class="row gap8"><span class="tag run">Building · page 3 of 7</span><span class="tag ok">Ready</span><span class="tag wait">Waiting for a build slot</span><span class="tag bad">Stopped: budget used</span><span class="tag demo">Demo</span></div>
+    <div class="row gap12"><span class="chip on">All <b>4</b></span><span class="chip">Building <b>1</b></span><span class="chip">Needs you <b>1</b></span><span class="seg"><span>Light</span><span class="on">Dark</span><span>System</span></span></div>
+    <div class="field" style="max-width: 420px;"><span class="label">Budget per build</span><div class="input focus num">$10.00</div><span class="help">The most one build may use. It stops at this amount and keeps what it built.</span></div>
+    <div class="row gap16" style="align-items:center;">
+      <div class="stack gap4" style="width: 260px;"><div class="between small"><span><b style="color:var(--ink)" class="num">$1.94</b> of $10.00</span><span>credits</span></div><div class="bar thin"><i style="width:19%"></i></div></div>
+      <div class="ring" style="--v:91; --c: var(--blue-text)" data-v="91"></div><div class="ring" style="--v:96" data-v="96"></div><div class="ring" style="--v:70; --c: var(--warn)" data-v="70"></div>
+    </div>
+    <div class="toast"><span class="ico" style="color:var(--ok)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span><div class="grow"><div class="h3" style="font-size:14px">Credits added</div><div class="small">$25.00 of credits are on your account now.</div></div></div>
+  </div>
+</div>
+
+<!-- ═══════════════ DESIGN BOARD 4 · spacing, radius, depth, motion ═══════════════ -->
+<div class="board white" data-shot="dd-system" data-scale="1">
+  <div class="col light" style="width: 1300px; gap: 22px; padding: 6px;">
+    <div class="board-title">Spacing · radius · depth · motion</div>
+    <div class="row gap32" style="align-items:flex-end;">
+      <div class="stack gap8"><span class="label">Spacing (4 px base)</span>
+        <div class="row" style="gap:14px; align-items:flex-end;">
+          <div class="stack gap4" style="align-items:center"><i style="width:4px;height:4px;background:#4055E8;display:block"></i><span class="small">4</span></div>
+          <div class="stack gap4" style="align-items:center"><i style="width:8px;height:8px;background:#4055E8;display:block"></i><span class="small">8</span></div>
+          <div class="stack gap4" style="align-items:center"><i style="width:12px;height:12px;background:#4055E8;display:block"></i><span class="small">12</span></div>
+          <div class="stack gap4" style="align-items:center"><i style="width:16px;height:16px;background:#4055E8;display:block"></i><span class="small">16</span></div>
+          <div class="stack gap4" style="align-items:center"><i style="width:24px;height:24px;background:#4055E8;display:block"></i><span class="small">24</span></div>
+          <div class="stack gap4" style="align-items:center"><i style="width:32px;height:32px;background:#4055E8;display:block"></i><span class="small">32</span></div>
+          <div class="stack gap4" style="align-items:center"><i style="width:48px;height:48px;background:#4055E8;display:block"></i><span class="small">48</span></div>
+          <div class="stack gap4" style="align-items:center"><i style="width:64px;height:64px;background:#4055E8;display:block"></i><span class="small">64</span></div>
+        </div>
+      </div>
+      <div class="stack gap8"><span class="label">Radius</span>
+        <div class="row gap16" style="align-items:flex-end">
+          <div class="stack gap4" style="align-items:center"><i style="width:54px;height:40px;border:1.5px solid #16181F;border-radius:6px;display:block"></i><span class="small">6 small</span></div>
+          <div class="stack gap4" style="align-items:center"><i style="width:54px;height:40px;border:1.5px solid #16181F;border-radius:8px;display:block"></i><span class="small">8 buttons, fields</span></div>
+          <div class="stack gap4" style="align-items:center"><i style="width:64px;height:48px;border:1.5px solid #16181F;border-radius:12px;display:block"></i><span class="small">12 cards</span></div>
+          <div class="stack gap4" style="align-items:center"><i style="width:72px;height:54px;border:1.5px solid #16181F;border-radius:16px;display:block"></i><span class="small">16 canvas, dialogs</span></div>
+          <div class="stack gap4" style="align-items:center"><i style="width:54px;height:22px;border:1.5px solid #16181F;border-radius:99px;display:block"></i><span class="small">pill: status only</span></div>
+        </div>
+      </div>
+      <div class="stack gap8"><span class="label">Depth</span>
+        <div class="row gap16" style="align-items:flex-end; background:#F4F3EE; padding: 14px; border-radius: 12px;">
+          <div class="stack gap4" style="align-items:center"><i style="width:80px;height:54px;background:#fff;border:1px solid #E3E1DA;border-radius:12px;display:block"></i><span class="small">0 · hairline (cards)</span></div>
+          <div class="stack gap4" style="align-items:center"><i style="width:80px;height:54px;background:#fff;border-radius:12px;display:block;box-shadow:0 14px 36px -10px rgba(22,24,31,.22),0 2px 6px rgba(22,24,31,.06)"></i><span class="small">1 · overlay (menus, dialogs, toasts)</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="row gap32 cap" style="max-width:none; font-size: 12.5px; line-height: 19px;">
+      <div style="max-width: 400px"><b>Motion.</b> 150 ms ease-out for hover and press (press: 1 px down). 220 ms for menus, sheets and the panel (cubic-bezier .2,.8,.2,1). Bars grow smoothly. New activity lines fade in. Reduced motion: no movement, only colour changes.</div>
+      <div style="max-width: 400px"><b>Icons.</b> Keep Lucide (already in the app). One stroke width (1.75), 16 px in buttons and rows, 18 px in the rail. An icon always has a word next to it, except Close and the "…" menu (both get a label for screen readers).</div>
+      <div style="max-width: 400px"><b>Loading.</b> Skeleton shapes that match the content, never a spinner in the middle of a page. Buttons that start work show a small spinner inside and keep their width.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ WF · Builds list (desktop + phone) ═══════════════ -->
+<div class="board" data-shot="wf-builds" data-scale="1">
+  <div class="desk light">
+    <aside class="rail">
+      <div class="logo">manasites<i></i><span class="tag demo">Demo</span></div>
+      <div class="nav on"><span class="ico"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></svg></span>Builds<span class="count">4</span></div>
+      <div class="nav"><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 9h16l-1-5H5L4 9z"/><path d="M5 9v11h14V9"/><path d="M10 20v-5h4v5"/></svg></span>Stores</div>
+      <div class="nav"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></span>Settings</div>
+      <div class="bottom">
+        <div class="creditbox">
+          <div class="between"><span class="label">Credits</span><span class="small">free to start builds</span></div>
+          <div style="font: 600 22px 'Sora'; letter-spacing:-.02em" class="num">$6.37</div>
+          <span class="btn sm block">Add credits</span>
+        </div>
+        <div class="acct"><span class="av">D</span><span class="grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">docs-capture@themebot.test</span><span class="ico" style="width:14px"><svg viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></span></div>
+      </div>
+    </aside>
+    <main class="canvas">
+      <div class="page">
+        <div class="ph">
+          <div><h1 class="h1">Builds</h1><p class="sub">Every theme Manasites is building or has built.</p></div>
+          <span class="btn primary lg"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>New build</span>
+        </div>
+        <div class="between">
+          <div class="row gap8"><span class="chip on">All <b>4</b></span><span class="chip">Building <b>1</b></span><span class="chip">Waiting <b>1</b></span><span class="chip">Needs you <b>1</b></span><span class="chip">Ready <b>1</b></span></div>
+          <div class="seg"><span class="on">Cards</span><span>List</span></div>
+        </div>
+        <div class="grid3">
+          <div class="bcard"><div class="pic">Website picture<br>(taken at "Is this your website?")</div><div class="body"><div class="between"><span class="h3">Fern &amp; Fable</span><span class="btn quiet icon sm">…</span></div><span class="tag run">Building · page 3 of 7</span><div class="bar thin"><i style="width:42%"></i></div><div class="meta"><span class="mono">fern-fable-demo.myshopify.com</span><span class="num">$0.84 so far</span></div></div></div>
+          <div class="bcard"><div class="pic">Website picture</div><div class="body"><div class="between"><span class="h3">Golden Crumb</span><span class="btn quiet icon sm">…</span></div><span class="tag wait">Waiting for a free build slot</span><div class="meta"><span>Theme zip</span><span>Starts on its own</span></div><div class="meta"><span>Added 12 min ago</span></div></div></div>
+          <div class="bcard"><div class="pic">Website picture</div><div class="body"><div class="between"><span class="h3">Hearth and Wick</span><span class="btn quiet icon sm">…</span></div><span class="tag bad">Stopped: budget used</span><div class="meta"><span>Raise the budget, then Resume</span></div><div class="meta"><span class="num">$10.00 of $10.00</span><span>Match 74%</span></div></div></div>
+          <div class="bcard"><div class="pic" style="height:110px">Website picture</div><div class="body"><div class="between"><span class="h3">Wild &amp; Sacred</span><span class="btn quiet icon sm">…</span></div><span class="tag ok">Ready · draft theme in your store</span><div class="meta"><span class="num">$1.94</span><span>Not checked yet</span></div></div></div>
+        </div>
+      </div>
+    </main>
+    <div class="ann" style="left: 16px; top: 560px; max-width: 200px"><b>1</b>Credits and account live in the rail. The top bar with 4 pills goes away.</div>
+    <div class="ann" style="left: 700px; top: 66px;"><b>2</b>Status chips with counts replace the 4 stat tiles.</div>
+    <div class="ann" style="left: 660px; top: 520px;"><b>3</b>Real website picture on each card, not an icon.</div>
+    <div class="ann" style="left: 1000px; top: 610px;"><b>4</b>One status line per card says what happens and what to do.</div>
+  </div>
+  <div class="phone light">
+    <div class="ptop"><div class="logo">manasites<i></i></div><span class="grow"></span><span class="btn sm num">$6.37</span><span class="av">D</span></div>
+    <div class="pbody">
+      <div class="between"><h1 class="h1" style="font-size:24px;line-height:30px">Builds</h1></div>
+      <div class="row gap8" style="overflow:hidden"><span class="chip on">All <b>4</b></span><span class="chip">Building <b>1</b></span><span class="chip">Needs you <b>1</b></span></div>
+      <div class="stack">
+        <div class="listrow"><div class="pic" style="width:76px;height:54px;flex:none">pic</div><div class="grow stack gap4"><span class="h3">Fern &amp; Fable</span><span class="tag run" style="align-self:flex-start">Building · page 3 of 7</span><div class="bar thin"><i style="width:42%"></i></div></div></div>
+        <div class="listrow"><div class="pic" style="width:76px;height:54px;flex:none">pic</div><div class="grow stack gap4"><span class="h3">Golden Crumb</span><span class="tag wait" style="align-self:flex-start">Waiting for a build slot</span><span class="small">Theme zip · added 12 min ago</span></div></div>
+        <div class="listrow"><div class="pic" style="width:76px;height:54px;flex:none">pic</div><div class="grow stack gap4"><span class="h3">Hearth and Wick</span><span class="tag bad" style="align-self:flex-start">Stopped: budget used</span><span class="small">Raise the budget, then Resume</span></div></div>
+        <div class="listrow" style="border:0"><div class="pic" style="width:76px;height:54px;flex:none">pic</div><div class="grow stack gap4"><span class="h3">Wild &amp; Sacred</span><span class="tag ok" style="align-self:flex-start">Ready</span><span class="small num">$1.94 · not checked yet</span></div></div>
+      </div>
+    </div>
+    <div class="ptabs"><div class="on"><span class="ico"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></svg></span>Builds</div><div><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 9h16l-1-5H5L4 9z"/><path d="M5 9v11h14V9"/><path d="M10 20v-5h4v5"/></svg></span>Stores</div><div><span class="fab"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span></span></div><div><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></span>Settings</div><div><span class="ico"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span>More</div></div>
+  </div>
+</div>
+
+<!-- ═══════════════ WF · First run (desktop + phone) ═══════════════ -->
+<div class="board" data-shot="wf-first-run" data-scale="1">
+  <div class="desk light">
+    <aside class="rail">
+      <div class="logo">manasites<i></i></div>
+      <div class="nav on"><span class="ico"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></svg></span>Builds</div>
+      <div class="nav"><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 9h16l-1-5H5L4 9z"/><path d="M5 9v11h14V9"/><path d="M10 20v-5h4v5"/></svg></span>Stores</div>
+      <div class="nav"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></span>Settings</div>
+      <div class="bottom">
+        <div class="creditbox"><div class="between"><span class="label">Credits</span><span class="small">free credit</span></div><div style="font: 600 22px 'Sora'" class="num">$15.00</div><span class="btn sm block">Add credits</span></div>
+        <div class="acct"><span class="av">R</span><span class="grow">redesign-new@manasites…</span></div>
+      </div>
+    </aside>
+    <main class="canvas">
+      <div class="page" style="padding: 56px 64px; gap: 40px;">
+        <div style="display:grid; grid-template-columns: 1fr 520px; gap: 48px; align-items:center;">
+          <div class="stack gap16">
+            <span class="tag plain" style="background:var(--lime-soft); color:#4C5A00; align-self:flex-start">You have $15.00 of free credit</span>
+            <h1 class="h1 big" style="max-width: 520px;">Turn your website into a Shopify theme</h1>
+            <p class="sub" style="font-size:15.5px; line-height: 24px; max-width: 500px;">Give Manasites your website. The AI engine rebuilds it as a Shopify theme. Download the zip, or connect your store and it builds there.</p>
+            <div class="row gap12" style="margin-top: 6px;"><span class="btn primary lg"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>Start your first build</span><span class="btn lg">Connect a store first</span></div>
+          </div>
+          <div class="pic" style="height: 330px; border-radius: 14px;">Real picture: a finished build<br>(the build workspace with its page pictures)</div>
+        </div>
+        <div class="hair"></div>
+        <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap: 32px;">
+          <div class="stack gap8"><span class="label" style="color:var(--blue-text)">1 · Your website</span><span class="h3">Add the link and the project files</span><span class="small" style="font-size:13px;line-height:20px">The zip your developer or AI tool gave you. Manasites checks it is the right site.</span></div>
+          <div class="stack gap8"><span class="label" style="color:var(--blue-text)">2 · Where it goes</span><span class="h3">Theme zip, or straight into your store</span><span class="small" style="font-size:13px;line-height:20px">No store needed to start. Your current theme stays live until you publish.</span></div>
+          <div class="stack gap8"><span class="label" style="color:var(--blue-text)">3 · Check and publish</span><span class="h3">Compare each page with your website</span><span class="small" style="font-size:13px;line-height:20px">See what is still different, fix it, then publish when you are happy.</span></div>
+        </div>
+        <div class="note info" style="max-width: 720px;"><span class="ico" style="color:var(--blue-text)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></span><span>A build holds its budget while it runs and charges only what it used. <span class="btn link">How credits work</span></span></div>
+      </div>
+    </main>
+    <div class="ann" style="left: 300px; top: 30px;"><b>1</b>One welcome, one main button. No zero-value stat tiles for a new account.</div>
+    <div class="ann" style="left: 860px; top: 470px;"><b>2</b>Show the product (a real screenshot), not an icon in a box.</div>
+  </div>
+  <div class="phone light">
+    <div class="ptop"><div class="logo">manasites<i></i></div><span class="grow"></span><span class="btn sm num">$15.00</span><span class="av">R</span></div>
+    <div class="pbody" style="gap: 16px;">
+      <span class="tag plain" style="background:var(--lime-soft); color:#4C5A00; align-self:flex-start">You have $15.00 of free credit</span>
+      <h1 class="h1" style="font-size:27px; line-height:33px">Turn your website into a Shopify theme</h1>
+      <p class="sub" style="margin:0">Give Manasites your website. The AI engine rebuilds it as a Shopify theme.</p>
+      <span class="btn primary lg block">Start your first build</span>
+      <div class="pic" style="height: 170px;">Real picture: a finished build</div>
+      <div class="stack gap12">
+        <div class="row gap12" style="align-items:flex-start"><span class="av">1</span><div><div class="h3" style="font-size:14px">Your website</div><div class="small">Link and project files</div></div></div>
+        <div class="row gap12" style="align-items:flex-start"><span class="av">2</span><div><div class="h3" style="font-size:14px">Where it goes</div><div class="small">Theme zip, or your store</div></div></div>
+        <div class="row gap12" style="align-items:flex-start"><span class="av">3</span><div><div class="h3" style="font-size:14px">Check and publish</div><div class="small">Compare each page, then publish</div></div></div>
+      </div>
+    </div>
+    <div class="ptabs"><div class="on"><span class="ico"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></svg></span>Builds</div><div><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 9h16l-1-5H5L4 9z"/><path d="M5 9v11h14V9"/><path d="M10 20v-5h4v5"/></svg></span>Stores</div><div><span class="fab"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span></span></div><div><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></span>Settings</div><div><span class="ico"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span>More</div></div>
+  </div>
+</div>
+
+<!-- ═══════════════ WF · Build workspace: building ═══════════════ -->
+<div class="board" data-shot="wf-workspace-building" data-scale="1">
+  <div class="desk slim light">
+    <aside class="slimrail">
+      <div class="m">m<span style="color:var(--blue)">.</span></div>
+      <div class="nav on"><span class="ico" style="color:var(--blue)"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></svg></span></div>
+      <div class="nav"><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 9h16l-1-5H5L4 9z"/><path d="M5 9v11h14V9"/><path d="M10 20v-5h4v5"/></svg></span></div>
+      <div class="nav"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></span></div>
+    </aside>
+    <main class="canvas">
+      <div style="padding: 18px 28px 0; display:flex; flex-direction:column; gap: 14px;">
+        <div class="between">
+          <div class="stack gap4">
+            <span class="small">← Builds</span>
+            <div class="row gap12"><h1 class="h1" style="font-size:24px; line-height:30px">Fern &amp; Fable</h1><span class="tag run">Building</span></div>
+            <span class="small"><span class="mono">Your uploaded files → fern-fable-demo.myshopify.com</span></span>
+          </div>
+          <div class="row gap12">
+            <div class="stack gap4" style="width: 200px;"><div class="between small"><span><b style="color:var(--ink)" class="num">$0.84</b> of $6.37 credits</span></div><div class="bar thin"><i style="width:13%"></i><span class="goal" style="left:62%"></span></div></div>
+            <span class="btn">Pause</span><span class="btn">Stop</span><span class="btn icon">…</span>
+          </div>
+        </div>
+        <div class="panel" style="display:grid; grid-template-columns: 1fr 120px 120px 150px; align-items:center;">
+          <div style="padding: 14px 18px;" class="stack gap8"><span class="small">Step 2 of 5 · Build the pages</span><span class="h3">Writing the About page: section 2 of 3.</span><div class="row gap4" style="gap:4px"><i style="flex:1;height:5px;border-radius:3px;background:var(--ok)"></i><i style="flex:1;height:5px;border-radius:3px;background:linear-gradient(90deg,var(--blue) 45%,var(--sunk) 45%)"></i><i style="flex:1;height:5px;border-radius:3px;background:var(--sunk)"></i><i style="flex:1;height:5px;border-radius:3px;background:var(--sunk)"></i><i style="flex:1;height:5px;border-radius:3px;background:var(--sunk)"></i></div></div>
+          <div style="padding: 14px 16px; border-left:1px solid var(--line)" class="stack"><span class="small">Time</span><span style="font:600 20px 'Sora'" class="num">4:12</span><span class="small">so far</span></div>
+          <div style="padding: 14px 16px; border-left:1px solid var(--line)" class="stack"><span class="small">Pages</span><span style="font:600 20px 'Sora'" class="num">3 of 6</span><span class="small">built</span></div>
+          <div style="padding: 14px 16px; border-left:1px solid var(--line)" class="stack"><span class="small">Match</span><span style="font:600 15px 'Inter'; color: var(--ink-3)">After the check</span><span class="small">goal 92%</span></div>
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns: 360px 1fr; gap: 0; flex: 1; min-height: 0; margin-top: 16px; border-top: 1px solid var(--line);">
+        <section style="border-right: 1px solid var(--line); padding: 16px 20px; display:flex; flex-direction:column; gap: 12px;">
+          <div class="between"><span class="h2" style="font-size:16px">Activity</span><span class="seg"><span class="on">Plain</span><span>Detailed</span></span></div>
+          <div class="stack gap12" style="font-size: 13px; line-height: 19px;">
+            <div class="row gap12" style="align-items:flex-start"><span class="small num" style="width:38px">15:00</span><span class="ico" style="color:var(--ok); width:16px"><svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg></span><span>Read your website and planned 6 pages.</span></div>
+            <div class="row gap12" style="align-items:flex-start"><span class="small num" style="width:38px">15:01</span><span class="ico" style="color:var(--ok); width:16px"><svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg></span><span>Home page: 3 sections written.</span></div>
+            <div class="row gap12" style="align-items:flex-start"><span class="small num" style="width:38px">15:03</span><span class="ico" style="color:var(--ok); width:16px"><svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg></span><span>Shop page: product grid and filters written.</span></div>
+            <div class="row gap12" style="align-items:flex-start"><span class="small num" style="width:38px">15:04</span><span style="width:16px; display:grid; place-items:center"><i style="width:8px;height:8px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 4px var(--blue-soft)"></i></span><span><b>About page:</b> writing "Our story".</span></div>
+          </div>
+          <div class="dock" style="margin-top:auto; height: 210px;">Build chat docks here later<br>(phase 1 of the build chat plan).<br>Today this column shows the activity.</div>
+        </section>
+        <section style="padding: 16px 24px; display:flex; flex-direction:column; gap: 14px; min-width:0;">
+          <div class="tabs"><span class="on">Pages <span class="n">6</span></span><span>Compare</span><span>Still different</span><span>Code</span></div>
+          <div class="grid3" style="gap: 14px;">
+            <div class="bcard"><div class="pic" style="height:118px">Home picture</div><div class="body" style="gap:6px"><div class="between"><span class="h3">Home</span><span class="tag ok">Built</span></div><div class="segs"><i class="d"></i><i class="d"></i><i class="d"></i></div></div></div>
+            <div class="bcard"><div class="pic" style="height:118px">Shop picture</div><div class="body" style="gap:6px"><div class="between"><span class="h3">Shop</span><span class="tag ok">Built</span></div><div class="segs"><i class="d"></i><i class="d"></i></div></div></div>
+            <div class="bcard" style="box-shadow: 0 0 0 2px var(--blue)"><div class="pic" style="height:118px">About: sections fill in</div><div class="body" style="gap:6px"><div class="between"><span class="h3">About</span><span class="tag run">Writing</span></div><div class="segs"><i class="d"></i><i class="w"></i><i></i></div></div></div>
+            <div class="bcard" style="border-style:dashed; background:transparent"><div style="height:118px" class="pic"></div><div class="body" style="gap:6px"><div class="between"><span class="h3" style="color:var(--ink-3)">Product</span><span class="small">Next</span></div></div></div>
+            <div class="bcard" style="border-style:dashed; background:transparent"><div style="height:118px" class="pic"></div><div class="body" style="gap:6px"><div class="between"><span class="h3" style="color:var(--ink-3)">FAQ</span><span class="small">Later</span></div></div></div>
+            <div class="bcard" style="border-style:dashed; background:transparent"><div style="height:118px" class="pic"></div><div class="body" style="gap:6px"><div class="between"><span class="h3" style="color:var(--ink-3)">Contact</span><span class="small">Later</span></div></div></div>
+          </div>
+        </section>
+      </div>
+    </main>
+    <div class="ann" style="left: 640px; top: 20px;"><b>1</b>A real page, not a drawer over the list. The rail folds to icons here.</div>
+    <div class="ann" style="left: 380px; top: 196px;"><b>2</b>Status strip: one sentence, a 5-step bar, three numbers.</div>
+    <div class="ann" style="left: 110px; top: 610px;"><b>3</b>Left column: activity now, build chat later.</div>
+    <div class="ann" style="left: 560px; top: 760px;"><b>4</b>Pages grid (layout E): pictures fill in as pages are built.</div>
+  </div>
+</div>
+
+<!-- ═══════════════ WF · Build workspace: checked, needs a look ═══════════════ -->
+<div class="board" data-shot="wf-workspace-done" data-scale="1">
+  <div class="desk slim light">
+    <aside class="slimrail">
+      <div class="m">m<span style="color:var(--blue)">.</span></div>
+      <div class="nav on"><span class="ico" style="color:var(--blue)"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></svg></span></div>
+      <div class="nav"><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 9h16l-1-5H5L4 9z"/><path d="M5 9v11h14V9"/><path d="M10 20v-5h4v5"/></svg></span></div>
+      <div class="nav"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></span></div>
+    </aside>
+    <main class="canvas">
+      <div style="padding: 18px 28px 0; display:flex; flex-direction:column; gap: 14px;">
+        <div class="between">
+          <div class="stack gap4">
+            <span class="small">← Builds</span>
+            <div class="row gap12"><h1 class="h1" style="font-size:24px; line-height:30px">Wild &amp; Sacred</h1><span class="tag ok">Ready · draft theme</span></div>
+            <span class="small"><span class="mono">Your uploaded files → wild-sacred-demo.myshopify.com</span></span>
+          </div>
+          <div class="row gap8">
+            <span class="btn primary"><span class="ico"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></span>Preview in Shopify</span>
+            <span class="btn"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span>Download .zip</span>
+            <span class="btn icon">…</span>
+          </div>
+        </div>
+        <div class="panel" style="display:grid; grid-template-columns: 1fr 120px 160px 170px; align-items:center;">
+          <div style="padding: 14px 18px;" class="stack gap8"><span class="small">Done · checked against your website</span><span class="h3">2 pages are below the 92% goal. 3 differences to look at.</span><div class="row" style="gap:4px"><i style="flex:1;height:5px;border-radius:3px;background:var(--ok)"></i><i style="flex:1;height:5px;border-radius:3px;background:var(--ok)"></i><i style="flex:1;height:5px;border-radius:3px;background:var(--ok)"></i><i style="flex:1;height:5px;border-radius:3px;background:var(--ok)"></i><i style="flex:1;height:5px;border-radius:3px;background:var(--ok)"></i></div></div>
+          <div style="padding: 14px 16px; border-left:1px solid var(--line)" class="stack"><span class="small">Time</span><span style="font:600 20px 'Sora'" class="num">18 min</span><span class="small">last run</span></div>
+          <div style="padding: 14px 16px; border-left:1px solid var(--line)" class="stack"><span class="small">Credits</span><span style="font:600 20px 'Sora'" class="num">$6.10</span><span class="small">of $10.00 budget</span></div>
+          <div style="padding: 12px 16px; border-left:1px solid var(--line)" class="row gap12"><div class="ring lg" style="--v:91; --c: var(--blue)" data-v="91%"></div><div class="stack"><span class="small">Match</span><span class="small">goal 92%</span></div></div>
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns: 360px 1fr; flex: 1; min-height: 0; margin-top: 16px; border-top: 1px solid var(--line);">
+        <section style="border-right: 1px solid var(--line); padding: 16px 20px; display:flex; flex-direction:column; gap: 12px;">
+          <span class="h2" style="font-size:16px">Next steps</span>
+          <div class="panel" style="padding: 14px; display:flex; flex-direction:column; gap: 10px; box-shadow: inset 3px 0 0 var(--lime);">
+            <span class="h3" style="font-size:14px">Fix 3 differences</span>
+            <span class="small" style="font-size:13px; line-height:19px">About and Home. About $0.70 of credits. Everything built so far is kept.</span>
+            <div class="row gap8"><span class="btn primary sm">Fix them</span><span class="btn sm">Look first</span></div>
+          </div>
+          <div class="panel" style="padding: 14px; display:flex; flex-direction:column; gap: 8px;">
+            <span class="h3" style="font-size:14px">Publish when you are happy</span>
+            <span class="small" style="font-size:13px; line-height:19px">1. Preview "Wild &amp; Sacred (Manasites draft)" in Shopify.<br>2. Publish it under Online Store → Themes. Your current theme stays live until then.</span>
+            <span class="btn link" style="font-size:13px">Open Themes in Shopify ↗</span>
+          </div>
+          <div class="small" style="margin-top:auto">Activity · 24 updates <span class="btn link" style="font-size:12.5px">Show</span></div>
+        </section>
+        <section style="padding: 16px 24px; display:flex; flex-direction:column; gap: 14px; min-width:0;">
+          <div class="between"><div class="tabs" style="flex:1"><span class="on">Pages <span class="n">6</span></span><span>Compare</span><span>Still different <span class="n">3</span></span><span>Code</span></div></div>
+          <div class="grid3" style="gap: 14px;">
+            <div class="bcard"><div class="pic" style="height:112px; position:relative">Home picture<span class="tag plain" style="position:absolute; top:8px; right:8px; background:var(--lime); color:#16181F">1 to look at</span></div><div class="body"><div class="between"><div><div class="h3">Home</div><div class="small">4 sections</div></div><div class="ring" style="--v:89; --c: var(--blue)" data-v="89"></div></div></div></div>
+            <div class="bcard"><div class="pic" style="height:112px">Shop picture</div><div class="body"><div class="between"><div><div class="h3">Shop</div><div class="small">3 sections</div></div><div class="ring" style="--v:95" data-v="95"></div></div></div></div>
+            <div class="bcard"><div class="pic" style="height:112px; position:relative">About picture<span class="tag plain" style="position:absolute; top:8px; right:8px; background:var(--lime); color:#16181F">2 to look at</span></div><div class="body"><div class="between"><div><div class="h3">About</div><div class="small">3 sections</div></div><div class="ring" style="--v:84; --c: var(--blue)" data-v="84"></div></div></div></div>
+            <div class="bcard"><div class="pic" style="height:112px">Product picture</div><div class="body"><div class="between"><div><div class="h3">Product</div><div class="small">4 sections</div></div><div class="ring" style="--v:93" data-v="93"></div></div></div></div>
+            <div class="bcard"><div class="pic" style="height:112px">FAQ picture</div><div class="body"><div class="between"><div><div class="h3">FAQ</div><div class="small">2 sections</div></div><div class="ring" style="--v:96" data-v="96"></div></div></div></div>
+            <div class="bcard"><div class="pic" style="height:112px">Contact picture</div><div class="body"><div class="between"><div><div class="h3">Contact</div><div class="small">2 sections</div></div><div class="ring" style="--v:94" data-v="94"></div></div></div></div>
+          </div>
+        </section>
+      </div>
+    </main>
+    <div class="ann" style="left: 640px; top: 20px;"><b>1</b>The main button changes with the state: Preview (store build) or Download (zip).</div>
+    <div class="ann" style="left: 110px; top: 640px;"><b>2</b>Decisions come as cards with the cost first.</div>
+    <div class="ann" style="left: 520px; top: 800px;"><b>3</b>A match ring per page. Click a page to compare it.</div>
+    <div class="ann" style="left: 1000px; top: 800px;"><b>4</b>Rebuild, Copy link and Delete move into the "…" menu (top right).</div>
+  </div>
+</div>
+
+<!-- ═══════════════ WF · Page view: compare + still different ═══════════════ -->
+<div class="board" data-shot="wf-workspace-compare" data-scale="1">
+  <div class="desk slim light">
+    <aside class="slimrail">
+      <div class="m">m<span style="color:var(--blue)">.</span></div>
+      <div class="nav on"><span class="ico" style="color:var(--blue)"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></svg></span></div>
+      <div class="nav"><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 9h16l-1-5H5L4 9z"/><path d="M5 9v11h14V9"/><path d="M10 20v-5h4v5"/></svg></span></div>
+      <div class="nav"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></span></div>
+    </aside>
+    <main class="canvas">
+      <div style="padding: 18px 28px 14px; border-bottom: 1px solid var(--line);" class="between">
+        <div class="row gap12"><span class="small">← Wild &amp; Sacred</span><span class="h2">About</span><div class="ring" style="--v:84; --c: var(--blue)" data-v="84"></div><span class="small">goal 92%</span></div>
+        <div class="row gap8"><span class="seg"><span class="on">Slider</span><span>Side by side</span></span><span class="seg"><span class="on">Desktop</span><span>Phone</span></span><span class="btn sm">Refresh pictures</span></div>
+      </div>
+      <div style="display:grid; grid-template-columns: 200px 1fr 380px; flex:1; min-height:0;">
+        <nav style="border-right: 1px solid var(--line); padding: 14px 12px; display:flex; flex-direction:column; gap: 2px;">
+          <span class="label" style="padding: 0 8px 8px">Pages</span>
+          <div class="nav between" style="padding:7px 8px"><span>Home</span><span class="small num">89%</span></div>
+          <div class="nav between" style="padding:7px 8px"><span>Shop</span><span class="small num">95%</span></div>
+          <div class="nav on between" style="padding:7px 8px"><span>About</span><span class="small num">84%</span></div>
+          <div class="nav between" style="padding:7px 8px"><span>Product</span><span class="small num">93%</span></div>
+          <div class="nav between" style="padding:7px 8px"><span>FAQ</span><span class="small num">96%</span></div>
+          <div class="nav between" style="padding:7px 8px"><span>Contact</span><span class="small num">94%</span></div>
+        </nav>
+        <section style="padding: 18px; display:flex; flex-direction:column; gap: 10px; min-width:0;">
+          <div style="position: relative; flex: 1; border-radius: 12px; overflow:hidden; border: 1px solid var(--line);">
+            <div class="pic" style="position:absolute; inset:0; border-radius:0">Your website (left of the line) · the theme (right of the line)</div>
+            <div style="position:absolute; top:0; bottom:0; left: 52%; width:2px; background: var(--blue);"></div>
+            <div style="position:absolute; top: 46%; left: calc(52% - 14px); width: 30px; height: 30px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 4px rgba(64,85,232,.2)"></div>
+            <span class="tag plain" style="position:absolute; top: 12px; left: 12px; background: #16181F; color:#fff">Your website</span>
+            <span class="tag plain" style="position:absolute; top: 12px; right: 12px; background: #16181F; color:#fff">The theme</span>
+            <div style="position:absolute; left: 8%; top: 30%; width: 38%; height: 18%; border: 2px solid var(--lime); border-radius: 8px; box-shadow: 0 0 0 9999px rgba(14,16,22,.25)"></div>
+          </div>
+          <span class="small">Pictures from the check, 18 min ago. Shopify does not allow a live frame, so these are pictures.</span>
+        </section>
+        <aside style="border-left: 1px solid var(--line); padding: 16px; display:flex; flex-direction:column; gap: 12px; background: var(--surface);">
+          <div class="between"><span class="h3">Still different on About</span><span class="tag mut">2</span></div>
+          <div class="panel" style="padding: 12px; display:flex; flex-direction:column; gap: 8px; box-shadow: 0 0 0 2px var(--lime);">
+            <span class="small">Missing section</span>
+            <span style="font-size:13.5px; line-height: 20px">"A camping stove, a borrowed pot and a lot of cedar."</span>
+            <div class="row gap8"><span class="btn sm">Show me</span><span class="btn sm">Fix this</span><span class="btn sm quiet">It's fine</span></div>
+          </div>
+          <div class="panel" style="padding: 12px; display:flex; flex-direction:column; gap: 8px;">
+            <span class="small">Extra section</span>
+            <span style="font-size:13.5px; line-height: 20px">The theme shows "Light something slow." Your website does not.</span>
+            <div class="row gap8"><span class="btn sm">Show me</span><span class="btn sm">Fix this</span><span class="btn sm quiet">It's fine</span></div>
+          </div>
+          <div style="margin-top:auto; background: #16181F; color: #F4F3EE; border-radius: 12px; padding: 12px 14px;" class="between"><span style="font-size:13px">1 fix waiting · about $0.25</span><span class="btn sm primary">Fix now</span></div>
+        </aside>
+      </div>
+    </main>
+    <div class="ann" style="left: 340px; top: 120px;"><b>1</b>Page list with match per page. Arrow keys move between pages.</div>
+    <div class="ann" style="left: 520px; top: 760px;"><b>2</b>Slider compare (layout D). "Show me" frames the spot.</div>
+    <div class="ann" style="left: 1010px; top: 760px;"><b>3</b>Plain words, no pixel numbers. Each item: Show me · Fix this · It's fine.</div>
+  </div>
+</div>
+
+<!-- ═══════════════ WF · Build workspace on a phone ═══════════════ -->
+<div class="board" data-shot="wf-workspace-phone" data-scale="1">
+  <div class="phone light">
+    <div class="ptop"><span class="small">←</span><span class="h3 grow">Fern &amp; Fable</span><span class="tag run">Building</span></div>
+    <div class="pbody" style="gap: 12px;">
+      <div class="panel" style="padding: 12px; display:flex; flex-direction:column; gap: 8px;">
+        <span class="small">Step 2 of 5 · Build the pages</span><span class="h3" style="font-size:14px">Writing the About page: section 2 of 3.</span>
+        <div class="row" style="gap:3px"><i style="flex:1;height:5px;border-radius:3px;background:var(--ok)"></i><i style="flex:1;height:5px;border-radius:3px;background:linear-gradient(90deg,var(--blue) 45%,var(--sunk) 45%)"></i><i style="flex:1;height:5px;border-radius:3px;background:var(--sunk)"></i><i style="flex:1;height:5px;border-radius:3px;background:var(--sunk)"></i><i style="flex:1;height:5px;border-radius:3px;background:var(--sunk)"></i></div>
+        <div class="row gap16 small num"><span><b style="color:var(--ink)">4:12</b> so far</span><span><b style="color:var(--ink)">3 of 6</b> pages</span><span><b style="color:var(--ink)">$0.84</b> of $6.37</span></div>
+      </div>
+      <span class="seg" style="display:flex"><span style="flex:1;justify-content:center">Activity</span><span class="on" style="flex:1;justify-content:center">Pages</span><span style="flex:1;justify-content:center">Compare</span><span style="flex:1;justify-content:center">Code</span></span>
+      <div class="stack">
+        <div class="listrow"><div class="pic" style="width:64px;height:46px;flex:none"></div><div class="grow"><div class="h3" style="font-size:14px">Home</div><div class="segs" style="margin-top:6px"><i class="d"></i><i class="d"></i><i class="d"></i></div></div><span class="tag ok">Built</span></div>
+        <div class="listrow"><div class="pic" style="width:64px;height:46px;flex:none"></div><div class="grow"><div class="h3" style="font-size:14px">Shop</div><div class="segs" style="margin-top:6px"><i class="d"></i><i class="d"></i></div></div><span class="tag ok">Built</span></div>
+        <div class="listrow"><div class="pic" style="width:64px;height:46px;flex:none"></div><div class="grow"><div class="h3" style="font-size:14px">About</div><div class="segs" style="margin-top:6px"><i class="d"></i><i class="w"></i><i></i></div></div><span class="tag run">Writing</span></div>
+        <div class="listrow"><div style="width:64px;height:46px;flex:none;border:1.5px dashed var(--line-2);border-radius:8px"></div><div class="grow"><div class="h3" style="font-size:14px;color:var(--ink-3)">Product</div></div><span class="small">Next</span></div>
+      </div>
+    </div>
+    <div class="pbar"><span class="btn grow" style="justify-content:center">Pause</span><span class="btn grow" style="justify-content:center">Stop</span></div>
+  </div>
+  <div class="phone light">
+    <div class="ptop"><span class="small">←</span><span class="h3 grow">Wild &amp; Sacred</span><span class="tag ok">Ready</span></div>
+    <div class="pbody" style="gap: 12px;">
+      <span class="seg" style="display:flex"><span style="flex:1;justify-content:center">Next steps</span><span style="flex:1;justify-content:center">Pages</span><span class="on" style="flex:1;justify-content:center">Compare</span><span style="flex:1;justify-content:center">Code</span></span>
+      <div class="between"><span class="h3">About <span class="small num">84% · goal 92%</span></span><span class="seg"><span class="on">Phone</span><span>Desktop</span></span></div>
+      <div style="position: relative; height: 300px; border-radius: 12px; overflow:hidden; border: 1px solid var(--line);">
+        <div class="pic" style="position:absolute; inset:0; border-radius:0">Website | theme</div>
+        <div style="position:absolute; top:0; bottom:0; left: 50%; width:2px; background: var(--blue);"></div>
+        <div style="position:absolute; top: 46%; left: calc(50% - 15px); width: 30px; height: 30px; border-radius: 50%; background: var(--blue);"></div>
+      </div>
+      <div class="panel" style="padding: 12px; display:flex; flex-direction:column; gap: 8px;">
+        <span class="small">Missing section · 1 of 2</span>
+        <span style="font-size:13.5px; line-height: 20px">"A camping stove, a borrowed pot and a lot of cedar."</span>
+        <div class="row gap8"><span class="btn sm">Show me</span><span class="btn sm">Fix this</span><span class="btn sm quiet">It's fine</span></div>
+      </div>
+    </div>
+    <div class="pbar"><span class="btn primary grow" style="justify-content:center">Fix 3 differences · about $0.70</span></div>
+  </div>
+  <div class="col" style="width: 300px; padding-top: 10px;">
+    <div class="cap"><b>Phone rules for the build.</b> One column. The status card stays on top. A segmented control switches Activity · Pages · Compare · Code. The main action sits in a bar at the bottom, in reach of the thumb. Compare shows the phone picture first.</div>
+    <div class="cap"><b>Build chat later:</b> "Activity" becomes "Chat". The message box sits in the bottom bar. The preview is the next tab (the plan already OK'd).</div>
+  </div>
+</div>
+
+<!-- ═══════════════ WF · Build chat dock (where it goes) ═══════════════ -->
+<div class="board white" data-shot="wf-chat-dock" data-scale="1">
+  <div style="width: 1010px; height: 470px; border: 1.5px solid #CFCDC4; border-radius: 14px; display:grid; grid-template-columns: 56px 330px 1fr; overflow:hidden;" class="light">
+    <div style="background:#F4F3EE; border-right:1px solid #E3E1DA; display:grid; place-items:center; color:#63687A; font: 600 11px 'Inter'; writing-mode: vertical-rl;">Rail (icons)</div>
+    <div style="border-right:1px solid #E3E1DA; display:flex; flex-direction:column;">
+      <div style="padding: 12px 14px; border-bottom: 1px solid #E3E1DA" class="between"><span class="h3">Build chat</span><span class="seg"><span class="on">Chat</span><span>Activity</span></span></div>
+      <div class="dock" style="flex:1; margin: 12px; border-radius: 10px;">Messages and plan cards<br>(Approve · Request changes · Reject, cost first)<br><br><i>Designed in its own step</i></div>
+      <div style="margin: 0 12px 12px;" class="input ph">Ask for a change on this build…</div>
+    </div>
+    <div style="display:flex; flex-direction:column;">
+      <div style="padding: 12px 16px; border-bottom: 1px solid #E3E1DA" class="between"><div class="tabs" style="border:0; gap:16px; white-space:nowrap"><span class="on">Preview</span><span>Pages</span><span>Still different</span><span>Code</span></div><div class="row gap8"><span class="seg"><span class="on">Desktop</span><span>Phone</span></span><span class="btn sm">Refresh</span></div></div>
+      <div class="pic" style="flex:1; margin: 14px; border-radius: 10px;">Theme preview pictures (server screenshots)<br>page picker · width switch · Refresh</div>
+    </div>
+  </div>
+  <div style="width: 230px; height: 470px; border: 1.5px solid #CFCDC4; border-radius: 22px; display:flex; flex-direction:column; overflow:hidden;" class="light">
+    <div style="padding: 10px 12px; border-bottom: 1px solid #E3E1DA"><span class="seg" style="display:flex"><span class="on" style="flex:1;justify-content:center">Chat</span><span style="flex:1;justify-content:center">Preview</span></span></div>
+    <div class="dock" style="flex:1; margin: 10px; border-radius: 10px;">Chat thread</div>
+    <div style="margin: 0 10px 10px;" class="input ph">Ask for a change…</div>
+  </div>
+  <div class="col" style="width: 300px;">
+    <div class="cap"><b>Where the build chat docks.</b> The left column of the build workspace. It holds Activity today, so the chat slots in without moving anything else. Chat on the left, preview on the right, as in the OK'd build chat plan.</div>
+    <div class="cap"><b>On a phone:</b> Chat and Preview are two tabs. The message box stays at the bottom.</div>
+    <div class="cap"><b>Out of scope here:</b> the inside of the chat (messages, plan cards). It gets its own design step.</div>
+  </div>
+</div>
+
+<!-- ═══════════════ WF · New build wizard ═══════════════ -->
+<div class="board" data-shot="wf-wizard" data-scale="1">
+  <div class="desk light">
+    <aside class="rail">
+      <div class="logo">manasites<i></i></div>
+      <div class="nav on"><span class="ico"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></svg></span>Builds</div>
+      <div class="nav"><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 9h16l-1-5H5L4 9z"/><path d="M5 9v11h14V9"/><path d="M10 20v-5h4v5"/></svg></span>Stores</div>
+      <div class="nav"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></span>Settings</div>
+      <div class="bottom"><div class="creditbox"><div class="between"><span class="label">Credits</span></div><div style="font: 600 22px 'Sora'" class="num">$15.00</div><span class="btn sm block">Add credits</span></div></div>
+    </aside>
+    <main class="canvas">
+      <div style="padding: 24px 40px 18px; border-bottom: 1px solid var(--line);" class="between">
+        <div class="stack gap4"><span class="small">← Builds</span><h1 class="h1" style="font-size:24px;line-height:30px">New build</h1></div>
+        <div class="row gap12" style="font: 500 13px 'Inter'">
+          <span class="row gap8" style="color:var(--ink-2)"><span class="av" style="background:var(--ok-soft); color:var(--ok)">✓</span>Website</span><span style="width:32px;height:1px;background:var(--line-2)"></span>
+          <span class="row gap8" style="color:var(--ink-2)"><span class="av" style="background:var(--ok-soft); color:var(--ok)">✓</span>Delivery</span><span style="width:32px;height:1px;background:var(--line-2)"></span>
+          <span class="row gap8" style="color:var(--ink); font-weight:600"><span class="av" style="background:var(--blue); color:#fff">3</span>Review and start</span>
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns: 1fr 340px; flex:1; min-height:0;">
+        <section style="padding: 28px 40px; display:flex; flex-direction:column; gap: 22px; max-width: 760px;">
+          <div class="stack gap4"><span class="h2">Check and start</span><span class="sub">Nothing is charged until the build runs. It charges only what it uses.</span></div>
+          <div class="panel" style="display:grid; grid-template-columns: 260px 1fr; overflow:hidden;">
+            <div class="pic" style="border-radius:0; height: 170px;">The picture of your website<br>(from "Is this your website?")</div>
+            <div style="padding: 14px 16px;" class="stack gap8"><span class="h3">What we found on 127.0.0.1:5197</span><span class="small">7 pages</span><div class="row gap4" style="flex-wrap:wrap; gap:6px"><span class="tag mut plain">Home</span><span class="tag mut plain">Shop</span><span class="tag mut plain">Product</span><span class="tag mut plain">About</span><span class="tag mut plain">FAQ</span><span class="tag mut plain">Contact</span><span class="tag mut plain">Not found</span></div></div>
+          </div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+            <div class="stack gap4"><span class="label">You get</span><span>A theme zip and a setup pack, to import in Shopify.</span><span class="small">Your current theme stays live until you publish.</span></div>
+            <div class="stack gap4"><span class="label">Checking</span><span>Off in the local demo. You review the result yourself.</span><span class="btn link" style="font-size:13px">Options</span></div>
+          </div>
+          <div class="panel" style="padding: 14px 16px; display:flex; flex-direction:column; gap: 12px;">
+            <div class="check"><span class="box on"></span><span><b style="color:var(--ink)">I own this website, or I have the owner's permission.</b> Manasites copies its design and content into a Shopify theme.</span></div>
+          </div>
+        </section>
+        <aside style="border-left: 1px solid var(--line); padding: 28px 24px; display:flex; flex-direction:column; gap: 16px; background: var(--surface);">
+          <span class="label">Summary</span>
+          <div class="stack gap4"><span class="h3">Hearth and Wick</span><span class="small">Uploaded files · 127.0.0.1:5197</span></div>
+          <div class="hair"></div>
+          <div class="stack gap4"><span class="small">Estimate for 7 pages</span><span style="font: 600 26px 'Sora'; letter-spacing:-.02em" class="num">$5 – $11</span><span class="small">From past builds. Not a fixed price.</span></div>
+          <div class="stack gap4"><span class="small">Most it can use</span><span class="h3 num">$10.00 <span class="small">· Budget per build</span></span><span class="small">It stops there and keeps what it built.</span></div>
+          <div class="hair"></div>
+          <div class="between"><span class="small">Free credit</span><span class="h3 num">$15.00</span></div>
+        </aside>
+      </div>
+      <div style="border-top: 1px solid var(--line); padding: 14px 40px; display:flex; gap: 10px; background: var(--canvas);">
+        <span class="btn quiet">Cancel</span><span class="grow"></span><span class="btn">Back</span><span class="btn primary">Start building · up to $10.00</span>
+      </div>
+    </main>
+    <div class="ann" style="left: 520px; top: 46px;"><b>1</b>Small stepper; the page title says what you do.</div>
+    <div class="ann" style="left: 1010px; top: 560px;"><b>2</b>A summary column holds the cost on every step.</div>
+    <div class="ann" style="left: 520px; top: 600px;"><b>3</b>Three text columns become short facts.</div>
+    <div class="ann" style="left: 760px; top: 760px;"><b>4</b>Buttons sit in one bar at the bottom. The main one says the cost.</div>
+  </div>
+  <div class="phone light">
+    <div class="ptop"><span class="small">✕</span><span class="h3 grow">New build</span><span class="small">Step 3 of 3</span></div>
+    <div class="pbody" style="gap: 14px;">
+      <span class="h2">Check and start</span>
+      <div class="pic" style="height: 150px;">Picture of your website</div>
+      <div class="stack gap4"><span class="h3" style="font-size:14px">7 pages found</span><span class="small">Home, Shop, Product, About, FAQ, Contact, Not found</span></div>
+      <div class="panel" style="padding: 12px;" ><div class="between"><span class="small">Estimate</span><span class="h3 num">$5 – $11</span></div><div class="between"><span class="small">Most it can use</span><span class="h3 num">$10.00</span></div></div>
+      <div class="stack gap4"><span class="label">You get</span><span style="font-size:13.5px">A theme zip and a setup pack.</span></div>
+      <div class="check"><span class="box on"></span><span>I own this website, or I have the owner's permission.</span></div>
+    </div>
+    <div class="pbar"><span class="btn">Back</span><span class="btn primary grow" style="justify-content:center">Start building</span></div>
+  </div>
+</div>
+
+<!-- ═══════════════ WF · Stores ═══════════════ -->
+<div class="board" data-shot="wf-stores" data-scale="1">
+  <div class="desk light">
+    <aside class="rail">
+      <div class="logo">manasites<i></i></div>
+      <div class="nav"><span class="ico"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></svg></span>Builds</div>
+      <div class="nav on"><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 9h16l-1-5H5L4 9z"/><path d="M5 9v11h14V9"/><path d="M10 20v-5h4v5"/></svg></span>Stores</div>
+      <div class="nav"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></span>Settings</div>
+    </aside>
+    <main class="canvas">
+      <div class="page">
+        <div class="ph"><div><h1 class="h1">Stores</h1><p class="sub">Optional. With a store, Manasites builds the theme right in it as a draft.</p></div><span class="btn primary lg">Connect a store</span></div>
+        <div class="panel">
+          <div class="listrow" style="padding: 14px 16px;"><span class="av">F</span><div class="grow"><div class="h3">Fern &amp; Fable demo</div><div class="small mono">fern-fable-demo.myshopify.com</div></div><span class="tag ok">Connected · tested 2 min ago</span><span class="btn sm">Test</span><span class="btn sm quiet">…</span></div>
+          <div class="listrow" style="padding: 14px 16px; border:0"><span class="av">W</span><div class="grow"><div class="h3">Wild &amp; Sacred demo</div><div class="small mono">wild-sacred-demo.myshopify.com</div></div><span class="tag ok">Connected</span><span class="btn sm">Test</span><span class="btn sm quiet">…</span></div>
+        </div>
+        <div style="display:grid; grid-template-columns: 1fr 380px; gap: 32px;">
+          <div class="stack gap16">
+            <span class="h2">Connect another store</span>
+            <div class="row gap12" style="align-items:flex-start"><span class="av" style="background:var(--blue);color:#fff">1</span><div class="grow stack gap8"><span class="h3">Create the Manasites app in Shopify</span><span class="small" style="font-size:13px">Make a small app in Shopify's Dev Dashboard and give it these permissions.</span><div class="row gap8"><span class="btn sm">Open Shopify Dev Dashboard ↗</span><span class="btn sm">Copy permissions</span></div></div></div>
+            <div class="row gap12" style="align-items:flex-start"><span class="av">2</span><div class="grow stack gap8"><span class="h3">Paste the two keys</span><div class="input ph mono">wild-sacred.myshopify.com</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div class="input ph">Client ID</div><div class="input ph">Client secret</div></div><span class="small">Stored encrypted. Manasites never shows it again.</span></div></div>
+            <div class="row gap12" style="align-items:flex-start"><span class="av">3</span><div class="grow stack gap8"><span class="h3">Test and connect</span><span class="btn primary sm" style="align-self:flex-start">Test &amp; connect</span></div></div>
+          </div>
+          <div class="stack gap12">
+            <div class="pic" style="height: 210px; background:#16181F; color:#AEB3C2">Video guide · 1:44</div>
+            <span class="h3">Watch the 2-minute setup</span>
+            <span class="small" style="font-size:13px">Every step in Shopify, from creating the app to copying the two keys.</span>
+          </div>
+        </div>
+      </div>
+    </main>
+    <div class="ann" style="left: 520px; top: 170px;"><b>1</b>Your stores come first. Setup is the second thing on the page.</div>
+    <div class="ann" style="left: 1050px; top: 690px;"><b>2</b>The video sits beside the steps, not above them.</div>
+  </div>
+</div>
+
+<!-- ═══════════════ WF · Settings ═══════════════ -->
+<div class="board" data-shot="wf-settings" data-scale="1">
+  <div class="desk tall light">
+    <aside class="rail">
+      <div class="logo">manasites<i></i></div>
+      <div class="nav"><span class="ico"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></svg></span>Builds</div>
+      <div class="nav"><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 9h16l-1-5H5L4 9z"/><path d="M5 9v11h14V9"/><path d="M10 20v-5h4v5"/></svg></span>Stores</div>
+      <div class="nav on"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></span>Settings</div>
+    </aside>
+    <main class="canvas">
+      <div class="page" style="gap: 0;">
+        <div class="ph" style="margin-bottom: 18px;"><div><h1 class="h1">Settings</h1><p class="sub">Credits, billing and how builds run.</p></div></div>
+        <div class="tabs" style="margin-bottom: 8px;"><span class="on">Credits and billing</span><span>Builds</span><span>Account</span></div>
+        <div style="display:grid; grid-template-columns: 280px 1fr; gap: 40px; padding: 22px 0; border-bottom: 1px solid var(--line);">
+          <div class="stack gap4"><span class="h3">Credits</span><span class="small" style="font-size:13px; line-height:19px">Credits pay for builds. A build holds its budget while it runs and charges only what it used. <span class="btn link" style="font-size:13px">How credits work</span></span></div>
+          <div class="stack gap16">
+            <div class="row gap32"><div class="stack"><span class="small">Free to start builds</span><span style="font: 600 32px 'Sora'; letter-spacing:-.02em" class="num">$40.00</span></div><div class="stack"><span class="small">Balance</span><span class="h3 num">$40.00</span></div><div class="stack"><span class="small">Held by running builds</span><span class="h3 num">$0.00</span></div></div>
+            <div class="row gap8"><span class="btn primary">Add credits</span><span class="tag wait plain">Test mode: no real money</span></div>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns: 280px 1fr; gap: 40px; padding: 22px 0; border-bottom: 1px solid var(--line);">
+          <div class="stack gap4"><span class="h3">Auto-recharge</span><span class="small" style="font-size:13px; line-height:19px">Builds don't stop for credits. Your saved card refills when you run low.</span></div>
+          <div class="stack gap12">
+            <div class="between panel" style="padding: 12px 14px;"><span class="row gap8"><span class="ico" style="width:16px"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/></svg></span>Visa •••• 4242</span><span class="row gap12"><span class="tag ok">On</span><span class="btn sm quiet">Remove card</span></span></div>
+            <span style="font-size:14px">When free credit drops below <b class="num">$10</b>, refill to <b class="num">$50</b>. <span class="btn link" style="font-size:14px">Change</span></span>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns: 280px 1fr; gap: 40px; padding: 22px 0; border-bottom: 1px solid var(--line);">
+          <div class="stack gap4"><span class="h3">Billing</span><span class="small" style="font-size:13px">Invoices, card and plan, on a secure Stripe page.</span></div>
+          <div><span class="btn">Manage billing ↗</span></div>
+        </div>
+        <div style="display:grid; grid-template-columns: 280px 1fr; gap: 40px; padding: 22px 0;">
+          <div class="stack gap4"><span class="h3">History</span></div>
+          <div class="panel">
+            <div class="listrow" style="padding: 10px 14px;"><span class="grow">Credits bought <span class="tag wait plain" style="margin-left:6px">Test</span></span><span class="small" style="width:110px">6 Dec 2026</span><span class="h3 num" style="color:var(--ok); width: 80px; text-align:right">+$25.00</span></div>
+            <div class="listrow" style="padding: 10px 14px;"><span class="grow">Build: Wild &amp; Sacred</span><span class="small" style="width:110px">6 Dec 2026</span><span class="h3 num" style="width: 80px; text-align:right">−$1.94</span></div>
+            <div class="listrow" style="padding: 10px 14px; border:0"><span class="grow">Welcome credits</span><span class="small" style="width:110px">6 Dec 2026</span><span class="h3 num" style="color:var(--ok); width: 80px; text-align:right">+$15.00</span></div>
+          </div>
+        </div>
+      </div>
+    </main>
+    <div class="ann" style="left: 600px; top: 128px;"><b>1</b>Three tabs. Credits first: it is why people open Settings.</div>
+    <div class="ann" style="left: 270px; top: 330px;"><b>2</b>Label and help on the left, the control on the right. One line of help, not a paragraph.</div>
+    <div class="ann" style="left: 980px; top: 520px;"><b>3</b>Auto-recharge reads as a sentence. Save appears only after a change.</div>
+  </div>
+  <div class="phone light">
+    <div class="ptop"><div class="logo">manasites<i></i></div><span class="grow"></span><span class="btn sm num">$40.00</span></div>
+    <div class="pbody">
+      <h1 class="h1" style="font-size:24px;line-height:30px">Settings</h1>
+      <span class="seg" style="display:flex"><span class="on" style="flex:1;justify-content:center">Credits</span><span style="flex:1;justify-content:center">Builds</span><span style="flex:1;justify-content:center">Account</span></span>
+      <div class="panel" style="padding: 14px;" ><span class="small">Free to start builds</span><div style="font: 600 30px 'Sora'" class="num">$40.00</div><span class="small">Balance $40.00 · held $0.00</span><div style="margin-top:12px"><span class="btn primary block">Add credits</span></div></div>
+      <div class="panel" style="padding: 14px;" class="stack"><div class="between"><span class="h3">Auto-recharge</span><span class="tag ok">On</span></div><span class="small">Below $10, refill to $50 · Visa •••• 4242</span></div>
+      <div class="panel" style="padding: 14px;"><div class="between"><span class="h3">Billing</span><span class="btn sm">Manage ↗</span></div></div>
+    </div>
+    <div class="ptabs"><div><span class="ico"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></svg></span>Builds</div><div><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 9h16l-1-5H5L4 9z"/><path d="M5 9v11h14V9"/><path d="M10 20v-5h4v5"/></svg></span>Stores</div><div><span class="fab"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span></span></div><div class="on"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></span>Settings</div><div><span class="ico"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span>More</div></div>
+  </div>
+</div>
+
+<!-- ═══════════════ WF · Credits popover + Add credits dialog ═══════════════ -->
+<div class="board" data-shot="wf-credits" data-scale="1">
+  <div class="desk light">
+    <aside class="rail">
+      <div class="logo">manasites<i></i></div>
+      <div class="nav on"><span class="ico"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></svg></span>Builds</div>
+      <div class="nav"><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 9h16l-1-5H5L4 9z"/><path d="M5 9v11h14V9"/><path d="M10 20v-5h4v5"/></svg></span>Stores</div>
+      <div class="nav"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></span>Settings</div>
+      <div class="bottom"><div class="creditbox" style="box-shadow: 0 0 0 2px var(--blue)"><div class="between"><span class="label">Credits</span></div><div style="font: 600 22px 'Sora'" class="num">$15.00</div><span class="btn sm block">Add credits</span></div></div>
+    </aside>
+    <main class="canvas"><div class="page"><div class="ph"><div><h1 class="h1">Builds</h1><p class="sub">Every theme Manasites is building or has built.</p></div></div><div class="grid3"><div class="bcard"><div class="pic"></div><div class="body"><span class="h3">Wild &amp; Sacred</span></div></div></div></div></main>
+    <div class="pop" style="left: 238px; bottom: 30px; width: 320px; padding: 16px; display:flex; flex-direction:column; gap: 12px;">
+      <div class="stack"><span class="small">Free to start builds</span><span style="font: 600 28px 'Sora'; letter-spacing: -.02em" class="num">$15.00</span><span class="small">Balance $15.00 · held by builds $0.00</span></div>
+      <div class="row gap8"><span class="btn primary grow" style="justify-content:center">Add credits</span><span class="btn">History</span></div>
+      <span class="btn link" style="font-size:13px">How credits work</span>
+    </div>
+    <div class="overlay" style="left: 600px;"></div>
+    <div class="dlg" style="left: 820px; top: 120px; width: 480px; padding: 22px; display:flex; flex-direction:column; gap: 16px;">
+      <div class="between"><span class="h2">Add credits</span><span class="small">✕</span></div>
+      <div class="note warn" style="padding: 8px 12px; font-size: 12.5px;"><span><b>Test mode.</b> Card 4242 4242 4242 4242. No real money. You can buy $25.00 more.</span></div>
+      <div class="stack gap8"><span class="label">Amount</span><span class="seg" style="display:flex"><span class="on" style="flex:1;justify-content:center">$10</span><span style="flex:1;justify-content:center">$25</span><span style="flex:1;justify-content:center">Other</span></span></div>
+      <div class="check"><span class="box on"></span><span>Make the credits usable now. If I cancel within 14 days, I get a refund only for credits I have not used.</span></div>
+      <div class="check"><span class="box"></span><span>Save the card for auto-recharge (optional).</span></div>
+      <span class="btn primary lg block">Pay $10.00 by card</span>
+      <span class="help">You pay on a secure Stripe page, then come back here. $1 buys $1 of credits; tax may be added where the law asks. Credits don't expire.</span>
+    </div>
+    <div class="ann" style="left: 250px; top: 610px;"><b>1</b>The menu shows the number and two buttons. Rules go behind a link.</div>
+    <div class="ann" style="left: 1130px; top: 70px;"><b>2</b>Paying is a dialog (a sheet on phones), not a long menu.</div>
+    <div class="ann" style="left: 860px; top: 560px;"><b>3</b>The button is grey until the box is ticked, so "off" never looks "on".</div>
+  </div>
+  <div class="phone light">
+    <div class="ptop"><div class="logo">manasites<i></i></div><span class="grow"></span><span class="btn sm num">$15.00</span></div>
+    <div class="pbody"></div>
+    <div class="overlay"></div>
+    <div class="dlg" style="left:0; right:0; bottom:0; border-radius: 20px 20px 0 0; padding: 12px 18px 22px; display:flex; flex-direction:column; gap: 14px;">
+      <div style="width: 40px; height: 4px; border-radius: 4px; background: var(--line-2); align-self:center"></div>
+      <span class="h2">Add credits</span>
+      <div class="note warn" style="padding: 8px 12px; font-size: 12.5px;"><span><b>Test mode.</b> No real money.</span></div>
+      <span class="seg" style="display:flex"><span class="on" style="flex:1;justify-content:center">$10</span><span style="flex:1;justify-content:center">$25</span><span style="flex:1;justify-content:center">Other</span></span>
+      <div class="check"><span class="box on"></span><span>Make the credits usable now (refund only for unused credits within 14 days).</span></div>
+      <div class="check"><span class="box"></span><span>Save the card for auto-recharge.</span></div>
+      <span class="btn primary lg block">Pay $10.00 by card</span>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ WF · After paying ═══════════════ -->
+<div class="board" data-shot="wf-payment-return" data-scale="1">
+  <div class="desk light" style="height: 620px;">
+    <aside class="rail">
+      <div class="logo">manasites<i></i></div>
+      <div class="nav on"><span class="ico"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></svg></span>Builds</div>
+      <div class="nav"><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 9h16l-1-5H5L4 9z"/><path d="M5 9v11h14V9"/><path d="M10 20v-5h4v5"/></svg></span>Stores</div>
+      <div class="nav"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></span>Settings</div>
+      <div class="bottom"><div class="creditbox" style="box-shadow: 0 0 0 2px var(--lime)"><div class="between"><span class="label">Credits</span><span class="tag plain" style="background:var(--lime);color:#16181F">+$25.00</span></div><div style="font: 600 22px 'Sora'" class="num">$31.37</div><span class="btn sm block">Add credits</span></div></div>
+    </aside>
+    <main class="canvas"><div class="page">
+      <div class="note ok" style="padding: 14px 16px; align-items:center;"><span class="ico" style="color:var(--ok)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span><div class="grow"><b>$25.00 of credits added.</b> Hearth and Wick stopped for credits and can go on now.</div><span class="btn primary">Resume Hearth and Wick</span><span class="btn quiet">Later</span></div>
+      <div class="ph"><div><h1 class="h1">Builds</h1></div></div>
+      <div class="grid3"><div class="bcard"><div class="pic"></div><div class="body"><span class="h3">Hearth and Wick</span><span class="tag bad">Stopped: needs credits</span></div></div></div>
+    </div></main>
+    <div class="ann" style="left: 640px; top: 200px;"><b>1</b>Back where you started. One message, and the next action if a build waits.</div>
+    <div class="ann" style="left: 20px; top: 380px;"><b>2</b>The balance shows the new amount at once.</div>
+  </div>
+  <div style="width: 620px; height: 620px; background: #F4F3EE; border-radius: 10px; display:flex; flex-direction:column; box-shadow: 0 30px 60px -30px rgba(0,0,0,.35);" class="light">
+    <div style="padding: 18px 26px;" class="between"><div class="logo" style="padding:0">manasites<i></i></div><span class="btn sm">Sign in</span></div>
+    <div style="flex:1; display:grid; place-items:center;">
+      <div class="panel" style="width: 460px; padding: 28px; display:flex; flex-direction:column; gap: 14px;">
+        <span class="ico" style="width:36px; height:36px; color: var(--ok)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span>
+        <span class="h1" style="font-size:26px">Payment received</span>
+        <span class="sub" style="margin:0">Manasites Desktop Solo is active for p•••@manasites.test, on 1 user.</span>
+        <ol style="margin:0; padding-left: 18px; color: var(--ink-2); font-size: 13.5px; line-height: 22px;"><li>Download and open the Manasites desktop app.</li><li>Sign in with that email address.</li><li>Enter the sign-in code we email you.</li></ol>
+        <div class="row gap8"><span class="btn primary">Download the desktop app</span><span class="btn quiet">Back to pricing</span></div>
+      </div>
+    </div>
+    <div class="ann" style="position:relative; left: 26px; bottom: 18px; align-self:flex-start"><b>3</b>The main button is the next step, not "Back to pricing".</div>
+  </div>
+</div>
+
+<!-- ═══════════════ WF · Sign in ═══════════════ -->
+<div class="board" data-shot="wf-signin" data-scale="1">
+  <div class="desk light" style="grid-template-columns: 1fr 1fr; height: 760px;">
+    <div class="dark" style="background: var(--frame); color: var(--ink); padding: 40px 48px; display:flex; flex-direction:column; gap: 22px;">
+      <div class="logo" style="padding:0; color:#F4F3EE">manasites<i></i></div>
+      <div style="margin-top: auto;" class="stack gap12"><span style="font: 600 32px/38px 'Sora'; letter-spacing: -.025em; max-width: 460px">Your website, as a Shopify theme.</span><span style="color:#AEB3C2; max-width: 440px">Give Manasites your website. Download the theme, or connect your store and Manasites builds it there.</span></div>
+      <div class="pic" style="height: 300px; border-radius: 14px; border: 1px solid var(--line);">Real picture of the build workspace<br>(pages grid with match rings)</div>
+    </div>
+    <div style="background: var(--canvas); display:grid; place-items:center;">
+      <div style="width: 380px; display:flex; flex-direction:column; gap: 16px;">
+        <span class="small">← manasites.com</span>
+        <span class="h1">Sign in</span>
+        <span class="sub" style="margin:0">We email you a 6-digit code. No password.</span>
+        <div class="field"><span class="label">Email</span><div class="input ph">you@company.com</div></div>
+        <span class="btn primary lg block">Email me a code</span>
+        <div class="between small"><span>New here? <span class="btn link" style="font-size:12.5px">Create an account</span></span><span class="btn link" style="font-size:12.5px">I have an invite code</span></div>
+        <div class="row gap8" style="margin-top: 10px;"><div class="input" style="width:48px;justify-content:center;font:600 18px 'Inter'">4</div><div class="input" style="width:48px;justify-content:center;font:600 18px 'Inter'">8</div><div class="input focus" style="width:48px;justify-content:center"></div><div class="input" style="width:48px"></div><div class="input" style="width:48px"></div><div class="input" style="width:48px"></div></div>
+        <span class="small">The code step: six boxes, paste fills them all.</span>
+      </div>
+    </div>
+    <div class="ann" style="left: 760px; top: 30px;"><b>1</b>One way in: the tabs and the second "Create account" link become one link.</div>
+    <div class="ann" style="left: 60px; top: 380px;"><b>2</b>The brand side shows the product instead of a big "m." and a "MATCH" label.</div>
+  </div>
+</div>
+
+<!-- ═══════════════ WF · Admin (short plan) ═══════════════ -->
+<div class="board" data-shot="wf-admin" data-scale="1">
+  <div class="desk light" style="height: 700px;">
+    <aside class="rail">
+      <div class="logo">manasites<i></i><span class="tag demo">Admin</span></div>
+      <div class="navgroup">Business</div>
+      <div class="nav">Overview</div><div class="nav on">Customers<span class="count">42</span></div><div class="nav">Builds</div><div class="nav">Purchases</div><div class="nav">Credit requests<span class="count" style="color:var(--warn)">2</span></div>
+      <div class="navgroup">Access</div>
+      <div class="nav">Invites</div><div class="nav">Security</div><div class="nav">Activity</div>
+      <div class="navgroup">Setup</div>
+      <div class="nav">Build stores</div><div class="nav">AI engine</div><div class="nav">AI usage</div><div class="nav">Settings</div>
+      <div class="bottom"><div class="acct"><span class="ico" style="width:16px"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></span>Back to my builds</div></div>
+    </aside>
+    <main class="canvas"><div class="page">
+      <div class="ph"><div><h1 class="h1">Customers</h1><p class="sub">Accounts, credits and builds.</p></div><div class="row gap8"><div class="input ph" style="width: 260px">Search email or account</div><span class="btn">Export</span></div></div>
+      <div class="row gap8"><span class="chip on">All</span><span class="chip">Paying</span><span class="chip">Free credit only</span><span class="chip">Has a running build</span></div>
+      <div class="panel" style="overflow:hidden;">
+        <div class="listrow small" style="padding: 10px 16px; font-weight:600; color: var(--ink-2); background: var(--sunk)"><span style="width: 300px">Account</span><span style="width: 120px">Credits</span><span style="width: 120px">Builds</span><span style="width: 160px">Last active</span><span class="grow">Plan</span></div>
+        <div class="listrow" style="padding: 12px 16px;"><span style="width: 300px">docs-capture@themebot.test</span><span style="width:120px" class="num">$6.37</span><span style="width:120px">1</span><span style="width:160px" class="small">today</span><span class="grow"><span class="tag mut plain">Free credit</span></span></div>
+        <div class="listrow" style="padding: 12px 16px;"><span style="width: 300px">redesign-new@manasites.test</span><span style="width:120px" class="num">$50.00</span><span style="width:120px">0</span><span style="width:160px" class="small">today</span><span class="grow"><span class="tag wait plain">Test credits</span></span></div>
+        <div class="listrow" style="padding: 12px 16px; border:0"><span style="width: 300px">zipcheck@themebot.test</span><span style="width:120px" class="num">—</span><span style="width:120px">1 waiting</span><span style="width:160px" class="small">today</span><span class="grow"><span class="tag mut plain">Free credit</span></span></div>
+      </div>
+    </div></main>
+    <div class="ann" style="left: 20px; top: 640px;"><b>1</b>Same frame and parts as the dashboard. Nav in three short groups.</div>
+  </div>
+</div>
+
+</body>
+</html>

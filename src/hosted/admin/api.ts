@@ -22,10 +22,16 @@ export interface CustomerRow {
   totalPaidCents?: number | null; creditsUsd?: number | null; tags?: string | string[] | null;
 }
 export interface Device { id: string; name: string | null; platform: string | null; appVersion: string | null; active: boolean; signedOut?: boolean; lastSeen: string | null; createdAt: string | null }
-export interface LedgerRow { id: number | string; amountUsd: number; kind: string; note: string | null; at: string | null }
+/** test: a Stripe test-mode entry (the payment pilot; no real money). */
+export interface LedgerRow { id: number | string; amountUsd: number; kind: string; note: string | null; at: string | null; test?: boolean }
 export interface Note { id: string; body: string; by: string | null; at: string | null }
 export interface CustomerDetail {
-  account: CustomerRow & { usable?: boolean; desktop?: boolean; revoked?: boolean; credits?: { balanceUsd: number; heldUsd: number; availableUsd: number } };
+  account: CustomerRow & {
+    usable?: boolean; desktop?: boolean; revoked?: boolean;
+    /** testUsd: test credits (Stripe test mode) still counted in the balance; the go-live clean-up removes them. */
+    credits?: { balanceUsd: number; heldUsd: number; availableUsd: number; testUsd?: number };
+    autoRecharge?: { enabled: boolean; card: { brand: string | null; last4: string | null; country: string | null } | null; offReason: string | null; testMode: boolean } | null;
+  };
   devices: Device[];
   purchases: Purchase[];
   credits: { balance: number | { balanceUsd: number; heldUsd?: number; availableUsd?: number }; ledger: LedgerRow[] };
@@ -116,6 +122,14 @@ export interface SecurityFlags {
 
 
 
+/**
+ * GET /accounts/:id/topups (the Cloud's billing/topups.ts topupPurchases): the customer's credit
+ * purchases, newest first. refundableUsd: unused credits of the purchase that are free now (not held
+ * by a running build); 0 for a disputed one. paused: a payment is disputed (top-ups paused).
+ */
+export interface TopupPurchase { sessionId: string; item: string; creditsUsd: number; takenBackUsd: number; refundableUsd: number; status: string; at: string | null; test?: boolean }
+export interface TopupRefund { refundedCreditsUsd: number; refundUsd: number; refundId: string | null }
+
 /** GET /team (server/hosted/admin-team.ts): super admins, admins and the change history. */
 export interface TeamView {
   superAdmins: Array<{ email: string }>;
@@ -137,6 +151,10 @@ export const adminApi = {
   revoke: (accountId: string) => send<unknown>('POST', `/accounts/${id(accountId)}/revoke`),
   restore: (accountId: string) => send<unknown>('POST', `/accounts/${id(accountId)}/restore`),
   addCredits: (accountId: string, amountUsd: number, note: string) => send<unknown>('POST', `/accounts/${id(accountId)}/credits`, { amountUsd, note }),
+  topups: (accountId: string) => request<{ purchases: TopupPurchase[]; paused: boolean }>(`/accounts/${id(accountId)}/topups`),
+  /** Refunds unused credits of one purchase to the card: all that is refundable, or amountUsd of credits. */
+  refundTopup: (accountId: string, sessionId: string, amountUsd?: number) =>
+    send<TopupRefund>('POST', `/accounts/${id(accountId)}/topups/${id(sessionId)}/refund`, amountUsd == null ? {} : { amountUsd }),
   releaseDevice: (deviceId: string) => send<unknown>('POST', `/devices/${id(deviceId)}/release`),
   addNote: (accountId: string, body: string) => send<unknown>('POST', `/customers/${id(accountId)}/notes`, { body }),
   deleteNote: (noteId: string) => request<unknown>(`/notes/${id(noteId)}`, { method: 'DELETE' }),
