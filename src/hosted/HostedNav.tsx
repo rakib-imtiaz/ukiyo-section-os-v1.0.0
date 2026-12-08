@@ -5,11 +5,12 @@
 //                "Back to workspace". Nothing else of the console is named here.
 //   super admin  + Usage; the console menu comes from admin/superNav.tsx (a chunk only super
 //                admins load), passed in as `superNav`.
-import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, BarChart3, Layers, LogOut, Receipt, Settings, ShieldCheck, Store, Ticket, Warehouse } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ArrowLeft, BarChart3, ChevronsUpDown, Layers, LogOut, Receipt, Settings, ShieldCheck, Store, Ticket, Warehouse } from 'lucide-react';
 import Sidebar, { MobileTabBar, type NavEntry } from '../Sidebar';
 import type { HostedView } from './mode';
 import { usePresence } from './usePresence';
+import { EmailLines, measureGlide } from './EmailLines';
 import type { ConsoleNav } from './admin/superNav';
 import { staffPageFromHash } from './admin/console';
 
@@ -50,11 +51,13 @@ export function customerLinks(view: HostedView, role: HostedRole) {
   return { builds, stores, settings, consoleLinks };
 }
 
-/** The round account button at the right of the top bar: who is signed in, and Sign out. */
-export function AccountMenu({ email, onSignOut }: { email?: string; onSignOut: () => void }) {
+/** The round account button at the right of the top bar: who is signed in, and Sign out.
+ *  With `label` (the side rail), the whole row is the button: the round initial, the label, an up/down mark. */
+export function AccountMenu({ email, onSignOut, label }: { email?: string; onSignOut: () => void; label?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const pop = usePresence(open);
   const box = useRef<HTMLDivElement>(null);
+  const initial = (email ?? '?').trim().charAt(0) || '?';
   useEffect(() => {
     if (!open) return;
     const onDown = (event: MouseEvent) => { if (box.current && !box.current.contains(event.target as Node)) setOpen(false); };
@@ -65,12 +68,19 @@ export function AccountMenu({ email, onSignOut }: { email?: string; onSignOut: (
   }, [open]);
   return (
     <div className="cl-account" ref={box}>
-      <button type="button" className="cl-avatar" aria-haspopup="menu" aria-expanded={open} aria-label="Account" title={email} onClick={() => setOpen((value) => !value)}>
-        {(email ?? '?').trim().charAt(0) || '?'}
-      </button>
+      {label ? (
+        <button type="button" className="cl-account__row" aria-haspopup="menu" aria-expanded={open} aria-label={email ? `Account: ${email}` : 'Account'} title={email} onClick={() => setOpen((value) => !value)}
+          onPointerEnter={(event) => measureGlide(event.currentTarget)} onFocus={(event) => measureGlide(event.currentTarget)}>
+          <span className="cl-avatar" aria-hidden>{initial}</span>{label}<ChevronsUpDown className="cl-account__caret" aria-hidden strokeWidth={1.8} />
+        </button>
+      ) : (
+        <button type="button" className="cl-avatar" aria-haspopup="menu" aria-expanded={open} aria-label="Account" title={email} onClick={() => setOpen((value) => !value)}>
+          {initial}
+        </button>
+      )}
       {pop.mounted && (
         <div className="cl-menu cs-pop" data-state={pop.state} role="menu">
-          {email && <div className="cl-menu__who"><small>Signed in as</small><b title={email}>{email}</b></div>}
+          {email && <div className="cl-menu__who"><small>Signed in as</small><EmailLines email={email} /></div>}
           <a role="menuitem" href="#settings" onClick={() => setOpen(false)}><Settings size={16} aria-hidden /> Settings</a>
           <button type="button" role="menuitem" onClick={() => { setOpen(false); onSignOut(); }}><LogOut size={16} aria-hidden /> Sign out</button>
         </div>
@@ -84,7 +94,7 @@ export function HostedNav({ view, hash, role, superNav, email, openRequests = 0,
   email?: string; openRequests?: number; dark: boolean; onToggleTheme: () => void; onSignOut: () => void;
 }) {
   // Phones hide the top bar's email pill, so the More sheet says who is signed in, above Sign out.
-  const signOutRow = <>{email && <div className="mm-more__who" title={email}>Signed in as <b>{email}</b></div>}<button type="button" className="mm-nav__item" onClick={onSignOut}><LogOut size={18} strokeWidth={1.7} aria-hidden /><span>Sign out</span></button></>;
+  const signOutRow = <>{email && <div className="mm-more__who" title={email}><small>Signed in as</small><EmailLines email={email} /></div>}<button type="button" className="mm-nav__item" onClick={onSignOut}><LogOut size={18} strokeWidth={1.7} aria-hidden /><span>Sign out</span></button></>;
   if (isConsoleView(role, view)) {
     const page = hash.replace(/^#\/?/, '').split(/[/?]/)[1] ?? '';
     // Until the super admin's menu chunk arrives, the shared part shows (no flash of a wrong menu).

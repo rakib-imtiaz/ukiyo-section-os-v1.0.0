@@ -105,3 +105,44 @@
    without scrolling the panel. BuildChat sets --bc-top (where the box starts with the panel at the
    top); the 24 px is the panel's bottom padding. */
 .mm-jd .bc { height: clamp(460px, calc(100dvh - var(--bc-top, 440px) - 24px), 920px); min-height: 460px; }
+
+/* ---------- The build as its own page (web app, owner 2026-12-09) ----------
+   "← All builds" on top, the header full width, then a sticky vertical menu on the left (with the
+   cost under it) and the chosen section on the right. Narrow screens: the menu becomes a row. */
+.bpage { display: flex; flex-direction: column; gap: 14px; min-width: 0; animation: bpage-in .32s cubic-bezier(.32, .72, 0, 1); }
+@keyframes bpage-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.bpage-crumbs { display: flex; align-items: center; gap: 12px; min-width: 0; }
+/* Owner 2026-12-09: "buttons hardly visible": a clear border and fill, not a faint outline. */
+.bpage-back { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 15px 0 11px; border: 1px solid color-mix(in srgb, var(--mm-text, #0c0c0d) 22%, transparent); border-radius: 9px; background: color-mix(in srgb, var(--mm-text, #0c0c0d) 5%, var(--mm-surface, #fff)); box-shadow: 0 1px 2px rgba(12, 12, 13, .06); color: var(--mm-text, var(--foreground)); font-size: 14px; font-weight: 650; cursor: pointer; transition: border-color .15s ease, background-color .15s ease; }
+.bpage-back:hover { border-color: color-mix(in srgb, var(--mm-text, #0c0c0d) 40%, transparent); background: color-mix(in srgb, var(--mm-text, #0c0c0d) 10%, var(--mm-surface, #fff)); }
+.bpage-back:focus-visible { outline: 2px solid var(--mm-text, var(--foreground)); outline-offset: 2px; }
+.bpage-back svg { width: 17px; height: 17px; stroke-width: 2.4; transition: transform .15s ease; }
+.bpage-back:hover svg { transform: translateX(-2px); }
+.bpage-kind { min-width: 0; overflow: hidden; color: var(--mm-muted, var(--muted-foreground)); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.mm-jd.is-page { height: auto; }
+/* The page uses the width the list does not need (Compare wants room). */
+.glass-page:has(.bpage), :root[data-ui='clean'] .glass-shell[data-hosted] .glass-page:has(.bpage) { max-width: 1680px; }
+.bpage-kind .mm-jd-name { font-family: inherit; letter-spacing: 0; }
+.bpage-grid { display: grid; grid-template-columns: 228px minmax(0, 1fr); gap: 24px; align-items: start; scroll-margin-top: 16px; }
+.bpage-side { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.bpage-nav { display: flex; flex-direction: column; gap: 2px; padding: 6px; border: 1px solid var(--mm-line, var(--border)); border-radius: 12px; background: var(--mm-surface, var(--card)); }
+.bpage-nav__item { position: relative; display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: color-mix(in srgb, var(--mm-text, #0c0c0d) 74%, transparent); font-size: 13.5px; font-weight: 600; text-align: left; white-space: nowrap; cursor: pointer; transition: background-color .15s ease, color .15s ease; }
+.bpage-nav__item:hover { background: var(--cl-hover, var(--muted)); color: var(--mm-text, var(--foreground)); }
+.bpage-nav__item[aria-selected='true'] { background: color-mix(in srgb, var(--mm-text, currentColor) 8%, transparent); color: var(--mm-text, var(--foreground)); }
+.bpage-nav__item[aria-selected='true']::before { content: ''; position: absolute; top: 9px; bottom: 9px; left: -6px; width: 3px; border-radius: 0 3px 3px 0; background: var(--mm-text, var(--foreground)); }
+.bpage-nav__item:focus-visible { outline: 2px solid var(--mm-text, var(--foreground)); outline-offset: -2px; }
+.bpage-nav__item svg { width: 16px; height: 16px; flex: none; }
+.bpage-nav__item .tab-live { margin-left: auto; }
+.bpage-side .cm { margin: 0; }
+.bpage-main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.bpage-main > .jd-bar > * { padding: 12px 16px; }
+@media (max-width: 960px) {
+  .bpage-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .bpage-side { position: static; }
+  .bpage-nav { flex-direction: row; overflow-x: auto; scrollbar-width: none; }
+  .bpage-nav::-webkit-scrollbar { display: none; }
+  .bpage-nav__item { flex: none; }
+  .bpage-nav__item[aria-selected='true']::before { top: auto; right: 10px; bottom: -6px; left: 10px; width: auto; height: 3px; border-radius: 3px 3px 0 0; }
+}
+@media (prefers-reduced-motion: reduce) { .bpage { animation: none; } .bpage-back svg { transition: none; } }
+:root[data-motion='off'] .bpage { animation: none; }

@@ -21,7 +21,23 @@ import './matchmark.css';
 import './vivid.css';
 import { startVivid } from './vivid';
 
+// The clean look (src/hosted/clean.css: ink/white, onyx/lime), approved 2026-12-07, in BOTH apps: the
+// desktop app gets every web change (owner 2026-12-09). Before, HostedApp.tsx set it when it loaded,
+// and the desktop app loads that file too, so it had this look without saying so.
+document.documentElement.dataset.ui = 'clean';
 startVivid();
+
+// After a deploy, an open tab still runs the old build. Opening a page whose code loads on demand
+// (Usage, Admin) then asks for a file the new build replaced, and the whole app went blank (seen
+// live 2026-12-09). Reload once to get the new build; at most once a minute, so a file that is
+// really missing can't start a reload loop.
+window.addEventListener('vite:preloadError', () => {
+  const key = 'manasites-reload-after-deploy';
+  const last = Number(sessionStorage.getItem(key) ?? 0);
+  if (Date.now() - last < 60_000) return;
+  sessionStorage.setItem(key, String(Date.now()));
+  window.location.reload();
+});
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

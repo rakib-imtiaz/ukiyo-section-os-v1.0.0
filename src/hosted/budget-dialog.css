@@ -12,7 +12,7 @@
 
 .bd-pick { border: 0; margin: 0; padding: 0; min-width: 0; }
 .bd-pick legend { padding: 0; margin-bottom: 8px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted-foreground); }
-.bd-chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.bd-chips { display: grid; grid-template-columns: repeat(var(--bd-n, 4), minmax(0, 1fr)); gap: 8px; }
 .bd-chip {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 58px; padding: 8px 6px;
   border: 1px solid var(--border); border-radius: 12px; background: var(--card); color: var(--foreground); cursor: pointer;
@@ -54,7 +54,7 @@
 .bd-remember { display: flex; gap: 10px; align-items: center; cursor: pointer; }
 .bd-remember input { width: 16px; height: 16px; accent-color: var(--foreground); }
 .bd-error { padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--destructive) 8%, transparent); color: var(--destructive); font-weight: 600; }
-.bd-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+.bd-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 20px; }
 
 /* The body eases in once the numbers arrive. */
 .bd-body { animation: bd-in .28s cubic-bezier(.32,.72,0,1); }
@@ -72,3 +72,44 @@
 
 /* Dark theme: the page behind the pop-up dims and blurs (like the build panel's backdrop). */
 .factory-root[data-theme='dark'] .bd-root .dialog-overlay[data-state='open'] { background: rgba(6, 6, 8, .45); backdrop-filter: blur(8px) saturate(115%); -webkit-backdrop-filter: blur(8px) saturate(115%); }
+
+/* ── Owner 2026-12-09: "place this button properly", "more appealing, interactive, animated", "a
+   glow on the Start build button". ── */
+/* The credits button sits at the left of the bottom row, as a real button. Its add-credits form,
+   when opened, takes a whole row above the buttons. */
+.bd-foot__add { margin-right: auto; }
+.bd-foot__add a { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; color: var(--foreground); font-size: 13.5px; font-weight: 600; text-decoration: none !important; transition: background-color .15s ease, border-color .15s ease; }
+.bd-foot__add a:hover { border-color: var(--foreground); background: var(--cl-hover, var(--muted)); }
+.bd-foot__add:has(> .flex-col) { order: -1; flex-basis: 100%; margin-right: 0; }
+/* Budget buttons: lift on hover, a lime dot on the picked one, a small pop when picked. */
+.bd-chip { position: relative; }
+.bd-chip:hover:not(:disabled):not([aria-pressed='true']) { transform: translateY(-2px); box-shadow: 0 6px 16px -8px rgba(12, 12, 13, .3); }
+.bd-chip[aria-pressed='true'] { animation: bd-pick .32s cubic-bezier(.32, .72, 0, 1); }
+.bd-chip[aria-pressed='true']::after { content: ''; position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: #d9f24a; box-shadow: 0 0 0 1.5px var(--foreground); }
+@keyframes bd-pick { 0% { transform: scale(.95); } 60% { transform: scale(1.03); } 100% { transform: none; } }
+/* The estimate band breathes softly; the picked mark slides (above). */
+.bd-bar__band { animation: bd-band 2.8s ease-in-out infinite; }
+@keyframes bd-band { 50% { box-shadow: inset 0 0 0 1px var(--cl-signal-edge, transparent), 0 0 10px 1px rgba(217, 242, 74, .55); } }
+.bd-num { font-variant-numeric: tabular-nums; }
+/* The main button glows: a lime light runs round its edge (a 2 px ring, so it never covers the
+   words) and a soft halo breathes; both stronger on hover. */
+@property --bd-angle { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.bd-go { position: relative; isolation: isolate; animation: bd-breathe 2.6s ease-in-out infinite; }
+.bd-go::before {
+  content: ''; position: absolute; inset: -3px; padding: 3px; border-radius: 11px; pointer-events: none;
+  background: conic-gradient(from var(--bd-angle), rgba(190, 222, 40, .35) 0 40%, #c8ec1f 62%, #ecff8a 72%, #c8ec1f 82%, rgba(190, 222, 40, .35) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: bd-spin 3s linear infinite;
+}
+.bd-go:hover:not(:disabled) { animation-duration: 1.4s; }
+.bd-go:hover:not(:disabled)::before { animation-duration: 1.5s; }
+.bd-go:disabled { animation: none; }
+.bd-go:disabled::before { display: none; }
+@keyframes bd-spin { to { --bd-angle: 360deg; } }
+@keyframes bd-breathe { 0%, 100% { box-shadow: 0 4px 16px 0 rgba(180, 214, 20, .45); } 50% { box-shadow: 0 6px 30px 6px rgba(180, 214, 20, .75); } }
+@media (prefers-reduced-motion: reduce) {
+  .bd-chip[aria-pressed='true'], .bd-bar__band, .bd-go, .bd-go::before { animation: none; }
+}
+:root[data-motion='off'] .bd-chip[aria-pressed='true'], :root[data-motion='off'] .bd-bar__band, :root[data-motion='off'] .bd-go, :root[data-motion='off'] .bd-go::before { animation: none; }
+

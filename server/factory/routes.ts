@@ -28,7 +28,7 @@ import { PENDING_STORE_URL, forgetDownloadBuild, leaseProblem } from './build-st
 import { ChatError, applyProposal, askForChange, cancelProposal, chatBusy, chatView, forgetChat, undoChange } from './chat';
 import { buildThumb, forgetThumb } from './thumbs';
 import { KEY_SPECS, accountStatuses, activeEngine, clearLimit, keyStatuses, linkAccount, listEngines, readUsage, recordUsage, removeProviderKey, setActiveEngine, setProviderKey, usageSummary, type AccountProvider, type EngineId, type KeyProvider } from './engines';
-import { INTAKE_ROOT, UploadTooLarge, awaitPreview, checkShopifyLogin, forgetLoginStatus, getPreview, ingestUpload, inspectProject, openShopifySignIn, previewRunningFor, publicPreview, receiveUpload, startPreview, stopPreview } from './intake';
+import { INTAKE_ROOT, UploadTooLarge, awaitPreview, checkShopifyLogin, forgetLoginStatus, getPreview, ingestUpload, inspectProject, openShopifySignIn, previewRunningFor, publicPreview, receiveUpload, startPreview, stopPreview, stopPreviewsFor } from './intake';
 import { claimPreview, claimUpload } from '../hosted/limits';
 import { killTree, ownProcessGroup } from '../platform/proc';
 import { LOCAL_REFERENCE_PENDING_URL, REFERENCE_LABEL, chooseReactSource, isLocalReferenceUrl, markLocalReference, referenceProblem, stopLocalReference } from './local-reference';
@@ -1998,7 +1998,9 @@ export function createFactoryRouter() {
     // Hosted: a locked-down build works next to the upload (inside the account's own folder).
     const source = sourcePath && account ? { path: sourcePath, reference: true, workDir: path.join(path.dirname(sourcePath), 'reference') } : { path: sourcePath, url };
     // SEC-16: one preview at a time and a count per day for each web account (hosted/limits.ts).
-    if (account) { const refusal = claimPreview(account.id, previewRunningFor(account.id)); if (refusal) { response.status(refusal.status).json({ error: refusal.error }); return; } }
+    // A new preview replaces this account's unfinished one (owner 2026-12-09), so it is never refused
+    // for "already running"; the count per day still applies.
+    if (account) { stopPreviewsFor(account.id); const refusal = claimPreview(account.id, previewRunningFor(account.id)); if (refusal) { response.status(refusal.status).json({ error: refusal.error }); return; } }
     response.status(202).json({ preview: publicPreview(startPreview(source, false, account?.id ?? null)) });
   }));
   /** A preview run this caller may see (hosted: only the account's own). */

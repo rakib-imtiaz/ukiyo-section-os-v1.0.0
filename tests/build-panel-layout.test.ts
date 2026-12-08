@@ -44,6 +44,13 @@ describe('build panel layout', () => {
 });
 
 describe('side rail colour', () => {
+  it('keeps the pop-ups from the black rail white, shows the whole e-mail, and has clear lines', () => {
+    expect(clean).toMatch(/\.cs-rail :is\(\.hosted-credits-pop, \.cl-menu\) \{\s*--mm-bg: #ffffff;[^}]*--mm-text: #0c0c0d;/);
+    expect(clean).toContain('--mm-line: #3a3a41; --mm-line-strong: #4d4d55;');
+  });
+  it("shows the folded logo in the rail's text colour (not .mm-mark's ink, which loads later)", () => {
+    expect(clean).toMatch(/\n\.cs-rail \.cs-rail__mark \{ position: absolute;[^}]*color: var\(--mm-text\);/);
+  });
   it('is black on the white theme, with the dark tokens inside it', () => {
     expect(clean).toMatch(/:root\[data-ui='clean'\]:not\(\[data-app-theme='dark'\]\) \.cs-rail \{\s*--cs-side: #0c0c0d;\s*--mm-text: #f3f3f1;/);
   });

@@ -411,7 +411,7 @@ export function DropdownMenu({ trigger, items, label = 'Actions', triggerClassNa
         {trigger}
       </button>
       {open && (
-        <div className="tb-menu pop-in absolute right-0 top-10 z-30 min-w-48 rounded-lg border border-border bg-card p-1.5 shadow-xl" role="menu">
+        <div className="tb-menu pop-in absolute right-0 top-10 z-30 w-max min-w-52 max-w-[calc(100vw-32px)] rounded-lg border border-border bg-card p-1.5 shadow-xl" role="menu">
           {items.map((item) => (
             <Fragment key={item.label}>
             {item.divider && <div className="my-1 h-px bg-border" role="separator" />}
@@ -419,7 +419,7 @@ export function DropdownMenu({ trigger, items, label = 'Actions', triggerClassNa
               type="button" role="menuitem" disabled={item.disabled} title={item.title}
               onClick={() => { setOpen(false); item.onSelect(); }}
               className={cn(
-                'flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-[14px] font-semibold text-foreground transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground',
+                'flex w-full items-center gap-2.5 whitespace-nowrap rounded-md px-3 py-2 text-left text-[14px] font-semibold text-foreground transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground',
                 item.destructive && 'text-destructive hover:bg-destructive/10 [&_svg]:text-destructive',
               )}
             >

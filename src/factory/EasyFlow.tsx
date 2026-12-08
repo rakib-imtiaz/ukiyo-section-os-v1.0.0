@@ -238,18 +238,28 @@ function PreviewConfirm({ reactFilesPath, siteUrl, canRun, onYes, onNo, onSkip }
     setRun(null); setError(null);
     const source = reactFilesPath && canRun ? { path: reactFilesPath } : siteUrl ? { url: siteUrl } : null;
     if (!source) { setError('Nothing to preview yet.'); return; }
+    // Owner 2026-12-09: leaving this step (Back, Cancel, Try again, another page) stops a preview that
+    // is still going, so it never holds the account's one preview slot. A finished one is kept: the
+    // build may use it (Yes passes its id on).
+    let current: { id: string; finished: boolean } | null = null;
     void api.startPreview(source).then(({ preview }) => {
-      if (!alive) return;
+      current = { id: preview.id, finished: ['done', 'failed', 'stopped'].includes(preview.phase) };
+      if (!alive) { if (!current.finished) void api.stopPreview(preview.id).catch(() => {}); return; }
       setRun(preview);
       timer = setInterval(() => {
         void api.previewStatus(preview.id).then(({ preview: next }) => {
           if (!alive) return;
           setRun(next);
-          if (['done', 'failed', 'stopped'].includes(next.phase) && timer) { clearInterval(timer); timer = null; }
+          if (['done', 'failed', 'stopped'].includes(next.phase)) { if (current) current.finished = true; if (timer) { clearInterval(timer); timer = null; } }
         }).catch(() => { /* transient */ });
       }, 1500);
     }).catch((caught) => { if (alive) setError(caught instanceof Error ? caught.message : 'Could not start the preview.'); });
-    return () => { alive = false; if (timer) clearInterval(timer); };
+    return () => {
+      alive = false;
+      if (timer) clearInterval(timer);
+      const left = current as { id: string; finished: boolean } | null;
+      if (left && !left.finished) void api.stopPreview(left.id).catch(() => {});
+    };
   }, [reactFilesPath, siteUrl, canRun, attempt]);
 
   const busy = run && !['done', 'failed', 'stopped'].includes(run.phase);
@@ -295,7 +305,8 @@ function PreviewConfirm({ reactFilesPath, siteUrl, canRun, onYes, onNo, onSkip }
         <div className="flex flex-wrap items-center gap-2">
           <Button size="lg" onClick={() => { if (run) onYes(run.id); }} disabled={!run || run.phase !== 'done'}><ThumbsUp /> Yes, that's my website</Button>
           <Button variant="outline" size="lg" onClick={onNo}><ThumbsDown /> No, wrong one</Button>
-          {run?.phase === 'failed' && (
+          {/* Never a dead end: a refused start, a failed or a replaced preview all offer both ways on. */}
+          {(error || run?.phase === 'failed' || run?.phase === 'stopped') && (
             <>
               <Button variant="outline" onClick={() => setAttempt((value) => value + 1)}><RefreshCw /> Try again</Button>
               <Button variant="ghost" onClick={onSkip}>Skip this check</Button>

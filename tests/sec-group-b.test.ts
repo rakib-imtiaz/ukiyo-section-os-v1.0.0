@@ -421,6 +421,24 @@ describe('SEC-16: limits for previews and uploads', () => {
     expect(limits.claimPreview('acc-hung', intake.previewRunningFor('acc-hung'))).toBeNull();
   });
 
+  it('a new preview replaces the account\'s unfinished one (owner 2026-12-09: Next, Back, Next)', () => {
+    const old = intake.startPreview({ path: path.join(tmp, 'no-such-project') }, false, 'acc-again');
+    const other = intake.startPreview({ path: path.join(tmp, 'no-such-project') }, false, 'acc-keep');
+    expect(intake.previewRunningFor('acc-again', old.startedAt + 1000)).toBe(true);
+    expect(intake.stopPreviewsFor('acc-again')).toBe(1);
+    expect(old.phase).toBe('stopped');
+    expect(old.error).toMatch(/newer preview replaced/);
+    expect(intake.previewRunningFor('acc-again', old.startedAt + 1000)).toBe(false);
+    expect(limits.claimPreview('acc-again', intake.previewRunningFor('acc-again'))).toBeNull();
+    expect(other.phase).not.toBe('stopped'); // another account's preview is left alone
+    intake.stopPreview(other.id);
+  });
+
+  it('the preview route replaces the old preview before it checks the one-at-a-time rule', () => {
+    const routes = readFileSync(path.join(process.cwd(), 'server/factory/routes.ts'), 'utf8');
+    expect(routes).toMatch(/stopPreviewsFor\(account\.id\);\s*const refusal = claimPreview\(account\.id, previewRunningFor\(account\.id\)\)/);
+  });
+
   it('one upload at a time and a count per day', () => {
     process.env.MANASITES_UPLOADS_PER_DAY = '2';
     const first = limits.claimUpload('acc');

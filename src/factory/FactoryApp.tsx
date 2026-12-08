@@ -1,14 +1,13 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pause, Play, Plus } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import './theme.css';
-import { Button, LiveDot, ToastProvider, useToast } from './ui';
+import { ToastProvider, useToast } from './ui';
 import { api, usePoll } from './api';
 import { Dashboard } from './Dashboard';
 import { NewJobWizard } from './NewJobWizard';
 import { JobDetail } from './JobDetail';
 import { SettingsPanel } from './SettingsPanel';
 import { STATUS_META, TERMINAL, type FactorySettings, type Job } from './types';
-import { brand, isHosted } from '../hosted/mode';
+import { brand } from '../hosted/mode';
 
 /** Views the factory surface can hand off to (terminal "open here", browser compare). */
 export type FactoryNavigate = (view: 'terminal' | 'browser') => void;
@@ -21,7 +20,48 @@ function FactoryInner({ onNavigate, tab, onTabChange, focusJobId, banner }: {
 }) {
   const toast = useToast();
   const [openJobId, setOpenJobId] = useState<string | null>(focusJobId ?? null);
-  useEffect(() => { if (focusJobId) setOpenJobId(focusJobId); }, [focusJobId]);
+  // A build opens as its own page (owner 2026-12-09; the desktop app too since the same day), with its
+  // own entry in the address bar: Back, or Builds in the side rail, returns to the list at the place it was left.
+  const listScroll = useRef<{ box: HTMLElement | null; top: number }>({ box: null, top: 0 });
+  const scrollBox = () => { let node = document.querySelector<HTMLElement>('.glass-page')?.parentElement ?? null; while (node && !(node.scrollHeight > node.clientHeight && /auto|scroll/.test(getComputedStyle(node).overflowY))) node = node.parentElement; return node; };
+  const openJob = (id: string) => {
+    const box = scrollBox();
+    listScroll.current = { box, top: box?.scrollTop ?? window.scrollY };
+    setOpenJobId(id);
+    // Opened from another page (the desktop app's Home): that entry becomes the list, so Back and
+    // "All builds" come back to the builds, not to Home.
+    if (!/^#builds(\/|$)/.test(window.location.hash)) window.history.replaceState(null, '', '#builds');
+    // A link or reload is already at this address: no second entry (Back would need two presses).
+    const target = `#builds/${encodeURIComponent(id)}`;
+    if (window.location.hash !== target) window.history.pushState({ buildPage: id }, '', target);
+    (box ?? window).scrollTo({ top: 0 });
+  };
+  // A build picked on another page (the desktop app's Home → its recent builds): open its page.
+  // Before the browser draws, so the list doesn't show for a moment first.
+  useLayoutEffect(() => { if (focusJobId) openJob(focusJobId); }, [focusJobId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const closeJob = () => {
+    if (window.history.state?.buildPage === openJobId) { window.history.back(); return; }
+    setOpenJobId(null);
+  };
+  useEffect(() => {
+    const onAddress = () => {
+      const match = /^#builds\/([^/?#]+)/.exec(window.location.hash);
+      setOpenJobId(match ? decodeURIComponent(match[1]) : null);
+    };
+    window.addEventListener('popstate', onAddress);
+    window.addEventListener('hashchange', onAddress);
+    return () => { window.removeEventListener('popstate', onAddress); window.removeEventListener('hashchange', onAddress); };
+  }, []);
+  // Back on the list: the place it was left, set before the browser draws the list (no animation
+  // frame: Chrome pauses those in a background tab, and the list would stay at the page's place).
+  const wasOpen = useRef(false);
+  useLayoutEffect(() => {
+    if (openJobId) { wasOpen.current = true; return; }
+    if (!wasOpen.current) return;
+    wasOpen.current = false;
+    const { box, top } = listScroll.current;
+    (box ?? window).scrollTo({ top });
+  }, [openJobId]);
   const [defaults, setDefaults] = useState<FactorySettings | null>(null);
   const { data, loading, refresh } = usePoll(() => api.listJobs(), 3000);
   const previousStatuses = useRef(new Map<string, string>());
@@ -48,42 +88,17 @@ function FactoryInner({ onNavigate, tab, onTabChange, focusJobId, banner }: {
   }, [data, toast]);
 
   const jobs: Job[] = data?.jobs ?? [];
-  const runningCount = data?.scheduler?.running.length ?? 0;
 
   return (
     <div className="glass-page">
       <div key={tab} className="tab-panel flex w-full flex-col gap-6">
-        {/* The web app's Builds home draws its own headline and New build button (BuildsHome.tsx). */}
-        {tab === 'dashboard' && isHosted() && (
-          <Dashboard jobs={jobs} scheduler={data?.scheduler ?? null} loading={loading} refresh={refresh} onOpen={setOpenJobId} onNew={() => onTabChange('new')} banner={banner} />
+        {/* The Builds home draws its own headline and New build button (BuildsHome.tsx). */}
+        {tab === 'dashboard' && (
+          <div className={openJobId ? 'hidden' : 'contents'}>
+            <Dashboard jobs={jobs} scheduler={data?.scheduler ?? null} loading={loading} refresh={refresh} onOpen={openJob} onNew={() => onTabChange('new')} banner={banner} />
+          </div>
         )}
-        {tab === 'dashboard' && !isHosted() && (
-          <>
-            <div className="glass-heading">
-              <div>
-                <h2>Builds</h2>
-                <p>{isHosted() ? `Every theme ${brand()} is building or has built.` : `Every store ${brand()} is building or has built.`}</p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                {data?.scheduler && (
-                  <span className="glass-pill">
-                    {runningCount > 0 ? <LiveDot className="text-success" /> : <span className="inline-flex size-2 shrink-0 rounded-full bg-muted-foreground/40" aria-hidden />}
-                    {runningCount > 0 ? `${runningCount} building now` : 'Nothing building'}{data.scheduler.queuePaused ? ' · queue paused' : ''}
-                  </span>
-                )}
-                {/* The queue is shared by every customer online — only the operator's own app can pause it. */}
-                {data?.scheduler && jobs.length > 0 && !isHosted() && (
-                  <Button size="sm" variant="outline" aria-pressed={data.scheduler.queuePaused} onClick={() => { const paused = data.scheduler.queuePaused; void (paused ? api.resumeQueue() : api.pauseQueue()).then(() => { toast.push({ title: paused ? 'Queue resumed' : 'Queue paused', variant: 'default' }); void refresh(); }).catch((error) => toast.push({ title: 'Could not change the queue', detail: error instanceof Error ? error.message : undefined, variant: 'destructive' })); }}>
-                    {data.scheduler.queuePaused ? <><Play className="size-3.5" /> Resume queue</> : <><Pause className="size-3.5" /> Pause queue</>}
-                  </Button>
-                )}
-                <Button onClick={() => onTabChange('new')}><Plus /> {isHosted() ? 'New build' : 'Build a new store'}</Button>
-              </div>
-            </div>
-            {banner}
-            <Dashboard jobs={jobs} scheduler={data?.scheduler ?? null} loading={loading} refresh={refresh} onOpen={setOpenJobId} onNew={() => onTabChange('new')} />
-          </>
-        )}
+        {tab === 'dashboard' && openJobId && <JobDetail page jobId={openJobId} onClose={closeJob} onNavigate={onNavigate} />}
         {tab === 'new' && <NewJobWizard defaults={defaults} onCreated={() => { onTabChange('dashboard'); refresh(); }} onCancel={() => onTabChange('dashboard')} onOpenBrowser={onNavigate ? () => onNavigate('browser') : undefined} />}
         {tab === 'settings' && (
           <>
@@ -92,8 +107,6 @@ function FactoryInner({ onNavigate, tab, onTabChange, focusJobId, banner }: {
           </>
         )}
       </div>
-
-      <JobDetail jobId={openJobId} onClose={() => setOpenJobId(null)} onNavigate={onNavigate} />
     </div>
   );
 }

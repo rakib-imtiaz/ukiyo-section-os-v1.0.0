@@ -6,7 +6,7 @@
 // It shows the estimate, budget buttons with a recommended one, a bar with the estimate shaded, what
 // the free credits will be while the build runs, and Add credits when they are too low. The maths is
 // in budgetModel.ts; the server makes the same decision again (server/hosted/billing.ts).
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Calculator, Coins, TriangleAlert } from 'lucide-react';
 import { Button, Spinner, usePresence } from '../factory/ui';
 import { hostedApi, type BuildQuote, type HostedSettings } from './api';
@@ -17,6 +17,28 @@ import './budget-dialog.css';
 
 /** $15 for whole dollars, $15.50 otherwise. */
 export const dollars = (usd: number) => (Number.isInteger(usd) ? `$${usd}` : money(usd));
+
+/** A number that glides to its new value (about 0.4 s) instead of jumping; still under reduce motion. */
+function useGlidingNumber(target: number | null): number | null {
+  const [shown, setShown] = useState(target);
+  const from = useRef(target);
+  useEffect(() => {
+    if (target == null || from.current == null || typeof window === 'undefined'
+      || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'off') {
+      from.current = target; setShown(target); return undefined;
+    }
+    const start = from.current; const began = performance.now(); let frame = 0;
+    const step = (now: number) => {
+      const t = Math.min(1, (now - began) / 420); const eased = 1 - (1 - t) ** 3;
+      const value = Math.round((start + (target - start) * eased) * 100) / 100;
+      from.current = value; setShown(value);
+      if (t < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [target]);
+  return shown;
+}
 
 export interface BudgetDialogProps {
   open: boolean;
@@ -31,8 +53,9 @@ export interface BudgetDialogProps {
   currentUsd?: number | null;
   /** A run is going now: the new budget applies from the next run. */
   running?: boolean;
-  /** The main button's text for a budget. */
-  confirmLabel: (usd: number) => string;
+  /** The main button's text for a budget. `capUsd`: what this build may reach on this run (the budget,
+   *  or less when the free credits are short), so the button and the credits box say the same number. */
+  confirmLabel: (usd: number, capUsd?: number) => string;
   /** Saves (and starts or resumes). Throw to show the error in the pop-up. */
   onConfirm: (usd: number, remember: boolean) => Promise<void>;
 }
@@ -65,9 +88,13 @@ export function BudgetDialog({ open, onClose, subtitle, pages = 0, chargedUsd = 
 
   const minRun = settings?.minRunUsd ?? 1;
   const maxUsd = settings?.maxBudgetUsd ?? 500;
-  const choices = useMemo(() => budgetChoices({ lowUsd: quote?.lowUsd, highUsd: quote?.highUsd, chargedUsd, currentUsd, minRunUsd: minRun, maxUsd }), [quote, chargedUsd, currentUsd, minRun, maxUsd]);
+  const baseChoices = useMemo(() => budgetChoices({ lowUsd: quote?.lowUsd, highUsd: quote?.highUsd, chargedUsd, currentUsd, minRunUsd: minRun, maxUsd }), [quote, chargedUsd, currentUsd, minRun, maxUsd]);
   // Raise mode starts on the recommended raise, never on the budget it already has.
-  const start = useMemo(() => initialBudget({ choices, currentUsd: raise ? null : currentUsd, startingUsd: settings?.budgetUsd, startingChosen: settings?.budgetChosen, chargedUsd, minRunUsd: minRun }), [choices, raise, currentUsd, settings, chargedUsd, minRun]);
+  const start = useMemo(() => initialBudget({ choices: baseChoices, currentUsd: raise ? null : currentUsd, startingUsd: settings?.budgetUsd, startingChosen: settings?.budgetChosen, chargedUsd, minRunUsd: minRun }), [baseChoices, raise, currentUsd, settings, chargedUsd, minRun]);
+  // Owner 2026-12-09: the pop-up opened on the account's usual budget ($45), which was not one of the
+  // buttons, so none looked picked while the button said "up to $45". That budget gets its own button.
+  const choices = useMemo(() => (baseChoices.some((choice) => choice.usd === start) ? baseChoices
+    : [...baseChoices, { usd: start, recommended: false, usual: true }].sort((a, b) => a.usd - b.usd)), [baseChoices, start]);
   const base = raiseBase(chargedUsd, currentUsd);
   const customValue = custom == null ? null : Number(custom);
   const floor = raise ? Math.round((chargedUsd + minRun) * 100) / 100 : minRun;
@@ -76,6 +103,10 @@ export function BudgetDialog({ open, onClose, subtitle, pages = 0, chargedUsd = 
   const outcome = budget == null ? null : budgetOutcome({ budgetUsd: budget, chargedUsd, availableUsd: settings?.availableUsd, minRunUsd: minRun });
   // A running build only saves the budget now (its run keeps its hold), so free credits don't block it.
   const canConfirm = outcome != null && (running ? !outcome.tooLow : outcome.canStart);
+  // What this build may reach on this run: the budget, or less when the free credits are short.
+  const capUsd = budget == null ? null : outcome && !running && outcome.limited ? Math.round((chargedUsd + outcome.holdUsd) * 100) / 100 : budget;
+  const freeAfter = useGlidingNumber(outcome?.freeAfterUsd ?? null);
+  const needCredits = Boolean(outcome && settings?.availableUsd != null && !running && (outcome.shortOfCredits || (outcome.limited && !outcome.tooLow)));
 
   useEffect(() => {
     if (!open) return;
@@ -127,7 +158,7 @@ export function BudgetDialog({ open, onClose, subtitle, pages = 0, chargedUsd = 
 
             <fieldset className="bd-pick">
               <legend>{raise ? 'New budget for this build' : 'Budget for this build'}</legend>
-              <div className="bd-chips">
+              <div className="bd-chips" style={{ '--bd-n': choices.length + 1 } as CSSProperties}>
                 {choices.map((choice) => {
                   const on = custom == null && budget === choice.usd;
                   return (
@@ -135,6 +166,7 @@ export function BudgetDialog({ open, onClose, subtitle, pages = 0, chargedUsd = 
                       onClick={() => { setCustom(null); setPicked(choice.usd); }}>
                       <b>{dollars(choice.usd)}</b>
                       {choice.recommended && <span>recommended</span>}
+                      {'usual' in choice && <span>your usual</span>}
                       {raise && choice.usd > base && <span>+{dollars(Math.round((choice.usd - base) * 100) / 100)}</span>}
                     </button>
                   );
@@ -170,16 +202,12 @@ export function BudgetDialog({ open, onClose, subtitle, pages = 0, chargedUsd = 
               outcome.shortOfCredits ? (
                 <div className="bd-credits is-short" role="alert">
                   <p>You have <b>{money(settings.availableUsd)}</b> of free credit. A build needs at least <b>{money(minRun)}</b> to start.</p>
-                  <AddCreditsPrompt />
                 </div>
               ) : (
                 <div className="bd-credits">
-                  <p>Free credits <b>{money(settings.availableUsd)}</b> → <b>{money(outcome.freeAfterUsd)}</b> while this build runs. What it does not use comes back when it ends.</p>
-                  {outcome.limited && !outcome.tooLow && (
-                    <>
-                      <p className="bd-credits__limit">Only {money(outcome.holdUsd)} is free, so this run can use up to {money(outcome.holdUsd)}. Add credits to give it the whole budget.</p>
-                      <AddCreditsPrompt />
-                    </>
+                  <p>Free credits <b>{money(settings.availableUsd)}</b> → <b className="bd-num">{money(freeAfter ?? outcome.freeAfterUsd ?? 0)}</b> while this build runs. What it does not use comes back when it ends.</p>
+                  {outcome.limited && !outcome.tooLow && budget != null && (
+                    <p className="bd-credits__limit">Only {money(outcome.holdUsd)} is free, so this build can use up to <b>{money(capUsd ?? outcome.holdUsd)}</b> of its {dollars(budget)} budget. Add credits to give it all of it.</p>
                   )}
                 </div>
               )
@@ -195,10 +223,13 @@ export function BudgetDialog({ open, onClose, subtitle, pages = 0, chargedUsd = 
           </div>
         )}
 
+        {/* Owner 2026-12-09: "Request credits" sat loose inside the credits box; it is a real button
+            at the left of this row now, with Back and the main button on the right. */}
         <div className="bd-foot">
+          {loaded && needCredits && <div className="bd-foot__add"><AddCreditsPrompt /></div>}
           <Button variant="outline" onClick={onClose} disabled={busy}>Back</Button>
-          <Button onClick={() => void confirm()} disabled={busy || !loaded || budget == null || !canConfirm}>
-            {busy && <Spinner className="size-4 text-current" />}{budget == null ? confirmLabel(0).replace(/ · .*$/, '') : confirmLabel(budget)}
+          <Button className="bd-go" onClick={() => void confirm()} disabled={busy || !loaded || budget == null || !canConfirm}>
+            {busy && <Spinner className="size-4 text-current" />}{budget == null ? confirmLabel(0).replace(/ · .*$/, '') : confirmLabel(budget, capUsd ?? budget)}
           </Button>
         </div>
       </div>

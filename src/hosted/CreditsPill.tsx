@@ -6,13 +6,26 @@
 // AddCreditsPrompt is the "Add credits" button on out-of-credits messages (wizard, build panel).
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CreditCard, FlaskConical, Plus, Send, Wallet, X } from 'lucide-react';
-import { CountUp } from '../factory/countUp';
+import { useCountUp } from '../factory/countUp';
 import { Button, Field, Input, Spinner, ToastProvider, useToast } from '../factory/ui';
 import { hostedApi, type CreditRequest, type HostedCredits, type TopupOptions } from './api';
 import { money } from './mode';
 import { usePresence } from './usePresence';
 
 const plural = (count: number, one: string) => `${count} ${count === 1 ? one : `${one}s`}`;
+
+/** What the credits card shows (owner 2026-12-09: "it should only cut what is spent, not what is
+ *  capped"). While builds run, the big number is the balance minus what they have used so far; the
+ *  rest of their hold is a small line under it, and "free" says what a new build can still use.
+ *  An older server sends no spentUsd: then the big number stays the free credits, as before. */
+export function walletView(credits: HostedCredits | undefined, holds: { count: number; usd: number; spentUsd?: number } | null | undefined) {
+  const cents = (value: number) => Math.round(value * 100) / 100;
+  const free = credits?.availableUsd;
+  const running = Boolean(credits && credits.heldUsd > 0);
+  const spent = running ? holds?.spentUsd : undefined;
+  if (!credits || !running || spent == null) return { bigUsd: free, freeUsd: free, onHoldUsd: running ? credits?.heldUsd ?? 0 : 0, count: holds?.count ?? 0, running };
+  return { bigUsd: cents(Math.max(0, credits.balanceUsd - spent)), freeUsd: free, onHoldUsd: cents(Math.max(0, credits.heldUsd - spent)), count: holds?.count ?? 0, running };
+}
 
 /** "$40.00 held by 1 running build — you get back what it doesn't use." (null when nothing is held). */
 export function holdText(holds: { count: number; usd: number } | null | undefined, heldUsd?: number | null): string | null {
@@ -224,10 +237,20 @@ export function shortMoney(usd: number | undefined) {
   return `$${Math.floor(usd / 1000)}k`;
 }
 
+/** The card's big number: whole dollars large, cents smaller, so long amounts still fit (owner
+ *  2026-12-09: "better fit this number in good font and size"). Counts up when it changes. */
+function WalletFigure({ usd }: { usd: number | undefined }) {
+  const shown = useCountUp(usd ?? 0, 1100);
+  if (usd == null) return <b className="cs-wallet__num">{money(undefined)}</b>;
+  const text = money(shown);
+  const dot = text.lastIndexOf('.');
+  return <b className="cs-wallet__num">{dot > 0 ? <>{text.slice(0, dot)}<small>{text.slice(dot)}</small></> : text}</b>;
+}
+
 /** variant "card": the side rail's credits card (Builds home v2, 2026-12-07); the pop-up opens above it.
  *  Both forms are always there; the folded rail (2026-12-08) shows the short one (clean.css cross-fades them). */
 export function CreditsPill({ credits, holds, request, dark, onOpenSettings, onChanged, variant = 'pill', compact = false }: {
-  credits: HostedCredits | undefined; holds: { count: number; usd: number } | undefined; request: CreditRequest | null | undefined;
+  credits: HostedCredits | undefined; holds: { count: number; usd: number; spentUsd?: number } | undefined; request: CreditRequest | null | undefined;
   dark: boolean; onOpenSettings: () => void; onChanged: () => void; variant?: 'pill' | 'card'; compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -245,23 +268,31 @@ export function CreditsPill({ credits, holds, request, dark, onOpenSettings, onC
     return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
   }, [open]);
   const held = holdText(holds, credits?.heldUsd);
+  const view = walletView(credits, holds);
   const recent = request && (request.status === 'open' || (request.decidedAt && Date.now() - Date.parse(request.decidedAt) < 7 * 86_400_000)) ? request : null;
   return (
     <div className={`hosted-credits-wrap${variant === 'card' ? ' is-card' : ''}`} ref={box}>
       {variant === 'card' ? (
-        <button type="button" className="cs-wallet" onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-haspopup="dialog" aria-label={`Credits: ${money(credits?.availableUsd)} free`}
-          data-tip={compact ? `${money(credits?.availableUsd)} free` : undefined}>
+        <button type="button" className={`cs-wallet${view.running ? ' is-running' : ''}`} onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-haspopup="dialog"
+          aria-label={view.running ? `Credits: ${money(view.bigUsd)}, ${money(view.freeUsd)} free to start another build` : `Credits: ${money(view.freeUsd)} free`}
+          data-tip={compact ? (view.running ? `${money(view.bigUsd)} · ${money(view.freeUsd)} free` : `${money(view.freeUsd)} free`) : undefined}>
           <span className="cs-wallet__full"><span>
-            <span className="cs-wallet__top"><b>{credits ? <CountUp value={credits.availableUsd} ms={1100} format={(shown) => money(shown)} /> : money(undefined)}</b><small>credits</small></span>
-            <span className="cs-wallet__sub">{credits && credits.heldUsd > 0 ? `${money(credits.heldUsd)} held by running builds` : `free to start builds`}</span>
+            <span className="cs-wallet__top"><small>Credits</small>{view.running && <span className="cs-wallet__live"><i aria-hidden />{view.count > 1 ? `${view.count} builds running` : 'Build running'}</span>}</span>
+            <WalletFigure usd={view.bigUsd} />
+            {view.running ? (
+              <span className="cs-wallet__rows">
+                <span className="cs-wallet__row"><em>Free for a new build</em><b>{money(view.freeUsd)}</b></span>
+                <span className="cs-wallet__row cs-wallet__hold"><em>Held while {view.count > 1 ? 'they run' : 'it runs'}</em><b>{money(view.onHoldUsd)}</b></span>
+              </span>
+            ) : <span className="cs-wallet__sub">free to start builds</span>}
             <span className="cs-wallet__add"><Plus aria-hidden /> Add credits</span>
           </span></span>
-          <span className="cs-wallet__mini" aria-hidden><span><Wallet /><b>{shortMoney(credits?.availableUsd)}</b></span></span>
+          <span className="cs-wallet__mini" aria-hidden><span><Wallet /><b>{shortMoney(view.bigUsd)}</b></span></span>
           {recent && recent.status !== 'open' && <i className="hosted-credits-dot" aria-label="New answer to your credit request" />}
         </button>
       ) : (
         <button type="button" className="glass-pill hosted-credits" onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-haspopup="dialog" aria-label="Credits">
-          <Wallet size={15} /> <b>{money(credits?.availableUsd)}</b> credits{credits && credits.heldUsd > 0 ? <span className="hosted-held"> · {money(credits.heldUsd)} held</span> : null}
+          <Wallet size={15} /> <b>{money(view.bigUsd)}</b> credits{view.running ? <span className="hosted-held"> · {money(view.freeUsd)} free</span> : null}
           {recent && recent.status !== 'open' && <i className="hosted-credits-dot" aria-label="New answer to your credit request" />}
         </button>
       )}
@@ -269,8 +300,8 @@ export function CreditsPill({ credits, holds, request, dark, onOpenSettings, onC
         <ToastProvider><div className="hosted-credits-pop factory-root cs-pop" data-state={pop.state} data-theme={dark ? 'dark' : 'light'} role="dialog" aria-label="Credits">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="hosted-credits-pop__big">{money(credits?.availableUsd)}</p>
-              <p className="hosted-credits-pop__sub">free to start builds · balance {money(credits?.balanceUsd)}</p>
+              <p className="hosted-credits-pop__big">{money(view.bigUsd)}</p>
+              <p className="hosted-credits-pop__sub">{view.running ? <>{money(view.freeUsd)} free to start another build · balance {money(credits?.balanceUsd)}</> : <>free to start builds · balance {money(credits?.balanceUsd)}</>}</p>
             </div>
             <button type="button" className="hosted-credits-pop__close" onClick={() => setOpen(false)} aria-label="Close"><X size={16} /></button>
           </div>

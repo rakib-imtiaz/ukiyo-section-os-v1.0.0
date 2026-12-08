@@ -38,7 +38,8 @@ export interface HostedMe {
   /** isOwner: a super admin (MANASITES_ADMIN_EMAILS). role: the console role, left out for customers. */
   isOwner?: boolean; role?: 'super_admin' | 'admin';
   /** Credits held by this account's running builds now. */
-  holds?: { count: number; usd: number };
+  /** spentUsd: what the running builds have used of their hold so far (older servers: missing). */
+  holds?: { count: number; usd: number; spentUsd?: number };
   /** The newest credit request and its answer. */
   creditRequest?: CreditRequest | null;
   /** Super admin only: credit requests waiting for an answer. */

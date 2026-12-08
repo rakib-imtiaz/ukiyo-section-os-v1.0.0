@@ -464,3 +464,51 @@ Every deploy still needs the owner's explicit "deploy".
 - **Backups:** `/root/db-backups/vibeport-20261208-162132-before-panel-layout-rail.dump`, `…-162628-before-tab-jump-fix.dump`, `…-163114-before-chat-height.dump`.
 - **Checks before:** tsc clean; `tests/build-panel-layout.test.ts`; full suite only the 13 known browser tests; the built app loads in headless Chrome with no page errors.
 - **Checks after (owner's Chrome, Omari Rose panel):** tab clicks near the top keep `scrollTop` 60 and the bar at the same place; when stuck, the new tab opens right under the bar; "Plan it" ends at 997 px on a 1304 px screen; the rail is black.
+
+## Update 2026-12-08 (35): desktop release `desktop-all-4` (owner: "deploy")
+
+- **Why:** the owner's installed app (1.0.8, old app id, old `win/` feed) never found a new version: no desktop release since 2026-11-28, and the `windows/` feed was empty.
+- **Ships:** Help → "Check for updates…" with a result box and the version in the Help menu; the 2026-12-08 web panel changes and black side rail in the desktop look; everything in the owner's commit `ce17b01` (rename, app id change, security, web app work Nov 29 – Dec 8).
+- **How:** the owner ran the release script (commit `ebbd8a5`, push `desktop-electron`, tag `desktop-all-4` at ~16:52 UTC). CI sets the version to `1.0.<run number>`, builds Windows, Mac (arm64 + Intel) and Linux, and uploads Windows + Mac to the private download folder.
+- **Checks before:** tsc clean; full suite only the 13 known browser tests; the desktop look checked on the live panel in a Chrome tab. The packed app was not built locally (low memory and disk).
+- **After:** the owner uninstalls 1.0.8 once and installs the new version (`docs/DESKTOP.md`, "App id change").
+
+## Update 2026-12-08 (36): rail fixes + hero build route (web app; owner: "don't ask, deploy auto")
+
+- **`20261208-170130-ebbd8a5`:** the folded rail's "m" logo was ink on the black rail (only the lime dot showed); the rail's own colour rule now wins.
+- **`20261208-170525-ebbd8a5`:** the whole e-mail shows (wraps); brighter dim text and lines in the black rail; the credits pop-up and account menu keep the white page look (their text was dark on dark).
+- **`20261208-171055-ebbd8a5`:** the build route under the hero buttons: every build as its website picture on its step (Waiting, Copying, Checking, Fixing, Finished), with load motion, hover details that light up the build's card, click to open, and a pointer hairline. Still with reduce motion.
+- **Backups:** `/root/db-backups/vibeport-20261208-170128-before-rail-logo.dump`, `…-170518-before-rail-contrast.dump`, `…-171047-before-build-route.dump`. No build was running.
+- **Checks:** tests (`build-panel-layout`, `build-route-ui`, `builds-home-ui`), tsc clean, the built app loads with no page errors; each change checked live in a Chrome tab of mine (pop-up, long e-mail, route hover, card light, pointer hairline).
+
+## Update 2026-12-09 (37): build page, review step, budget pop-up, credits card, clearer borders (web app; owner: "deploy")
+
+- **`20261208-192816-ebbd8a5`:** a build opens as its own page (web app; the desktop app keeps the side panel): "← All builds", a sticky left menu (Overview, Chat, Compare, Still different, Live code) with the cost card under it, up to 1,680 px wide. Same release: the e-mail row, the one-line "…" menu, the filter bar border, the rail fold button, the budget pop-up (usual chip, glow on Start), the new "Review & start" step, the water-glow hero card, the credits card (spent only), and the preview fix (Next → Back → Next).
+- **`20261208-193355-ebbd8a5`:** the list comes back at its scroll place (set before the browser draws, so it also works in a background tab); a 16 px gap above a section after a menu switch.
+- **`20261208-194002-ebbd8a5`:** review tiles always 2 × 2; the 404 page is listed as "Page not found", so the page count matches the budget pop-up (was 6 vs 7).
+- **`20261208-194725-ebbd8a5`:** light-theme lines `#ececea` → `#d6d6d1`; the review page list opens smoothly with the chips fading in; a tab opened before a deploy reloads once instead of going blank when it opens Usage or Admin (`vite:preloadError`).
+- **Backups:** `/root/db-backups/vibeport-20261208-192809-before-build-page.dump`, `…-193353-before-build-page-2.dump`, `…-193959-before-review-tiles.dump`, `…-194723-before-borders.dump`. No build was running at any of them.
+- **Checks:** tsc clean; full vitest 1,292 passed, 13 failed (only the known `engine/tests/browser.test.ts`: headless Chromium can't start on this PC). Live in my Chrome tab: open/Back/Forward/"All builds"/shared link on the build page, list scroll place, the "…" menu, the New build flow up to the budget pop-up (no build started), the page list timing, the reload-after-deploy event and its once-a-minute guard. The test draft was discarded afterwards.
+
+## Update 2026-12-09 (38): desktop release `desktop-all-5` (owner: "go and deploy")
+
+- **Why `desktop-all-4` never reached installed apps:** the upload receiver on the server (`/usr/local/sbin/manasites-dl-receive`, Nov 27) still accepts only `win/` and `mac/`. The CI runner reached it on 2026-12-08 at 17:03 UTC (`20.64.66.155`) and it refused the `windows/` folder, so nothing was stored: the server has only 1.0.7 and 1.0.8. The fixed receiver (`deploy/app/manasites-dl-receive.sh`, `windows/`, `win/` frozen) was never installed (`deploy/RENAME-SERVER.md`, step 9). The diff was checked on 2026-12-09: only that change, and the Cloud settings path (new layout first, then the old one).
+- **Ships:** each build as its own page in the desktop app, the Builds home v2 (with the desktop's Pause/Resume queue), the black rail, a solid top bar, plus all shared web work since `ebbd8a5` (review step, preview fix, "…" menu). Checked on screen in a local desktop-mode copy; tsc clean; vitest 1,298 passed (13 known browser tests).
+- **Step 1, the owner (auto mode blocked Claude), from this folder, PowerShell or Git Bash:**
+  ```
+  scp -i $HOME/.ssh/themebot_vps_ed25519 deploy/app/manasites-dl-receive.sh root@179.197.243.215:/root/dlr.new
+  ssh -i $HOME/.ssh/themebot_vps_ed25519 root@179.197.243.215 "sed -i 's/\r$//' /root/dlr.new && bash -n /root/dlr.new && cp -p /usr/local/sbin/manasites-dl-receive /root/manasites-dl-receive.bak-20261209 && install -m 0755 /root/dlr.new /usr/local/sbin/manasites-dl-receive && rm /root/dlr.new && echo installed"
+  ```
+  Undo: `cp -p /root/manasites-dl-receive.bak-20261209 /usr/local/sbin/manasites-dl-receive`.
+  **Done 2026-12-09:** the owner pasted the command and Claude ran it: "installed"; the server copy has the same sha as the repo copy (`4bb68e7e…`), the backup is there, the temp file is gone.
+- **Step 2, the owner:** commit without the promo videos (`_deliverables/2026-12-06_promo-video/`), then push and tag:
+  ```
+  git add -u
+  git add src/factory/BuildRoute.tsx src/factory/ReviewSummary.tsx src/factory/review-step.css src/hosted/EmailLines.tsx tests/build-route-ui.test.tsx tests/owner-fixes-1209.test.tsx
+  git commit -m "Desktop app: build page, Builds home v2, black rail; web work Dec 8-9"
+  git push origin desktop-electron
+  git tag desktop-all-5
+  git push origin desktop-all-5
+  ```
+- **Step 3, Claude:** after CI (about 20-30 minutes), confirm `windows/latest.yml` and the new installer on the server; then the owner uninstalls 1.0.8 once and installs the new version (`docs/DESKTOP.md`, "App id change").
+

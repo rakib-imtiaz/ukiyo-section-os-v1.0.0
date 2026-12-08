@@ -10,6 +10,7 @@ import { BrandLockup, BrandMark } from '../brand/Logo';
 import type { CreditRequest, HostedCredits } from './api';
 import { CreditsPill } from './CreditsPill';
 import { AccountMenu, customerLinks, type HostedRole } from './HostedNav';
+import { EmailLines } from './EmailLines';
 import type { HostedView } from './mode';
 
 const RAIL_KEY = 'manasites-rail';
@@ -20,7 +21,7 @@ function readCollapsed() {
 
 export function WorkspaceRail({ view, role, roleLabel, email, demo, reconnecting, credits, holds, request, dark, onToggleTheme, onOpenSettings, onChanged, onSignOut }: {
   view: HostedView; role: HostedRole; roleLabel: string | null; email?: string; demo: boolean; reconnecting: boolean;
-  credits: HostedCredits | undefined; holds: { count: number; usd: number } | undefined; request: CreditRequest | null | undefined;
+  credits: HostedCredits | undefined; holds: { count: number; usd: number; spentUsd?: number } | undefined; request: CreditRequest | null | undefined;
   dark: boolean; onToggleTheme: () => void; onOpenSettings: () => void; onChanged: () => void; onSignOut: () => void;
 }) {
   const [collapsed, setCollapsed] = useState(readCollapsed);
@@ -105,8 +106,9 @@ export function WorkspaceRail({ view, role, roleLabel, email, demo, reconnecting
         {reconnecting && <span className="glass-pill hosted-offline" role="status" title="Your builds keep running. This page reconnects by itself."><WifiOff size={14} /> Reconnecting…</span>}
         <CreditsPill variant="card" compact={collapsed} credits={credits} holds={holds} request={request} dark={dark} onOpenSettings={onOpenSettings} onChanged={onChanged} />
         <div className="cs-rail__me">
-          <AccountMenu email={email} onSignOut={onSignOut} />
-          <span className="cs-rail__who"><b title={email}>{email ?? 'Signed in'}</b><small>{roleLabel ?? 'Your workspace'}</small></span>
+          {/* Owner 2026-12-09: "any length of email", "is it looking professional at all?". The whole row opens
+              the account menu; the e-mail shows as name + "@domain" (EmailLines). The role is the tag at the top. */}
+          <AccountMenu email={email} onSignOut={onSignOut} label={<span className="cs-rail__who">{email ? <EmailLines email={email} glide /> : <b>Signed in</b>}</span>} />
         </div>
         <div className="cs-rail__rows">
           <button type="button" className="cs-rail__row" onClick={onToggleTheme} aria-label={dark ? 'Switch to the white theme' : 'Switch to the dark theme'} data-tip={tip(themeLabel)}>

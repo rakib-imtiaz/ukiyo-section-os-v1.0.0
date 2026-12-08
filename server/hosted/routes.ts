@@ -32,7 +32,7 @@ import { clearSessionCookie, clientIp, currentAccount, forgetSession, rememberCr
 import type { CloudCredits } from './cloud';
 import { customerView, latestRequest, openRequestCount } from './credit-requests';
 import { holdFor, readCharges, readHolds, writeBudget } from './holds';
-import { jobBudget } from './billing';
+import { jobBudget, runSpentUsd } from './billing';
 import { db } from '../db';
 import { saveSpendLimits, spendLimitsView, usageCsv, usageDashboard, usageWindow } from './usage';
 import { isSuperAdminEmail, notAvailable, roleOf } from './roles';
@@ -65,10 +65,13 @@ export function inviteCodeOf(value: unknown): string | null {
   return code && code.length <= 32 && /^[A-Za-z0-9 -]+$/.test(code) ? code : null;
 }
 
-/** Credits held by this account's running builds (owner builds hold none). */
-async function holdsOf(accountId: string): Promise<{ count: number; usd: number }> {
-  const holds = Object.values(await readHolds().catch(() => ({}))).filter((hold) => hold.accountId === accountId && !hold.owner);
-  return { count: holds.length, usd: Math.round(holds.reduce((sum, hold) => sum + hold.amountUsd, 0) * 100) / 100 };
+/** Credits held by this account's running builds (owner builds hold none), and how much of the
+ *  hold those runs have used so far (`spentUsd`: the credits card counts only that as gone, owner 2026-12-09). */
+async function holdsOf(accountId: string): Promise<{ count: number; usd: number; spentUsd: number }> {
+  const entries = Object.entries(await readHolds().catch(() => ({}))).filter(([, hold]) => hold.accountId === accountId && !hold.owner);
+  const spent = await Promise.all(entries.map(([jobId, hold]) => runSpentUsd(jobId, hold)));
+  const cents = (value: number) => Math.round(value * 100) / 100;
+  return { count: entries.length, usd: cents(entries.reduce((sum, [, hold]) => sum + hold.amountUsd, 0)), spentUsd: cents(spent.reduce((sum, value) => sum + value, 0)) };
 }
 
 const settingsView = async (accountId: string, credits: CloudCredits | undefined) => {

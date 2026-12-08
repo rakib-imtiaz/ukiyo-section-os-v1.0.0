@@ -33,8 +33,7 @@ type SuperNav = (view: string, page: string, openRequests: number) => ConsoleNav
 
 type View = HostedView;
 
-// The clean look (clean.css) is the web app's only: the desktop app never loads this module.
-if (typeof document !== 'undefined') document.documentElement.dataset.ui = 'clean';
+// The clean look (clean.css, <html data-ui="clean">) is switched on in main.tsx, for both apps.
 
 /** Shown while the account service doesn't answer (the server says "signed out" with a cloudError). */
 const OFFLINE_NOTICE = 'We can’t reach your account right now. Trying again automatically…';

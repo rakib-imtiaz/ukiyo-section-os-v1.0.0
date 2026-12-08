@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Activity, Code2, Eye, LayoutGrid, Link2, Loader2, MessagesSquare, MoreHorizontal, Square, Store, Bug, CheckCircle2, CircleDashed, Columns2, Download, ExternalLink, FileText, Flag, FolderOpen, Globe, Hammer, LayoutDashboard, Palette, Pause, Play, RotateCcw, ScanSearch, ScrollText, Settings2, TerminalSquare, XCircle } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Activity, ArrowLeft, Code2, Eye, LayoutGrid, Link2, Loader2, MessagesSquare, MoreHorizontal, Square, Store, Bug, CheckCircle2, CircleDashed, Columns2, Download, ExternalLink, FileText, Flag, FolderOpen, Globe, Hammer, LayoutDashboard, Palette, Pause, Play, RotateCcw, ScanSearch, ScrollText, Settings2, TerminalSquare, XCircle } from 'lucide-react';
 import { Badge, ConfirmDialog, DropdownMenu, Select, Sheet, Skeleton, Tabs, useToast } from './ui';
 import { CostMeter, openBudgetSettings } from './CostMeter';
 import { WhatsDifferent } from './WhatsDifferent';
@@ -468,7 +468,29 @@ function Reports({ jobId, reports }: { jobId: string; reports: string[] }) {
   );
 }
 
-export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null; onClose: () => void; onNavigate?: (view: 'terminal' | 'browser') => void }) {
+/** The build as its own page (web app, owner 2026-12-09: "each build opens as its own page instead of
+ *  the side panel, with a side menu for these, vertically"). Same props as Sheet, in the page flow. */
+function PageFrame({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; wide?: boolean | 'full' }) {
+  if (!open) return null;
+  return (
+    <section className="bpage" aria-label="Build">
+      <div className="bpage-crumbs">
+        <button type="button" className="bpage-back" onClick={onClose}><ArrowLeft aria-hidden /> All builds</button>
+        <span className="bpage-kind">{title}</span>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** A box only on the page; in the Sheet its children stay direct children (the sticky tab bar and the
+ *  tab fade look for them there). */
+function Wrap({ on, className, children }: { on: boolean; className: string; children: ReactNode }) {
+  return on ? <div className={className}>{children}</div> : <>{children}</>;
+}
+
+/** page: the web app shows the build as a page with a vertical menu; the desktop app keeps the panel. */
+export function JobDetail({ jobId, onClose, onNavigate, page = false }: { jobId: string | null; onClose: () => void; onNavigate?: (view: 'terminal' | 'browser') => void; page?: boolean }) {
   const { data, refresh } = usePoll(() => jobId ? api.getJob(jobId) : Promise.resolve(null), 3000, [jobId]);
   const toast = useToast();
   const [tab, setTab] = useState<PanelTab>('timeline');
@@ -481,6 +503,14 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
   const scrollAfterSwitch = useRef<number | null>(null);
   const releaseHeight = useRef<number | undefined>(undefined);
   const switchTab = (id: PanelTab) => {
+    if (page) {
+      // The page scrolls with the app: keep the menu where it is; if the content was scrolled past its
+      // top, bring the top of the section back into view.
+      setTab(id);
+      const grid = panelBody.current?.querySelector<HTMLElement>('.bpage-grid');
+      if (grid && grid.getBoundingClientRect().top < 0) grid.scrollIntoView({ block: 'start' });
+      return;
+    }
     const box = panelBody.current;
     const scroller = box?.parentElement ?? null;
     // The box is as tall as the panel (h-full) and its tab content overflows it, so keep its content
@@ -700,19 +730,28 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
     shownBefore.current = shownTab;
     if (previous == null || previous === shownTab || !panelBody.current) return;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    panelBody.current.querySelectorAll<HTMLElement>(':scope > .job-tabs ~ *').forEach((part, index) => {
+    panelBody.current.querySelectorAll<HTMLElement>(page ? '.bpage-main > :not(.jd-bar)' : ':scope > .job-tabs ~ *').forEach((part, index) => {
       part.animate?.([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 280, delay: Math.min(index, 3) * 40, easing: 'cubic-bezier(.32, .72, 0, 1)', fill: 'backwards' });
     });
-  }, [shownTab]);
+  }, [shownTab, page]);
   const meter = job ? matchMeter(job) : null;
   // The check / fix card: only once checking means something (not while the first copy runs).
   const showCheck = job ? !(['draft', 'queued', 'scaffolding', 'cloning'].includes(job.status) && job.last_score == null) : false;
   const zipReady = zip?.state === 'done' ? zip : null;
+  const tabItems: { id: PanelTab; label: ReactNode }[] = job ? [
+    { id: 'timeline', label: hosted ? <><LayoutDashboard className="size-4" /> Overview</> : <><Activity className="size-4" /> Activity</> },
+    ...(tabs.includes('chat') ? [{ id: 'chat' as const, label: <><MessagesSquare className="size-4" /> Chat</> }] : []),
+    ...(tabs.includes('compare') ? [{ id: 'compare' as const, label: <><Columns2 className="size-4" /> Compare</> }] : []),
+    ...(tabs.includes('issues') ? [{ id: 'issues' as const, label: <><Bug className="size-4" /> Still different</> }] : []),
+    { id: 'code', label: <><Code2 className="size-4" /> Live code{running && <span className="tab-live" title="Building now — watch it live" aria-label="live" />}</> },
+    ...(tabs.includes('log') ? [{ id: 'log' as const, label: <><ScrollText className="size-4" /> Log</> }, { id: 'reports' as const, label: <><FileText className="size-4" /> Reports</> }] : []),
+  ] : [];
+  const Frame = page ? PageFrame : Sheet;
 
   return (
-    <Sheet open={Boolean(jobId)} onClose={onClose} wide="full" title={job ? <span className="mm-jd-name">{download ? 'Theme zip build' : 'Store build'}</span> : 'Loading…'}>
+    <Frame open={Boolean(jobId)} onClose={onClose} wide="full" title={job ? <span className="mm-jd-name">{download ? 'Theme zip build' : 'Store build'}</span> : 'Loading…'}>
       {!job ? <Skeleton className="h-40 w-full" /> : (
-        <div ref={panelBody} className="mm-jd flex h-full flex-col gap-5">
+        <div ref={panelBody} className={`mm-jd flex h-full flex-col gap-5${page ? ' is-page' : ''}`}>
           {/* Header: the project name, where it goes, one status pill; the match only once it has a score. */}
           <header className="mm-jd-head">
             <div className="mm-jd-head__who">
@@ -763,11 +802,11 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
               trigger={<MoreHorizontal className="size-4" />}
               items={[
                 // A build from uploaded files has no live address to open (its local one is gone between runs).
-                ...(job.referenceLabel ? [] : [{ label: 'Open your website', icon: <Globe />, title: job.react_url, onSelect: () => window.open(job.react_url, '_blank', 'noopener') }]),
+                ...(job.referenceLabel ? [] : [{ label: 'Open website', icon: <Globe />, title: job.react_url, onSelect: () => window.open(job.react_url, '_blank', 'noopener') }]),
                 // A store build's draft theme, on the customer's own store (never a Manasites build store).
-                ...(!download ? [{ label: 'Preview the draft theme', icon: <Eye />, title: themeId ? 'The unpublished draft theme on your store' : 'Opens your store; the preview link works once the draft theme is found', onSelect: () => window.open(shopifyPreviewUrl(job, themeId), '_blank', 'noopener') }] : []),
-                ...(zipReady ? [{ label: 'Download the theme zip', icon: <Download />, title: `${zipReady.result.files} files, made ${new Date(zipReady.result.exportedAt).toLocaleString()}`, onSelect: () => { const link = document.createElement('a'); link.href = api.themeZipUrl(job.id); link.download = zipReady.result.fileName; document.body.appendChild(link); link.click(); link.remove(); } }] : []),
-                ...(hosted ? [{ label: 'Copy the build link', icon: <Link2 />, title: 'A link that opens this build', onSelect: () => void copyLink() }] : []),
+                ...(!download ? [{ label: 'Preview draft theme', icon: <Eye />, title: themeId ? 'The unpublished draft theme on your store' : 'Opens your store; the preview link works once the draft theme is found', onSelect: () => window.open(shopifyPreviewUrl(job, themeId), '_blank', 'noopener') }] : []),
+                ...(zipReady ? [{ label: 'Download theme zip', icon: <Download />, title: `${zipReady.result.files} files, made ${new Date(zipReady.result.exportedAt).toLocaleString()}`, onSelect: () => { const link = document.createElement('a'); link.href = api.themeZipUrl(job.id); link.download = zipReady.result.fileName; document.body.appendChild(link); link.click(); link.remove(); } }] : []),
+                ...(hosted ? [{ label: 'Copy build link', icon: <Link2 />, title: 'A link that opens this build', onSelect: () => void copyLink() }] : []),
                 ...(isHosted() ? [] : [{ label: 'Open project folder', icon: <FolderOpen />, title: job.workspace_path, onSelect: () => void fetch('/api/workspace/open-folder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: job.workspace_path }) }) }]),
                 ...(devMode ? [
                   { label: 'Compare side by side', icon: <Columns2 />, onSelect: () => { openBrowserCompare({ reactUrl: job.react_url, shopifyUrl: shopifyPreviewUrl(job) }); onNavigate?.('browser'); } },
@@ -787,8 +826,20 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
           {/* One bar under the header (owner 2026-12-08: fewer boxes above the tabs): what the build
               costs, live, next to the match check and its controls; while the first copy runs, the
               step it is on. The progress card (steps and page bars) lives in Overview. */}
+          <Wrap on={page} className="bpage-grid">
+          {page && (
+            <aside className="bpage-side">
+              <nav className="bpage-nav" role="tablist" aria-orientation="vertical" aria-label="Build sections">
+                {tabItems.map((item) => (
+                  <button key={item.id} type="button" role="tab" aria-selected={shownTab === item.id} className="bpage-nav__item" onClick={() => switchTab(item.id)}>{item.label}</button>
+                ))}
+              </nav>
+              {job.cost && <CostMeter job={job} running={running} budgetStopped={isBudgetStop(job) && !running} onLeave={onClose} onRaiseBudget={isHosted() ? () => askBudget(job) : undefined} />}
+            </aside>
+          )}
+          <Wrap on={page} className="bpage-main">
           <div className="jd-bar">
-            {job.cost && <CostMeter job={job} running={running} budgetStopped={isBudgetStop(job) && !running} onLeave={onClose} onRaiseBudget={isHosted() ? () => askBudget(job) : undefined} />}
+            {!page && job.cost && <CostMeter job={job} running={running} budgetStopped={isBudgetStop(job) && !running} onLeave={onClose} onRaiseBudget={isHosted() ? () => askBudget(job) : undefined} />}
             {showCheck
               ? <CheckPanel job={job} running={running} busy={acting} onChanged={() => { setTab('timeline'); void refresh(); }} onDraftTheme={setThemeId} />
               : running && (
@@ -802,14 +853,7 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
           {/* What to do now (desktop: here; online: at the top of the first tab, with status). */}
           {!hosted && nextBox(job)}
 
-          {tabs.length > 1 && <Tabs className="job-tabs job-tabs--line" value={shownTab} onChange={(id) => switchTab(id as PanelTab)} tabs={[
-            { id: 'timeline', label: hosted ? <><LayoutDashboard className="size-4" /> Overview</> : <><Activity className="size-4" /> Activity</> },
-            ...(tabs.includes('chat') ? [{ id: 'chat', label: <><MessagesSquare className="size-4" /> Chat</> }] : []),
-            ...(tabs.includes('compare') ? [{ id: 'compare', label: <><Columns2 className="size-4" /> Compare</> }] : []),
-            ...(tabs.includes('issues') ? [{ id: 'issues', label: <><Bug className="size-4" /> Still different</> }] : []),
-            { id: 'code', label: <><Code2 className="size-4" /> Live code{running && <span className="tab-live" title="Building now — watch it live" aria-label="live" />}</> },
-            ...(tabs.includes('log') ? [{ id: 'log', label: <><ScrollText className="size-4" /> Log</> }, { id: 'reports', label: <><FileText className="size-4" /> Reports</> }] : []),
-          ]} />}
+          {!page && tabs.length > 1 && <Tabs className="job-tabs job-tabs--line" value={shownTab} onChange={(id) => switchTab(id as PanelTab)} tabs={tabItems} />}
 
           {shownTab === 'code' && <LiveCode jobId={job.id} running={running} />}
           {shownTab === 'chat' && <BuildChat jobId={job.id} host={download ? null : host(job.store_url)} reports={data!.reports} onSeeCode={() => setTab('code')} />}
@@ -871,6 +915,8 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
           {shownTab === 'log' && <div className="min-h-0 flex-1"><LiveLog jobId={job.id} iterations={data!.iterations} /></div>}
           {shownTab === 'reports' && <Reports jobId={job.id} reports={data!.reports} />}
           {shownTab === 'compare' && <CompareView jobId={job.id} reports={data!.reports} threshold={job.score_threshold} reactUrl={job.react_url} focus={compareFocus} />}
+          </Wrap>
+          </Wrap>
         </div>
       )}
       {isHosted() && job && (
@@ -881,7 +927,7 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
           chargedUsd={job.cost?.creditsUsd ?? 0}
           currentUsd={job.cost?.budgetUsd ?? null}
           running={running}
-          confirmLabel={(usd) => (budgetAsk === 'start' ? `Start build · up to ${dollars(usd)}` : budgetAsk === 'resume' ? `Resume · up to ${dollars(usd)}` : `Save budget · ${dollars(usd)}`)}
+          confirmLabel={(usd, cap) => (budgetAsk === 'start' ? `Start build · up to ${dollars(cap ?? usd)}` : budgetAsk === 'resume' ? `Resume · up to ${dollars(cap ?? usd)}` : `Save budget · ${dollars(usd)}`)}
           onConfirm={saveBudget}
         />
       )}
@@ -913,6 +959,6 @@ export function JobDetail({ jobId, onClose, onNavigate }: { jobId: string | null
         onCancel={() => setConfirmCancel(false)}
         onConfirm={() => { setConfirmCancel(false); if (job) void act(null, 'Could not stop the build', () => api.cancel(job.id)); }}
       />
-    </Sheet>
+    </Frame>
   );
 }

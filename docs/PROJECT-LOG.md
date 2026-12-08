@@ -4,6 +4,32 @@ Newest entries at the top. No passwords or keys in this file — those live in t
 
 ---
 
+## 2026-12-09 (later): the desktop app gets the web changes (prepared, Update 38)
+
+- **Owner asked:** "did u add the changes to app desktop", then "go and deploy".
+- **Built:** in the desktop app each build opens as its own page, the Builds home is the web's (hero, board, route, picture cards) with the desktop's own queue button, the rail is black with a lime New build button, and the top bar is solid. Checked on screen in a local desktop-mode copy (no AI, no store), light and dark, wide and phone, with 15 builds and very long and very short names.
+- **Found:** the desktop app already showed the web's clean look, by accident: the web shell's file switched it on when it loaded, and the desktop app loads that file too. Now `main.tsx` switches it on for both apps on purpose. The 2026-12-08 desktop colour rules (`vivid.css` section 9) never applied.
+- **Found:** release `desktop-all-4` never reached anyone: the server's upload receiver is still the Nov 27 one and refuses the new `windows/` folder. The fixed receiver is in the repo but was never installed.
+- **Waiting on the owner:** install the receiver (auto mode blocked me), then commit, push and tag `desktop-all-5`. Commands: `docs/launch-setup/06-deploy.md`, Update 38.
+
+---
+
+## 2026-12-09: build page, review step and clearer borders (deployed, Update 37)
+
+- **Owner asked:** each build as its own page with a vertical menu; a shorter "Review & start" step; a nicer budget pop-up with a glowing Start; the credits card to show only what is spent; clearer buttons and borders; the page list to fade in, not jump.
+- **Shipped:** four web-app releases. A build now opens as a page in the web app (the desktop app keeps the side panel until a desktop release). All light-theme lines are one step darker (`#d6d6d1`).
+- **Found live and fixed:** a tab left open during a deploy went blank when it opened Usage or Admin; it now reloads once. The review step said 6 pages while the budget pop-up said 7 (the 404 page); both now say 7.
+- **Checked:** tests + tsc; every change looked at in my own Chrome tab with real and very large values, light and dark.
+- **Still open:** the build page's chat screen (big; plan with a Fable agent), the "Your builds" board redesign (show the idea first), the desktop app release (needs "deploy" for the desktop and the update-feed fix).
+
+---
+
+## 2026-12-08 (evening): black rail fixes + hero build route (deployed, Update 36)
+
+- **Owner asked:** fix the folded logo, show the whole e-mail, readable text and clear borders in the black rail, and "interactive animation" in the hero; and "don't ask, deploy auto" for the web app.
+- **Shipped:** three web-app releases (logo; rail contrast, e-mail, white pop-ups; the build route). The route shows real builds on their real steps; hover lights up the card; click opens.
+- **Checked:** tests + tsc; each change seen live in my own Chrome tab.
+
 ## 2026-12-08 (late): desktop app never updates: cause found, update check + web look ported (local)
 
 - **Owner said:** the installed app has "nothing fetching for updates".

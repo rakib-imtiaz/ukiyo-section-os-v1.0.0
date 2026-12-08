@@ -6,6 +6,18 @@ import { hostedApi, type BuildQuote } from './api';
 import { AddCreditsPrompt } from './CreditsPill';
 import { money } from './mode';
 
+/** The estimate for a page count (null until known, or when it did not load). */
+export function useBuildQuote(pages: number, enabled = true): BuildQuote | null {
+  const [quote, setQuote] = useState<BuildQuote | null>(null);
+  useEffect(() => {
+    if (!enabled || !(pages > 0)) { setQuote(null); return undefined; }
+    let live = true;
+    void hostedApi.quote(pages).then((value) => { if (live) setQuote(value); }).catch(() => { if (live) setQuote(null); });
+    return () => { live = false; };
+  }, [pages, enabled]);
+  return quote;
+}
+
 /** One line of the review's checklist (an <li>); nothing until the page count is known. */
 export function BuildQuoteLine({ pages }: { pages: number }) {
   const [quote, setQuote] = useState<BuildQuote | null>(null);

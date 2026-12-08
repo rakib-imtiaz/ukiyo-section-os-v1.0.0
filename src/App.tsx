@@ -86,7 +86,8 @@ const ALL_VIEWS: View[] = ['home', 'builds', 'new', 'projects', 'settings', 'pre
 
 /** Read the current view from location.hash so reloads/HMR return to the same view. */
 const viewFromHash = (): View => {
-  const hash = window.location.hash.replace(/^#/, '');
+  // "#builds/<id>" is a build's own page (FactoryApp): the Builds view.
+  const hash = window.location.hash.replace(/^#/, '').split('/')[0];
   if (hash === 'factory') return 'builds'; // old bookmark
   return (ALL_VIEWS.includes(hash as View) ? hash : 'home') as View;
 };
@@ -183,6 +184,8 @@ export default function App() {
   useEffect(() => {
     if (!session || session.hosted) return;
     const target = `#${view}`;
+    // A build's page ("#builds/<id>") keeps its address and history entry (FactoryApp owns them).
+    if (view === 'builds' && window.location.hash.startsWith('#builds/')) return;
     if (window.location.hash !== target) window.history.replaceState(null, '', target);
   }, [view, session]);
   // (Hosted mode listens itself: HostedApp maps its own pages to the hash, with real history entries.)
@@ -269,7 +272,12 @@ export default function App() {
   if (!claudeReady || !workspaceReady) return <OnboardingGate onComplete={() => void loadSession()} />;
 
   // The rail (design 04): WORKSPACE pages, then SETTINGS. Developer tools only in developer mode.
-  const go = (target: View) => () => { setFocusJobId(null); setView(target); };
+  const go = (target: View) => () => {
+    setFocusJobId(null);
+    // Builds while a build's page is open: back to the list, as a new history entry (as the web app's rail link).
+    if (target === 'builds' && window.location.hash.startsWith('#builds/')) window.location.hash = 'builds';
+    setView(target);
+  };
   const railView = view === 'new' ? 'builds' : view;
   const entry = (id: View, label: string, icon: NavEntry['icon']): NavEntry => ({ id, label, icon, active: railView === id && view !== 'new', onSelect: go(id) });
   const showDevTools = developerMode && session?.edition !== 'customer';

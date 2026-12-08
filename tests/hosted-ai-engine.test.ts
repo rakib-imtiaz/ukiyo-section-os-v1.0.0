@@ -317,7 +317,7 @@ describe('owner builds skip the credit check', () => {
     expect(hold).toMatchObject({ owner: true, amountUsd: 10, markup: 2 });
     expect(await holds.hostedEngineCap('job_owner_1')).toBe(5);
     expect(webCalls.filter((entry) => /credits\/(hold|settle|release)/.test(entry.path))).toHaveLength(0);
-    expect((await call(owner, 'GET', '/api/hosted/me')).body.holds).toEqual({ count: 0, usd: 0 });
+    expect((await call(owner, 'GET', '/api/hosted/me')).body.holds).toEqual({ count: 0, usd: 0, spentUsd: 0 });
 
     await billing.settleRun('job_owner_1', { force: true });
     expect(await holds.holdFor('job_owner_1')).toBeNull();

@@ -222,6 +222,13 @@ export interface JobCost {
   owner?: boolean;
 }
 
+/** Credits a running run has used so far (engine spend since the run started, at its markup,
+ *  never more than its hold). Display only: an unreadable ledger counts as nothing spent. */
+export async function runSpentUsd(jobId: string, hold: RunHold): Promise<number> {
+  const spent = await engineSpent(jobId).catch(() => hold.ledgerBefore);
+  return Math.min(hold.amountUsd, Math.max(0, spent - hold.ledgerBefore) * hold.markup);
+}
+
 /** Live cost of each build, for the build list and the progress card. */
 export async function jobCosts(jobs: FactoryJobRecord[], budgetUsd: number): Promise<Map<string, JobCost>> {
   // Display only: a record that cannot be read shows no cost (the writers stop on that error: holds.ts).
@@ -230,7 +237,7 @@ export async function jobCosts(jobs: FactoryJobRecord[], budgetUsd: number): Pro
   await Promise.all(jobs.map(async (job) => {
     const hold = holds[job.id];
     const charged = charges[job.id]?.totalUsd ?? 0;
-    const live = hold ? Math.min(hold.amountUsd, Math.max(0, (await engineSpent(job.id).catch(() => hold.ledgerBefore)) - hold.ledgerBefore) * hold.markup) : 0;
+    const live = hold ? await runSpentUsd(job.id, hold) : 0;
     out.set(job.id, { creditsUsd: round2(charged + live), budgetUsd: hold?.budgetUsd ?? budgets[job.id] ?? budgetUsd, live: Boolean(hold), ...(hold?.owner ? { owner: true } : {}) });
   }));
   return out;

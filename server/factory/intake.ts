@@ -590,6 +590,22 @@ export function previewRunningFor(owner: string, now = Date.now()): boolean {
   return running;
 }
 
+/**
+ * Owner 2026-12-09 ("A preview is already running" at once, with no way out): a new preview from
+ * the same web account replaces the one still going (a step left open in another tab, a Back and
+ * Next again, a hung one) instead of being refused. Still one at a time; the day's count still holds.
+ * Returns how many were stopped.
+ */
+export function stopPreviewsFor(owner: string): number {
+  let stopped = 0;
+  for (const run of runs.values()) {
+    if (run.owner !== owner || !['queued', 'installing', 'starting', 'capturing'].includes(run.phase)) continue;
+    run.error ??= 'A newer preview replaced this one.';
+    if (stopPreview(run.id)) stopped += 1;
+  }
+  return stopped;
+}
+
 export function stopPreview(id: string) {
   const run = runs.get(id);
   if (!run) return false;

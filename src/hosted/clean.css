@@ -4,9 +4,10 @@
    White: ink on white, black buttons. Dark: onyx, lime main buttons.
    Lime (#d9f24a) also marks "building now" and "goal reached". Nothing else is coloured,
    except the status colours (green, amber, red).
-   Hosted only: HostedApp.tsx sets <html data-ui="clean">. Every rule starts with
-   :root[data-ui='clean'], so it wins over glass.css and matchmark.css, and the desktop app
-   keeps its own look.
+   Both apps since 2026-12-09 (owner: the desktop app gets every web change): main.tsx sets
+   <html data-ui="clean">. Rules start with :root[data-ui='clean'], so they win over glass.css and
+   matchmark.css. Web-only shell rules also need .glass-shell[data-hosted]; the desktop app's
+   shell (Sidebar.tsx, .mm-side) has its own block at the end of this file.
    ———————————————————————————————————————————————————————————————— */
 
 /* ── Tokens ─────────────────────────────────────────────── */
@@ -14,7 +15,9 @@
   --mm-blue: #0c0c0d; --mm-blue-press: #2a2a2d; --mm-blue-text: #0c0c0d;
   --mm-yellow: #d9f24a; --mm-ink: #0c0c0d;
   --mm-bg: #ffffff; --mm-surface: #ffffff; --mm-surface-2: #f7f7f5;
-  --mm-line: #ececea; --mm-line-strong: #dcdcd8;
+  /* Owner 2026-12-09, again: borders "can't be seen" (filter bar, buttons, the new-build boxes).
+     The build panel's lines (#d6d6d1, 2026-12-08) are now the whole light theme's. */
+  --mm-line: #d6d6d1; --mm-line-strong: #c4c4bf;
   --mm-text: #0c0c0d; --mm-muted: #5f6066; --mm-slate: #8b8c91;
   --mm-selected: #f3f3f1; --mm-soft: #f3f3f1; --mm-pt: #0c0c0d;
   --mm-green: #17824a; --mm-green-bg: #e7f4ec;
@@ -54,7 +57,7 @@
   --background: transparent;
   --foreground: #0c0c0d; --card: #ffffff; --card-foreground: #0c0c0d;
   --muted: #f5f5f3; --muted-foreground: #5f6066;
-  --border: #ececea; --input: #dcdcd8;
+  --border: #d6d6d1; --input: #c4c4bf;
   --primary: #0c0c0d; --primary-foreground: #ffffff;
   --secondary: #f5f5f3; --secondary-foreground: #0c0c0d;
   --accent: #f3f3f1; --accent-foreground: #0c0c0d;
@@ -145,7 +148,8 @@
 :root[data-ui='clean'] .cl-menu { position: absolute; top: calc(100% + 8px); right: 0; z-index: 50; width: 260px; padding: 6px; border: 1px solid var(--mm-line); border-radius: 12px; background: var(--mm-surface); box-shadow: var(--mm-float); }
 :root[data-ui='clean'] .cl-menu__who { padding: 10px 10px 12px; border-bottom: 1px solid var(--mm-line); margin-bottom: 6px; }
 :root[data-ui='clean'] .cl-menu__who small { display: block; color: var(--mm-muted); font-size: 12px; }
-:root[data-ui='clean'] .cl-menu__who b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 600; }
+:root[data-ui='clean'] .cl-menu__who .cs-email { margin-top: 3px; font-size: 13.5px; line-height: 1.35; }
+:root[data-ui='clean'] .cl-menu__who .cs-email__line { overflow-wrap: anywhere; }
 :root[data-ui='clean'] .cl-menu button, :root[data-ui='clean'] .cl-menu a { display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--mm-text); font: 500 13.5px/1 var(--mm-body); text-decoration: none; cursor: pointer; }
 :root[data-ui='clean'] .cl-menu button:hover, :root[data-ui='clean'] .cl-menu a:hover { background: var(--cl-hover); }
 
@@ -216,7 +220,9 @@
 .cs-rail { position: relative; z-index: 3; display: flex; flex-direction: column; gap: 22px; min-width: 0; min-height: 0; padding: 22px 14px 16px; border-right: 1px solid var(--mm-line); background: var(--cs-side); }
 .cs-rail__brand { position: relative; display: flex; align-items: center; height: 28px; padding: 0 12px; overflow: hidden; color: var(--mm-text); text-decoration: none; }
 .cs-rail__brand .mm-lockup { white-space: nowrap; transition: opacity .2s ease .14s; }
-.cs-rail__mark { position: absolute; top: 50%; left: 8px; color: var(--mm-text); opacity: 0; transform: translateY(-50%) scale(.7); transition: opacity .12s ease, transform .2s ease; }
+/* .cs-rail in front: .mm-mark (matchmark.css, blue = ink here) loads later and won; the black rail
+   (2026-12-08) made the folded logo ink on ink (owner: "fix it"). */
+.cs-rail .cs-rail__mark { position: absolute; top: 50%; left: 8px; color: var(--mm-text); opacity: 0; transform: translateY(-50%) scale(.7); transition: opacity .12s ease, transform .2s ease; }
 .cs-rail__mark .mm-mark__dot { fill: var(--mm-pt); }
 .cs-rail__tags { display: flex; flex-wrap: nowrap; gap: 6px; margin-top: -8px; padding: 0 8px; overflow: hidden; transition: opacity .2s ease .14s; }
 .cs-rail__nav { position: relative; display: flex; flex-direction: column; gap: 2px; }
@@ -234,11 +240,11 @@
 .cs-rail__out:hover { background: color-mix(in srgb, var(--cs-bad) 9%, transparent); color: var(--cs-bad); }
 .cs-rail__foot { display: flex; flex-direction: column; gap: 10px; margin-top: auto; }
 .cs-rail__foot .hosted-offline { align-self: flex-start; max-width: 100%; overflow: hidden; white-space: nowrap; }
-.cs-rail__me { display: flex; align-items: center; gap: 10px; padding: 2px 0 0 4px; }
-.cs-rail__me .cl-account { flex: none; }
-.cs-rail__who { display: flex; flex: 1; flex-direction: column; min-width: 0; overflow: hidden; line-height: 1.25; white-space: nowrap; transition: opacity .2s ease .14s; }
-.cs-rail__who b { overflow: hidden; color: var(--mm-text); font-size: 12.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.cs-rail__who small { color: var(--cl-ink-3); font-size: 11.5px; }
+.cs-rail__me { display: flex; }
+/* Beats `:root[data-ui='clean'] .cl-account { flex: none }`: the row must shrink to the rail. */
+:root[data-ui='clean'] .cs-rail__me .cl-account { flex: 1; min-width: 0; }
+.cs-rail__who { display: flex; flex: 1; flex-direction: column; min-width: 0; overflow: hidden; line-height: 1.3; white-space: nowrap; transition: opacity .2s ease .14s; }
+.cs-rail__who b { color: var(--mm-text); font-size: 13px; font-weight: 600; }
 .cs-rail__rows { display: flex; flex-direction: column; gap: 2px; margin-top: -2px; padding-top: 8px; border-top: 1px solid var(--mm-line); }
 :root[data-ui='clean'] .cs-rail .cl-avatar { width: 32px; height: 32px; }
 :root[data-ui='clean'] .cs-rail .cl-menu { top: auto; right: auto; bottom: calc(100% + 8px); left: 0; }
@@ -250,20 +256,34 @@
 .cs-rail__toggle:active { transform: scale(.94); }
 
 /* The credits card (CreditsPill, variant "card"). Full and short forms cross-fade; their rows fold with grid rows. */
-.cs-wallet { position: relative; display: flex; flex-direction: column; width: 100%; padding: 12px; overflow: hidden; border: 1px solid var(--mm-line); border-radius: 12px; background: var(--mm-surface); color: var(--mm-text); text-align: left; cursor: pointer; transition: border-color .15s ease, box-shadow .2s ease, padding var(--cs-fold) var(--cs-ease); }
+.cs-wallet { position: relative; display: flex; flex-direction: column; width: 100%; padding: 14px 14px 12px; overflow: hidden; border: 1px solid var(--mm-line); border-radius: 12px; background: var(--mm-surface); color: var(--mm-text); text-align: left; cursor: pointer; transition: border-color .15s ease, box-shadow .2s ease, padding var(--cs-fold) var(--cs-ease); }
 .cs-wallet:hover, .cs-wallet[aria-expanded='true'] { border-color: var(--mm-line-strong); box-shadow: var(--mm-float); }
 .cs-wallet__full, .cs-wallet__mini { display: grid; transition: grid-template-rows var(--cs-fold) var(--cs-ease), opacity .2s ease .14s; }
 .cs-wallet__full { grid-template-rows: 1fr; }
-.cs-wallet__full > span { display: flex; flex-direction: column; gap: 4px; min-width: 184px; min-height: 0; overflow: hidden; }
+.cs-wallet__full > span { display: flex; flex-direction: column; gap: 0; min-width: 181px; min-height: 0; overflow: hidden; }
 .cs-wallet__mini { grid-template-rows: 0fr; opacity: 0; }
 .cs-wallet__mini > span { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 0; overflow: hidden; }
 .cs-wallet__mini svg { width: 16px; height: 16px; margin-top: 2px; color: var(--mm-muted); }
 .cs-wallet__mini b { font: 600 11.5px/1.2 var(--mm-body); font-variant-numeric: tabular-nums; }
-.cs-wallet__top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.cs-wallet__top b { font: 600 22px/1.15 var(--mm-head); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.cs-wallet__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 16px; }
 .cs-wallet__top small, .cs-wallet__sub { color: var(--cl-ink-3); font-size: 12px; }
-.cs-wallet__sub { white-space: nowrap; }
-.cs-wallet__add { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 30px; margin-top: 6px; border: 1px solid var(--mm-line-strong); border-radius: 8px; font-size: 13px; font-weight: 600; }
+.cs-wallet__top small { font-weight: 500; }
+.cs-wallet__sub { margin-top: 4px; white-space: nowrap; }
+/* the big number: whole dollars large, cents smaller (owner 2026-12-09) */
+.cs-wallet__num { display: block; margin-top: 6px; overflow: hidden; color: var(--mm-text); font: 650 27px/1.1 var(--mm-head); letter-spacing: -.035em; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.cs-wallet__num small { margin-left: 1px; color: var(--cl-ink-3); font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+/* while builds run: a pulsing "Build running" tag, then two label/amount rows */
+.cs-wallet__live { display: inline-flex; align-items: center; gap: 5px; color: var(--mm-text); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.cs-wallet__live i { width: 6px; height: 6px; flex: none; border-radius: 50%; background: #d9f24a; animation: cs-hold-pulse 1.8s ease-in-out infinite; }
+@keyframes cs-hold-pulse { 50% { box-shadow: 0 0 0 4px rgba(217, 242, 74, .3); } }
+.cs-wallet__rows { display: flex; flex-direction: column; gap: 7px; margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--mm-line); }
+.cs-wallet__row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 12px; line-height: 1.3; }
+.cs-wallet__row em { min-width: 0; color: var(--cl-ink-3); font-style: normal; text-wrap: pretty; }
+.cs-wallet__row b { flex: none; color: var(--mm-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.cs-wallet__row.cs-wallet__hold b { color: var(--cl-ink-3); font-weight: 500; }
+@media (prefers-reduced-motion: reduce) { .cs-wallet__live i { animation: none; } }
+:root[data-motion='off'] .cs-wallet__live i { animation: none; }
+.cs-wallet__add { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; margin-top: 14px; border: 1px solid var(--mm-line-strong); border-radius: 8px; font-size: 13px; font-weight: 600; }
 .cs-wallet:hover .cs-wallet__add { background: var(--cl-hover); }
 .cs-wallet__add svg { width: 14px; height: 14px; }
 .cs-wallet .hosted-credits-dot { position: absolute; top: 10px; right: 10px; width: 8px; height: 8px; border-radius: 50%; transition: top var(--cs-fold) var(--cs-ease), right var(--cs-fold) var(--cs-ease); }
@@ -576,9 +596,191 @@
    page's pill turns white with ink text and the logo's point shows lime. ── */
 :root[data-ui='clean']:not([data-app-theme='dark']) .cs-rail {
   --cs-side: #0c0c0d;
-  --mm-text: #f3f3f1; --mm-muted: #a2a2a7; --cl-ink-3: #77777d;
-  --mm-line: #26262a; --mm-line-strong: #34343a; --cl-hover: #1b1b1e;
+  --mm-text: #f3f3f1; --mm-muted: #b4b4b9; --cl-ink-3: #a2a2a8;
+  --mm-line: #3a3a41; --mm-line-strong: #4d4d55; --cl-hover: #1b1b1e;
   --mm-surface: #151517; --mm-surface-2: #1b1b1e; --mm-bg: #0c0c0d; --mm-pt: #d9f24a;
   --mm-float: 0 18px 44px -14px rgba(0, 0, 0, .7);
   border-right-color: #0c0c0d; color: var(--mm-text);
 }
+/* Owner 2026-12-08: "text can't be seen", "borders can't be seen" (raised above), "any length of
+   mail should be visible". The pop-ups that open from the rail keep the page's white look: they
+   sit in the rail, so they took its dark colours while their text kept the page's dark ink. */
+:root[data-ui='clean']:not([data-app-theme='dark']) .cs-rail :is(.hosted-credits-pop, .cl-menu) {
+  --mm-bg: #ffffff; --mm-surface: #ffffff; --mm-surface-2: #f7f7f5;
+  --mm-line: #d6d6d1; --mm-line-strong: #c4c4bf; --cl-hover: #f5f5f3;
+  --mm-text: #0c0c0d; --mm-muted: #5f6066; --cl-ink-3: #8b8c91; --mm-pt: #0c0c0d;
+  --mm-float: 0 16px 40px -16px rgba(12, 12, 13, .22), 0 2px 6px -2px rgba(12, 12, 13, .06);
+  color: var(--mm-text);
+}
+/* ── Account row (owner 2026-12-09: "any length of email should show", "is it looking professional
+   at all?"). src/hosted/EmailLines.tsx. The whole row opens the account menu: the round initial, the
+   name, "@domain" under it, an up/down mark. Never a break inside a word. A line that is too long
+   fades at its end; while the row is hovered or focused it glides left to show the rest (the mask
+   slides with it, so the fade moves to the start), then back. ── */
+.cs-email { display: flex; flex-direction: column; min-width: 0; }
+.cs-email__line { display: block; }
+.cs-email__domain { color: var(--cl-ink-3); font-weight: 400; }
+.cs-email__domain i { color: var(--mm-pt); font-style: normal; font-weight: 600; }
+.cl-account__row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 4px 8px 4px 4px; overflow: hidden; border: 0; border-radius: 10px; background: transparent; color: var(--mm-text); font: 500 13px/1.3 var(--mm-body); text-align: left; cursor: pointer; transition: background-color .15s ease, padding var(--cs-fold) var(--cs-ease); }
+.cl-account__row:hover, .cl-account__row[aria-expanded='true'] { background: var(--cl-hover); }
+.cl-account__row:focus-visible { outline: 2px solid var(--mm-text); outline-offset: 1px; }
+.cl-account__row .cl-avatar { flex: none; cursor: inherit; }
+:root[data-ui='clean'] .cl-account__row:is(:hover, [aria-expanded='true']) .cl-avatar { border-color: var(--mm-line-strong); }
+.cl-account__caret { flex: none; width: 14px; height: 14px; margin-left: -4px; color: var(--cl-ink-3); transition: opacity .2s ease .14s, color .15s ease; }
+.cl-account__row:is(:hover, [aria-expanded='true']) .cl-account__caret { color: var(--mm-text); }
+.cs-rail__who .cs-email__name { font-size: 13px; font-weight: 600; }
+.cs-rail__who .cs-email__domain { font-size: 12px; }
+.cs-email.is-glide .cs-email__line { overflow: hidden; }
+.cs-email.is-glide .cs-email__line > span { display: inline-block; white-space: nowrap; transition: transform var(--glide, .6s) cubic-bezier(.45, 0, .55, 1); }
+.cs-email.is-glide .cs-email__line.is-over {
+  -webkit-mask: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 16px), transparent) -16px 0 / calc(100% + 16px) 100% no-repeat;
+  mask: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 16px), transparent) -16px 0 / calc(100% + 16px) 100% no-repeat;
+  transition: -webkit-mask-position .3s ease, mask-position .3s ease;
+}
+.cl-account__row:is(:hover, :focus-visible) .cs-email.is-glide .cs-email__line.is-over { -webkit-mask-position: 0 0; mask-position: 0 0; }
+.cl-account__row:is(:hover, :focus-visible) .cs-email.is-glide .cs-email__line.is-over > span { transform: translateX(var(--over)); transition-delay: .3s; }
+/* Folded (68 px): only the initial stays; the words and the mark fade out with the others. */
+.cs-rail.is-collapsed .cl-account__caret { opacity: 0; transition: opacity .1s ease; }
+.cs-rail.is-collapsed .cl-account__row { padding-right: 4px; }
+@media (prefers-reduced-motion: reduce) { .cs-email.is-glide .cs-email__line > span { transition: none; } }
+:root[data-motion='off'] .cs-email.is-glide .cs-email__line > span { transition: none; }
+
+/* ── Build route: the hero's steps with every build on them (owner 2026-12-08: "add animations
+   here, interactive animation here"). src/factory/BuildRoute.tsx. Flat: a hairline, round website
+   pictures with a status ring; lime only for a build that runs now. ── */
+.cs-route { max-width: 560px; margin: 32px 0 0; padding: 0 16px; user-select: none; }
+.cs-route__track { position: relative; height: 52px; cursor: crosshair; }
+.cs-route__line { position: absolute; top: 50%; left: 0; right: 0; height: 2px; margin-top: -1px; border-radius: 2px; background: var(--mm-line-strong); transform-origin: left center; animation: cs-route-draw .9s cubic-bezier(.2, .8, .2, 1) .3s backwards; }
+.cs-route__stop { position: absolute; top: 50%; left: calc(var(--x) * 1%); width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border: 2px solid var(--mm-line-strong); border-radius: 50%; background: var(--mm-bg); transition: border-color .2s ease, scale .25s cubic-bezier(.2, .8, .2, 1); animation: cs-route-pop .35s cubic-bezier(.2, .8, .2, 1) calc(.45s + var(--s) * 110ms) backwards; }
+.cs-route__stop.is-lit { border-color: var(--mm-text); scale: 1.4; }
+.cs-route__cursor { position: absolute; top: 4px; bottom: 4px; left: var(--px, 0); width: 1px; background: var(--mm-text); opacity: 0; pointer-events: none; transition: opacity .2s ease; }
+.cs-route.is-pointing .cs-route__cursor { opacity: .3; }
+.cs-route__bead { position: absolute; top: 50%; left: calc(var(--x) * 1%); z-index: calc(10 - var(--k)); width: 32px; height: 32px; margin: -16px 0 0 -16px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; translate: calc((var(--k) - (var(--n) - 1) * var(--a)) * 20px) 0; animation: cs-route-go 1s cubic-bezier(.2, .8, .2, 1) calc(.75s + var(--o) * 90ms) backwards; }
+.cs-route__pic { position: relative; display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; border: 2px solid var(--mm-bg); border-radius: 50%; background: var(--mm-surface-2); box-shadow: 0 0 0 1.5px var(--ring, var(--mm-line-strong)); transition: scale .25s cubic-bezier(.2, .8, .2, 1), box-shadow .2s ease; }
+.cs-route__pic b { color: var(--mm-muted); font: 700 12px/1 var(--mm-head); }
+.cs-route__pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top center; }
+.cs-route__bead.is-done { --ring: var(--cs-done); }
+.cs-route__bead.is-need { --ring: var(--cs-needs); }
+.cs-route__bead.is-now { --ring: var(--cl-signal, #d9f24a); animation: cs-route-go 1s cubic-bezier(.2, .8, .2, 1) calc(.75s + var(--o) * 90ms) backwards, cs-route-lean 2.4s ease-in-out 2s infinite alternate; }
+.cs-route__bead.is-now::before { content: ''; position: absolute; inset: -6px; border: 1.5px dashed var(--mm-text); border-radius: 50%; opacity: .55; animation: cs-route-turn 7s linear infinite; }
+.cs-route__bead.is-more { cursor: default; }
+.cs-route__bead.is-more .cs-route__pic b { color: var(--mm-text); font-size: 11px; }
+.cs-route__bead:hover, .cs-route__bead:focus-visible { z-index: 20; outline: none; }
+.cs-route__bead:not(.is-more):hover .cs-route__pic, .cs-route__bead:focus-visible .cs-route__pic { scale: 1.2; box-shadow: 0 0 0 2px var(--mm-text); }
+.cs-route__bead[data-tip]::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 12px); left: 50%; padding: 4px 8px; border-radius: 6px; background: var(--mm-text); color: var(--mm-bg); font: 600 11px/1.3 var(--mm-body); white-space: nowrap; opacity: 0; pointer-events: none; transform: translate(-50%, 4px); transition: opacity .15s ease, transform .2s ease; }
+.cs-route__bead.tip-right[data-tip]::after { left: -4px; transform: translate(0, 4px); }
+.cs-route__bead.tip-left[data-tip]::after { right: -4px; left: auto; transform: translate(0, 4px); }
+.cs-route__bead:is(:hover, :focus-visible)[data-tip]::after { opacity: 1; transform: translate(-50%, 0); }
+.cs-route__bead:is(.tip-left, .tip-right):is(:hover, :focus-visible)[data-tip]::after { transform: none; }
+.cs-route__steps { position: relative; height: 16px; margin: 6px 0 0; padding: 0; list-style: none; }
+.cs-route__steps li { position: absolute; left: calc(var(--x) * 1%); display: flex; align-items: baseline; gap: 5px; color: var(--cl-ink-3); font: 500 11.5px/1 var(--mm-body); white-space: nowrap; translate: -50% 0; transition: color .2s ease; animation: cs-rise .5s cubic-bezier(.2, .8, .2, 1) calc(.5s + var(--s) * 110ms) backwards; }
+.cs-route__steps li:first-child { translate: -6px 0; }
+.cs-route__steps li:last-child { translate: calc(-100% + 6px) 0; }
+.cs-route__steps li b { color: var(--mm-text); font-weight: 700; font-variant-numeric: tabular-nums; }
+.cs-route__steps li.is-lit { color: var(--mm-text); }
+.cs-card.is-spot { box-shadow: 0 0 0 2px var(--mm-text); }
+@keyframes cs-route-draw { from { transform: scaleX(0); } }
+@keyframes cs-route-pop { from { scale: 0; } }
+@keyframes cs-route-go { from { left: 0; opacity: 0; } 20% { opacity: 1; } }
+@keyframes cs-route-lean { to { transform: translateX(12px); } }
+@keyframes cs-route-turn { to { rotate: 360deg; } }
+@media (prefers-reduced-motion: reduce) {
+  .cs-route *, .cs-route *::before { animation: none !important; }
+}
+:root[data-motion='off'] .cs-route *, :root[data-motion='off'] .cs-route *::before { animation: none !important; }
+
+/* ── Owner 2026-12-09 fixes ── */
+/* The "…" menus (DropdownMenu, factory/ui.tsx): one line per item (it was 192 px wide and wrapped
+   every label onto 2 lines), quieter type, the page's edge and shadow. */
+:root[data-ui='clean'] .tb-menu { padding: 6px; border-color: var(--mm-line); border-radius: 12px; background: var(--mm-surface); box-shadow: var(--mm-float); }
+:root[data-ui='clean'] .tb-menu [role='menuitem'] { height: 36px; padding: 0 12px 0 10px; border-radius: 8px; font-size: 13.5px; font-weight: 500; }
+:root[data-ui='clean'] .tb-menu [role='menuitem']:hover { background: var(--cl-hover); }
+/* The rail's fold button: "this rounded should be more visible". It took the black rail's dark
+   colours and almost disappeared. Now a white circle with ink, a clear edge and a soft shadow, so it
+   shows on the black rail and on the white page; in the dark theme a lighter circle with a light edge. */
+.cs-rail .cs-rail__toggle { top: 23px; right: -13px; width: 26px; height: 26px; border: 1px solid #d6d6d2; background: #ffffff; color: #0c0c0d; box-shadow: 0 2px 8px -1px rgba(12, 12, 13, .28), 0 0 0 3px rgba(255, 255, 255, .06); }
+.cs-rail .cs-rail__toggle svg { width: 15px; height: 15px; }
+.cs-rail .cs-rail__toggle:hover { color: #0c0c0d; box-shadow: 0 4px 14px -2px rgba(12, 12, 13, .38), 0 0 0 3px rgba(217, 242, 74, .35); }
+.cs-rail .cs-rail__toggle:focus-visible { outline: 2px solid #d9f24a; outline-offset: 2px; }
+:root[data-ui='clean'][data-app-theme='dark'] .cs-rail .cs-rail__toggle { border-color: #5a5a62; background: #2a2a2f; color: #f3f3f1; box-shadow: 0 2px 10px -1px rgba(0, 0, 0, .6); }
+:root[data-ui='clean'][data-app-theme='dark'] .cs-rail .cs-rail__toggle:hover { color: #ffffff; box-shadow: 0 4px 14px -2px rgba(0, 0, 0, .7), 0 0 0 3px rgba(217, 242, 74, .3); }
+/* The "All builds" filter bar: "this border can't be seen properly". A clear edge round the bar and
+   round the picked filter, on white and on dark. */
+.cs-tabs { border: 1px solid var(--mm-line-strong); background: var(--mm-surface-2); }
+.cs-tabs__pill { box-shadow: 0 0 0 1px var(--mm-line-strong), 0 1px 3px rgba(12, 12, 13, .12); }
+:root[data-ui='clean']:not([data-app-theme='dark']) .cs-tabs { border-color: #d6d6d2; background: #f1f1ee; }
+:root[data-ui='clean']:not([data-app-theme='dark']) .cs-tabs__pill { background: #ffffff; box-shadow: 0 0 0 1px #d6d6d2, 0 1px 3px rgba(12, 12, 13, .1); }
+
+:root[data-ui='clean'][data-app-theme='dark'] .cs-tabs { border-color: #3a3a41; }
+:root[data-ui='clean'][data-app-theme='dark'] .cs-tabs__pill { background: #2c2c31; box-shadow: 0 0 0 1px #4a4a52; }
+/* A build card's "…" menu hung below the card and was cut off by it (Stop and Delete could not be
+   reached). While the menu is open the card lets it out and sits above its neighbours; the picture
+   keeps the card's round top corners itself. */
+.cs-card:has(.tb-menu) { z-index: 6; overflow: visible; }
+.cs-card:has(.tb-menu) .cs-pic { border-radius: 13px 13px 0 0; }
+.cs-grid.is-rows .cs-card:has(.tb-menu) .cs-pic { border-radius: 8px; }
+
+/* ---------- Builds home: water-glow card (owner 2026-12-09) ----------
+   The Admin home card look: fine grid lines and a lime glow from the right. Over the grid, three
+   lime layers of the same grid show through moving masks, so the lines light up like light on water:
+   a slow drifting pool, a second smaller one, and a ring that spreads out from the glow now and then.
+   Calm and reduced motion: the pool stays still near the glow; the ring is hidden. */
+.cs-hero__card { --cs-grid: rgba(12, 12, 13, .055); --cs-lit: rgba(150, 186, 0, .6); --cs-wash: rgba(217, 242, 74, .22); --cs-glow: rgba(217, 242, 74, .42);
+  position: relative; isolation: isolate; overflow: hidden; padding: 30px 34px 32px; border: 1px solid var(--mm-line); border-radius: 18px;
+  background: radial-gradient(70% 130% at 100% 0%, var(--cs-glow), transparent 62%), var(--mm-surface); }
+:root[data-app-theme='dark'] .cs-hero__card { --cs-grid: rgba(255, 255, 255, .05); --cs-lit: rgba(217, 242, 74, .5); --cs-wash: rgba(217, 242, 74, .07); --cs-glow: rgba(217, 242, 74, .13); }
+.cs-hero__card::before { content: ''; position: absolute; inset: 0; z-index: -2; pointer-events: none;
+  background: linear-gradient(var(--cs-grid) 1px, transparent 1px) 0 0 / 24px 24px, linear-gradient(90deg, var(--cs-grid) 1px, transparent 1px) 0 0 / 24px 24px;
+  -webkit-mask: linear-gradient(90deg, rgba(0, 0, 0, .45), #000 65%); mask: linear-gradient(90deg, rgba(0, 0, 0, .45), #000 65%); }
+.cs-water { position: absolute; inset: 0; z-index: -1; pointer-events: none; -webkit-mask: linear-gradient(90deg, transparent 18%, #000 58%); mask: linear-gradient(90deg, transparent 18%, #000 58%); }
+.cs-water i { position: absolute; inset: 0;
+  background: linear-gradient(var(--cs-lit) 1px, transparent 1px) 0 0 / 24px 24px, linear-gradient(90deg, var(--cs-lit) 1px, transparent 1px) 0 0 / 24px 24px, linear-gradient(var(--cs-wash), var(--cs-wash));
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+/* the main pool: drifts around the right half */
+.cs-water i:nth-child(1) { -webkit-mask-image: radial-gradient(closest-side, #000 15%, rgba(0, 0, 0, .35) 55%, transparent); mask-image: radial-gradient(closest-side, #000 15%, rgba(0, 0, 0, .35) 55%, transparent);
+  -webkit-mask-size: 460px 320px; mask-size: 460px 320px; -webkit-mask-position: 100% 0; mask-position: 100% 0; animation: cs-pool 16s ease-in-out infinite alternate; }
+/* a second, smaller pool on another path */
+.cs-water i:nth-child(2) { opacity: .7; -webkit-mask-image: radial-gradient(closest-side, #000 10%, transparent); mask-image: radial-gradient(closest-side, #000 10%, transparent);
+  -webkit-mask-size: 240px 200px; mask-size: 240px 200px; -webkit-mask-position: 75% 100%; mask-position: 75% 100%; animation: cs-pool-2 11s ease-in-out infinite alternate; }
+/* a ring that spreads out from the glow corner, like a ripple */
+.cs-water i:nth-child(3) { opacity: 0; -webkit-mask-image: radial-gradient(circle at 100% 0, transparent 40%, #000 47%, transparent 54%); mask-image: radial-gradient(circle at 100% 0, transparent 40%, #000 47%, transparent 54%);
+  -webkit-mask-position: 100% 0; mask-position: 100% 0; -webkit-mask-size: 0 0; mask-size: 0 0; animation: cs-ripple 8s cubic-bezier(.3, .5, .4, 1) 1.2s infinite; }
+@keyframes cs-pool { 0% { -webkit-mask-position: 100% 0; mask-position: 100% 0; } 35% { -webkit-mask-position: 84% 70%; mask-position: 84% 70%; } 70% { -webkit-mask-position: 98% 100%; mask-position: 98% 100%; } 100% { -webkit-mask-position: 74% 20%; mask-position: 74% 20%; } }
+@keyframes cs-pool-2 { 0% { -webkit-mask-position: 82% 100%; mask-position: 82% 100%; } 50% { -webkit-mask-position: 100% 40%; mask-position: 100% 40%; } 100% { -webkit-mask-position: 70% 75%; mask-position: 70% 75%; } }
+@keyframes cs-ripple { 0% { opacity: 0; -webkit-mask-size: 0 0; mask-size: 0 0; } 10% { opacity: 1; } 40% { opacity: .8; } 75% { opacity: 0; -webkit-mask-size: 820px 820px; mask-size: 820px 820px; } 100% { opacity: 0; -webkit-mask-size: 820px 820px; mask-size: 820px 820px; } }
+.cs-hero__card .cs-hello { color: var(--mm-muted); }
+@media (max-width: 720px) { .cs-hero__card { padding: 22px 20px 24px; border-radius: 14px; } }
+@media (prefers-reduced-motion: reduce) { .cs-water i { animation: none !important; } .cs-water i:nth-child(3) { display: none; } }
+:root[data-motion='off'] .cs-water i { animation: none !important; }
+:root[data-motion='off'] .cs-water i:nth-child(3) { display: none; }
+
+/* ---------- The desktop app's shell in the clean look (owner 2026-12-09) ----------
+   The desktop app has its own side rail (Sidebar.tsx, .mm-side) and top bar (App.tsx). */
+/* The rail: black on the white theme, as the web app's rail. Its main button (New build) turns lime,
+   as the main buttons do in the dark theme: black on black can't be seen. */
+:root[data-ui='clean']:not([data-app-theme='dark']) .glass-shell:not([data-hosted]) .mm-side {
+  --mm-text: #f3f3f1; --mm-ink: #f3f3f1; --mm-muted: #b4b4b9; --mm-slate: #8b8c91; --cl-ink-3: #a2a2a8;
+  --mm-line: #3a3a41; --mm-line-strong: #4d4d55; --cl-hover: #1b1b1e;
+  --mm-surface: #151517; --mm-surface-2: #1b1b1e; --mm-bg: #0c0c0d; --mm-pt: #d9f24a;
+  --mm-selected: rgba(255, 255, 255, .1); --mm-soft: rgba(255, 255, 255, .07); --mm-blue-text: #f3f3f1;
+  /* the open page's icon and pill (vivid.css: --mm-blue, rgb(--v-blue)): white, as in the dark theme */
+  --mm-blue: #f3f3f1; --v-blue: 243, 243, 241;
+  --v-glass: #0c0c0d; --v-glass-line: #0c0c0d; --v-tick: #d9f24a;
+  --cl-action: #d9f24a; --cl-action-ink: #0b0b0c; --cl-action-hover: #e6fa72;
+  --foreground: #f3f3f1; --muted-foreground: #b4b4b9; --border: #3a3a41;
+  background: #0c0c0d; border-right-color: #0c0c0d; color: var(--mm-text);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+/* Dark theme: the web rail's onyx (the desktop look's rail was a see-through blue-grey). */
+:root[data-ui='clean'][data-app-theme='dark'] .glass-shell:not([data-hosted]) .mm-side {
+  --v-glass: #0e0e10; background: #0e0e10; border-right-color: var(--mm-line); -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+/* The top bar: solid. The desktop look's bar was see-through glass, so the page showed under it. */
+:root[data-ui='clean'] .glass-shell:not([data-hosted]) .glass-topbar { background: var(--mm-bg); -webkit-backdrop-filter: none; backdrop-filter: none; border-bottom-color: var(--mm-line); }
+/* The queue (the desktop app only: one person's builds): paused → one clear line with Resume. */
+.cl-queue { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 24px; padding: 12px 14px 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--mm-amber) 35%, transparent); border-radius: 12px; background: var(--mm-amber-bg); color: var(--mm-amber); font-size: 14px; font-weight: 600; }
+.cl-queue > svg { width: 18px; height: 18px; flex: none; }
+.cl-queue > span { flex: 1 1 260px; min-width: 0; }
+.cl-queue .cl-btn { height: 36px; color: var(--mm-text); background: var(--mm-surface); }
+.cl-btn[aria-pressed='true'] { border-color: color-mix(in srgb, var(--mm-amber) 45%, transparent); }

@@ -1,17 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, Download, Eye, EyeOff, Globe, Rocket, ShieldCheck, Store, XCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, Eye, EyeOff, Rocket, ShieldCheck, XCircle } from 'lucide-react';
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, ConfirmDialog, Field, Input, Select, Separator, Slider, Spinner, Switch, useToast } from './ui';
 import { api } from './api';
 import { ChromeKeysCard, SetupChecklist } from './SetupChecklist';
 import { EasyFlow, WizardStepper, clearEasyDraft, getEasyDraft, wizardPhase, type Delivery, type ManualHandoff } from './EasyFlow';
 import { QaChoice } from './QaChoice';
-import { RightsCheck } from './RightsCheck';
-import { MatchRuler } from './MatchRuler';
 import { WatchVideoButton } from '../SetupVideo';
 import { chromeSetupNeeded, type CredCheckResult, type FactorySettings, type FactoryStore, type QaEngine } from './types';
 import { brand, isHosted, isHostedDemo, money } from '../hosted/mode';
 import { hostedApi, type HostedSettings } from '../hosted/api';
-import { BuildQuoteLine } from '../hosted/BuildQuote';
+import { ReviewSummary } from './ReviewSummary';
 import { BudgetDialog, dollars } from '../hosted/BudgetDialog';
 import { AddCreditsPrompt } from '../hosted/CreditsPill';
 
@@ -260,6 +258,8 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
   const prefixValid = isPrefix(prefix);
 
   const [rightsOk, setRightsOk] = useState(false);
+  // The review's Options card is folded into one line until opened (owner 2026-12-09: too much to read).
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const form: JobForm = { name, reactUrl, reactFilesPath, storeUrl, clientId, clientSecret, savedStoreId, storefrontPassword, prefix, devThemeName, autoswap, autoQa, qaMode, qaEngine, maxIterations, threshold, rightsConfirmed: rightsOk };
   const { step1Ready, step2Ready, step3Ready } = wizardReady(form, { delivery: embedded?.delivery, hosted, filesOk: reactFilesCheck?.ok === true });
 
@@ -304,7 +304,7 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
     else setStep((value) => (value === 2 && skipKeys ? 0 : Math.max(0, value - 1)));
   };
   const trySubmit = () => {
-    if (!step1Ready || !step2Ready || !step3Ready) { setAttempted(true); setAdvancedOpen(true); return; }
+    if (!step1Ready || !step2Ready || !step3Ready) { setAttempted(true); setAdvancedOpen(true); setOptionsOpen(true); return; }
     if (chromeSetupMissing) { toast.push({ title: 'Finish the one-time Chrome setup', detail: 'Or pick the quiet automatic check instead.', variant: 'warning' }); return; }
     // Online: the "Cost and budget" pop-up comes first; its button creates the build.
     if (hosted) { setStartError(null); setBudgetOpen(true); return; }
@@ -548,55 +548,11 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
 
       {step === 2 && (
         <div key="step-2" className="mm-review rise-in">
-          {/* Design 05: what we found, how it runs, where it goes. No price here (per-site pricing isn't
-              built); online, "How it runs" shows a credit estimate from the page count (BuildQuoteLine). */}
-          <div className="mm-review__grid">
-            <section className="mm-review__card" aria-label="What we found">
-              <h3>{reactUrl ? <>What we found on {reactUrl.replace(/^https?:\/\//, '').replace(/\/+$/, '')}</> : reactFilesPath ? 'What we found in your files' : 'What we found on your website'}</h3>
-              {embedded?.previewId
-                ? <figure className="mm-corners mm-review__shot"><img src={api.previewScreenshotUrl(embedded.previewId)} alt="Home page of your website" onError={(event) => { event.currentTarget.parentElement?.classList.add('is-gone'); }} /></figure>
-                : <div className="mm-corners mm-review__noshot"><Globe aria-hidden /><span>{reactUrl || (reactFilesPath ? 'Your website’s files' : '—')}</span></div>}
-              {(embedded?.pages?.length ?? 0) > 0 ? (
-                <>
-                  <ul className="mm-review__pages">{embedded!.pages!.slice(0, 8).map((page) => <li key={page}><span>{page}</span></li>)}</ul>
-                  <p className="mm-review__count">Pages found: <b className="mm-mono">{embedded!.pages!.length}</b></p>
-                </>
-              ) : <p className="mm-review__muted">The build lists the pages when it plans them, then checks each one against your website.</p>}
-              {!reactUrl && reactFilesPath && <p className="mm-review__muted">No live site: {brand()} runs your files during the build and compares the new theme with them.</p>}
-            </section>
-            <section className="mm-review__card" aria-label="How it runs">
-              <h3>How it runs</h3>
-              {autoQa && <MatchRuler size="sm" label="Goal" value={null} target={threshold} />}
-              <ul className="mm-checks">
-                <li><Check aria-hidden />{autoQa ? <span>It compares the two sites and fixes differences, up to <b>{maxIterations}</b> round{maxIterations === 1 ? '' : 's'}, until they match at least <b>{Math.round(threshold * 100)}%</b>{qaEngine === 'chrome' ? (hosted ? ' (also in its own browser)' : ' (in your own Chrome)') : qaEngine === 'headed' ? ' (in a window you can watch)' : ''}.</span> : <span>Automatic checking is turned off — you review the result yourself.</span>}</li>
-                {autoQa && <li><Check aria-hidden /><span>The match counts sections present (50%), text (30%) and interactions (20%).</span></li>}
-                {hosted && <HostedBudgetLine settings={hostedBudget} />}
-                {hosted && <BuildQuoteLine pages={embedded?.pages?.length ?? 0} />}
-              </ul>
-            </section>
-            {download ? (
-            <section className="mm-review__card" aria-label="What you get">
-              <h3>What you get</h3>
-              <p className="mm-review__store"><Download aria-hidden /><span>Delivery: theme zip download</span></p>
-              <ul className="mm-checks">
-                <li><Check aria-hidden /><span>A theme zip{devThemeName.trim() ? <>, “{devThemeName.trim()}”</> : ''}, to download when the build finishes.</span></li>
-                <li><Check aria-hidden /><span>A setup pack: the pages, menus and blog posts to add (and a products file, if your site shows products).</span></li>
-                <li><Check aria-hidden /><span>You import the zip in Shopify: Online Store → Themes → Import → Upload zip file. Your current theme stays live until you publish.</span></li>
-              </ul>
-            </section>
-            ) : (
-            <section className="mm-review__card" aria-label="Where it goes">
-              <h3>Where it goes</h3>
-              <p className="mm-review__store"><Store aria-hidden /><span>{normalizedShop || '—'}</span></p>
-              <ul className="mm-checks">
-                <li><Check aria-hidden /><span>Builds a new draft theme{devThemeName.trim() ? <>, “{devThemeName.trim()}”</> : ''}.</span></li>
-                <li><Check aria-hidden />{autoswap ? <b className="text-warning">When it passes, the new theme is published live automatically.</b> : <span>Your current theme stays live until you publish.</span>}</li>
-                <li><Check aria-hidden /><span>It also adds the pages, menus and blog posts your site needs (and its products, if it shows any).</span></li>
-              </ul>
-              <div className="mm-livedraft" aria-hidden><span><em className="mm-tag mm-tag--live">Live</em></span><ArrowRight /><span><em className="mm-tag mm-tag--draft">Draft</em></span></div>
-            </section>
-            )}
-          </div>
+          {/* Owner 2026-12-09: one short card (ReviewSummary) instead of 3 columns of paragraphs. */}
+          <ReviewSummary name={name} siteUrl={reactUrl} fromFiles={Boolean(reactFilesPath)} previewId={embedded?.previewId} pages={embedded?.pages ?? []}
+            hosted={hosted} download={download} shop={normalizedShop} autoQa={autoQa} threshold={threshold} maxIterations={maxIterations} autoswap={autoswap}
+            qaEngine={qaEngine} settings={hostedBudget} optionsOpen={optionsOpen || (attempted && !step3Ready)} onToggleOptions={() => setOptionsOpen((value) => !value)} />
+        {(optionsOpen || (attempted && !step3Ready)) && (
         <Card className="mm-review__options">
           <CardHeader>
             <CardTitle>Options</CardTitle>
@@ -675,10 +631,9 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
             </div>
           </CardContent>
         </Card>
+        )}
         </div>
       )}
-
-      {step === 2 && <RightsCheck checked={rightsOk} onChange={setRightsOk} />}
 
       {step === 2 && startError && (
         <div role="alert" className="rise-in flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
@@ -696,14 +651,22 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
         </div>
       )}
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Button variant="ghost" onClick={() => { if (dirty) setDiscardConfirm(true); else { resetWizard(); onCancel?.(); } }} disabled={busy}>Cancel</Button>
           <Button variant="ghost" onClick={goBack} disabled={(step === 0 && !embedded) || busy}><ArrowLeft /> Back</Button>
         </div>
         {step < 2
           ? <Button onClick={goNext}>Next <ArrowRight /></Button>
-          : <Button size="lg" onClick={trySubmit} disabled={busy || !rightsOk} title={!rightsOk ? 'Confirm you have the rights to this site first' : undefined}>{busy ? <Spinner className="text-primary-foreground" /> : <Rocket />} Start building</Button>}
+          : (
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-x-5 gap-y-2.5">
+              <label className="rv-rights" title={`${brand()} copies the site's design and content into a Shopify theme. Only build sites you have the rights to.`}>
+                <input type="checkbox" checked={rightsOk} onChange={(event) => setRightsOk(event.target.checked)} />
+                <ShieldCheck aria-hidden /> I own this website, or have the owner's permission
+              </label>
+              <Button size="lg" className="bd-go" onClick={trySubmit} disabled={busy || !rightsOk} title={!rightsOk ? 'Confirm you have the rights to this site first' : undefined}>{busy ? <Spinner className="text-primary-foreground" /> : <Rocket />} Start building</Button>
+            </div>
+          )}
       </div>
 
       <ConfirmDialog
@@ -721,7 +684,7 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
           onClose={() => setBudgetOpen(false)}
           subtitle={`${name.trim() || 'New build'} · ${reactUrl.trim().replace(/^https?:\/\//, '').replace(/\/$/, '') || 'your files'} → ${download ? 'theme zip' : normalizedShop || 'your store'}`}
           pages={embedded?.pages?.length ?? 0}
-          confirmLabel={(usd) => `Start build · up to ${dollars(usd)}`}
+          confirmLabel={(usd, cap) => `Start build · up to ${dollars(cap ?? usd)}`}
           onConfirm={(usd, remember) => create({ usd, remember })}
         />
       )}

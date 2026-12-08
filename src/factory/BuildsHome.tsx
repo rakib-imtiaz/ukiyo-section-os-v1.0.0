@@ -9,10 +9,11 @@
 // - Cards or Rows (kept in this browser).
 // Dashboard.tsx keeps the actions and the dialogs. Styles: src/hosted/clean.css ("Builds home v2").
 // All motion shows real data and stops with "reduce motion".
-import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { CountUp } from './countUp';
+import { BuildRoute } from './BuildRoute';
 import { Clock3, Coins, LayoutGrid, List, MoreHorizontal, Plus, Search, Store } from 'lucide-react';
-import { money } from '../hosted/mode';
+import { isHosted, money } from '../hosted/mode';
 import { api, usePoll } from './api';
 import { DropdownMenu } from './ui';
 import { estimateLeftMs, progressCounts, startRefusal } from './panelModel';
@@ -128,8 +129,10 @@ function LiveStrip({ jobs, onOpen }: { jobs: Job[]; onOpen: (id: string) => void
   );
 }
 
-export function BuildsHero({ jobs, counts, filter, onFilter, onNew, onOpen }: {
+/** extraAction: one more button after New build and Connect a store (the desktop app's queue button). */
+export function BuildsHero({ jobs, counts, filter, onFilter, onNew, onOpen, extraAction }: {
   jobs: Job[]; counts: HomeCounts; filter: StatGroup | null; onFilter: (next: StatGroup | null) => void; onNew: () => void; onOpen: (id: string) => void;
+  extraAction?: ReactNode;
 }) {
   const total = jobs.length;
   const line = headline(counts, total);
@@ -137,6 +140,10 @@ export function BuildsHero({ jobs, counts, filter, onFilter, onNew, onOpen }: {
   return (
     <section className={`cs-hero${total ? '' : ' is-first'}`}>
       <div>
+        {/* Owner 2026-12-09: the Admin home card look (grid lines, lime glow from the right) with a
+            water-like light that drifts over the grid (.cs-water; still under Calm). */}
+        <div className="cs-hero__card">
+        <span className="cs-water" aria-hidden><i /><i /><i /></span>
         <p className="cs-hello cs-rise" style={style({ '--i': 0 })}>{greeting()}</p>
         <h1 aria-label={[line.main, line.quiet].filter(Boolean).join(' ')}>
           {words.map((item, index) => <Fragment key={`${index}-${item.word}`}>{index > 0 && ' '}<span aria-hidden className={`cs-word${item.quiet ? ' is-quiet' : ''}${!item.quiet && item.word === 'building.' ? ' is-live' : ''}`} style={style({ '--i': index })}>{item.word}</span></Fragment>)}
@@ -144,9 +151,13 @@ export function BuildsHero({ jobs, counts, filter, onFilter, onNew, onOpen }: {
         <p className="cs-lede cs-rise" style={style({ '--i': 5 })}>Give the AI engine your website. It rebuilds every page as a Shopify theme and checks each page against the original.</p>
         <div className="cs-actions cs-rise" style={style({ '--i': 6 })}>
           <button type="button" className="cl-btn cl-btn--main" onClick={onNew}><Plus aria-hidden /> New build</button>
-          <a className="cl-btn cl-btn--quiet" href="#store"><Store aria-hidden /> Connect a store</a>
+          {/* Stores: the Store page online; Connections in the desktop app. */}
+          <a className="cl-btn cl-btn--quiet" href={isHosted() ? '#store' : '#settings'}><Store aria-hidden /> Connect a store</a>
+          {extraAction}
+        </div>
         </div>
         <LiveStrip jobs={jobs} onOpen={onOpen} />
+        <BuildRoute jobs={jobs} onOpen={onOpen} />
       </div>
       {total > 0 && (
         <div className="cs-board cs-rise" style={style({ '--i': 3 })} aria-label="Your builds at a glance">
@@ -229,7 +240,7 @@ function CardView({ job, index, onOpen, menuItems, leaving, live }: { job: Job; 
     if (box && img && img.complete) box.style.setProperty('--pan', `${-Math.max(0, img.clientHeight - box.clientHeight) * 0.72}px`);
   };
   return (
-    <article ref={card} className={`cs-card${leaving ? ' is-leaving' : ''}`} data-tone={toneOf(job)} style={style({ '--i': Math.min(index, 12) })}
+    <article ref={card} className={`cs-card${leaving ? ' is-leaving' : ''}`} data-job={job.id} data-tone={toneOf(job)} style={style({ '--i': Math.min(index, 12) })}
       role="link" tabIndex={0} aria-label={`Open ${job.name}`} onMouseEnter={setPan}
       onClick={onOpen} onKeyDown={(event) => { if (event.key === 'Enter' && event.target === event.currentTarget) { event.preventDefault(); onOpen(); } }}>
       <div className="cs-card__pic">
@@ -261,7 +272,8 @@ function CardView({ job, index, onOpen, menuItems, leaving, live }: { job: Job; 
           <div className="cs-match is-none"><span>{running ? 'Checked after the build' : 'Not checked yet'} · goal {pct(goal)}</span></div>
         )}
         <div className="cs-foot">
-          <span title={job.cost ? `Credits this build has used, of its ${money(job.cost.budgetUsd)} budget` : undefined}><Coins aria-hidden /><b>{job.cost ? money(job.cost.creditsUsd) : '—'}</b></span>
+          {/* Credits are the web app's: a desktop build runs on the owner's own AI engine plan. */}
+          {(job.cost || isHosted()) && <span title={job.cost ? `Credits this build has used, of its ${money(job.cost.budgetUsd)} budget` : undefined}><Coins aria-hidden /><b>{job.cost ? money(job.cost.creditsUsd) : '—'}</b></span>}
           <span><Clock3 aria-hidden />{running ? (live?.leftMs != null ? `about ${formatDuration(live.leftMs)} left` : `${formatDuration(runDurationMs(job))} so far`) : job.started_at ? `${formatDuration(runDurationMs(job))} run` : 'not run yet'}</span>
           <span className="cs-foot__end">{roundText(job)}{rounds ? ` · ${plural(rounds, 'check', 'checks')}` : ''}</span>
         </div>
