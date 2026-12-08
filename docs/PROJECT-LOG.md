@@ -4,6 +4,14 @@ Newest entries at the top. No passwords or keys in this file — those live in t
 
 ---
 
+## 2026-12-08 (late): desktop app never updates: cause found, update check + web look ported (local)
+
+- **Owner said:** the installed app has "nothing fetching for updates".
+- **Cause:** the installed app (1.0.8, old app id) does check (its `updates.log` shows checks today), but (1) no desktop release since 1.0.8 on 2026-11-28: the new `windows/` feed is empty; (2) 1.0.8 reads the old `win/` feed, frozen on purpose since the app id change, so it never sees a new release; (3) the check is silent until a download is ready.
+- **Built (local, not released):** Help → "Check for updates…" that always shows a result, plus the version in the Help menu; today's web panel and rail changes in the desktop look (`vivid.css` section 9).
+- **Checked:** tsc clean; 6 new updater tests + 2 desktop look tests; full suite only the 13 known browser tests; desktop look checked on the live panel in a Chrome tab (sticky tabs, no jump, chat fits, black rail).
+- **Next (owner):** commit, then "deploy" for a new desktop release (CI tag; CI sets the version), then a one-time uninstall of 1.0.8 and install of the new one.
+
 ## 2026-12-08 (late): build panel layout + black side rail (deployed, Update 34)
 
 - **Owner asked:** "why haven't you fixed this layout", "the borders not clear", and a side rail in "black or something ash".

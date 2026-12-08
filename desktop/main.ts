@@ -10,7 +10,7 @@ import path from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, screen, session, shell, type IpcMainInvokeEvent, type MenuItemConstructorOptions } from 'electron';
 import { ServerHost } from './server-host';
 import { Account, cloudConfigFrom, friendlyMessage, isTransient, type CloudAccount, type CloudFailure, type HeartbeatResult } from './account';
-import { checkForUpdatesNow, startAutoUpdates } from './updater';
+import { checkForUpdatesFromMenu, checkForUpdatesNow, startAutoUpdates } from './updater';
 import { prepareDataFolder } from './data-folder';
 import { deleteEnvAll, envAny } from '../engine/src/env-names';
 
@@ -394,6 +394,9 @@ function buildMenu() {
     ] },
     { role: 'windowMenu' },
     { label: 'Help', submenu: [
+      { label: 'Check for updates…', click: () => void checkForUpdatesFromMenu(mainWindow) },
+      { label: `Version ${app.getVersion()}`, enabled: false },
+      { type: 'separator' },
       { label: 'Logs folder', click: () => { mkdirSync(logDir, { recursive: true }); void shell.openPath(logDir); } },
       { label: 'Data folder', click: () => void shell.openPath(userData) },
       ...(account.required ? [{ type: 'separator' as const }, { label: 'Sign out of this PC…', click: () => void signOutHere() }] : []),

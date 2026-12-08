@@ -48,3 +48,16 @@ describe('side rail colour', () => {
     expect(clean).toMatch(/:root\[data-ui='clean'\]:not\(\[data-app-theme='dark'\]\) \.cs-rail \{\s*--cs-side: #0c0c0d;\s*--mm-text: #f3f3f1;/);
   });
 });
+
+describe('desktop look (vivid.css section 9)', () => {
+  const vivid = read('src/vivid.css');
+  it('brings the panel lines, the sticky tabs and the ink tab line to the desktop, not to the web', () => {
+    expect(vivid).toContain(":root:not([data-ui='clean']) .mm-jd { --border: var(--mm-line-strong); --mm-line: var(--mm-line-strong); }");
+    expect(vivid).toMatch(/:root:not\(\[data-ui='clean'\]\) \.mm-jd > \.job-tabs \{ position: sticky; top: -24px;[^}]*background: var\(--mm-bg\); \}/);
+    expect(vivid).toMatch(/:root:not\(\[data-ui='clean'\]\) \.glass-main \[role='tablist'\] > span\[aria-hidden\] \{[^}]*background: var\(--mm-text\); \}/);
+  });
+  it('makes the desktop side rail black on the light theme, with the dark tokens inside it', () => {
+    expect(vivid).toMatch(/:root:not\(\[data-ui='clean'\]\):not\(\[data-app-theme='dark'\]\) \.mm-side \{\s*--mm-bg: #0C0C0D;[^}]*--mm-text: var\(--mm-porcelain\);[^}]*--v-glass: #0C0C0D;/);
+  });
+});
+

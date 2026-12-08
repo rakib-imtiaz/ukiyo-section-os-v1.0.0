@@ -344,3 +344,22 @@
   .glass-main .adm-facts__value { font-size: 22px; }
   .glass-main .adm-table td { padding: 12px; }
 }
+
+/* ---------- 9. Build panel and side rail, as on the web (owner 2026-12-08) ----------
+   The web app's changes of 2026-12-08 in the desktop look: clearer lines in the build panel, a tab
+   bar that stays at the top of the panel, one ink line under the open tab (no blue-to-yellow piece),
+   and a black side rail on the light theme. The rail takes the dark theme's tokens, so its parts
+   look as they do in dark mode. The web app has its own copy of these in hosted/clean.css. */
+:root:not([data-ui='clean']) .mm-jd { --border: var(--mm-line-strong); --mm-line: var(--mm-line-strong); }
+:root:not([data-ui='clean']) .mm-jd > .job-tabs { position: sticky; top: -24px; z-index: 6; justify-content: flex-start; gap: 2px; background: var(--mm-bg); }
+:root:not([data-ui='clean']) .mm-jd > .job-tabs > [role='tab'] { flex: 0 0 auto; padding-inline: 16px; }
+:root:not([data-ui='clean']) .glass-main [role='tablist'] > span[aria-hidden] { height: 2px; border-radius: 2px 2px 0 0; background: var(--mm-text); }
+:root:not([data-ui='clean']) .glass-main [role='tablist'] > [role='tab'][aria-selected='true'] { color: var(--mm-text); }
+:root:not([data-ui='clean']):not([data-app-theme='dark']) .mm-side {
+  --mm-bg: #0C0C0D; --mm-surface: #1F222C; --mm-surface-2: #262A35;
+  --mm-line: #2A2B31; --mm-line-strong: #3A3C44;
+  --mm-text: var(--mm-porcelain); --mm-pt: var(--mm-yellow); --mm-muted: #A3A9B6;
+  --mm-blue-text: #A9B4FF; --mm-selected: rgba(64, 85, 232, .22);
+  --v-glass: #0C0C0D; --v-glass-line: #0C0C0D; --v-tick: rgb(var(--v-yellow));
+  background: var(--mm-bg); color: var(--mm-text);
+}

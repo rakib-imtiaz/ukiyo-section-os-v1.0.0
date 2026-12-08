@@ -31,6 +31,12 @@ Manasites.exe / Manasites.app / manasites-desktop   (Electron main: desktop/main
 
 Logs: Help → Logs folder (`server.log`, `updates.log`, `data-folder.log`).
 
+Updates: the app checks 30 s after it starts, then every 6 hours, and downloads quietly. It asks
+to restart only when a download is ready. **Help → Check for updates…** (since 2026-12-08) checks
+at once and always shows what it found: the newest version, a download in progress, a download
+ready to install ("Restart now"), no update address in this build, or a failed check. The Help
+menu also shows the installed version.
+
 The data folders were `ThemeBot` and `ThemeBot-Dev` until 2026-12-06. On the first start of an app with
 the new id, when `Manasites` doesn't exist and `ThemeBot` does, the app copies `ThemeBot` into
 `Manasites`: settings, the local database (builds list), sign-in, the keys for saved store keys, logs
