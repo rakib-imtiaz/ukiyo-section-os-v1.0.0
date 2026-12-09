@@ -470,13 +470,30 @@ function Reports({ jobId, reports }: { jobId: string; reports: string[] }) {
 
 /** The build as its own page (web app, owner 2026-12-09: "each build opens as its own page instead of
  *  the side panel, with a side menu for these, vertically"). Same props as Sheet, in the page flow. */
-function PageFrame({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; wide?: boolean | 'full' }) {
+function PageFrame({ open, onClose, title, head, children }: { open: boolean; onClose: () => void; title: ReactNode; head?: ReactNode; children: ReactNode; wide?: boolean | 'full' }) {
+  // The top block ("All builds", the header) stays at the top while the page scrolls (owner
+  // 2026-12-09: "this portion should be fixed / sticky"). Its height goes to --bp-top, so the match
+  // bar and the side menu stick right under it (build-panel.css).
+  const top = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = top.current;
+    const page = box?.parentElement;
+    if (!box || !page || typeof ResizeObserver === 'undefined') return;
+    const note = () => page.style.setProperty('--bp-top', `${Math.ceil(box.getBoundingClientRect().height)}px`);
+    note();
+    const watch = new ResizeObserver(note);
+    watch.observe(box);
+    return () => watch.disconnect();
+  }, [open, head != null]);
   if (!open) return null;
   return (
     <section className="bpage" aria-label="Build">
-      <div className="bpage-crumbs">
-        <button type="button" className="bpage-back" onClick={onClose}><ArrowLeft aria-hidden /> All builds</button>
-        <span className="bpage-kind">{title}</span>
+      <div className="bpage-top" ref={top}>
+        <div className="bpage-crumbs">
+          <button type="button" className="bpage-back" onClick={onClose}><ArrowLeft aria-hidden /> All builds</button>
+          <span className="bpage-kind">{title}</span>
+        </div>
+        {head}
       </div>
       {children}
     </section>
@@ -508,7 +525,11 @@ export function JobDetail({ jobId, onClose, onNavigate, page = false }: { jobId:
       // top, bring the top of the section back into view.
       setTab(id);
       const grid = panelBody.current?.querySelector<HTMLElement>('.bpage-grid');
-      if (grid && grid.getBoundingClientRect().top < 0) grid.scrollIntoView({ block: 'start' });
+      // With the sticky top block, "scrolled past" means under that block (its scroll-margin keeps the
+      // section's start just below it).
+      const topBlock = panelBody.current?.closest('.bpage')?.querySelector<HTMLElement>('.bpage-top');
+      const under = topBlock && getComputedStyle(topBlock).position === 'sticky' ? topBlock.getBoundingClientRect().bottom : 0;
+      if (grid && grid.getBoundingClientRect().top < under) grid.scrollIntoView({ block: 'start' });
       return;
     }
     const box = panelBody.current;
@@ -748,74 +769,81 @@ export function JobDetail({ jobId, onClose, onNavigate, page = false }: { jobId:
   ] : [];
   const Frame = page ? PageFrame : Sheet;
 
+  // The header (name, route, status, match, actions). On the page it sits in the sticky top block
+  // with "All builds" (owner 2026-12-09: "this portion should be fixed / sticky"); in the sheet it
+  // stays the first thing in the body.
+  const headEl = job ? (
+      <header className="mm-jd-head">
+        <div className="mm-jd-head__who">
+          <h2 className="pb-name">{job.name}</h2>
+          {/* A download build's store_url is a Manasites build store: never shown or linked. */}
+          <p className="pb-route"><span>{job.referenceLabel ?? host(job.react_url)}</span><span aria-label="to"> → </span><span>{download ? 'theme zip' : host(job.store_url)}</span></p>
+          <div className="mm-jd-tags">
+            {meta && <span className={`jd-pill jd-pill--${meta.tone}`}>{job.status === 'paused' ? <Pause /> : job.running ? <CircleDashed className="animate-spin" /> : job.status === 'converged' ? <CheckCircle2 /> : null}{meta.label}{(job.status === 'qa_running' || job.status === 'fixing') && job.iteration > 0 ? ` · round ${job.iteration}` : ''}</span>}
+            {download
+              ? <span className="mm-tag mm-tag--draft" title="When the build finishes, you download the theme as a zip and import it in Shopify. Your current theme stays live until you publish.">Theme zip</span>
+              : <span className="mm-tag mm-tag--draft" title={`Builds go to the unpublished theme “${job.dev_theme_name}”. Your current theme stays live until you publish.`}>Draft theme</span>}
+          </div>
+          {/* Store / Shopify admin / Themes: small links under the route (design 04 keeps the header slim). */}
+          {!download && <div className="jd-links">
+            <button type="button" className="jd-link" title="The live store, as shoppers see it" onClick={() => window.open(job.store_url, '_blank', 'noopener')}>
+              <Store className="jd-link__icon" />
+              <span><small>Store</small><b>Storefront <ExternalLink className="size-3.5" /></b></span>
+            </button>
+            <button type="button" className="jd-link" title={hosted ? "The store's Shopify admin, in a new tab" : "The store's Shopify admin — opens in the Manasites window, signed in to the account that owns it"} onClick={() => void openAdmin('')}>
+              <LayoutGrid className="jd-link__icon" />
+              <span><small>Shopify</small><b>Admin</b></span>
+            </button>
+            <button type="button" className="jd-link" title={`The store's themes — the draft theme ${brand()} builds shows up here, ready to preview and publish`} onClick={() => void openAdmin('/themes')}>
+              <Palette className="jd-link__icon" />
+              <span><small>Theme</small><b>Themes</b></span>
+            </button>
+          </div>}
+        </div>
+        {/* Hidden until there is a score; then the goal is a labelled marker, not a second number. */}
+        {meter && <MatchRuler className="mm-jd-head__match pb-match" value={meter.value} target={job.score_threshold} caption={meter.caption} history={job.score_history.map((entry) => entry.score)} />}
+      <div className="jd-actions">
+        {can?.start && <button type="button" disabled={acting} className="jd-btn jd-btn--primary" onClick={() => { if (isHosted()) { askBudget(job); return; } setTab('code'); void act('Build started', 'Could not start the build', () => api.start(job.id)); }}><Play /> Start</button>}
+        {can?.pause && <button type="button" disabled={acting} className="jd-btn jd-btn--outline" title="Pause the build — you can resume it later" onClick={() => act('Build paused', 'Could not pause the build', () => api.pause(job.id))}><Pause /> Pause</button>}
+        {(can?.resume || can?.retry) && (
+          <button type="button" disabled={acting} className="jd-btn jd-btn--primary" title="Carry on from where it stopped" onClick={() => { setTab('code'); void act(can.resume ? 'Build resumed' : 'Retrying the build', can.resume ? 'Could not resume the build' : 'Could not retry the build', () => api.retry(job.id)); }}>
+            {can.resume ? <><Play /> Resume</> : <><RotateCcw /> Retry</>}
+          </button>
+        )}
+        {can?.rebuild && (
+          <button type="button" disabled={acting} className="jd-btn jd-btn--primary" title={download ? 'Start this build again from the first step' : 'Start this build again from the first step, on the same store'} onClick={() => setConfirmRebuild(true)}>
+            <Hammer /> Rebuild
+          </button>
+        )}
+        {can?.stop && <button type="button" disabled={acting} className="jd-btn jd-btn--danger" title="Stop this build" onClick={() => setConfirmCancel(true)}><Square /> Stop</button>}
+        <DropdownMenu
+          label="More actions"
+          triggerClassName="jd-more"
+          trigger={<MoreHorizontal className="size-4" />}
+          items={[
+            // A build from uploaded files has no live address to open (its local one is gone between runs).
+            ...(job.referenceLabel ? [] : [{ label: 'Open website', icon: <Globe />, title: job.react_url, onSelect: () => window.open(job.react_url, '_blank', 'noopener') }]),
+            // A store build's draft theme, on the customer's own store (never a Manasites build store).
+            ...(!download ? [{ label: 'Preview draft theme', icon: <Eye />, title: themeId ? 'The unpublished draft theme on your store' : 'Opens your store; the preview link works once the draft theme is found', onSelect: () => window.open(shopifyPreviewUrl(job, themeId), '_blank', 'noopener') }] : []),
+            ...(zipReady ? [{ label: 'Download theme zip', icon: <Download />, title: `${zipReady.result.files} files, made ${new Date(zipReady.result.exportedAt).toLocaleString()}`, onSelect: () => { const link = document.createElement('a'); link.href = api.themeZipUrl(job.id); link.download = zipReady.result.fileName; document.body.appendChild(link); link.click(); link.remove(); } }] : []),
+            ...(hosted ? [{ label: 'Copy build link', icon: <Link2 />, title: 'A link that opens this build', onSelect: () => void copyLink() }] : []),
+            ...(isHosted() ? [] : [{ label: 'Open project folder', icon: <FolderOpen />, title: job.workspace_path, onSelect: () => void fetch('/api/workspace/open-folder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: job.workspace_path }) }) }]),
+            ...(devMode ? [
+              { label: 'Compare side by side', icon: <Columns2 />, onSelect: () => { openBrowserCompare({ reactUrl: job.react_url, shopifyUrl: shopifyPreviewUrl(job) }); onNavigate?.('browser'); } },
+              { label: 'Terminal in project', icon: <TerminalSquare />, onSelect: () => { openTerminalSession({ cwd: job.workspace_path, label: job.slug }); onNavigate?.('terminal'); } },
+            ] : []),
+          ]}
+        />
+      </div>
+      </header>
+  ) : null;
+
   return (
-    <Frame open={Boolean(jobId)} onClose={onClose} wide="full" title={job ? <span className="mm-jd-name">{download ? 'Theme zip build' : 'Store build'}</span> : 'Loading…'}>
+    <Frame open={Boolean(jobId)} onClose={onClose} wide="full" head={page ? headEl : undefined} title={job ? <span className="mm-jd-name">{download ? 'Theme zip build' : 'Store build'}</span> : 'Loading…'}>
       {!job ? <Skeleton className="h-40 w-full" /> : (
         <div ref={panelBody} className={`mm-jd flex h-full flex-col gap-5${page ? ' is-page' : ''}`}>
           {/* Header: the project name, where it goes, one status pill; the match only once it has a score. */}
-          <header className="mm-jd-head">
-            <div className="mm-jd-head__who">
-              <h2 className="pb-name">{job.name}</h2>
-              {/* A download build's store_url is a Manasites build store: never shown or linked. */}
-              <p className="pb-route"><span>{job.referenceLabel ?? host(job.react_url)}</span><span aria-label="to"> → </span><span>{download ? 'theme zip' : host(job.store_url)}</span></p>
-              <div className="mm-jd-tags">
-                {meta && <span className={`jd-pill jd-pill--${meta.tone}`}>{job.status === 'paused' ? <Pause /> : job.running ? <CircleDashed className="animate-spin" /> : job.status === 'converged' ? <CheckCircle2 /> : null}{meta.label}{(job.status === 'qa_running' || job.status === 'fixing') && job.iteration > 0 ? ` · round ${job.iteration}` : ''}</span>}
-                {download
-                  ? <span className="mm-tag mm-tag--draft" title="When the build finishes, you download the theme as a zip and import it in Shopify. Your current theme stays live until you publish.">Theme zip</span>
-                  : <span className="mm-tag mm-tag--draft" title={`Builds go to the unpublished theme “${job.dev_theme_name}”. Your current theme stays live until you publish.`}>Draft theme</span>}
-              </div>
-              {/* Store / Shopify admin / Themes: small links under the route (design 04 keeps the header slim). */}
-              {!download && <div className="jd-links">
-                <button type="button" className="jd-link" title="The live store, as shoppers see it" onClick={() => window.open(job.store_url, '_blank', 'noopener')}>
-                  <Store className="jd-link__icon" />
-                  <span><small>Store</small><b>Storefront <ExternalLink className="size-3.5" /></b></span>
-                </button>
-                <button type="button" className="jd-link" title={hosted ? "The store's Shopify admin, in a new tab" : "The store's Shopify admin — opens in the Manasites window, signed in to the account that owns it"} onClick={() => void openAdmin('')}>
-                  <LayoutGrid className="jd-link__icon" />
-                  <span><small>Shopify</small><b>Admin</b></span>
-                </button>
-                <button type="button" className="jd-link" title={`The store's themes — the draft theme ${brand()} builds shows up here, ready to preview and publish`} onClick={() => void openAdmin('/themes')}>
-                  <Palette className="jd-link__icon" />
-                  <span><small>Theme</small><b>Themes</b></span>
-                </button>
-              </div>}
-            </div>
-            {/* Hidden until there is a score; then the goal is a labelled marker, not a second number. */}
-            {meter && <MatchRuler className="mm-jd-head__match pb-match" value={meter.value} target={job.score_threshold} caption={meter.caption} history={job.score_history.map((entry) => entry.score)} />}
-          <div className="jd-actions">
-            {can?.start && <button type="button" disabled={acting} className="jd-btn jd-btn--primary" onClick={() => { if (isHosted()) { askBudget(job); return; } setTab('code'); void act('Build started', 'Could not start the build', () => api.start(job.id)); }}><Play /> Start</button>}
-            {can?.pause && <button type="button" disabled={acting} className="jd-btn jd-btn--outline" title="Pause the build — you can resume it later" onClick={() => act('Build paused', 'Could not pause the build', () => api.pause(job.id))}><Pause /> Pause</button>}
-            {(can?.resume || can?.retry) && (
-              <button type="button" disabled={acting} className="jd-btn jd-btn--primary" title="Carry on from where it stopped" onClick={() => { setTab('code'); void act(can.resume ? 'Build resumed' : 'Retrying the build', can.resume ? 'Could not resume the build' : 'Could not retry the build', () => api.retry(job.id)); }}>
-                {can.resume ? <><Play /> Resume</> : <><RotateCcw /> Retry</>}
-              </button>
-            )}
-            {can?.rebuild && (
-              <button type="button" disabled={acting} className="jd-btn jd-btn--primary" title={download ? 'Start this build again from the first step' : 'Start this build again from the first step, on the same store'} onClick={() => setConfirmRebuild(true)}>
-                <Hammer /> Rebuild
-              </button>
-            )}
-            {can?.stop && <button type="button" disabled={acting} className="jd-btn jd-btn--danger" title="Stop this build" onClick={() => setConfirmCancel(true)}><Square /> Stop</button>}
-            <DropdownMenu
-              label="More actions"
-              triggerClassName="jd-more"
-              trigger={<MoreHorizontal className="size-4" />}
-              items={[
-                // A build from uploaded files has no live address to open (its local one is gone between runs).
-                ...(job.referenceLabel ? [] : [{ label: 'Open website', icon: <Globe />, title: job.react_url, onSelect: () => window.open(job.react_url, '_blank', 'noopener') }]),
-                // A store build's draft theme, on the customer's own store (never a Manasites build store).
-                ...(!download ? [{ label: 'Preview draft theme', icon: <Eye />, title: themeId ? 'The unpublished draft theme on your store' : 'Opens your store; the preview link works once the draft theme is found', onSelect: () => window.open(shopifyPreviewUrl(job, themeId), '_blank', 'noopener') }] : []),
-                ...(zipReady ? [{ label: 'Download theme zip', icon: <Download />, title: `${zipReady.result.files} files, made ${new Date(zipReady.result.exportedAt).toLocaleString()}`, onSelect: () => { const link = document.createElement('a'); link.href = api.themeZipUrl(job.id); link.download = zipReady.result.fileName; document.body.appendChild(link); link.click(); link.remove(); } }] : []),
-                ...(hosted ? [{ label: 'Copy build link', icon: <Link2 />, title: 'A link that opens this build', onSelect: () => void copyLink() }] : []),
-                ...(isHosted() ? [] : [{ label: 'Open project folder', icon: <FolderOpen />, title: job.workspace_path, onSelect: () => void fetch('/api/workspace/open-folder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: job.workspace_path }) }) }]),
-                ...(devMode ? [
-                  { label: 'Compare side by side', icon: <Columns2 />, onSelect: () => { openBrowserCompare({ reactUrl: job.react_url, shopifyUrl: shopifyPreviewUrl(job) }); onNavigate?.('browser'); } },
-                  { label: 'Terminal in project', icon: <TerminalSquare />, onSelect: () => { openTerminalSession({ cwd: job.workspace_path, label: job.slug }); onNavigate?.('terminal'); } },
-                ] : []),
-              ]}
-            />
-          </div>
-          </header>
+          {!page && headEl}
 
           {/* Stopped by the budget: the two choices come first, before anything else. */}
           {isBudgetStop(job) && !running && budgetBox(job)}

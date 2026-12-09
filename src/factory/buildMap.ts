@@ -526,7 +526,8 @@ export function buildMapView(input: BuildMapInput): BuildMapView {
   };
   const tone: BuildMapView['status']['tone'] = live ? 'live' : status === 'converged' || status === 'checked' ? 'done' : ['exhausted', 'blocked', 'aborted', 'failed'].includes(status) ? 'warn' : 'rest';
   const neverRan = status === 'draft' && !progress.steps?.length && counts.files === 0;
-  const timer = neverRan ? null : { ms: progress.elapsedMs, ticking: running, label: running ? 'so far' : 'last run' };
+  // The time it really ran (pauses left out), not start → now: elapsedMs only keeps the clock in step.
+  const timer = neverRan ? null : { ms: progress.activeMs ?? progress.elapsedMs, ticking: running, label: running ? 'so far' : 'last run' };
 
   // The line under the header: the same words the progress card always used.
   const stepsList = progress.steps?.length ? progress.steps : null;

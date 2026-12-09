@@ -27,11 +27,11 @@ import { ledgerTotal } from '../../engine/src/cost';
 import { envAny } from '../../engine/src/env-names';
 import { scopeEntry } from '../../engine/src/permissions';
 import { config } from '../config';
-import type { FactoryJobRecord } from '../db';
+import { db, type FactoryJobRecord } from '../db';
 import { chatMarkup, placeChatHold, settleChatHold, type ChatHold } from '../hosted/chat-billing';
 import { hostedConfig } from '../hosted/config';
 import { isOwnerAccount } from '../hosted/owners';
-import { leaseProblem } from './build-stores';
+import { bindBuildStore, finishDownloadBuild, isDownloadJob, leaseProblem, markChatLease } from './build-stores';
 import { fixPagesOf } from './fix-steps';
 import { runPageCheck } from './qa';
 import { engineLedgerPath, spawnChatRun, type RunHandle } from './runner';
@@ -401,10 +401,56 @@ function buildBlocked(job: FactoryJobRecord): string | null {
 /** Local demo: nothing goes to a Shopify store. */
 const isDemo = () => config.hosted && hostedConfig.demo;
 
-/** Why a change could not reach the draft theme (null: it can). */
+/** Why a change could not reach the draft theme (null: it can). A theme-zip build that gave its build
+ *  slot back is not a problem here: the change borrows one (borrowSlot). */
 async function uploadProblem(job: FactoryJobRecord): Promise<string | null> {
-  if (isDemo()) return null;
-  return config.hosted ? leaseProblem(job) : null;
+  if (isDemo() || !config.hosted) return null;
+  const problem = await leaseProblem(job);
+  if (problem && isDownloadJob(job) && !(await db.buildStoreForJob(job.id))) return null;
+  return problem;
+}
+
+/** The AI engine's reply for the chat: no code blocks, at most `max` characters, cut after the last
+ *  full sentence or bullet line (2026-12-09: a cut at 600 ended mid-sentence, "a small accent line under the intro"). */
+export function trimReply(text: string, max = 1200): string {
+  const clean = text.replace(/```[\s\S]*?```/g, '').trim();
+  if (clean.length <= max) return clean;
+  const head = clean.slice(0, max);
+  const end = Math.max(head.lastIndexOf('. '), head.lastIndexOf('.\n'), head.lastIndexOf('\n-'), head.lastIndexOf('\n\n'));
+  return `${(end > max * 0.5 ? head.slice(0, end + 1) : head).trim()} …`;
+}
+
+export const BUSY_SLOTS = 'All build slots are busy right now. Your plan is kept: press Apply again in a few minutes.';
+
+/**
+ * A theme-zip build gives its build store back when it stops or finishes, so a chat change on it
+ * borrows one (owner 2026-12-09: "Could not apply the change. This build does not hold a build slot").
+ * The same path as a Resume: bindBuildStore leases a free store, empties it if another build used it,
+ * and copies this build back there. When the chat run ends (slot.release), the build saves a new theme
+ * zip (with the change) and frees the store again. Returns the build with its store, or null when no
+ * store is free (nothing was spent yet). Any other build, or one that still holds its store: as it is.
+ */
+async function borrowSlot(job: FactoryJobRecord, slot: Slot): Promise<FactoryJobRecord | null> {
+  if (isDemo() || !config.hosted || !isDownloadJob(job) || await db.buildStoreForJob(job.id)) return job;
+  const fresh = await db.getFactoryJob(job.id);
+  if (!fresh) return null;
+  markChatLease(job.id, true);
+  let bound = false;
+  try { bound = await bindBuildStore(fresh, { quiet: true }); } catch { bound = false; }
+  if (!bound) { markChatLease(job.id, false); return null; }
+  const release = slot.release;
+  let givenBack = false;
+  slot.release = () => {
+    release();
+    if (givenBack) return;
+    givenBack = true;
+    void (async () => {
+      try { const latest = await db.getFactoryJob(job.id); if (latest) await finishDownloadBuild(latest); }
+      catch { /* the scheduler's sweep frees the store */ }
+      finally { markChatLease(job.id, false); }
+    })();
+  };
+  return (await db.getFactoryJob(job.id)) ?? fresh;
 }
 
 // --- Fake AI engine (tests and the local demo) -------------------------------------------------------
@@ -780,6 +826,21 @@ export async function applyProposal(job: FactoryJobRecord, proposalId: string): 
 }
 
 async function runApply(job: FactoryJobRecord, slot: Slot, proposal: ChatProposal, changeId: string, hold: ChatHold | null): Promise<void> {
+  // A theme-zip build without its build store borrows one first, before the AI engine spends anything.
+  const withStore = await borrowSlot(job, slot).catch(() => null);
+  if (!withStore) {
+    await settle(job, hold, 0, true).catch(() => null);
+    await update(job.id, (state) => {
+      const current = state.proposals[proposal.id];
+      if (current) { current.status = 'proposed'; current.changeId = null; current.holds = []; }
+      state.messages.push({ id: newId('m'), at: now(), role: 'ai', text: BUSY_SLOTS, proposalId: proposal.id });
+      if (state.running?.id === proposal.id) state.running = null;
+    }).catch(() => {});
+    await rm(snapDir(job.id, changeId), { recursive: true, force: true }).catch(() => {});
+    slot.release();
+    return;
+  }
+  job = withStore;
   const before = await chatSpent(job.id);
   const themeBefore = await themeHashes(job.workspace_path);
   let reply: string | null = null;
@@ -850,7 +911,7 @@ async function runApply(job: FactoryJobRecord, slot: Slot, proposal: ChatProposa
   const route = proposal.request.page;
   const change: ChatChange = {
     id: changeId, proposalId: proposal.id, undoOf: null, at: now(), status: 'applied', files, upload,
-    check: null, cost, reply: reply ? reply.replace(/```[\s\S]*?```/g, '').trim().slice(0, 600) : null,
+    check: null, cost, reply: reply ? trimReply(reply) : null,
   };
   await update(job.id, (state) => {
     const current = state.proposals[proposal.id];
@@ -926,6 +987,10 @@ export async function undoChange(job: FactoryJobRecord, changeId: string): Promi
   if (blocked) { slot.release(); throw new ChatError(409, blocked, 'BUSY'); }
   const lease = await uploadProblem(job).catch((error: unknown) => (error instanceof Error ? error.message : 'The build store could not be checked.'));
   if (lease) { slot.release(); throw new ChatError(409, lease, 'NO_STORE'); }
+  // A theme-zip build without its build store borrows one for the Undo (borrowSlot).
+  const withStore = await borrowSlot(job, slot).catch(() => null);
+  if (!withStore) { slot.release(); throw new ChatError(409, 'All build slots are busy right now. Press Undo again in a few minutes.', 'NO_STORE'); }
+  job = withStore;
   try {
     const undo = await update(job.id, async (state) => {
       const change = state.changes[changeId];

@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { db } from '../server/db';
 import { encrypt } from '../server/security';
-import { releaseOrphanLeases, resetOrphanSweepClock } from '../server/factory/build-stores';
+import { markChatLease, releaseOrphanLeases, resetOrphanSweepClock } from '../server/factory/build-stores';
 
 const addStore = (name: string) => db.upsertBuildStore({ label: name, shop_domain: `${name}-${Math.random().toString(36).slice(2, 8)}.myshopify.com`, client_id: 'c'.repeat(32), client_secret_cipher: encrypt('shpss_test'), storefront_password_cipher: null });
 const later = () => Date.now() + 10 * 60_000;   // leases look 10 minutes old
@@ -23,6 +23,19 @@ describe('build stores held by builds that ended', () => {
     await db.leaseBuildStore('job-starting');
     resetOrphanSweepClock();
     expect(await releaseOrphanLeases(() => false, Date.now())).toBe(0);
+  });
+
+  it('keeps a store a chat change borrowed (the build does not run, but the change uses the store)', async () => {
+    for (const store of await db.listBuildStores()) { await db.releaseBuildStore(store.leased_job_id ?? ''); await db.deleteBuildStore(store.id); }
+    await addStore('chat');
+    await db.leaseBuildStore('job-chat');
+    markChatLease('job-chat', true);
+    resetOrphanSweepClock();
+    expect(await releaseOrphanLeases(() => false, later())).toBe(0);
+    // The change ended: the next sweep may free it.
+    markChatLease('job-chat', false);
+    resetOrphanSweepClock();
+    expect(await releaseOrphanLeases(() => false, later())).toBe(1);
   });
 
   it('runs at most once a minute', async () => {

@@ -15,6 +15,7 @@ import { BuildRoute } from './BuildRoute';
 import { Clock3, Coins, LayoutGrid, List, MoreHorizontal, Plus, Search, Store } from 'lucide-react';
 import { isHosted, money } from '../hosted/mode';
 import { api, usePoll } from './api';
+import { HeroWaves } from './HeroWaves';
 import { DropdownMenu } from './ui';
 import { estimateLeftMs, progressCounts, startRefusal } from './panelModel';
 import { STATUS_META, formatDuration, isBuilding, isDownloadJob, plainDetail, runDurationMs, statGroup, type Job, type StatGroup } from './types';
@@ -141,9 +142,11 @@ export function BuildsHero({ jobs, counts, filter, onFilter, onNew, onOpen, extr
     <section className={`cs-hero${total ? '' : ' is-first'}`}>
       <div>
         {/* Owner 2026-12-09: the Admin home card look (grid lines, lime glow from the right) with a
-            water-like light that drifts over the grid (.cs-water; still under Calm). */}
+            water-like light that drifts over the grid (.cs-water; still under Calm), and waves from
+            every side in four colours (HeroWaves; none under Calm). */}
         <div className="cs-hero__card">
-        <span className="cs-water" aria-hidden><i /><i /><i /></span>
+        <span className="cs-water" aria-hidden><i /><i /></span>
+        <HeroWaves />
         <p className="cs-hello cs-rise" style={style({ '--i': 0 })}>{greeting()}</p>
         <h1 aria-label={[line.main, line.quiet].filter(Boolean).join(' ')}>
           {words.map((item, index) => <Fragment key={`${index}-${item.word}`}>{index > 0 && ' '}<span aria-hidden className={`cs-word${item.quiet ? ' is-quiet' : ''}${!item.quiet && item.word === 'building.' ? ' is-live' : ''}`} style={style({ '--i': index })}>{item.word}</span></Fragment>)}

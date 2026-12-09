@@ -112,13 +112,15 @@ export async function rehydrate(job: FactoryJobRecord, store: BuildStoreRecord):
   return problems;
 }
 
-/** Before a queued download build launches: give it a build store. False = none free (it waits). */
-export async function bindBuildStore(job: FactoryJobRecord): Promise<boolean> {
+/** Before a queued download build launches: give it a build store. False = none free (it waits).
+ *  quiet: a chat change borrows a store for a build that is not queued (chat.ts borrowSlot); the
+ *  build's status line must not say it waits for a slot. */
+export async function bindBuildStore(job: FactoryJobRecord, { quiet = false }: { quiet?: boolean } = {}): Promise<boolean> {
   if (!isDownloadJob(job)) return true;
   const store = await db.leaseBuildStore(job.id);
   if (!store) {
     // (A line that already says so, maybe with its place in line from the scheduler, stays.)
-    if (!job.status_detail?.startsWith('Waiting for a free build slot')) await db.updateFactoryJob(job.id, { status_detail: WAITING_DETAIL });
+    if (!quiet && !job.status_detail?.startsWith('Waiting for a free build slot')) await db.updateFactoryJob(job.id, { status_detail: WAITING_DETAIL });
     return false;
   }
   try {
@@ -138,14 +140,16 @@ export async function bindBuildStore(job: FactoryJobRecord): Promise<boolean> {
       await scaffoldWorkspace({ job: bound, clientId: store.client_id, clientSecret: '', storefrontPassword: password, extraAllow: [] });
       if (await hasBuiltBefore(bound)) {
         const problems = await rehydrate(bound, store);
-        if (problems.length) await db.updateFactoryJob(job.id, { status_detail: `Moved to a new build slot (${problems.length} item${problems.length === 1 ? '' : 's'} could not be copied)` });
+        // A chat change (quiet) leaves the build's status line alone; the server log keeps what failed.
+        if (problems.length && quiet) console.warn(`[build-stores] chat borrow of ${job.id}: ${problems.length} item(s) not copied: ${problems.slice(0, 5).join(' | ').slice(0, 600)}`);
+        else if (problems.length) await db.updateFactoryJob(job.id, { status_detail: `Moved to a new build slot (${problems.length} item${problems.length === 1 ? '' : 's'} could not be copied)` });
       }
     }
     return true;
   } catch (error) {
     // A store that cannot be used leaves the pool (the admin page shows why); the build waits for another.
     await db.releaseBuildStore(job.id, { unhealthy: error instanceof Error ? error.message : 'Could not prepare the build store.' });
-    await db.updateFactoryJob(job.id, { status_detail: WAITING_DETAIL });
+    if (!quiet) await db.updateFactoryJob(job.id, { status_detail: WAITING_DETAIL });
     return false;
   }
 }
@@ -178,13 +182,18 @@ export async function finishDownloadBuild(job: FactoryJobRecord, exportZip: (job
  * finishDownloadBuild, so the build also gets its "what was built so far" zip.
  */
 let lastOrphanSweep = 0;
+/** Builds whose chat borrowed their build store for a change (chat.ts borrowSlot): the build does not
+ *  "run", but the store is in use until the change and its check end. After a restart the set is
+ *  empty, so a store a cut-off chat run held is freed by the next sweep. */
+const chatLeases = new Set<string>();
+export function markChatLease(jobId: string, on: boolean) { if (on) chatLeases.add(jobId); else chatLeases.delete(jobId); }
 export async function releaseOrphanLeases(isRunning: (jobId: string) => boolean, now = Date.now()): Promise<number> {
   if (now - lastOrphanSweep < 60_000) return 0;
   lastOrphanSweep = now;
   let freed = 0;
   for (const store of await db.listBuildStores()) {
     const jobId = store.leased_job_id;
-    if (!jobId || isRunning(jobId)) continue;
+    if (!jobId || isRunning(jobId) || chatLeases.has(jobId)) continue;
     if (store.leased_at && now - Date.parse(store.leased_at) < 120_000) continue;
     const job = await db.getFactoryJob(jobId);
     if (job?.status === 'queued') continue;

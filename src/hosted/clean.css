@@ -723,8 +723,10 @@
 /* ---------- Builds home: water-glow card (owner 2026-12-09) ----------
    The Admin home card look: fine grid lines and a lime glow from the right. Over the grid, three
    lime layers of the same grid show through moving masks, so the lines light up like light on water:
-   a slow drifting pool, a second smaller one, and a ring that spreads out from the glow now and then.
-   Calm and reduced motion: the pool stays still near the glow; the ring is hidden. */
+   a slow drifting pool and a second smaller one. Over them, waves (HeroWaves.tsx, owner 2026-12-09:
+   "more randomized and frequent ... from multiple sides in different colors"): rings from random
+   points on all four edges, in four colours, each a soft band with brighter grid lines.
+   Calm and reduced motion: the pool stays still near the glow; no waves. */
 .cs-hero__card { --cs-grid: rgba(12, 12, 13, .055); --cs-lit: rgba(150, 186, 0, .6); --cs-wash: rgba(217, 242, 74, .22); --cs-glow: rgba(217, 242, 74, .42);
   position: relative; isolation: isolate; overflow: hidden; padding: 30px 34px 32px; border: 1px solid var(--mm-line); border-radius: 18px;
   background: radial-gradient(70% 130% at 100% 0%, var(--cs-glow), transparent 62%), var(--mm-surface); }
@@ -742,17 +744,28 @@
 /* a second, smaller pool on another path */
 .cs-water i:nth-child(2) { opacity: .7; -webkit-mask-image: radial-gradient(closest-side, #000 10%, transparent); mask-image: radial-gradient(closest-side, #000 10%, transparent);
   -webkit-mask-size: 240px 200px; mask-size: 240px 200px; -webkit-mask-position: 75% 100%; mask-position: 75% 100%; animation: cs-pool-2 11s ease-in-out infinite alternate; }
-/* a ring that spreads out from the glow corner, like a ripple */
-.cs-water i:nth-child(3) { opacity: 0; -webkit-mask-image: radial-gradient(circle at 100% 0, transparent 40%, #000 47%, transparent 54%); mask-image: radial-gradient(circle at 100% 0, transparent 40%, #000 47%, transparent 54%);
-  -webkit-mask-position: 100% 0; mask-position: 100% 0; -webkit-mask-size: 0 0; mask-size: 0 0; animation: cs-ripple 8s cubic-bezier(.3, .5, .4, 1) 1.2s infinite; }
 @keyframes cs-pool { 0% { -webkit-mask-position: 100% 0; mask-position: 100% 0; } 35% { -webkit-mask-position: 84% 70%; mask-position: 84% 70%; } 70% { -webkit-mask-position: 98% 100%; mask-position: 98% 100%; } 100% { -webkit-mask-position: 74% 20%; mask-position: 74% 20%; } }
 @keyframes cs-pool-2 { 0% { -webkit-mask-position: 82% 100%; mask-position: 82% 100%; } 50% { -webkit-mask-position: 100% 40%; mask-position: 100% 40%; } 100% { -webkit-mask-position: 70% 75%; mask-position: 70% 75%; } }
-@keyframes cs-ripple { 0% { opacity: 0; -webkit-mask-size: 0 0; mask-size: 0 0; } 10% { opacity: 1; } 40% { opacity: .8; } 75% { opacity: 0; -webkit-mask-size: 820px 820px; mask-size: 820px 820px; } 100% { opacity: 0; -webkit-mask-size: 820px 820px; mask-size: 820px 820px; } }
 .cs-hero__card .cs-hello { color: var(--mm-muted); }
 @media (max-width: 720px) { .cs-hero__card { padding: 22px 20px 24px; border-radius: 14px; } }
-@media (prefers-reduced-motion: reduce) { .cs-water i { animation: none !important; } .cs-water i:nth-child(3) { display: none; } }
+/* Waves: four colours per theme (lime, teal, violet, coral), a soft band of the colour with the grid
+   lines lit inside it. --csw-r is the ring's radius; registered, so it can animate. The left side is
+   dimmed, so the text stays easy to read. */
+@property --csw-r { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.cs-hero__card { --csw-1: rgba(128, 168, 0, .95); --csw-2: rgba(0, 150, 172, .85); --csw-3: rgba(112, 82, 240, .75); --csw-4: rgba(235, 100, 52, .85); }
+:root[data-app-theme='dark'] .cs-hero__card { --csw-1: rgba(217, 242, 74, .8); --csw-2: rgba(94, 224, 230, .7); --csw-3: rgba(167, 139, 250, .75); --csw-4: rgba(255, 138, 101, .7); }
+.cs-waves { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+  -webkit-mask: linear-gradient(90deg, rgba(0, 0, 0, .4), #000 50%); mask: linear-gradient(90deg, rgba(0, 0, 0, .4), #000 50%); }
+.cs-wave { position: absolute; inset: 0; opacity: 0;
+  background: linear-gradient(var(--c) 1px, transparent 1px) 0 0 / 24px 24px, linear-gradient(90deg, var(--c) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(color-mix(in srgb, var(--c) 18%, transparent), color-mix(in srgb, var(--c) 18%, transparent));
+  -webkit-mask-image: radial-gradient(circle at var(--x) var(--y), transparent calc(var(--csw-r) - var(--w)), #000 var(--csw-r), transparent calc(var(--csw-r) + var(--w)));
+  mask-image: radial-gradient(circle at var(--x) var(--y), transparent calc(var(--csw-r) - var(--w)), #000 var(--csw-r), transparent calc(var(--csw-r) + var(--w)));
+  animation: csw-go var(--d, 5s) cubic-bezier(.22, .6, .36, 1) forwards; }
+@keyframes csw-go { 0% { --csw-r: 0px; opacity: 0; } 10% { opacity: 1; } 65% { opacity: .6; } 100% { --csw-r: var(--to, 800px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cs-water i { animation: none !important; } .cs-waves { display: none; } }
 :root[data-motion='off'] .cs-water i { animation: none !important; }
-:root[data-motion='off'] .cs-water i:nth-child(3) { display: none; }
+:root[data-motion='off'] .cs-waves { display: none; }
 
 /* ---------- The desktop app's shell in the clean look (owner 2026-12-09) ----------
    The desktop app has its own side rail (Sidebar.tsx, .mm-side) and top bar (App.tsx). */

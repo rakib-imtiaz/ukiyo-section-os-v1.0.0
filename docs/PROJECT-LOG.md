@@ -4,13 +4,33 @@ Newest entries at the top. No passwords or keys in this file — those live in t
 
 ---
 
+## 2026-12-09 (night): owner's evening notes done; three plans wait for the owner (deployed, Update 39)
+
+- **Owner asked:** "start edits now", "after the builds put a theme to test and also use the chat to rework some of the interface changes and see if it works or not", then went to sleep.
+- **Fixed and live:**
+  - **Run time:** a card said "99 h 26 min run". It now counts only the time the build really ran (17 min).
+  - **Chat Apply:** it failed on a stopped theme-zip build ("does not hold a build slot"). Now the change borrows a free build slot and gives it back afterwards.
+  - **Live code:** the box uses the free height of the window.
+  - **Sticky top:** the build page top and the Match card stay in place.
+  - **Hero waves:** they come from every edge, in four colours.
+- **Chat test:** the owner's own plan (a more professional menu, a better Home banner) applied on the Haiku test build. It worked end to end: page check 4 of 4 → 5 of 5 parts, AI cost $0.09.
+  - The test showed two flaws, both fixed and live: replies showed raw `**` marks, and they were cut mid-sentence.
+- **Plans written, waiting for the owner's OK** (all three in `_deliverables/`):
+  - Compare redesign: tried in Chrome; each picture goes from about 228 px to about 408 px.
+  - The new chat page (from the Kimi sample).
+  - Build quality tiers: Quick / Standard / Best.
+- **Money question found:** a chat change that fails after the AI engine worked is still charged today. This is the owner's decision.
+
+---
+
 ## 2026-12-09 (later): the desktop app gets the web changes (prepared, Update 38)
 
 - **Owner asked:** "did u add the changes to app desktop", then "go and deploy".
 - **Built:** in the desktop app each build opens as its own page, the Builds home is the web's (hero, board, route, picture cards) with the desktop's own queue button, the rail is black with a lime New build button, and the top bar is solid. Checked on screen in a local desktop-mode copy (no AI, no store), light and dark, wide and phone, with 15 builds and very long and very short names.
 - **Found:** the desktop app already showed the web's clean look, by accident: the web shell's file switched it on when it loaded, and the desktop app loads that file too. Now `main.tsx` switches it on for both apps on purpose. The 2026-12-08 desktop colour rules (`vivid.css` section 9) never applied.
 - **Found:** release `desktop-all-4` never reached anyone: the server's upload receiver is still the Nov 27 one and refuses the new `windows/` folder. The fixed receiver is in the repo but was never installed.
-- **Waiting on the owner:** install the receiver (auto mode blocked me), then commit, push and tag `desktop-all-5`. Commands: `docs/launch-setup/06-deploy.md`, Update 38.
+- **Released:** the owner pasted the receiver command and the git commands, and I ran them. The fixed receiver is on the server (old one kept), commit `952ac89`, tag `desktop-all-5`. CI uploaded version **1.0.10** 14 minutes later; all download links serve it. Details: `docs/launch-setup/06-deploy.md`, Update 38.
+- **Owner's turn:** uninstall 1.0.8 once and install 1.0.10. From then on the app updates itself from the `windows/` feed.
 
 ---
 

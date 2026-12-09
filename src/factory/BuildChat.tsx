@@ -10,6 +10,7 @@ import { Skeleton, useToast } from './ui';
 import type { ChatChange, ChatMessage, ChatPageView, ChatPart, ChatProposal, ChatView, PageMatch, RunCost } from './chatTypes';
 import type { SectionsReport } from './types';
 import './build-chat.css';
+import { ReplyText } from './chatText';
 
 type Screen = 'desktop' | 'mobile';
 const money = (usd: number) => `$${usd.toFixed(2)}`;
@@ -177,7 +178,7 @@ export function BuildChat({ jobId, host, reports, onSeeCode, initial }: {
                 onApply={() => act(proposal.id, 'Could not apply the change', () => api.chatApply(jobId, proposal.id))}
                 onCancel={() => act(proposal.id, 'Could not cancel', () => api.chatCancel(jobId, proposal.id))}
                 onRevise={() => { setText(`${proposal.request.text}\n`); pick(proposal.request.part); }} />
-            : <p className="bc-ai__text">{message.text}</p>}
+            : <ReplyText className="bc-ai__text" text={message.text} />}
       </div>
     );
   };
@@ -342,7 +343,7 @@ function ChangeCard({ change, text, canUndo, acting, costWord, spentOf, onUndo, 
         <span className="bc-meta">{change.files.length} file{change.files.length === 1 ? '' : 's'}{spent != null ? ` · ${costWord.toLowerCase()} ${money(spent)}` : ''}</span>
       </div>
       <div className="bc-card__body">
-        <p>{text}</p>
+        <ReplyText text={text} />
         {check?.status === 'done' && (
           <p className="bc-result">Page match: <b>{matchText(check.before)}</b> → <b>{matchText(check.after)}</b></p>
         )}

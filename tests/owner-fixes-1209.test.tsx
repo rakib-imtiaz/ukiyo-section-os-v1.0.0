@@ -149,7 +149,8 @@ describe('review step', () => {
 
 describe('water-glow card', () => {
   it('wraps the greeting, headline and buttons; the light stops under Calm', () => {
-    expect(read('src/factory/BuildsHome.tsx')).toMatch(/<div className="cs-hero__card">\s*<span className="cs-water" aria-hidden><i \/><i \/><i \/><\/span>/);
+    // Two drifting pools; the waves (HeroWaves, evening notes 2026-12-09) replaced the single corner ring.
+    expect(read('src/factory/BuildsHome.tsx')).toMatch(/<div className="cs-hero__card">\s*<span className="cs-water" aria-hidden><i \/><i \/><\/span>\s*<HeroWaves \/>/);
     const css = read('src/hosted/clean.css');
     expect(css).toMatch(/:root\[data-motion='off'\] \.cs-water i \{ animation: none !important; \}/);
     expect(css).toMatch(/prefers-reduced-motion: reduce\) \{ \.cs-water i \{ animation: none !important; \}/);

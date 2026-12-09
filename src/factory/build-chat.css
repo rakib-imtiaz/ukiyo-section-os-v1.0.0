@@ -47,7 +47,12 @@
   display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 5px;
   background: var(--foreground); color: var(--card); font-size: 11px; font-weight: 800;
 }
-.bc-ai__text { margin: 0; font-size: 14px; line-height: 1.5; color: var(--foreground); white-space: pre-wrap; }
+.bc-ai__text { margin: 0; font-size: 14px; line-height: 1.5; color: var(--foreground); }
+/* An AI engine reply (chatText.tsx): paragraphs, bold labels and bullet lists. */
+.bc-reply { display: flex; flex-direction: column; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.bc-reply p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--foreground); }
+.bc-reply ul { display: flex; flex-direction: column; gap: 4px; margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.5; color: var(--foreground); list-style: disc; }
+.bc-reply b { font-weight: 650; }
 
 .bc-card { border: 1px solid var(--border); border-radius: 10px; background: var(--card); overflow: hidden; }
 .bc-card--quiet { opacity: .72; }

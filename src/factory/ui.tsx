@@ -350,7 +350,8 @@ export function ConfirmDialog({ open, title, description, confirmLabel = 'Confir
 
 // ---------- Sheet (right-side panel) ----------
 
-export function Sheet({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; wide?: boolean | 'full' }) {
+/** `head`: the build page's sticky header (JobDetail); the sheet keeps it in its body, so it is not used here. */
+export function Sheet({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; wide?: boolean | 'full'; head?: ReactNode }) {
   const { mounted, state } = usePresence(open, 340);
   const panelRef = useRef<HTMLDivElement>(null);
   // Freeze content while the exit transition plays so the panel doesn't flash

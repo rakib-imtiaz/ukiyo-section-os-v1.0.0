@@ -13,6 +13,9 @@ export interface Job {
   score_threshold: number; last_score: number | null; score_history: Array<{ iter: number; score: number; at: string }>;
   error: string | null; created_at: string; updated_at: string; started_at: string | null; finished_at: string | null;
   running: boolean;
+  /** The time the build really ran: its sessions added up, pauses left out (server/factory/run-time.ts).
+   *  Missing on older servers: then runDurationMs falls back to start → end. */
+  run_ms?: number | null;
   /** Hosted mode: credits this build has used so far, against its budget. */
   cost?: { creditsUsd: number; budgetUsd: number; live: boolean };
   /** How the customer gets the theme. 'download' (web only): the build runs on a Manasites build store
@@ -233,7 +236,9 @@ export function formatDuration(ms: number): string {
 }
 
 /** How long the latest run took (or has taken so far). A run that is not going stopped at its last change. */
-export function runDurationMs(job: Pick<Job, 'status' | 'running' | 'started_at' | 'created_at' | 'finished_at' | 'updated_at'>, now = Date.now()): number {
+export function runDurationMs(job: Pick<Job, 'status' | 'running' | 'started_at' | 'created_at' | 'finished_at' | 'updated_at' | 'run_ms'>, now = Date.now()): number {
+  // The server's figure leaves out the days a build sat paused or stopped (owner 2026-12-09: "99 hours?!").
+  if (typeof job.run_ms === 'number') return Math.max(0, job.run_ms);
   const start = new Date(job.started_at ?? job.created_at).getTime();
   const end = job.finished_at ? new Date(job.finished_at).getTime() : isBuilding(job) ? now : new Date(job.updated_at).getTime();
   return Math.max(0, end - start);
@@ -337,6 +342,8 @@ export interface BuildProgress {
   totals: { pagesPlanned: number; pagesStarted: number; pagesDone: number; sectionsPlanned: number; sectionsBuilt: number; changedThisRun: number };
   files: Record<string, number>;
   startedAt: number; elapsedMs: number; etaMs: number | null;
+  /** The time the build really ran, pauses left out (the timer and the pace). Missing on older servers. */
+  activeMs?: number;
   /** What the build has cost: hosted — credits; desktop on Manasites Engine — Claude API dollars. */
   cost?: { kind: 'credits' | 'engine'; usd: number; budgetUsd: number | null; live: boolean } | null;
   /** Manasites Cloud builds: the real step list the Cloud planned (ids, titles, states — never prompts). */

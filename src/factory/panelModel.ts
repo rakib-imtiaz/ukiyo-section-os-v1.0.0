@@ -65,7 +65,8 @@ export function progressCounts(progress: BuildProgress): ProgressCounts {
 /** Time left from the work done so far, or null while there is nothing to measure the pace on. */
 export function estimateLeftMs(progress: BuildProgress, counts = progressCounts(progress)): number | null {
   if (progress.etaMs != null) return progress.etaMs;
-  const elapsed = progress.elapsedMs;
+  // Pace from the time it really worked: days paused would make the estimate far too long.
+  const elapsed = progress.activeMs ?? progress.elapsedMs;
   if (!(elapsed > 0)) return null;
   const steps = progress.stepTotals;
   if (steps && steps.total > 0 && steps.done >= 2 && steps.done < steps.total) return Math.round((elapsed / steps.done) * (steps.total - steps.done));

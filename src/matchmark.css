@@ -501,7 +501,8 @@ body, :root[data-app-theme='dark'] body { background: var(--mm-bg); color: var(-
 .jd-link b { font-size: 14px; }
 .jd-link:hover { background: var(--mm-selected); }
 /* Check / fix bar under the header */
-.jd-match.mm-check { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 18px; padding: 12px 16px; border-color: var(--mm-line); border-radius: var(--mm-r-l); }
+/* The title keeps 220 px: a long note next to the buttons wraps under them instead of squeezing the title to one word per line (seen 2026-12-09 at 1280 px). */
+.jd-match.mm-check { display: grid; grid-template-columns: minmax(220px, 1fr) auto; align-items: center; gap: 12px 18px; padding: 12px 16px; border-color: var(--mm-line); border-radius: var(--mm-r-l); }
 .mm-check .jd-check { grid-column: auto; margin: 0; padding: 0; border: 0; }
 .mm-check .jd-ask { grid-column: 1 / -1; }
 @media (max-width: 720px) { .jd-match.mm-check { grid-template-columns: minmax(0, 1fr); } }

@@ -50,6 +50,15 @@ describe('a download build waiting for a build store', () => {
     // A store build (the user's own store) never waits for a build store.
     expect(await bindBuildStore({ ...job, delivery: 'store' })).toBe(true);
   });
+
+  it('a chat change that finds no free store leaves the status line of the build alone (quiet)', async () => {
+    for (let i = 0; i < 10; i += 1) if (!(await db.leaseBuildStore(`filler-q-${i}`))) break;
+    const job = await db.createFactoryJob({ name: 'Chat', slug: `chat-${Math.random().toString(36).slice(2, 8)}`, workspace_path: '/nonexistent', react_url: 'https://example.com', store_url: 'https://pending-build-store.invalid', client_id_cipher: encrypt(''), client_secret_cipher: encrypt(''), storefront_password_cipher: null, prefix: 'mb', dev_theme_name: 'Chat (dev)', autoswap: false, auto_qa: false, qa_mode: 'both', qa_engine: 'playwright', max_iterations: 3, score_threshold: 0.92, delivery: 'download' }, 'draft');
+    await db.updateFactoryJob(job.id, { status: 'stopped', status_detail: 'Stopped by you' });
+    const stopped = (await db.getFactoryJob(job.id))!;
+    expect(await bindBuildStore(stopped, { quiet: true })).toBe(false);
+    expect((await db.getFactoryJob(job.id))?.status_detail).toBe('Stopped by you');
+  });
 });
 
 describe('re-creating store data on another build store', () => {

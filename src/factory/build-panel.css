@@ -135,6 +135,22 @@
 .bpage-nav__item .tab-live { margin-left: auto; }
 .bpage-side .cm { margin: 0; }
 .bpage-main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+/* The top block ("All builds" + the header) stays at the top while the page scrolls, and the match bar
+   and the side menu stick right under it (owner 2026-12-09: "this portion should be fixed / sticky").
+   --bp-top is the block's height (PageFrame measures it). Only where there is room, so the fixed part
+   never takes much of the screen: the top block from 960 × 700, the match bar from 1200 × 760 (narrower,
+   its text wraps and it grows tall); phones and short windows scroll it all away as before. */
+.bpage-top { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+@media (min-width: 960px) and (min-height: 700px) {
+  .bpage-top { position: sticky; top: 0; z-index: 20; margin-top: -16px; padding-top: 16px; background: var(--mm-bg, var(--background, #fff)); }
+  .bpage-side { top: calc(var(--bp-top, 0px) + 14px); }
+  .bpage-grid { scroll-margin-top: calc(var(--bp-top, 0px) + 14px); }
+}
+@media (min-width: 1200px) and (min-height: 760px) {
+  .bpage-main > .jd-bar { position: sticky; top: calc(var(--bp-top, 0px) + 14px); z-index: 15; }
+  /* The strip between the top block and the stuck bar: page colour, so nothing shows through. */
+  .bpage-main > .jd-bar::before { content: ''; position: absolute; right: -1px; bottom: 100%; left: -1px; height: 15px; background: var(--mm-bg, var(--background, #fff)); pointer-events: none; }
+}
 .bpage-main > .jd-bar > * { padding: 12px 16px; }
 @media (max-width: 960px) {
   .bpage-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }

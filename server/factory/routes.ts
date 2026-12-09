@@ -47,6 +47,7 @@ import { dedupeActivity, hostedActivityText, hostedDetail } from './customer-tex
 import { liveSnapshot } from './live-status';
 import { checkWorkspaceFile, listWorkspaceDir, readWorkspaceText, sendWorkspaceFile, tailWorkspaceText, writeWorkspaceFile } from './safe-files';
 import { jobRedactor, redactStrings, rememberJobToken } from './redact';
+import { activeRunMs } from './run-time';
 
 type AsyncHandler = (request: Request, response: Response, next: NextFunction) => Promise<unknown>;
 const handle = (handler: AsyncHandler) => (request: Request, response: Response, next: NextFunction) => handler(request, response, next).catch(next);
@@ -429,7 +430,10 @@ export function createFactoryRouter() {
     const account = accountOf(response);
     const jobs = account ? await db.listFactoryJobsForAccount(account.id) : await db.listFactoryJobs();
     const costs = await costsFor(jobs, response);
-    response.json({ jobs: jobs.map((job) => publicJob(job, costs.get(job.id))), scheduler: schedulerFor(jobs) });
+    // run_ms: the time each build really ran (its sessions added up, pauses left out: run-time.ts).
+    const sessions = new Map<string, Array<{ started_at: string; finished_at: string | null }>>();
+    for (const row of await db.listFactoryIterationTimes(jobs.map((job) => job.id))) sessions.set(row.job_id, [...(sessions.get(row.job_id) ?? []), row]);
+    response.json({ jobs: jobs.map((job) => ({ ...publicJob(job, costs.get(job.id)), run_ms: activeRunMs(job, sessions.get(job.id) ?? [], { running: factoryScheduler.isRunning(job.id) }) })), scheduler: schedulerFor(jobs) });
   }));
 
   router.get('/jobs/:id', handle(async (request, response) => {
@@ -443,7 +447,9 @@ export function createFactoryRouter() {
     // `ai`: the AI engine's own spend on this build and its model tier, for the panel's cost meter.
     const ai = await aiNow(engineLedgerPath(job.id)).catch(() => null);
     const aiCap = config.hosted ? await hostedEngineCap(job.id).catch(() => 0) : 0;
-    response.json({ job: { ...publicJob(job, costs.get(job.id)), ...(ai ? { ai: { ...ai, capUsd: aiCap > 0 ? Math.round(aiCap * 100) / 100 : null } } : {}) }, iterations: await db.listFactoryIterations(job.id), reports: [...await listReports(), ...await listReports('factory')] });
+    const iterations = await db.listFactoryIterations(job.id);
+    const run_ms = activeRunMs(job, iterations, { running: factoryScheduler.isRunning(job.id) });
+    response.json({ job: { ...publicJob(job, costs.get(job.id)), run_ms, ...(ai ? { ai: { ...ai, capUsd: aiCap > 0 ? Math.round(aiCap * 100) / 100 : null } } : {}) }, iterations, reports: [...await listReports(), ...await listReports('factory')] });
   }));
   registerAcceptedIssues(router, jobFor);
 
@@ -744,10 +750,13 @@ export function createFactoryRouter() {
     const changedThisRun = [...sectionTimes.values()].filter((at) => at >= startedAt).length;
     // A run that is not going (paused, blocked) stopped at its last status change, not "now".
     const endedAt = job.finished_at ? new Date(job.finished_at).getTime() : factoryScheduler.isRunning(job.id) || ['scaffolding', 'cloning', 'qa_running', 'fixing'].includes(job.status) ? Date.now() : new Date(job.updated_at).getTime();
+    // elapsedMs: start → now/end (the panel's clock: startedAt + elapsedMs is the server's "now").
     const elapsedMs = Math.max(0, endedAt - startedAt);
+    // activeMs: the time the build really ran, pauses left out (run-time.ts): the timer and the pace.
+    const activeMs = activeRunMs(job, await db.listFactoryIterations(job.id), { running: factoryScheduler.isRunning(job.id) }) ?? elapsedMs;
     const remaining = Math.max(0, sectionsPlanned - sectionsBuilt);
-    // Pace = sections written this run per ms; only trusted once a few have landed.
-    const etaMs = remaining > 0 && changedThisRun >= 3 && elapsedMs > 0 ? Math.round(remaining / (changedThisRun / elapsedMs)) : remaining === 0 && sectionsPlanned > 0 ? 0 : null;
+    // Pace = sections written this run per ms of real work; only trusted once a few have landed.
+    const etaMs = remaining > 0 && changedThisRun >= 3 && activeMs > 0 ? Math.round(remaining / (changedThisRun / activeMs)) : remaining === 0 && sectionsPlanned > 0 ? 0 : null;
 
     // Current step: a Cloud build's own step list, else the newest "Phase N" the build's log mentions.
     let step: { n: string; label: string } | null = null;
@@ -787,7 +796,7 @@ export function createFactoryRouter() {
       // the last saved list says.
       ...(cloudSteps ? { steps: job.status === 'cloning' ? cloudSteps.steps : cloudSteps.steps.map((entry) => (entry.status === 'running' ? { ...entry, status: 'pending' as const } : entry)), stepTotals: { done: cloudSteps.done, total: cloudSteps.total } } : {}),
       totals: { pagesPlanned: pages.length, pagesStarted: pages.filter((page) => page.hasTemplate).length, pagesDone: pages.filter((page) => page.built >= page.planned).length, sectionsPlanned, sectionsBuilt, changedThisRun },
-      files, startedAt, elapsedMs, etaMs,
+      files, startedAt, elapsedMs, activeMs, etaMs,
     });
   }));
 

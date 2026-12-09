@@ -510,5 +510,34 @@ Every deploy still needs the owner's explicit "deploy".
   git tag desktop-all-5
   git push origin desktop-all-5
   ```
+  **Done 2026-12-09:** commit `952ac89` (36 files; one file had only a line-ending change), branch and tag `desktop-all-5` pushed at 2026-12-08 22:30 UTC.
+- **Result:** CI uploaded version **1.0.10** at 22:44 UTC (14 minutes). On the server: `windows/latest.yml`, `Manasites-Setup-1.0.10-x64.exe` (157,747,502 bytes), `Manasites-1.0.10-arm64.dmg`, `Manasites-1.0.10-x64.dmg`. The Cloud's download list (`/v1/downloads`) points to 1.0.10 for all three. Every public `manasites.com/dl/...` link answers 200. `win/latest.yml` still says 1.0.8: frozen for the old app id, as planned. (1.0.9 was `desktop-all-4`, which the old receiver refused.)
 - **Step 3, Claude:** after CI (about 20-30 minutes), confirm `windows/latest.yml` and the new installer on the server; then the owner uninstalls 1.0.8 once and installs the new version (`docs/DESKTOP.md`, "App id change").
 
+## Update 2026-12-09 (39): owner's evening notes (web app; standing permission, owner: "start edits now")
+
+Two web-app deploys (`--app`), each after a database backup. No build was running.
+
+- **Release 1, `20261209-062753`:**
+  - Run time on cards and the build page counts only the time the build really ran (Haiku test card: 99 h 26 → 17 min).
+  - Chat Apply and Undo on a stopped theme-zip build borrow a free build slot; no free slot: the plan stays open, nothing charged.
+  - Live code box fills the free height, no page scrollbar.
+  - Build page top and the Match card stay in place while the page scrolls.
+  - Match card title keeps 220 px.
+  - Backup: `/root/db-backups/vibeport-20261209-062747-before-run-time-chat-slot.dump` (64,030 bytes).
+- **Release 2, `20261209-064134`:**
+  - Builds home hero: waves from every edge in four colours (none under Calm).
+  - Chat replies show bold labels and lists; long replies end after a full sentence.
+  - A chat slot borrow no longer writes the build's status line.
+  - Backup: `/root/db-backups/vibeport-20261209-064136-before-waves-chat-text.dump` (64,008 bytes).
+- **Checks before:** `tsc` clean; vitest 1,325 passed, the same 13 headless-browser tests fail (no Chromium on this PC). New tests: `tests/run-time.test.ts`, `tests/owner-notes-1209-evening.test.ts`; more cases in `tests/build-stores.test.ts` and `tests/build-store-orphans.test.ts`.
+- **Checked live in my Chrome tab:**
+  - Cards: 17 min, 41 min, 1 h 21.
+  - Live code: 635 px, no page scrollbar; top block and Match card sticky.
+  - Waves running (5 at once).
+  - Chat replies as lists.
+- **Chat test (owner asked for it):**
+  - Applied the owner's open plan on "Hearth and Wick (Haiku pages test)": the menu and the Home banner.
+  - Result: 2 files sent to the draft theme; page check 4 of 4 → 5 of 5 parts.
+  - Cost: AI $0.09, charged $0 (owner account).
+  - The borrowed build slot was given back.

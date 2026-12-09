@@ -427,6 +427,14 @@ class Repository {
     persistFactoryMemory();
   }
 
+  /** Start and end of every session of these builds, in one query (the build list's run times). */
+  async listFactoryIterationTimes(jobIds: string[]): Promise<Array<Pick<FactoryIterationRecord, 'job_id' | 'started_at' | 'finished_at'>>> {
+    if (!jobIds.length) return [];
+    if (this.pool) return (await this.pool.query<Pick<FactoryIterationRecord, 'job_id' | 'started_at' | 'finished_at'>>('SELECT job_id, started_at, finished_at FROM factory_iterations WHERE job_id = ANY($1::text[])', [jobIds])).rows;
+    const wanted = new Set(jobIds);
+    return [...memory.factoryIterations.values()].filter((item) => wanted.has(item.job_id)).map(({ job_id, started_at, finished_at }) => ({ job_id, started_at, finished_at }));
+  }
+
   async listFactoryIterations(jobId: string) {
     if (this.pool) return (await this.pool.query<FactoryIterationRecord>('SELECT * FROM factory_iterations WHERE job_id=$1 ORDER BY started_at ASC', [jobId])).rows;
     return [...memory.factoryIterations.values()].filter((item) => item.job_id === jobId).sort((a,b) => a.started_at.localeCompare(b.started_at));

@@ -7,6 +7,7 @@ import { Braces, ChevronRight, Code2, FileCode2, FileJson, FileText, Folder, Fol
 import { api } from './api';
 import { motionOff } from '../motion';
 import type { LiveCodeFile } from './types';
+import { useFillHeight } from './useFillHeight';
 
 interface Replay { path: string; before: string[]; typed: string; prefix: string[]; suffix: string[]; mtime: number; truncated: boolean }
 
@@ -91,6 +92,9 @@ export function LiveCode({ jobId, running }: { jobId: string; running: boolean }
   const [closed, setClosed] = useState<Set<string>>(new Set());   // folders the user collapsed
   const [doing, setDoing] = useState<string[]>([]);   // latest steps, shown while no code is on screen
   const body = useRef<HTMLDivElement>(null);
+  // On a build's page the box reaches the bottom of the window (no empty space, no page scrollbar).
+  const mainBox = useRef<HTMLDivElement>(null);
+  useFillHeight(mainBox, { min: 440 });
   const instant = motionOff() || !running;
 
   // Poll for changes. First load: remember everything, replay only the newest file.
@@ -241,7 +245,7 @@ export function LiveCode({ jobId, running }: { jobId: string; running: boolean }
           </span>
           <span className="lc-stats">{written.files} new · {written.lines.toLocaleString()} lines</span>
         </div>
-        <div className="lc-main">
+        <div className="lc-main" ref={mainBox}>
           <aside className="lc-files" aria-label="Theme files">
             {recent.length === 0 && <p className="lc-empty">{error ? 'Not available yet.' : 'No theme files yet.'}</p>}
             {tree.map((group) => {
