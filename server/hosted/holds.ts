@@ -7,6 +7,7 @@
 // spent before this run plus what this run's hold covers (hold ÷ markup). No hold → nothing more
 // may be spent.
 import { db } from '../db';
+import { estimateSettings } from './estimate-flow';
 
 export interface RunHold {
   ref: string;
@@ -107,9 +108,14 @@ export function forgetJob(jobId: string): Promise<void> {
   });
 }
 
-/** Manasites Engine's cap for this build, in engine dollars (see the file comment). */
+/** Manasites Engine's cap for this build, in engine dollars (see the file comment). With "at most" as a
+ *  promise (estimate-flow.ts, phase 4) a customer build may go on to 0.9 × its hold in engine dollars:
+ *  the customer still pays at most the hold (the Cloud never charges more), and the build pauses for
+ *  the owner before it costs us more than it brings in. */
 export async function hostedEngineCap(jobId: string | undefined): Promise<number> {
   const hold = jobId ? await holdFor(jobId) : null;
   if (!hold || !(hold.markup > 0)) return 0;
-  return Math.round((hold.ledgerBefore + hold.amountUsd / hold.markup) * 1e6) / 1e6;
+  const promised = !hold.owner && (await estimateSettings().catch(() => null))?.promise === true;
+  const allowed = promised ? Math.max(hold.amountUsd / hold.markup, 0.9 * hold.amountUsd) : hold.amountUsd / hold.markup;
+  return Math.round((hold.ledgerBefore + allowed) * 1e6) / 1e6;
 }

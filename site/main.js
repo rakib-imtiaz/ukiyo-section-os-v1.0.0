@@ -77,8 +77,9 @@
     const guarantee = Boolean(cfg.guarantee?.show);
     for (const node of $$('[data-guarantee]')) node.hidden = !guarantee;
 
-    // Two equal cards: the desktop app (priced per month, by users) and the web app (priced per site, not
-    // set yet). Each plan is one row: name, who/size, price. One "Coming soon" tag and one button per card.
+    // Today: one card, the desktop app's one plan (see onePlan below). With more plans, or a "web" block in the
+    // config, it draws two equal cards: the desktop app (priced per month, by users) and the web app (priced
+    // per site). Each plan is then one row: name, who/size, price. One "Coming soon" tag and one button per card.
     // Checkout: every row keeps its hidden buy links (data-checkout); enableCheckout() shows them and hides
     // the card's [data-soon-desktop] tag once the Cloud sells that plan. The card's own button always links
     // to the download page (download.html); once checkout is on it turns into a secondary button.
@@ -90,16 +91,43 @@
       ...notes.filter(Boolean).map((text) => h('p', { class: 'pz__note', text })),
       h('div', { class: 'pz__foot' }, foot));
 
-    const desk = cfg.desktop && card('desk', cfg.desktop.title, cfg.desktop.meta, { 'data-soon-desktop': true, text: 'Card checkout soon' },
-      (cfg.desktop.plans || []).map((plan) => h('li', { class: 'pz__row' },
-        h('span', { class: 'pz__name', text: plan.name }),
-        h('span', { class: 'pz__who', text: plan.seatsLabel || '' }),
-        h('span', { class: 'pz__price' }, h('strong', { text: plan.price }), h('small', { text: plan.per === 'a month' ? '/month' : (plan.per || '') })),
-        h('div', { class: 'pz__buy', 'data-buy': true },
-          plan.checkout ? h('a', { class: 'btn btn--primary', href: '#pricing', hidden: true, 'data-checkout': plan.checkout, 'data-buy-label': plan.buyLabel || null, text: plan.buyLabel || 'Subscribe' }) : null,
-          plan.yearly?.checkout ? h('a', { class: 'pcard__alt', href: '#pricing', hidden: true, 'data-checkout': plan.yearly.checkout, text: plan.yearly.label || 'Pay yearly' }) : null))),
-      [cfg.desktop.note],
-      h('a', { class: 'btn btn--primary pz__btn', href: 'download.html', 'data-download-desk': true, text: 'Download the app' }));
+    const per = (plan) => (plan.per === 'a month' ? '/month' : (plan.per || ''));
+    const buy = (plan) => h('div', { class: 'pz__buy', 'data-buy': true },
+      plan.checkout ? h('a', { class: 'btn btn--primary', href: '#pricing', hidden: true, 'data-checkout': plan.checkout, 'data-buy-label': plan.buyLabel || null, text: plan.buyLabel || 'Subscribe' }) : null,
+      plan.yearly?.checkout ? h('a', { class: 'pcard__alt', href: '#pricing', hidden: true, 'data-checkout': plan.yearly.checkout, text: plan.yearly.label || 'Pay yearly' }) : null);
+    const download = () => h('a', { class: 'btn btn--primary pz__btn', href: 'download.html', 'data-download-desk': true, text: 'Download the app' });
+    const deskPlans = cfg.desktop?.plans || [];
+    // One plan and no web card (the client's decision, 2026-12-08): one wide card, the price and the button on
+    // the left, what the plan includes on the right (one column on phones).
+    const onePlan = deskPlans.length === 1 && !cfg.web;
+    const check = () => {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('aria-hidden', 'true');
+      svg.innerHTML = '<path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>';
+      return svg;
+    };
+
+    const desk = cfg.desktop && (onePlan
+      ? h('article', { class: 'pz__card pz__card--desk pz__card--one' },
+        h('header', { class: 'pz__head' }, h('h3', { text: cfg.desktop.title }), h('span', { class: 'ex mono', 'data-soon-desktop': true, text: 'Card checkout soon' })),
+        h('p', { class: 'pz__meta mono', text: cfg.desktop.meta || '' }),
+        h('div', { class: 'pz__one' },
+          h('div', { class: 'pz__main' },
+            h('p', { class: 'pz__plan', text: deskPlans[0].name }),
+            h('p', { class: 'pz__big' }, h('strong', { text: deskPlans[0].price }), h('small', { text: per(deskPlans[0]) })),
+            buy(deskPlans[0]),
+            download()),
+          h('ul', { class: 'pz__incl', 'aria-label': `${deskPlans[0].name} includes` },
+            (cfg.desktop.includes || []).map((text) => h('li', {}, check(), h('span', { text })))),
+          cfg.desktop.note ? h('p', { class: 'pz__note', text: cfg.desktop.note }) : null))
+      : card('desk', cfg.desktop.title, cfg.desktop.meta, { 'data-soon-desktop': true, text: 'Card checkout soon' },
+        deskPlans.map((plan) => h('li', { class: 'pz__row' },
+          h('span', { class: 'pz__name', text: plan.name }),
+          h('span', { class: 'pz__who', text: plan.seatsLabel || '' }),
+          h('span', { class: 'pz__price' }, h('strong', { text: plan.price }), h('small', { text: per(plan) })),
+          buy(plan))),
+        [cfg.desktop.note],
+        download()));
 
     const web = cfg.web && card('web', cfg.web.title, cfg.web.meta, webSoon ? {} : null,
       (cfg.web.plans || []).map((plan) => h('li', { class: 'pz__row' },
@@ -115,6 +143,7 @@
           h('a', { class: 'btn btn--primary pz__btn', href: '#pricing', 'data-app': 'signup', 'data-cta': true, text: cfg.web.button || 'Start a build' })]);
 
     box.classList.add('pz');
+    box.classList.toggle('pz--one', onePlan);
     box.replaceChildren(...[desk, web].filter(Boolean));
     linkApp(box);
     renderSeats(cfg.desktop?.plans || []);

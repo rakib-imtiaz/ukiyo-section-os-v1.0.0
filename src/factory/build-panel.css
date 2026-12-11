@@ -162,3 +162,8 @@
 }
 @media (prefers-reduced-motion: reduce) { .bpage { animation: none; } .bpage-back svg { transition: none; } }
 :root[data-motion='off'] .bpage { animation: none; }
+
+/* "Your website is bigger than we counted" (JobDetail nextBox): Continue / Stop on one line each; full width each on a phone. */
+.jd-ask__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.jd-ask__actions .jd-btn { white-space: nowrap; }
+@media (max-width: 560px) { .jd-ask__actions .jd-btn { flex: 1 1 100%; justify-content: center; } }

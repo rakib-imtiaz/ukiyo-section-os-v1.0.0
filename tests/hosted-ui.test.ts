@@ -128,26 +128,28 @@ describe('brand', () => {
 });
 
 describe('the one wizard stepper (the four-part ruler)', () => {
-  it('online: website, store, permissions, review & start', () => {
-    expect(stepperLabels(true, true)).toEqual(['Website', 'Store', 'Permissions', 'Review & start']);
+  it('online: website, store, app keys, review & start', () => {
+    expect(stepperLabels(true, true)).toEqual(['Website', 'Store', 'App keys', 'Review & start']);
     expect(wizardPhase(0, true)).toBe(0); // about your website
     expect(wizardPhase(1, true)).toBe(0); // is this your website? (the picture)
     expect(wizardPhase(3, true, 0)).toBe(1); // pick the store
     expect(wizardPhase(3, true, 1)).toBe(2); // its keys and their permission check
     expect(wizardPhase(3, true, 2)).toBe(3); // review & start
   });
-  it('desktop: the store-setup choice is part 2; the script ends on "Ready to go" (it grants the permissions after Start)', () => {
-    expect(stepperLabels(false, false)).toEqual(['Website', 'Store', 'Permissions', 'Ready to go']);
-    expect(stepperLabels(false, true)[3]).toBe('Review & start');
-    expect(wizardPhase(2, false)).toBe(1);
-    expect(wizardPhase(3, false)).toBe(3);
+  it('desktop: the same four parts; the store is always connected by hand (owner 2026-12-11: no store bot)', () => {
+    expect(stepperLabels(false)).toEqual(['Website', 'Store', 'App keys', 'Review & start']);
+    expect(stepperLabels(false, false)).toEqual(['Website', 'Store', 'App keys', 'Review & start']);
+    expect(wizardPhase(1, true)).toBe(0); // the picture
+    expect(wizardPhase(3, true, 0)).toBe(1); // the store address
+    expect(wizardPhase(3, true, 1)).toBe(2); // the two keys
+    expect(wizardPhase(3, true, 2)).toBe(3); // review & start
   });
   it('online theme-zip build: website, delivery, review & start (no store, no permissions)', () => {
     expect(stepperLabels(true, true, true)).toEqual(['Website', 'Delivery', 'Review & start']);
     expect(wizardPhase(1, true, 0, true)).toBe(0); // the picture
     expect(wizardPhase(2, true, 0, true)).toBe(1); // how do you want the theme?
     expect(wizardPhase(3, true, 2, true)).toBe(2); // review & start
-    expect(stepperLabels(false, true, true)).toEqual(['Website', 'Store', 'Permissions', 'Review & start']); // desktop: never
+    expect(stepperLabels(false, true, true)).toEqual(['Website', 'Store', 'App keys', 'Review & start']); // desktop: never
   });
 });
 
@@ -263,8 +265,8 @@ describe('credits words (the credits button and Settings)', async () => {
     expect(topupProblem('25', limits)).toBeNull();
     expect(topupProblem('', limits)).toBe('Type an amount in dollars.');
     expect(topupProblem('12.5', limits)).toBe('Use whole dollars.');
-    expect(topupProblem('5', limits)).toBe('From $10.00 to $1000.00.');
-    expect(topupProblem('1001', limits)).toBe('From $10.00 to $1000.00.');
+    expect(topupProblem('5', limits)).toBe('From $10.00 to $1,000.00.');
+    expect(topupProblem('1001', limits)).toBe('From $10.00 to $1,000.00.');
   });
   it('tells the customer where their credit request stands', () => {
     const base = { id: 'cr_1', amountUsd: 25, note: null, createdAt: '2026-11-29T00:00:00Z', decidedAt: null, reply: null, grantedUsd: null };

@@ -53,7 +53,9 @@ export function customerLinks(view: HostedView, role: HostedRole) {
 
 /** The round account button at the right of the top bar: who is signed in, and Sign out.
  *  With `label` (the side rail), the whole row is the button: the round initial, the label, an up/down mark. */
-export function AccountMenu({ email, onSignOut, label }: { email?: string; onSignOut: () => void; label?: ReactNode }) {
+/** onOpenSettings: the desktop app opens its Settings page itself (the web app uses the #settings link).
+ *  signOutLabel: the desktop app says "Sign out of this computer". */
+export function AccountMenu({ email, onSignOut, label, onOpenSettings, signOutLabel = 'Sign out' }: { email?: string; onSignOut: () => void; label?: ReactNode; onOpenSettings?: () => void; signOutLabel?: string }) {
   const [open, setOpen] = useState(false);
   const pop = usePresence(open);
   const box = useRef<HTMLDivElement>(null);
@@ -81,8 +83,10 @@ export function AccountMenu({ email, onSignOut, label }: { email?: string; onSig
       {pop.mounted && (
         <div className="cl-menu cs-pop" data-state={pop.state} role="menu">
           {email && <div className="cl-menu__who"><small>Signed in as</small><EmailLines email={email} /></div>}
-          <a role="menuitem" href="#settings" onClick={() => setOpen(false)}><Settings size={16} aria-hidden /> Settings</a>
-          <button type="button" role="menuitem" onClick={() => { setOpen(false); onSignOut(); }}><LogOut size={16} aria-hidden /> Sign out</button>
+          {onOpenSettings
+            ? <button type="button" role="menuitem" onClick={() => { setOpen(false); onOpenSettings(); }}><Settings size={16} aria-hidden /> Settings</button>
+            : <a role="menuitem" href="#settings" onClick={() => setOpen(false)}><Settings size={16} aria-hidden /> Settings</a>}
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); onSignOut(); }}><LogOut size={16} aria-hidden /> {signOutLabel}</button>
         </div>
       )}
     </div>

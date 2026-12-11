@@ -87,8 +87,8 @@ owner stays correct. Their home folders move with the data folders.
   the matching restart command. So it is right before and after the move. `-Layout new` / `old` force
   one file.
 - **Cloud migration 10**: not tied to the layout. See step 1.
-- **New app setting** `MANASITES_QUOTE_AI_PER_PAGE_USD` (optional, has a default): it has only the new
-  name, so the script has nothing to copy. The `HOSTED_DEV_*` settings are for `npm run hosted:dev` only.
+- **Old app setting** `MANASITES_QUOTE_AI_PER_PAGE_USD`: no longer read since 2026-12-11 (the cost
+  estimate replaced it; `docs/HOSTED.md`). If it is in `app.env`, it can be left out. The `HOSTED_DEV_*` settings are for `npm run hosted:dev` only.
 - **`deploy-app.sh`** (finds running builds in the right database) and the upload receiver already
   follow `SERVER_LAYOUT` / the new path first.
 

@@ -20,8 +20,9 @@ export const brand = () => 'Manasites';
  *  until those are renamed too; on screen it always says Manasites. */
 export const brandText = (text: string) => text.replace(/\b(?:ThemeBot|Vibeport)\b/g, 'Manasites');
 
-/** "$4.20" — credits are US dollars. */
-export const money = (usd: number | null | undefined) => (usd == null || !Number.isFinite(usd) ? '—' : `$${usd.toFixed(2)}`);
+/** "$4.20", "$3,514.50" — credits are US dollars; thousands get a comma (stress test 2026-12-11:
+ *  "$123456.00" was hard to read). */
+export const money = (usd: number | null | undefined) => (usd == null || !Number.isFinite(usd) ? '—' : `$${usd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 
 // The web app's pages live in the address bar (#builds, #new, …), one browser-history entry each, so
 // Back and Forward move between them. Anything after the page name ("#builds/…") is left to that page.

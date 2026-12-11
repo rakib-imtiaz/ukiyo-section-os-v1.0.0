@@ -785,7 +785,8 @@ html.motion details[open]::details-content { block-size: auto; }
 .pz__card { display: flex; flex-direction: column; padding: 26px 26px 22px; border: 1px solid #262B3B; border-radius: 16px; background: linear-gradient(180deg, #161a27, #131622); color: var(--on-dark); }
 .pz__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .pz__head h3 { font: 600 22px/1.1 var(--font-head); letter-spacing: -.02em; color: #F7F6F2; }
-.pz__head .ex { margin: 0; }
+.pz__head .ex { margin: 0; white-space: nowrap; }
+@media (max-width: 360px) { .pz__head { flex-wrap: wrap; row-gap: 10px; } }
 .pz__meta { margin: 8px 0 18px; font-size: 12px; letter-spacing: .04em; color: var(--on-dark-3); }
 .pz__rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid #262B3B; }
 .pz__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name price" "who price" "buy buy"; column-gap: 16px; padding: 14px 0; border-bottom: 1px solid #262B3B; }
@@ -803,6 +804,28 @@ html.motion details[open]::details-content { block-size: auto; }
 .pz__cta-note { margin: 0 0 10px; font-size: 13.5px; line-height: 1.5; color: var(--on-dark-2); }
 .pz .btn--soon { background: transparent; color: var(--on-dark-3); border-color: #2C3145; }
 @media (max-width: 560px) { .pz__card { padding: 20px 18px 18px; } .pz__price strong { font-size: 22px; } }
+
+/* One plan (since 2026-12-08): one wide card. Left: plan name, big price, button. Right: what it includes. */
+.prices.pz--one { grid-template-columns: minmax(0, 1fr); }
+.pz__card--one { padding: 30px 32px 32px; }
+.pz__one { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; padding-top: 24px; border-top: 1px solid #262B3B; }
+.pz__plan { margin: 0; font-weight: 600; font-size: 15px; color: #F7F6F2; }
+.pz__big { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; margin: 12px 0 24px; }
+.pz__big strong { min-width: 0; font: 600 60px/1 var(--font-head); letter-spacing: -.04em; color: #F7F6F2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.pz__big small { font-size: 14px; color: var(--on-dark-3); }
+.pz__main .pz__buy:has(a:not([hidden])) { margin: 0 0 10px; }
+.pz__incl { list-style: none; margin: 0; padding: 0; align-self: start; }
+.pz__incl li { display: flex; align-items: flex-start; gap: 12px; padding: 13px 0; border-bottom: 1px solid #262B3B; font-size: 15px; line-height: 1.45; color: var(--on-dark-2); }
+.pz__incl li:first-child { padding-top: 0; }
+.pz__incl li:last-child { padding-bottom: 0; border-bottom: 0; }
+.pz__incl svg { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--blue-line); }
+.pz__one .pz__note { grid-column: 1 / -1; margin: 0; }
+@media (min-width: 760px) {
+  .pz__one { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 0; }
+  .pz__main { padding-right: 36px; border-right: 1px solid #262B3B; }
+  .pz__incl { padding-left: 36px; }
+}
+@media (max-width: 560px) { .pz__card--one { padding: 22px 18px 20px; } .pz__big strong { font-size: clamp(34px, 12vw, 48px); } .pz__one { padding-top: 20px; } }
 
 /* ---------- Block reveal (next.js, 2026-11-28): the lower sections build up block by block as they scroll in,
    once: eyebrow, headline (line by line), text, then each card, row and item, about 65 ms apart. Hidden states

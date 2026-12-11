@@ -7,6 +7,13 @@ export interface HostedSettings {
   availableUsd?: number | null; buildBudgetUsd?: number; budgetLimitedByCredits?: boolean; minRunUsd?: number;
   /** The account chose its own starting budget (the pop-up then starts on it, not on the recommended amount). */
   budgetChosen?: boolean;
+  /** The cost estimate's switches: autoBudget = the build holds its "at most", no budget question. */
+  estimateMode?: { autoBudget: boolean; promise: boolean };
+}
+
+/** The upload's id in a web upload's path (…/<id>/react_files), for its zip scan. */
+export function intakeIdOf(reactFilesPath: string | null | undefined): string | null {
+  return reactFilesPath?.match(/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})[\\/]react_files[\\/]?$/i)?.[1] ?? null;
 }
 export type SignupMode = 'open' | 'invite' | 'closed';
 /** The sign-in page's "Create account" copy. mode/creditsUsd are null when the account service doesn't say. */
@@ -30,8 +37,18 @@ export interface AutoRecharge {
   testMode: boolean;
   lastAttempt: { status: 'pending' | 'succeeded' | 'failed'; amountUsd: number; at: string | null; error: string | null } | null;
 }
-/** The credit estimate on the review step (server/hosted/quote.ts): credits only. */
-export interface BuildQuote { pages: number; lowUsd: number; highUsd: number; runBudgetUsd: number; availableUsd: number | null; aboveBudget: boolean; shortOfCredits: boolean; typical?: { fromPages: number; toPages: number } }
+/** The cost estimate (server/hosted/estimate.ts): credits only, never AI prices. */
+export interface PublicEstimate {
+  stage: 'upload' | 'typical' | 'plan';
+  pages: number;
+  /** false: the pages could not be counted (a typical site). */
+  sure: boolean;
+  aboutUsd: number; atMostUsd: number;
+  fixRound: { aboutUsd: number; atMostUsd: number };
+  facts?: { templates?: number; three?: boolean; dataPages?: number; sections?: number };
+}
+/** The credit estimate on the review step (server/hosted/quote.ts): lowUsd = "about", highUsd = "at most". */
+export interface BuildQuote { pages: number; lowUsd: number; highUsd: number; runBudgetUsd: number; availableUsd: number | null; aboveBudget: boolean; shortOfCredits: boolean; typical?: { fromPages: number; toPages: number }; estimate?: PublicEstimate }
 export interface TopupConfirmation { status: 'paid' | 'pending' | 'expired'; applied: boolean; creditsUsd: number | null; credits: HostedCredits }
 export interface HostedMe {
   signedIn: boolean; demo: boolean; account?: HostedAccount; credits?: HostedCredits; settings?: HostedSettings; cloudError?: string;
@@ -105,8 +122,8 @@ export const hostedApi = {
   billingPortal: () => request<{ url: string }>('/billing-portal', { method: 'POST', body: JSON.stringify({}) }),
   autoRecharge: () => request<AutoRecharge>('/auto-recharge'),
   saveAutoRecharge: (body: { enabled?: boolean; lowUsd?: number; targetUsd?: number; consent?: boolean; removeCard?: boolean }) => request<AutoRecharge>('/auto-recharge', { method: 'PUT', body: JSON.stringify(body) }),
-  /** pages 0 or less: the range of a typical site (the page count is not known yet). */
-  quote: (pages: number, budgetUsd?: number) => request<BuildQuote>(`/quote?${new URLSearchParams({ ...(pages > 0 ? { pages: String(pages) } : {}), ...(budgetUsd ? { budget: String(budgetUsd) } : {}) }).toString()}`),
+  /** `intake`: the upload's id (its zip scan); pages 0 or less and no upload: a typical site. */
+  quote: (pages: number, budgetUsd?: number, intake?: string | null) => request<BuildQuote>(`/quote?${new URLSearchParams({ ...(pages > 0 ? { pages: String(pages) } : {}), ...(budgetUsd ? { budget: String(budgetUsd) } : {}), ...(intake ? { intake } : {}) }).toString()}`),
   /** A build's own budget ("Cost and budget" pop-up). While it runs, the new budget applies from the next run. */
   setJobBudget: (jobId: string, budgetUsd: number, rememberBudget = false) => request<{ budgetUsd: number; chargedUsd: number; leftUsd: number; appliesNextRun: boolean }>(`/jobs/${encodeURIComponent(jobId)}/budget`, { method: 'PUT', body: JSON.stringify({ budgetUsd, rememberBudget }) }),
   usage: (from: string, to: string) => request<UsageDashboard>(`/admin/usage?from=${from}&to=${to}`),

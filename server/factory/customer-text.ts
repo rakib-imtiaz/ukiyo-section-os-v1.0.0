@@ -14,6 +14,23 @@ export const HOSTED_AI_PAUSED = 'The AI engine is not available right now, so th
 
 /** A check that could not read the draft theme on too many pages: it gave no score and started no fix round. */
 export const HOSTED_CHECK_FAILED_THEME = 'The check could not read the draft theme on several pages, so it gave no score and no fix round ran. Nothing was charged for it. Press Run check to try again; if it happens again, contact Manasites support.';
+/** A check that could not get past the store's own password page (a locked store, no or a wrong
+ *  store password on the build). The build page shows a "Store password" field with this text. */
+export const HOSTED_CHECK_STORE_PASSWORD = 'The check could not open your store: it asks for a password. Enter the store password below, then press Save and run check. Nothing was charged for the check.';
+
+/** The raw stop text of a check that saw the storefront password page. Two wordings: the server's own
+ *  check (templates/factory/qa/section-compare.mjs, via qa.ts): "QA capture failed — the check could not
+ *  read the draft theme on 26 of 26 pages (the storefront password page showed instead of the theme)";
+ *  the Cloud check (cloud/src/qa/segment.ts, via qa-cloud.ts): "… the storefront password page is still
+ *  showing — check the store password". */
+const STORE_PASSWORD_STOP = /storefront password page (?:showed instead of the theme|is still showing)/i;
+
+/** True when a build stopped because its check could not get past the store's password page. */
+export function needsStorePassword(job: { status_detail?: string | null; error?: string | null; delivery?: string | null }): boolean {
+  if (job.delivery === 'download') return false; // a Manasites build store: its password is ours
+  return [job.status_detail, job.error].some((text) => Boolean(text) && /QA capture failed/i.test(text!) && STORE_PASSWORD_STOP.test(text!));
+}
+
 /** A check that could not open most pages of the customer's website. */
 export const HOSTED_CHECK_FAILED_SITE = 'The check could not open most pages of your website, so it gave no score and no fix round ran. Nothing was charged for it. Make sure your website is online, then press Run check.';
 /** A build without the website's source files. */
@@ -35,6 +52,7 @@ export function hostedDetail(text: string | null): string | null {
   if (/Anthropic|API key|Claude CLI|Cannot launch/i.test(text)) return 'The AI engine could not start. Press Retry in a few minutes.';
   // The capture-health guard stopped a check (qa.ts / qa-cloud.ts): no score, no fix round, no charge.
   if (/QA capture failed — the check could not read the React site/i.test(text)) return HOSTED_CHECK_FAILED_SITE;
+  if (/QA capture failed/i.test(text) && STORE_PASSWORD_STOP.test(text)) return HOSTED_CHECK_STORE_PASSWORD;
   if (/QA capture failed/i.test(text)) return HOSTED_CHECK_FAILED_THEME;
   // The build has no React source (a link-only build): the AI's own BLOCKED.md text is not for customers.
   if (/React source missing|react_files\/?` (?:exists but )?is (?:completely )?empty/i.test(text)) return HOSTED_SOURCE_MISSING;

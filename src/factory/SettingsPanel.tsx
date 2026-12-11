@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Activity, Bot, Sparkles, Camera, CheckCircle2, ChevronDown, Chrome, Columns3, ExternalLink, Globe, LogOut, Store, UserMinus, UserPlus, UserRound, Clock3, Cpu, Eraser, FlaskConical, FolderCog, Gauge, Hammer, Hourglass, KeyRound, LayoutList, Layers, ListPlus, MousePointerClick, OctagonPause, PauseCircle, RefreshCw, Repeat2, Save, ScanSearch, ShieldCheck, SlidersHorizontal, Target, TimerReset, TrendingUp, TriangleAlert, Type, Wrench, XCircle } from 'lucide-react';
+import { Activity, Bot, Sparkles, Camera, CheckCircle2, ChevronDown, Columns3, Store, Clock3, Cpu, Eraser, FlaskConical, FolderCog, Gauge, Hammer, Hourglass, KeyRound, LayoutList, Layers, ListPlus, MousePointerClick, OctagonPause, PauseCircle, RefreshCw, Repeat2, Save, ScanSearch, ShieldCheck, SlidersHorizontal, Target, TimerReset, TrendingUp, TriangleAlert, Type, Wrench, XCircle } from 'lucide-react';
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, ConfirmDialog, Field, Separator, Slider, Spinner, Switch, Tabs, useToast } from './ui';
 import { api } from './api';
 import { animationsEnabled, setAnimationsEnabled, systemReducedMotion } from '../motion';
@@ -170,86 +170,9 @@ function AnimationsCard() {
   );
 }
 
-type BrowserPage = 'shopify' | 'shopify-accounts' | 'google-add' | 'google-manage';
-
-/** The Manasites browser: its own Chrome profile the setup script signs in with. Lets the user
- *  open it on the account pages to add or remove Google / Shopify accounts, or sign out of all. */
-function ManasitesBrowser() {
-  const toast = useToast();
-  const [profile, setProfile] = useState<{ exists: boolean; path: string; inUse: boolean } | null>(null);
-  const [opening, setOpening] = useState<BrowserPage | null>(null);
-  const [confirmReset, setConfirmReset] = useState(false);
-  const refresh = () => api.easyProfile().then(setProfile).catch(() => setProfile(null));
-  useEffect(() => { void refresh(); }, []);
-
-  const open = async (page: BrowserPage, title: string) => {
-    setOpening(page);
-    try { await api.easySigninWindow(page); toast.push({ title, detail: 'Look for the new Chrome window.', variant: 'success' }); void refresh(); }
-    catch (error) { toast.push({ title: 'Could not open the window', detail: error instanceof Error ? error.message : undefined, variant: 'destructive' }); }
-    finally { setOpening(null); }
-  };
-
-  const rows: { page: BrowserPage; icon: ReactNode; label: string; help: string; action: string }[] = [
-    { page: 'google-add', icon: <UserPlus />, label: 'Add a Google account', help: 'Sign in with another Google account the setup can use.', action: 'Add account' },
-    { page: 'google-manage', icon: <UserMinus />, label: 'Remove Google accounts', help: 'See which Google accounts are signed in and remove the ones you don’t want.', action: 'Manage' },
-    { page: 'shopify-accounts', icon: <Store />, label: 'Shopify accounts', help: 'Switch, add or log out of Shopify accounts.', action: 'Manage' },
-    { page: 'shopify', icon: <Globe />, label: 'Open Shopify admin', help: 'Opens the window on Shopify, the page the setup starts from.', action: 'Open' },
-  ];
-
-  return (
-    <Card>
-      <SectionHeader icon={<Chrome />} title="Manasites browser" description="The separate Chrome window Manasites signs in with when it sets up your stores. Your everyday Chrome is never touched." />
-      <CardContent className="flex flex-col gap-4">
-        {profile?.inUse && (
-          <p className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/5 px-3.5 py-2.5 text-[13px] font-semibold leading-relaxed text-warning">
-            <TriangleAlert className="mt-0.5 size-4 shrink-0" /> The setup is using this browser right now. Wait for it to finish before changing accounts.
-          </p>
-        )}
-        {rows.map((row, index) => (
-          <div key={row.page} className="flex flex-col gap-4">
-            {index > 0 && <Separator />}
-            <div className="flex items-center justify-between gap-4">
-              <div className="min-w-0">
-                <p className="flex items-center gap-2 text-[15px] font-bold [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground">{row.icon} {row.label}</p>
-                <p className="mt-0.5 text-[13px] font-medium leading-relaxed text-muted-foreground">{row.help}</p>
-              </div>
-              <Button size="sm" variant="outline" disabled={opening != null || profile?.inUse} onClick={() => void open(row.page, row.label)}>
-                {opening === row.page ? <Spinner /> : <ExternalLink />} {row.action}
-              </Button>
-            </div>
-          </div>
-        ))}
-        <Separator />
-        <div className="flex items-center justify-between gap-4">
-          <div className="min-w-0">
-            <p className="flex items-center gap-2 text-[15px] font-bold text-destructive [&_svg]:size-4 [&_svg]:shrink-0"><LogOut /> Sign out of everything</p>
-            <p className="mt-0.5 text-[13px] font-medium leading-relaxed text-muted-foreground">
-              {profile?.exists === false ? 'Nothing is signed in yet.' : 'Starts the Manasites browser fresh, signed out of every Google and Shopify account. Close its window first.'}
-            </p>
-          </div>
-          <Button size="sm" variant="outline" className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive" disabled={!profile?.exists || profile.inUse} onClick={() => setConfirmReset(true)}>Sign out</Button>
-        </div>
-      </CardContent>
-      <ConfirmDialog
-        open={confirmReset} destructive title="Sign out of every account?"
-        description="The Manasites browser forgets all its Google and Shopify sign-ins. Next time you set up a store you'll sign in again. Your stores and builds are not affected."
-        confirmLabel="Sign out of everything"
-        onCancel={() => setConfirmReset(false)}
-        onConfirm={async () => {
-          setConfirmReset(false);
-          try { await api.easyProfileReset(); toast.push({ title: 'Signed out of everything', detail: 'The Manasites browser starts fresh next time.', variant: 'success' }); }
-          catch (error) { toast.push({ title: 'Could not sign out', detail: error instanceof Error ? error.message : undefined, variant: 'destructive' }); }
-          void refresh();
-        }}
-      />
-    </Card>
-  );
-}
-
-type SettingsTab = 'accounts' | 'building' | 'quality' | 'advanced';
+type SettingsTab = 'building' | 'quality' | 'advanced';
 const TAB_KEY = 'manasites-settings-tab';
 const SETTINGS_TABS: { id: SettingsTab; label: string; icon: ReactNode; intro: string }[] = [
-  { id: 'accounts', label: 'Accounts', icon: <UserRound />, intro: 'The Google and Shopify accounts Manasites signs in with to set up your stores.' },
   { id: 'building', label: 'Speed', icon: <Gauge />, intro: 'Which AI builds your themes and how many stores are built at once.' },
   { id: 'quality', label: 'Quality', icon: <Target />, intro: 'How closely the store must match your website before a build is done.' },
   { id: 'advanced', label: 'Advanced', icon: <SlidersHorizontal />, intro: 'Time limits, system checks and developer options. The defaults suit most people.' },
@@ -261,7 +184,7 @@ export function SettingsPanel({ jobs, refreshFleet }: { jobs: Job[]; refreshFlee
   const [draft, setDraft] = useState<FactorySettings | null>(null);
   const [saving, setSaving] = useState(false);
   const [danger, setDanger] = useState<'killAll' | 'clearQueue' | 'reset' | null>(null);
-  const [tab, setTab] = useState<SettingsTab>(() => { try { const saved = localStorage.getItem(TAB_KEY); return SETTINGS_TABS.some((entry) => entry.id === saved) ? saved as SettingsTab : 'accounts'; } catch { return 'accounts'; } });
+  const [tab, setTab] = useState<SettingsTab>(() => { try { const saved = localStorage.getItem(TAB_KEY); return SETTINGS_TABS.some((entry) => entry.id === saved) ? saved as SettingsTab : 'building'; } catch { return 'building'; } });
   const chooseTab = (next: SettingsTab) => { setTab(next); try { localStorage.setItem(TAB_KEY, next); } catch { /* per-viewer convenience only */ } };
 
   useEffect(() => { void api.settings().then((data) => { setResponse(data); setDraft(data.settings); }); }, []);
@@ -300,8 +223,6 @@ export function SettingsPanel({ jobs, refreshFleet }: { jobs: Job[]; refreshFlee
       </div>
 
       <div key={tab} className="stagger flex flex-col gap-5">
-      {tab === 'accounts' && <ManasitesBrowser />}
-
       {tab === 'building' && (<>
       <AnimationsCard />
       <Card>

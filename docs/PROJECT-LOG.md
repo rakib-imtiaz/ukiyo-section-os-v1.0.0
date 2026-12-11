@@ -4,6 +4,104 @@ Newest entries at the top. No passwords or keys in this file — those live in t
 
 ---
 
+## 2026-12-11 (afternoon): "Check for updates" button in the desktop app
+
+- **Ask (owner):** "add a button for check updates and it will check for updates and update it if we click."
+- **Built:** Connections → "Manasites app" row with one button, and a rail row while an update is found, downloading or ready. Windows keeps its self-updater. The unsigned Mac app now updates itself: it finds the newest installer on the download list, downloads it, checks it, and swaps it in when the app quits. If it can't replace itself, it opens the installer in Finder.
+- **Limits:** it reaches users with 1.0.12; Mac users on 1.0.11 install 1.0.12 by hand once. The Mac swap was tested only with mocks and dummy folders; it needs one real Mac run (1.0.12 → 1.0.13).
+- **Disk:** C: had 30 MB free during the check. 61 throwaway headless-Chrome profiles from my screenshot scripts (1.9 GB, Dec 7–11, none in use) were deleted; C: then had about 2 GB free. The scripts now reuse one profile.
+
+## 2026-12-11 (night): store bot removed, one store takes many builds, web app deployed
+
+- **Decision (owner):** "completely remove the bot part from desktop version … from now there will be clear steps and only the user has to provide the client id and pass for their store." The bot made the steps complex and caused problems.
+- **What changed:** the desktop New build has the same four steps as the web: Website, Store, App keys, Review & start. The keys screen on both shows six plain steps for Shopify's Dev Dashboard, with a "Copy the list" button for the permissions. The Manasites browser, the key-fetching bots and the "Setting up <store>" screen are gone from the screens. The server code of the bot stays for now (unused; TODO item).
+- **Store question (owner):** "does every build need a separate client id and pass?" No: the keys are saved once per store. A bug made a finished build (and draft, paused, blocked ones) hold its store, so a new build on the same store was refused. Fixed: only a working build holds the store, and the other build actions now wait with a clear message.
+- **Deploy:** web app `20261211-055509-712f4c3` (owner: "after the fix, deploy it"). It also carries the cost estimate, with both switches OFF. Backup: `/root/db-backups/vibeport-20261211-055442-before-store-bot-removal.dump`. No database change.
+- **Desktop:** these changes reach desktop users only with 1.0.12. The owner commits and tags; Mac users download it by hand (no update prompt on the unsigned Mac app).
+
+## 2026-12-11 (later): cost estimate built, phases 0–5 (deployed later that night, switches OFF)
+
+- **Decision:** the owner said "go all" on Fable's cost estimate plan (D1–D7 with the plan's defaults).
+  Phases 3–4 change what customers pay, so they sit behind two switches that stay OFF until the owner
+  and Patrick turn them on.
+- **Phase 0 (read-only, on the server's 16 web builds):** the zip scan counts the same pages as the
+  plan on 6 of 7 sites. Mean error of the build cost: today's formula 38%, the new upload estimate 22%,
+  after planning 16%. Results: `_deliverables/2026-12-11_cost-estimate-plan/phase0-backtest.md`.
+- **What customers see (switches off):** "About $X · at most $Y" of credits on the review step and in
+  the budget pop-up, from a scan of their zip (no AI). After planning, a closer estimate. During the
+  pages, "$X used · about $Y to go". A fix-round line. Credits only: never AI prices or the markup.
+  Money now shows thousands commas ("$3,514.50").
+- **Owner switches** (Admin → Settings → Cost estimate): "Budget from the estimate" (no budget question;
+  one question when the plan is bigger than counted) and "'At most' is a promise" (Manasites covers a
+  build that costs more, up to 90% of the held credits). Both need only the web app: no Cloud deploy,
+  no database migration.
+- **Learning:** every estimate and run end goes to `.factory/estimates.jsonl`. From 5 finished sites
+  the estimate corrects itself; from 9 it sets "at most" at the 90% level. The admin card shows
+  estimate vs real, alerts, and a drift alarm.
+- **Checks:** `tsc` clean; full test suite passes except the 13 known headless-browser tests; screens
+  checked in a local demo copy (light, dark, 1440 and 390 px, real / huge / tiny values).
+- **Deploy:** backup taken (`/root/db-backups/vibeport-20261210-213240-before-cost-estimate.dump`);
+  the deploy itself was blocked by auto mode until the owner says "deploy".
+
+## 2026-12-11: Builds page lane fix (web app LIVE) + cost estimate plan (Fable)
+
+- **Lane fix (live, web app `20261210-202218-712f4c3`):** the stage lane on the Builds page said "Fixing 3" while nothing was fixing. A build with a check round was put on Fixing, the step numbers counted stopped builds, and stopped builds stayed on the lane. Now: Fixing only for a build fixing now; a stopped build rests where its work stopped; builds stopped by the owner leave the lane. A 100-build simulation also fixed three layout faults (crowded steps, a hidden and cut "+N", phone labels). Record: `docs/launch-setup/06-deploy.md` update 45. Pictures: `_deliverables/2026-12-11_build-lane-fix/`.
+- **Cost estimate plan (owner: "can we predict the budget when the customer uploads the zip", then "run the fable and plan this … how other sites estimate"):** Fable read the cost data of the 15 web builds, the estimate code and the build recipe, looked at how others price this work, and backtested formulas. Plan: `_deliverables/2026-12-11_cost-estimate-plan/PLAN.md` (+ `build-cost-data.md`, `backtest.py`, `backtest-output.txt`).
+  - **Others:** none of the AI builders checked (Replit, Lovable, Bolt, v0, Devin, Cursor, Copilot) shows a price before the work; they show a meter and a cap, and surprise bills are their top complaint. Agencies quote by unique design, not by page. Closest model: Xometry (upload a file, instant price learned from past jobs). Research: an AI guessing its own cost is weak; forecasting during the run from the parts done works much better.
+  - **Our cost drivers:** page steps are 48–89% of a build; cost per page varies 3.7× between sites (small or shared pages about half); three.js about +30% (one site); fix rounds 0–38% extra and not predictable from the zip; the same site built again varies ±4–16%. The upload page counter stops at 24 pages and skips dynamic routes.
+  - **Proposal:** scan the zip (no AI) → "About $X · at most $Y" → estimate again after the planning step → "used / to go" during the build → fix rounds on their own line → learn from each build. "At most" becomes the hidden safety limit, so the customer never sets a budget.
+  - **Backtest (9 builds, 4 sites):** today's formula 43% mean error, range 2.6× wide; proposed 19%, range 1.4×; on unseen sites 29%. So about ±30% at upload for now.
+  - **Decisions:** D1 (read the server for a real backtest) and D2 (ship the display-only estimate) need the owner; D3–D5 (no budget question, promise "at most", planning step free or charged) change billing and need the owner and Patrick.
+
+## 2026-12-10 (night): store password pause + stuck build fix (web app LIVE)
+
+- **Problem:** Patrick's build "Omari`" paused with "The check could not read the draft theme on several pages … contact Manasites support". His store is password protected and the build had no store password, so every check saw the password page. Each failed check also used up one of the 5 rounds. His Resume after round 5 then hit a bug: the rounds went up to 10 but the loop still ended at 5, so the build stayed "Building your theme" with nothing running, and the deploy guard refused deploys.
+- **Fix (live, web app `20261210-174149-712f4c3`):** a clear message and a Store password field with "Save and run check" on the stopped build; the round limit fix; a safety net so no run can end while its build still shows as running; the Admin shows each stopped build's real stop text.
+- **Patrick:** he pressed Stop on "Omari`" at 11:50 UTC. His build "WC1" is stopped on the same password page. He enters his store password (Shopify: Online Store → Preferences → Password protection) on the build and presses "Save and run check", or turns the password off.
+- **Open ideas (owner's call):** ask for the store password when a store is connected and test it at once; a 5-second "is the store locked?" test before each check; failed checks do not use up a round; take the per-build budget out of the customer's way. Record: `docs/launch-setup/06-deploy.md` update 44.
+
+## 2026-12-10 (evening): landing page pricing is one plan, $499 a month (LIVE)
+
+- **Decision:** Patrick, by email on 2026-12-08: "we only do one membership and that is Desktop app and specifically for agencies, we have one plan which is $499 a month."
+- **What changed:** the Pricing section shows one wide card: Desktop app, for agencies, billed monthly; Agency plan $499 /month; Download the app; includes 10 users on one account, one computer per user at a time, Windows and Mac (beta), your own AI engine account. The Web app card (Small / Medium / Large, "price soon") and the Solo ($79) and Studio ($199) rows are gone. The menu label "Per site" is now "One plan". The download page names the plan.
+- **Not changed:** card checkout. The $499 plan has no Stripe price or Cloud catalog key yet, so the card still says "Card checkout soon" (a Cloud and money change: the owner's OK). The "Sign up" / "Start a build" buttons still open the web app (question to the owner and Patrick in TODO).
+- **Checks:** on screen at 1440 / 1024 / 760 / 390 / 320 px, with a huge test price and long lines: nothing cut, no overflow. New test `tests/site-pricing.test.ts`. Pictures: `_deliverables/2026-12-10_one-plan-pricing/`.
+- **Live:** the owner ran the site deploy: landing page `20261210-102434-712f4c3`. The owner's browser first showed the old page (no `Cache-Control` on the site's HTML); a reload showed the new card. Record: `docs/launch-setup/06-deploy.md`, update 43.
+
+---
+
+## 2026-12-10 (later): five desktop screens redesigned in the clean look (local, not shipped)
+
+- **Why:** the owner's screenshots: "this needs to be full redesigned to look more professional", "this side bar also old design". The owner approved the plan with "go".
+- **What changed:** the desktop side rail is now the web rail (fold, tooltips, account menu with "Sign out of this computer"). Connections is one list of rows, without "Build a new store". The store setup screen is one progress card with the log folded away and one sign-in card. New build has a thin progress line, one column of choices and the check method under "More options". "Is this your website?" is white/onyx with a lime accent instead of navy and orange.
+- **Also:** Admin → AI engine hides the "Cheap first, then escalate to" column (the feature is not built).
+- **Checks:** checked on screen locally (light and dark, 1280 / 957 / 600 px, long names); `tsc` clean; 29 tests in `tests/owner-notes-1210.test.ts`. Full suite: only the 13 known browser tests fail (Playwright browser missing); `build-resume` failed under load and passes alone.
+- **Pictures:** `_deliverables/2026-12-10_redesign-five-screens/` (17).
+- **Not shipped:** the web app gets the shared parts (New build line, choice rows, website scene, log box) with the next web deploy, after an on-screen check of the web New build. Desktop users get all five with 1.0.12, on the owner's "deploy".
+
+## 2026-12-10: desktop 1.0.11 released; Usage table and owner's screenshot fixes live (Updates 40 and 41)
+
+- **Desktop 1.0.11:** released on the owner's "deploy" (tag `desktop-all-6`). Claude ran the commit and the tag itself; the owner normally runs commits.
+- **Patrick's Mac test:** found these Mac problems (in `TODO.md`):
+  - the app is unsigned, so it can't update itself
+  - the Claude sign-in always says "signed in" and hides the real reason
+  - "I've signed in" opens blank Chrome windows
+- **Owner decision:** "we aren't doing anything cost related on our end". Our build stores stay web only, and agencies use their own practice store.
+- **Live (web app):**
+  - the Usage Builds table fits its card
+  - Connections sizing
+  - New build step names
+  - the Stop button
+  - the setup log colours
+  - The owner ran the database backup and the deploy, because auto mode blocked both for Claude.
+- **Margin, explained to the owner:** what customers were charged minus the AI cost of those runs. At ×2 markup it is always about 50%. It is credits, not cash, until payments go live. AI for unpaid runs ($12.03 in 30 days: owner builds, waived failures, internal calls) is not in it.
+- **Waiting on the owner:**
+  - the five-screen redesign (desktop side rail, New build, store setup, "Is this your website?", Connections)
+  - hiding the "Cheap first, then escalate to" column (the feature isn't built)
+  - the next web-app deploy, for the "By AI model" fix
+
+---
+
 ## 2026-12-09 (night): owner's evening notes done; three plans wait for the owner (deployed, Update 39)
 
 - **Owner asked:** "start edits now", "after the builds put a theme to test and also use the chat to rework some of the interface changes and see if it works or not", then went to sleep.

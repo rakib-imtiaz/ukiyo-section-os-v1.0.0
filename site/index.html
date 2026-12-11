@@ -19,8 +19,8 @@
   Sign-up links: data-app="signup" opens the web app at <app url>?signup=1 ("Create an account"); plain
   data-app ("Sign in") opens the app's address as is. download.html is the desktop app's download page.
 
-  Prices and plan text: ONE place, the <script id="pricing-config"> block in the Pricing section (PENDING CLIENT
-  APPROVAL). main.js draws the price cards, the agencies seat picker and the phone bar's "From ..." line from it.
+  Prices and plan text: ONE place, the <script id="pricing-config"> block in the Pricing section (one plan since
+  2026-12-08: the desktop app for agencies, $499 a month). main.js draws the price card from it.
   Card checkout: buttons with data-checkout="<catalog key>" become Stripe checkout links only when the Cloud
   says that key is on sale (GET /v1/billing/catalog). Setup: docs/launch-setup/08-stripe.md.
 
@@ -119,7 +119,7 @@
           <li style="--i:1"><a href="#verify" data-nv="verify"><b class="mono">02</b><span>The check<small class="mono">Match score</small></span></a></li>
           <li style="--i:2"><a href="#receive" data-nv="receive"><b class="mono">03</b><span>What you get<small class="mono">Theme, pages, report</small></span></a></li>
           <li style="--i:3"><a href="#draft" data-nv="draft"><b class="mono">04</b><span>Draft first<small class="mono">You publish</small></span></a></li>
-          <li style="--i:4"><a href="#pricing" data-nv="pricing"><b class="mono">05</b><span>Pricing<small class="mono">Per site</small></span></a></li>
+          <li style="--i:4"><a href="#pricing" data-nv="pricing"><b class="mono">05</b><span>Pricing<small class="mono">One plan</small></span></a></li>
           <li style="--i:5"><a href="#faq" data-nv="faq"><b class="mono">06</b><span>FAQ<small class="mono">Good to know</small></span></a></li>
           <li style="--i:6"><a href="download.html" data-nv="download"><b class="mono">07</b><span>Download<small class="mono">Desktop app for agencies</small></span></a></li>
         </ol>
@@ -566,7 +566,7 @@
       </div>
     </section>
 
-    <!-- 07 Pricing (drawn by main.js from the config block below; the desktop app for agencies is one row) -->
+    <!-- 07 Pricing (drawn by main.js from the config block below: one plan, the desktop app for agencies) -->
     <section class="lx lx--alt" id="pricing" aria-labelledby="pricing-title" data-dark>
       <div class="wrap">
         <header class="lx__head rv">
@@ -574,52 +574,42 @@
           <h2 id="pricing-title" data-price="heading">A clear price before the work begins.</h2>
         </header>
         <!--
-          ===== PRICING CONFIG: PENDING CLIENT APPROVAL =====
+          ===== PRICING CONFIG =====
           Every price and every line of plan text on this page comes from this block. Edit it here only.
-          - web.plans: per-site cards (link to the web app; no per-site checkout exists yet). web.button opens the
-            app's sign-up view; web.buttonNote is the line above it. web.soon: true = a dead "Coming soon" button.
+          Decided by the client (Patrick, 2026-12-08): ONE membership, the desktop app for agencies, $499 a month.
+          No web app prices and no Solo / Studio plans on this page. With one plan and no "web" block, main.js
+          draws one wide card: price and button on the left, desktop.includes on the right.
           - desktop.plans: "checkout" / "yearly.checkout" are Stripe catalog keys. A key becomes a buy link only
-            when GET /v1/billing/catalog lists it; otherwise the card says "Coming soon". null = no key yet.
+            when GET /v1/billing/catalog lists it; otherwise the card says "Card checkout soon". null = no key yet.
             Never use the key "agency" here: in the catalog it is the $899 web credit pack, not this plan.
+          - web: (removed 2026-12-10) a second card with per-site web app plans; main.js still draws it if added.
           - guarantee.show: the "free re-run or no charge" promise is NOT built yet. false hides it everywhere.
         -->
         <script type="application/json" id="pricing-config">
         {
-          "status": "PENDING CLIENT APPROVAL",
+          "status": "DECIDED 2026-12-08: one plan",
           "heading": "A clear price before the work begins.",
-          "fromLabel": "Prices coming soon",
+          "fromLabel": "$499 a month",
           "guarantee": { "show": false, "text": "Free re-run or no charge if a build fails our check." },
-          "web": {
-            "title": "Web app",
-            "meta": "Per site · AI engine included",
-            "button": "Start free",
-            "buttonNote": "Create a free account and look around. Prices coming soon.",
-            "soon": false,
-            "plans": [
-              { "name": "Small", "size": "Up to 5 kinds of page" },
-              { "name": "Medium", "size": "6 to 12 kinds of page" },
-              { "name": "Large", "size": "13 to 20 kinds of page" }
-            ],
-            "note": "More than 20 kinds of page, or a big catalog? We quote it first."
-          },
           "desktop": {
             "title": "Desktop app",
-            "meta": "For agencies · monthly · Windows and Mac (beta)",
+            "meta": "For agencies · billed monthly",
             "plans": [
-              { "name": "Solo", "price": "$79", "per": "a month", "seats": 1, "seatsLabel": "1 user",
-                "checkout": "solo-monthly", "buyLabel": "Subscribe for $79 a month", "yearly": { "label": "Or pay $756 for a year", "checkout": "solo-yearly" } },
-              { "name": "Studio", "price": "$199", "per": "a month", "seats": 3, "seatsLabel": "3 users",
-                "checkout": "studio-monthly", "buyLabel": "Subscribe for $199 a month", "yearly": { "label": "Or pay $1,908 for a year", "checkout": "studio-yearly" } },
-              { "name": "Agency", "price": "$499", "per": "a month", "seats": 10, "seatsLabel": "10 users",
+              { "name": "Agency plan", "price": "$499", "per": "a month", "seats": 10, "seatsLabel": "10 users",
                 "checkout": null }
             ],
-            "note": "One user = one computer signed in at a time. Uses your own AI engine account."
+            "includes": [
+              "10 users on one account",
+              "One computer per user at a time",
+              "Windows and Mac (beta)",
+              "Uses your own AI engine account"
+            ]
           },
           "fineprint": "Prices in US dollars; taxes may apply."
         }
         </script>
         <div class="prices rv" data-prices>
-          <noscript><p class="prices__noscript">Turn on JavaScript to see the prices, or open the web app.</p></noscript>
+          <noscript><p class="prices__noscript">Desktop app for agencies: $499 a month, 10 users. <a href="download.html">Download the app</a>.</p></noscript>
         </div>
         <p class="fineprint" data-price="fineprint"><span data-soon-checkout>Card checkout opens soon.</span><span data-checkout-note hidden>Card payments are handled by Stripe.</span> <span data-fineprint></span></p>
       </div>

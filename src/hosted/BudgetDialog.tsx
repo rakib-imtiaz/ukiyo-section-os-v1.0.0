@@ -16,7 +16,7 @@ import { money } from './mode';
 import './budget-dialog.css';
 
 /** $15 for whole dollars, $15.50 otherwise. */
-export const dollars = (usd: number) => (Number.isInteger(usd) ? `$${usd}` : money(usd));
+export const dollars = (usd: number) => (Number.isInteger(usd) ? `$${usd.toLocaleString('en-US')}` : money(usd));
 
 /** A number that glides to its new value (about 0.4 s) instead of jumping; still under reduce motion. */
 function useGlidingNumber(target: number | null): number | null {
@@ -47,6 +47,8 @@ export interface BudgetDialogProps {
   subtitle?: string;
   /** Pages of the website; 0 or none = not counted yet (the estimate is for a typical site). */
   pages?: number;
+  /** The upload's id: the estimate comes from its zip scan. */
+  intakeId?: string | null;
   /** Credits the build already used (a build that ran before: the pop-up raises its budget). */
   chargedUsd?: number;
   /** The build's budget now (an existing build). */
@@ -60,7 +62,7 @@ export interface BudgetDialogProps {
   onConfirm: (usd: number, remember: boolean) => Promise<void>;
 }
 
-export function BudgetDialog({ open, onClose, subtitle, pages = 0, chargedUsd = 0, currentUsd = null, running = false, confirmLabel, onConfirm }: BudgetDialogProps) {
+export function BudgetDialog({ open, onClose, subtitle, pages = 0, intakeId = null, chargedUsd = 0, currentUsd = null, running = false, confirmLabel, onConfirm }: BudgetDialogProps) {
   const { mounted, state } = usePresence(open, 240);
   const raise = chargedUsd > 0;
   const titleId = useId();
@@ -81,7 +83,7 @@ export function BudgetDialog({ open, onClose, subtitle, pages = 0, chargedUsd = 
     setLoaded(false); setPicked(null); setCustom(null); setRemember(false); setError(null); setBusy(false);
     void Promise.all([
       hostedApi.settings().catch(() => null),
-      raise ? Promise.resolve(null) : hostedApi.quote(pages).catch(() => null),
+      raise ? Promise.resolve(null) : hostedApi.quote(pages, undefined, intakeId).catch(() => null),
     ]).then(([nextSettings, nextQuote]) => { if (!live) return; setSettings(nextSettings); setQuote(nextQuote); setLoaded(true); });
     return () => { live = false; };
   }, [open, pages, raise]);
@@ -151,7 +153,7 @@ export function BudgetDialog({ open, onClose, subtitle, pages = 0, chargedUsd = 
             {raise ? (
               <p className="bd-line"><Calculator aria-hidden /><span>Used so far: <b>{money(chargedUsd)}</b>{currentUsd ? <> of its <b>{money(currentUsd)}</b> budget</> : null}. Everything built is kept.</span></p>
             ) : quote ? (
-              <p className="bd-line" data-testid="bd-estimate"><Calculator aria-hidden /><span>Estimate: <b>{dollars(quote.lowUsd)} – {dollars(quote.highUsd)}</b> of credits {quote.typical ? <>for a typical site of {quote.typical.fromPages} to {quote.typical.toPages} pages. The build counts the pages when it plans them.</> : <>for {quote.pages} page{quote.pages === 1 ? '' : 's'}, from past builds.</>}</span></p>
+              <p className="bd-line" data-testid="bd-estimate"><Calculator aria-hidden /><span>Estimate: about <b>{dollars(quote.lowUsd)}</b>, at most <b>{dollars(quote.highUsd)}</b> of credits {quote.typical ? <>for a typical site of {quote.typical.fromPages} to {quote.typical.toPages} pages. The build counts the pages when it plans them.</> : <>for {quote.pages} page{quote.pages === 1 ? '' : 's'}, from past builds.</>}</span></p>
             ) : (
               <p className="bd-line"><Calculator aria-hidden /><span>The estimate did not load. The budgets below suit most sites.</span></p>
             )}
@@ -194,7 +196,7 @@ export function BudgetDialog({ open, onClose, subtitle, pages = 0, chargedUsd = 
             </fieldset>
 
             <p className="bd-note">You pay only what the build uses. If it reaches the budget, it pauses and keeps everything. Raise the budget and press Resume to carry on.</p>
-            {belowEstimate && <p className="bd-warn"><TriangleAlert aria-hidden /> This budget is below the high end of the estimate, so the build may pause before it finishes.</p>}
+            {belowEstimate && <p className="bd-warn"><TriangleAlert aria-hidden /> This budget is below the estimate’s “at most”, so the build may pause before it finishes.</p>}
             {running && <p className="bd-warn"><TriangleAlert aria-hidden /> This run keeps its budget. The new budget applies when the build resumes, and the next run holds only what is left of it.</p>}
             {outcome?.tooLow && <p className="bd-bad" role="alert">This build has used {money(chargedUsd)}. Pick at least {money(floor)} so it can carry on.</p>}
 

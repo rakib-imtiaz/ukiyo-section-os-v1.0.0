@@ -541,3 +541,67 @@ Two web-app deploys (`--app`), each after a database backup. No build was runnin
   - Result: 2 files sent to the draft theme; page check 4 of 4 → 5 of 5 parts.
   - Cost: AI $0.09, charged $0 (owner account).
   - The borrowed build slot was given back.
+
+## Update 2026-12-10 (40): desktop release `desktop-all-6`, version 1.0.11 (owner: "deploy the desktop app")
+
+- **Ships:** the shared build page work of Update 39: real run time, the Live code box fills the free height, the sticky build page top and Match card, the Match card title floor, and the hero waves on the Builds home. The chat fixes are web only (the desktop app has no build chat).
+- **Checks before:** `tsc` clean; vitest: the same 13 headless-browser tests fail (no Chromium on this PC), everything else passed.
+- **Release:** commit `712f4c3` (43 files, promo videos left out), branch `desktop-electron` and tag `desktop-all-6` pushed by Claude on the owner's "deploy". CI run #11 ("Desktop installers"): Windows, Mac Apple Silicon, Mac Intel and Linux built, then the upload passed.
+- **Checked after:** the Cloud's download list (`/v1/downloads`) gives 1.0.11 for all three; `windows/Manasites-Setup-1.0.11-x64.exe`, `mac/Manasites-1.0.11-arm64.dmg` and `mac/Manasites-1.0.11-x64.dmg` answer 200; `windows/latest.yml` says 1.0.11.
+- **Found:** the GitHub repo `rakib-imtiaz/ukiyo-section-os-v1.0.0` is public (the API answers without a login). Not changed: the owner decides (private repos get fewer free macOS CI minutes).
+
+## Update 2026-12-10 (41): Usage table fits its card, Connections, New build steps (web app; the owner ran the backup and the deploy)
+
+- **Ships:**
+  - **Admin → AI usage:** one line per build, with "Where the AI cost went" under a Details button. Long names and emails end in "…". Big amounts get commas. CSV is the same button as Refresh.
+  - **Connections:** even columns and one-line titles.
+  - **New build:** step names are never cut, and "Stop the setup" is an outlined button.
+  - **Setup log:** "npm warn … error" lines are no longer red errors, and "npm ERR!" lines now are.
+- **Checks before:** `tsc` clean; all tests pass except the 13 headless-browser tests (no Playwright browser on this PC). The local build loaded in Chrome, and the Usage page's code file loaded.
+- **Backup:** `/root/db-backups/vibeport-20261209-213514-before-usage-table.dump` (64,774 bytes). The owner ran it, because auto mode blocked it for Claude.
+- **Deploy:** the owner ran `deploy-app.sh --app`, which gave web app `20261209-213552-712f4c3`; `https://app.manasites.com/` → 200.
+- **Checked after (owner's Chrome):** all 12 builds have 50 px rows; the table is 1100 of 1100 px (Margin and Details visible); Details opens the breakdown; Refresh and CSV are both 36 px.
+- **Found after:** "By AI model" still hid Cache read and Cost behind a sideways scroll (679 px of table in a 514 px card). The fix is local (the two small tables stacked; "fix 2" is now "Fix round 2"), checked at 1152 px. It waits for the next web-app deploy.
+
+## Update 2026-12-10 (42): Usage "By AI model" fits its card (web app; the owner ran the backup and the deploy)
+
+- **Ships:** the "By AI model" and "By customer" tables stacked, one per row, so Cache read and Cost show; the breakdown chips "fix 1", "fix 2" read "Fix round 1", "Fix round 2".
+- **Checks before:** `tsc` clean; all tests pass except the 13 headless-browser tests (no Playwright browser on this PC); checked in a local preview at 1152 px.
+- **Backup:** `/root/db-backups/vibeport-20261209-214243-before-ai-model-table.dump` (64,776 bytes), run by the owner.
+- **Deploy:** the owner ran `deploy-app.sh --app`, which gave web app `20261209-214303-712f4c3`; `https://app.manasites.com/` → 200.
+- **Checked after (owner's Chrome):** all four Usage tables are 1100 of 1100 px; 12 builds with 50 px rows; By AI model shows Cache read and Cost.
+- **Found after:** the breakdown still showed the code names `fix:all`, `fix:pages` and `fix:shared`. Named locally ("Fix round, whole site", "Fix round, pages", "Fix round, shared parts", "Fix round, repeated differences"); waits for the next web-app deploy.
+
+## Update 2026-12-10 (43): landing page pricing is one plan, $499 a month (the owner ran the deploy)
+
+- **Ships:** Patrick's decision (email 2026-12-08): one membership, the desktop app for agencies, $499 a month. The Pricing section is one wide card (Agency plan, $499 /month, Download the app, what it includes). The Web app card and the Solo / Studio rows are gone. Menu label "One plan". The download page names the plan.
+- **Checks before:** local preview at 1440 / 1024 / 760 / 390 / 320 px, with a huge test price and long lines; `tests/site-pricing.test.ts` passes; `tsc` clean.
+- **Deploy:** the owner ran `deploy-app.sh --site`, which gave landing page `20261210-102434-712f4c3`.
+- **Checked after:** the live `https://manasites.com/` has the new price block; the live `main.js` and `next.css` (`?v=20261210-102434-712f4c3`) have the one-plan code. The owner saw the new card after a reload.
+- **Found after:** the owner's Chrome first showed the OLD page. The landing page HTML has no `Cache-Control` header, so a browser can keep an old copy after a deploy. Fix: `Cache-Control: no-cache` for the site's HTML in Caddy (a Caddy change: needs the owner's OK; TODO).
+
+## Update 2026-12-10 (44): store password pause, stuck "Building your theme" fix, redesign styles (web app; owner: "yes do a, deploy")
+
+- **Ships:** (1) a check that could not get past the store's password page says so ("The check could not open your store: it asks for a password …") and the stopped build shows a **Store password** field + **Save and run check**; (2) Admin → customer → Builds shows a stopped build's own stop text (owner only, secrets removed); (3) `checkRounds()`: a Resume after all check rounds were used runs the next round (it ran none and left the build marked "Building your theme" for good); (4) `settleIfLeftRunning()`: a run that ends still marked as running parks the build as blocked ("Press Resume to try again"); (5) the five-screen redesign's shared styles (New build progress line, choice rows, "Is this your website?", log box), checked on the web New build first.
+- **Why:** Patrick's build "Omari`" (store `manahouse-2.myshopify.com`, password protected, no store password saved): checks 3–5 each saw the password page on 26 of 26 pages, the message said "contact Manasites support", and his Resume at 09:36 UTC left the build stuck as running. The deploy guard then refused every deploy.
+- **Checks before:** `tsc` clean; `tests/store-password-pause.test.ts` (5), `tests/build-left-running.test.ts` (6), the 14 build/scheduler test files (110 tests) pass; password box on screen light, dark, 600 px; web New build on screen light, dark, 390 px.
+- **Backup:** `/root/db-backups/vibeport-20261210-174133-before-stuck-build-fix.dump` (67,597 bytes; an earlier one at 11:02 UTC too).
+- **Deploy:** the owner approved FORCE=1 once. Not needed: Patrick had pressed Stop on "Omari`" at 11:50 UTC, so no build was running. Normal `deploy-app.sh --app` → web app `20261210-174149-712f4c3`, `https://app.manasites.com/` → 200, service restarted 17:43 UTC, no errors in its log.
+- **Checked after:** the live bundle has "Save and run check"; the queue is empty; Admin insights for Patrick's account returns each build's stop text (his build "WC1" is blocked on the same password page, 16 of 16 pages). The Admin view itself was not looked at on screen: the owner was signing in again in that tab.
+
+## Update 2026-12-11 (45): Builds page stage lane fix (web app; owner: "OK MAKE NOTE ON THIS AND UPDATE AND DEPLOY")
+
+- **Ships:** the stage lane on the Builds page (`src/factory/BuildRoute.tsx`, `src/hosted/clean.css`). "Fixing" shows only builds fixing now; a paused or blocked build rests where its work stopped (after a check: "Checking"); builds the owner stopped leave the lane; the number under a step counts only builds waiting, working or finished there. Layout: 3 pictures per step + "+N" on top ("99+" past 99), spacing from the lane width, numbers under the step names on narrow screens.
+- **Why:** owner's screenshot of the live page: "Fixing 3" while none of the 3 builds had ever run a fix (WC1 paused on the store password page; Warriors Council and Omari` stopped by the owner). A simulation of 100 builds then found three older layout faults (steps ran into each other, "+N" hidden and cut, phone labels ran into each other).
+- **Checks before:** `tsc` clean; `tests/build-route-ui.test.tsx` (8, including 20 × 100 random builds); full suite: only the 13 known browser tests fail (no local browser), 3 Cloud tests timed out under load and pass alone, `tests/cost-cuts.test.ts` updated for the store-password text of update 44. On screen locally: the owner's 4 builds, 100, 999 and 1 build, light and dark, 390 / 600 / 1280 px.
+- **Backup:** `/root/db-backups/vibeport-20261210-202214-before-build-lane-fix.dump` (67,598 bytes). No build running at 20:22 UTC.
+- **Deploy:** normal `deploy-app.sh --app` → web app `20261210-202218-712f4c3`, `https://app.manasites.com/` → 200, service active, no errors in its log. (Auto mode refused the first try at 18:21 UTC because the owner had not said "deploy" yet.)
+- **Checked after:** the live bundle has the new lane code; the owner's Builds page in a new Chrome tab shows WC1 at "Checking" (amber ring), WC at "Finished 1", no number at "Fixing", the stopped builds off the lane. Pictures: `_deliverables/2026-12-11_build-lane-fix/` (6, 7). Phone width checked locally only: the Chrome window did not resize.
+
+## Update 2026-12-11 (46): store bot removed, one store takes many builds, cost estimate (web app; owner: "after the fix, deploy it")
+
+- **Ships:** the six-step keys guide on the keys screen (`src/factory/StoreKeysGuide.tsx`), the bot screens removed from the shared screens, the store fix (`server/db.ts` `findActiveFactoryJobByStore`, `storeBusy` in `server/factory/routes.ts`), and the cost estimate phases 0–5 with both switches OFF (Admin → Settings → Cost estimate).
+- **Checks before:** `tsc` clean; full suite: only the 13 known browser tests fail (no local test browser). One extension test still read the deleted `SetupChecklist.tsx`; it now reads `StoreKeysGuide.tsx` and passes. Screens checked in my local copies (desktop and web; light, dark; 1440, 600, 390 wide; long store name). Pictures: `_deliverables/2026-12-11_store-bot-removed/`.
+- **Backup:** `/root/db-backups/vibeport-20261211-055442-before-store-bot-removal.dump` (67,607 bytes). No build running at 05:54 UTC. No migration (live release already had `009`).
+- **Deploy:** normal `deploy-app.sh --app` → web app `20261211-055509-712f4c3`, `https://app.manasites.com/` → 200, service active, no errors in its log.
+- **Checked after:** in a new tab of the owner's Chrome, the New build stepper reads "Website · Store · App keys · Review & start"; the live bundle has "How to get the two keys", "Copy the list" and the greyed-out note, and none of "Let Manasites do it", "Keys collected", "Shopify sign-in". The live server files have the store fix. The test draft was removed from the browser afterwards. I did not upload a zip to the owner's live account, so the keys screen itself was checked only in the local copy.

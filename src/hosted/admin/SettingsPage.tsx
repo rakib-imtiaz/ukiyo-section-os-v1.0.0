@@ -8,9 +8,10 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { ExternalLink, Save } from 'lucide-react';
 import { Button, Field, Input } from '../../factory/ui';
-import { adminApi, downloadsOf, planLabel, type AdminSettings, type AppSettings, type CatalogEntry, type Downloads, type SettingsChange, type SignupMode } from './api';
+import { adminApi, downloadsOf, planLabel, type AdminSettings, type AppSettings, type CatalogEntry, type Downloads, type EstimateCalibration, type SettingsChange, type SignupMode } from './api';
 import { TeamPanel } from './TeamPanel';
-import { Callout, CopyButton, Empty, Facts, LoadError, PageHeader, Panel, Pill, RowsSkeleton, Spin, TableScroll, plural, usdText, useRun, type Tone } from './parts';
+import { STATUS_META, type JobStatus } from '../../factory/types';
+import { Callout, CopyButton, Empty, Facts, LoadError, PageHeader, Panel, Pill, RowsSkeleton, Spin, TableScroll, agoText, plural, usdText, useConfirm, useRun, type Tone } from './parts';
 
 const PLATFORMS = [
   { key: 'windows', label: 'Windows', hint: 'https://…/Manasites-Setup-1.4.0.exe' },
@@ -56,6 +57,7 @@ export function AdminSettingsPage() {
       <TeamPanel />
       <DesktopPanel cloud={cloud} />
       <WebPanel cloud={cloud} />
+      <EstimatePanel />
       <PaymentsPanel cloud={cloud} />
       <DownloadsPanel />
       <EmailPanel cloud={cloud} />
@@ -266,6 +268,127 @@ function WebForm({ settings, app, onSaved }: { settings: AdminSettings; app: App
     </form>
   );
 }
+
+/* ---------- Cost estimate (server/hosted/estimate.ts, estimate-flow.ts, calibration.ts) ---------- */
+
+type EstimateKey = 'autoBudget' | 'promise';
+const ESTIMATE_SWITCHES: Array<{ key: EstimateKey; label: string; on: string; off: string; ask: string }> = [
+  {
+    key: 'autoBudget', label: 'Budget from the estimate',
+    off: 'Customers pick a budget in the “Cost and budget” pop-up. The estimate is shown as a guide.',
+    on: 'A new build holds its own “at most” and customers pick no budget. If the plan shows a bigger site than the upload, the build asks once before it goes on.',
+    ask: 'New web builds then hold their estimate’s “at most” instead of a budget the customer picks. A customer with fewer free credits than the “at most” is asked to add credits first.',
+  },
+  {
+    key: 'promise', label: '“At most” is a promise',
+    off: 'A build stops at its budget. The customer can raise it and go on.',
+    on: 'A customer never pays more than the “at most”. When a build needs more, Manasites pays the AI engine (up to 90% of the held credits), then the build pauses for your check.',
+    ask: 'Customers then never pay more than the “at most” shown. A build that costs more uses your margin: the AI engine may spend up to 90% of the held credits before the build pauses.',
+  },
+];
+const ratioText = (value: number | null) => (value == null ? '—' : `${value.toFixed(2)}×`);
+const shareText = (value: number | null) => (value == null ? '—' : `${Math.round(value * 100)}%`);
+
+function EstimatePanel() {
+  const [app, setApp] = useState<AppSettings | null>(null);
+  const [data, setData] = useState<EstimateCalibration | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const { busy, run } = useRun();
+  const confirm = useConfirm();
+  const [allRows, setAllRows] = useState(false);
+  const load = useCallback(async () => {
+    try { const [nextApp, nextData] = await Promise.all([adminApi.appSettings(), adminApi.estimates()]); setApp(nextApp); setData(nextData); setError(null); } catch (caught) { setError(caught); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const title = 'Cost estimate';
+  const sub = 'What a web build will cost in credits, “about” and “at most”, and how close past estimates came.';
+  if (error) return <Panel title={title} sub={sub}><LoadError what="The cost estimate" error={error} onRetry={() => void load()} /></Panel>;
+  if (!app || !data) return <Panel title={title} sub={sub}><RowsSkeleton rows={4} /></Panel>;
+  const modes = app.estimate ?? { autoBudget: false, promise: false };
+
+  const flip = async (key: EstimateKey, value: boolean) => {
+    const entry = ESTIMATE_SWITCHES.find((item) => item.key === key)!;
+    if (value && !(await confirm({ title: `Turn on “${entry.label}”?`, body: entry.ask, confirmLabel: 'Turn on' }))) return;
+    const next = await run(`estimate-${key}`, () => adminApi.saveAppSettings({ estimate: { [key]: value } }), value ? `${entry.label}: on` : `${entry.label}: off`);
+    if (next) setApp(next);
+  };
+
+  const shownRows = allRows ? data.rows : data.rows.slice(0, ESTIMATE_ROWS);
+  return (
+    <Panel title={title} sub={sub}>
+      <div className="flex flex-col gap-5">
+        {ESTIMATE_SWITCHES.map((entry) => {
+          const value = modes[entry.key];
+          const locked = entry.key === 'promise' && !modes.autoBudget;
+          return (
+            <div key={entry.key} className="flex flex-col gap-2">
+              <span className="adm-field-label">{entry.label}</span>
+              <div className="adm-seg self-start" role="radiogroup" aria-label={entry.label}>
+                {[false, true].map((option) => (
+                  <button key={String(option)} type="button" role="radio" aria-checked={value === option} aria-pressed={value === option}
+                    disabled={locked || busy === `estimate-${entry.key}`} onClick={() => { if (value !== option) void flip(entry.key, option); }}>{option ? 'On' : 'Off'}</button>
+                ))}
+              </div>
+              <p className="adm-body-text">{value ? entry.on : entry.off}</p>
+              {locked && <p className="adm-muted text-[13px]">Turn on “Budget from the estimate” first: the promise is the amount the build holds.</p>}
+            </div>
+          );
+        })}
+        {data.drift && (
+          <Callout tone="warn" title={`The last ${plural(data.drift.builds, 'build')} cost ${ratioText(data.drift.middleRatio)} the estimate`}>
+            A recipe, AI model or price change may have moved the cost. The estimate adjusts itself once enough sites finish; check the builds below.
+          </Callout>
+        )}
+        <Facts cells={[
+          { label: 'Builds measured', value: data.builds.toLocaleString('en-US'), sub: plural(data.sites, 'site') },
+          { label: 'Real ÷ estimate', value: ratioText(data.middleRatio), sub: `after planning ${ratioText(data.middlePlanRatio)}` },
+          { label: 'Off by', value: shareText(data.meanError), sub: `after planning ${shareText(data.meanPlanError)}` },
+          { label: 'Above “at most”', value: shareText(data.aboveShare), sub: 'of finished builds' },
+          { label: 'Correction', value: data.factors ? ratioText(data.factors.about) : 'Fixed', sub: data.factors ? `at most ${ratioText(data.factors.atMost)}, from finished sites` : `from ${MIN_SITES_FOR_CORRECTION} sites on` },
+        ]} />
+        {data.rows.length === 0
+          ? <Empty title="No measured builds yet" why="Each web build started from now on adds a line here when its run ends: the estimate it showed and what it really used." />
+          : (
+            <TableScroll>
+              <table className="adm-table">
+                <thead><tr><th>Build</th><th>About</th><th>At most</th><th>After planning</th><th>Real</th><th>Real ÷ about</th></tr></thead>
+                <tbody>
+                  {shownRows.map((row) => (
+                    <tr key={row.job}>
+                      <td data-label="Build"><b className="adm-num">{row.job.slice(0, 8)}</b><br /><small className="text-muted-foreground">{agoText(row.at)}{row.status ? ` · ${STATUS_META[row.status as JobStatus]?.label ?? row.status}` : ''}</small></td>
+                      <td data-label="About" className="adm-num">{usdText(row.aboutUsd)}</td>
+                      <td data-label="At most" className="adm-num">{usdText(row.atMostUsd)}</td>
+                      <td data-label="After planning" className="adm-num">{usdText(row.planAboutUsd)}</td>
+                      {/* No run has ended yet: nothing real to show. */}
+                      <td data-label="Real" className="adm-num">{row.status ? usdText(row.realUsd) : '—'}</td>
+                      <td data-label="Real ÷ about"><span className="adm-num">{ratioText(row.ratio)}</span>{row.above && <> <Pill tone="danger">above at most</Pill></>}{row.atLimit && <> <Pill tone="warn">hit the limit</Pill></>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableScroll>
+          )}
+        {data.rows.length > ESTIMATE_ROWS && (
+          <Button type="button" variant="outline" className="self-start" onClick={() => setAllRows((value) => !value)}>
+            {allRows ? `Show the last ${ESTIMATE_ROWS}` : `Show all ${data.rows.length} builds`}
+          </Button>
+        )}
+        {data.alerts.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <span className="adm-field-label">Alerts</span>
+            {data.alerts.slice(0, 5).map((alert) => (
+              <Callout key={`${alert.job}-${alert.alert}`} tone={alert.alert === 'above-at-most' ? 'danger' : 'warn'} title={`${alert.job.slice(0, 8)} · ${agoText(alert.at)}`}>{alert.detail}</Callout>
+            ))}
+          </div>
+        )}
+      </div>
+    </Panel>
+  );
+}
+/** calibration.ts MIN_SITES_ABOUT: the estimate corrects itself from this many finished sites. */
+const MIN_SITES_FOR_CORRECTION = 5;
+/** Rows shown before "Show all" (the server sends the last 50). */
+const ESTIMATE_ROWS = 10;
 
 /* ---------- Plans & payments ---------- */
 

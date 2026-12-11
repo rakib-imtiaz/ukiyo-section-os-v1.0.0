@@ -6,7 +6,7 @@ import { ArrowRight, LoaderCircle, Plus, RefreshCw, Sparkles } from 'lucide-reac
 import { api } from './factory/api';
 import { WatchVideoButton, WatchVideoCard } from './SetupVideo';
 import { RotatingWords } from './RotatingWords';
-import { plainDetail, type EasyStatus, type Job, type JobStatus } from './factory/types';
+import { plainDetail, type Job, type JobStatus } from './factory/types';
 
 type Tone = 'grey' | 'blue' | 'green' | 'amber' | 'red';
 type ActionKind = 'open' | 'retry' | 'resume' | 'store' | 'continue';
@@ -63,17 +63,8 @@ const ago = (iso: string) => { const m = Math.max(0, Math.round((Date.now() - ne
 const toneOf = (status: JobStatus): FeedLine['tone'] => { const tone = BUILD_STATUS[status].tone; return tone === 'green' ? 'ok' : tone === 'amber' || tone === 'red' ? 'warn' : tone === 'blue' ? 'run' : 'dim'; };
 
 function LiveTerminal({ jobs }: { jobs: Job[] }) {
-  const [easy, setEasy] = useState<EasyStatus | null>(null);
   const seen = useRef(new Map<string, JobStatus>());
   const [events, setEvents] = useState<FeedLine[]>([]);
-
-  useEffect(() => {
-    let alive = true;
-    const tick = () => api.easyStatus().then((next) => { if (alive) setEasy(next); }).catch(() => {});
-    void tick();
-    const timer = setInterval(() => { if (!document.hidden) void tick(); }, 2500);
-    return () => { alive = false; clearInterval(timer); };
-  }, []);
 
   // Record real stage changes as they happen while this page is open.
   useEffect(() => {
@@ -86,7 +77,6 @@ function LiveTerminal({ jobs }: { jobs: Job[] }) {
     if (fresh.length) setEvents((current) => [...current, ...fresh].slice(-20));
   }, [jobs]);
 
-  const setupRun = easy?.run && (easy.run.phase === 'running' || easy.run.phase === 'needs_login') ? easy.run : null;
   const byRecent = [...jobs].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
   const active = byRecent.find((job) => RUNNING.includes(job.status)) ?? null;
   const latest = byRecent[0] ?? null;
@@ -96,13 +86,7 @@ function LiveTerminal({ jobs }: { jobs: Job[] }) {
   let stage = -1;
   let lines: FeedLine[] = [];
 
-  if (setupRun) {
-    live = true; stage = 0; title = `Setting up ${setupRun.storeName}`;
-    const log: FeedLine[] = (easy?.collector.log ?? []).slice(-9).map((entry) => ({ at: entry.at, text: entry.text.replace(/\s+/g, ' ').slice(0, 140), tone: entry.kind === 'action' ? 'run' : entry.kind === 'thought' ? 'info' : 'dim' }));
-    const step = setupRun.steps.find((item) => item.state === 'active' || item.state === 'failed');
-    lines = log.length ? log : [{ at: setupRun.updatedAt, text: step ? `${step.label}…` : 'Starting…', tone: 'run' }];
-    if (setupRun.phase === 'needs_login') lines.push({ at: setupRun.updatedAt, text: 'Waiting for you — sign in to Shopify in Chrome', tone: 'warn' });
-  } else if (active) {
+  if (active) {
     live = true; stage = stageOf(active.status); title = `Building ${active.name}`;
     const history: FeedLine[] = [];
     if (active.started_at) history.push({ at: new Date(active.started_at).getTime(), text: `Build started for ${active.store_url.replace(/^https?:\/\//, '')}`, tone: 'info' });

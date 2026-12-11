@@ -42,8 +42,10 @@ import { accountIntakeRoot, accountKey, accountRoot, hostedSettings, realInside,
 import { publicUrlProblem } from '../hosted/urls';
 import { billingAnswer, checkRunAllowed, jobCosts, precheckCredits, settleRun, type JobCost } from '../hosted/billing';
 import { forgetJob, hostedEngineCap, writeBudget } from '../hosted/holds';
+import { answerBigger, estimateView, hardLimitText, recordStartEstimate, waitsForAnswer } from '../hosted/estimate-flow';
+import { hostedCloud } from '../hosted/cloud';
 import { MAX_BUDGET_USD } from '../hosted/config';
-import { dedupeActivity, hostedActivityText, hostedDetail } from './customer-text';
+import { HOSTED_BUDGET_STOP, dedupeActivity, hostedActivityText, hostedDetail, needsStorePassword } from './customer-text';
 import { liveSnapshot } from './live-status';
 import { checkWorkspaceFile, listWorkspaceDir, readWorkspaceText, sendWorkspaceFile, tailWorkspaceText, writeWorkspaceFile } from './safe-files';
 import { jobRedactor, redactStrings, rememberJobToken } from './redact';
@@ -56,6 +58,13 @@ const handle = (handler: AsyncHandler) => (request: Request, response: Response,
  *  "Hearth and Wick (DeepSeek pages test) (Manasites draft)"). Shortens the name part and keeps a short
  *  ending in brackets, such as " (Manasites draft)". */
 export const THEME_NAME_MAX = 50;
+/** Another build is working on this store now. Online, never name another account's build. */
+export function storeBusyText(shop: string, other: Pick<FactoryJobRecord, 'name'>, theirs: boolean): string {
+  return theirs
+    ? `${shop} has another build running. Wait for it to finish, or use another store.`
+    : `"${other.name}" is building in ${shop} right now. A store takes one build at a time: wait for it to finish (or stop it), then try again.`;
+}
+
 export function fitThemeName(value: string): string {
   const clean = value.replace(/\s+/g, ' ').trim();
   if (clean.length <= THEME_NAME_MAX) return clean;
@@ -76,11 +85,13 @@ function publicJob(job: FactoryJobRecord, cost?: JobCost) {
   // referenceLabel: a build without a link compares against its own files (local-reference.ts);
   // show this instead of its local address.
   const referenceLabel = isLocalReferenceUrl(job.react_url) ? REFERENCE_LABEL : null;
-  if (!config.hosted) return { ...rest, running: factoryScheduler.isRunning(job.id), checkProgress, referenceLabel };
+  // needs_store_password: the check saw only the store's password page; the build page asks for it.
+  const needs_store_password = needsStorePassword(job);
+  if (!config.hosted) return { ...rest, running: factoryScheduler.isRunning(job.id), checkProgress, referenceLabel, needs_store_password };
   // Hosted mode: no server paths or account ids in the browser.
   const { workspace_path: _workspace, account_id: _account, ...visible } = rest;
   // A download build runs on a Manasites build store: its address is never shown to the customer.
-  return { ...visible, ...(job.delivery === 'download' ? { store_url: '' } : {}), workspace_path: '', status_detail: hostedDetail(job.status_detail), error: hostedDetail(job.error), running: factoryScheduler.isRunning(job.id), checkProgress, referenceLabel, ...(cost ? { cost } : {}) };
+  return { ...visible, ...(job.delivery === 'download' ? { store_url: '' } : {}), workspace_path: '', status_detail: hostedDetail(job.status_detail), error: hostedDetail(job.error), running: factoryScheduler.isRunning(job.id), checkProgress, referenceLabel, needs_store_password, ...(cost ? { cost } : {}) };
 }
 
 // --- Hosted mode: who may call what -------------------------------------------------------------
@@ -218,6 +229,17 @@ export function createFactoryRouter() {
   router.use(requireFactoryEnabled, config.hosted ? hostedGuard : requireLoopback, rateLimit(300));
 
   /** The job named in the URL — 404 when it doesn't exist or (hosted mode) belongs to another account. */
+  /** Refuses (409) when ANOTHER build is working on this build's store now: two builds writing one
+   *  store at once would mix their themes and pages. Build stores (download builds) are shared one
+   *  build at a time by the scheduler instead. */
+  const storeBusy = async (job: FactoryJobRecord, response: Response): Promise<boolean> => {
+    if (job.delivery === 'download' || !job.store_url || job.store_url === PENDING_STORE_URL) return false;
+    const other = await db.findActiveFactoryJobByStore(job.store_url, job.id);
+    if (!other) return false;
+    response.status(409).json({ error: storeBusyText(job.store_url.replace(/^https?:\/\//, ''), other, other.account_id !== job.account_id) });
+    return true;
+  };
+
   const jobFor = async (request: Request, response: Response) => {
     const job = await db.getFactoryJob(String(request.params.id));
     if (!job || (config.hosted && job.account_id !== (accountOf(response)?.id ?? null))) { response.status(404).json({ error: 'Job not found.' }); return null; }
@@ -294,11 +316,7 @@ export function createFactoryRouter() {
     const storeUrl = delivery === 'download' ? PENDING_STORE_URL : `https://${shop}`;
     // Build stores are shared one build at a time by the scheduler, not by this check.
     const duplicate = delivery === 'download' ? null : await db.findActiveFactoryJobByStore(storeUrl);
-    if (duplicate) {
-      // Hosted: never name another account's build.
-      const theirs = Boolean(account) && duplicate.account_id !== account!.id;
-      return { status: 409, payload: { error: theirs ? `${shop} already has a build running. Wait for it to finish, or use another store.` : `Another active job ("${duplicate.name}") already targets ${shop}. Two clones writing one store would corrupt it.` } };
-    }
+    if (duplicate) return { status: 409, payload: { error: storeBusyText(shop, duplicate, Boolean(account) && duplicate.account_id !== account!.id) } };
     if (body.reactFilesPath) {
       const source = String(body.reactFilesPath);
       // Hosted: only a project this account uploaded (never a path somewhere else on the server).
@@ -362,6 +380,13 @@ export function createFactoryRouter() {
       const failed = await db.updateFactoryJob(job.id, { status: 'failed', status_detail: 'Scaffolding failed', error: error instanceof Error ? error.message : String(error) });
       if (failed) await db.syncCloneProjectFromJob(failed).catch(() => {});
       return { status: 500, payload: { error: `Workspace scaffolding failed: ${error instanceof Error ? error.message : 'unknown error'}`, job: publicJob((await db.getFactoryJob(job.id))!) } };
+    }
+    if (account) {
+      // The estimate shown before this build (estimate-flow.ts), saved with it and logged. With "budget
+      // from the estimate" on (phase 3), the build's budget is its "at most": the customer sets none.
+      const markup = (await hostedCloud.credits(account.id, 1).catch(() => null))?.credits.markup ?? 2;
+      const started = await recordStartEstimate(job, { accountId: account.id, markup, reactFilesPath: body.reactFilesPath ?? null }).catch(() => null);
+      if (started?.budgetUsd != null) await writeBudget(job.id, started.budgetUsd);
     }
     if (account) {
       // The first run's credits (checked now, held when it starts). Short (another build took them
@@ -449,7 +474,12 @@ export function createFactoryRouter() {
     const aiCap = config.hosted ? await hostedEngineCap(job.id).catch(() => 0) : 0;
     const iterations = await db.listFactoryIterations(job.id);
     const run_ms = activeRunMs(job, iterations, { running: factoryScheduler.isRunning(job.id) });
-    response.json({ job: { ...publicJob(job, costs.get(job.id)), run_ms, ...(ai ? { ai: { ...ai, capUsd: aiCap > 0 ? Math.round(aiCap * 100) / 100 : null } } : {}) }, iterations, reports: [...await listReports(), ...await listReports('factory')] });
+    // Web version: the cost estimate (estimate-flow.ts): "about / at most", used / to go, the fix-round line.
+    const estimate = config.hosted && accountOf(response) ? await estimateView(job, costs.get(job.id)?.creditsUsd ?? 0).catch(() => null) : null;
+    const shown = publicJob(job, costs.get(job.id));
+    // "At most" as a promise (phase 4): a stop at the limit is the owner's check, not a budget to raise.
+    if (estimate?.promise && estimate.estimate && shown.status_detail === HOSTED_BUDGET_STOP) shown.status_detail = hardLimitText(estimate.estimate.atMostUsd);
+    response.json({ job: { ...shown, run_ms, ...(estimate ? { estimate } : {}), ...(ai ? { ai: { ...ai, capUsd: aiCap > 0 ? Math.round(aiCap * 100) / 100 : null } } : {}) }, iterations, reports: [...await listReports(), ...await listReports('factory')] });
   }));
   registerAcceptedIssues(router, jobFor);
 
@@ -515,6 +545,7 @@ export function createFactoryRouter() {
     if (!target) return;
     if (chatInTheWay(target, response)) return;
     if (factoryScheduler.isRunning(target.id)) { response.status(409).json({ error: 'Job is currently running.' }); return; }
+    if (await storeBusy(target, response)) return;
     if (!(await holdRun(target, response))) return;
     // Pages already built in an earlier run are listed for the AI so it doesn't pay to write them again.
     const skipped = await writeAlreadyBuilt(target);
@@ -531,6 +562,7 @@ export function createFactoryRouter() {
     if (!job) return;
     if (chatInTheWay(job, response)) return;
     if (config.hosted && hostedConfig.demo) { response.status(409).json({ error: DEMO_STORE }); return; }
+    if (await storeBusy(job, response)) return;
     try { await factoryScheduler.runMode(job.id, { kind: 'check' }); }
     catch (error) { response.status(409).json({ error: error instanceof Error ? error.message : 'Could not start the check.' }); return; }
     response.json({ job: publicJob((await db.getFactoryJob(job.id))!) });
@@ -543,6 +575,7 @@ export function createFactoryRouter() {
     if (config.hosted && hostedConfig.demo) { response.status(409).json({ error: DEMO_STORE }); return; }
     if (factoryScheduler.isRunning(job.id) || ['queued', 'scaffolding', 'cloning', 'qa_running', 'fixing'].includes(job.status)) { response.status(409).json({ error: 'This build is busy — stop it first.' }); return; }
     const rounds = Math.min(10, Math.max(1, Math.round(Number(request.body?.rounds ?? 1)) || 1));
+    if (await storeBusy(job, response)) return;
     if (!(await holdRun(job, response))) return;
     try { await factoryScheduler.runMode(job.id, { kind: 'fix', rounds }); }
     catch (error) { response.status(409).json({ error: error instanceof Error ? error.message : 'Could not start fixing.' }); return; }
@@ -616,6 +649,10 @@ export function createFactoryRouter() {
     if (!job) return;
     if (chatInTheWay(job, response)) return;
     if (factoryScheduler.isRunning(job.id) || !['blocked', 'paused', 'exhausted', 'failed', 'aborted'].includes(job.status)) { response.status(409).json({ error: `Cannot retry a job in status '${job.status}'.` }); return; }
+    // "Your website is bigger than we counted" (estimate-flow.ts, phase 3): Resume is the answer
+    // "Continue": the build's budget becomes the new "at most" first.
+    if (await storeBusy(job, response)) return;
+    if (config.hosted && waitsForAnswer(job)) { const budget = await answerBigger(job).catch(() => null); if (budget != null) await writeBudget(job.id, budget); }
     if (!(await holdRun(job, response))) return;
     try { await factoryScheduler.retry(job.id); }
     catch (error) { response.status(409).json({ error: error instanceof Error ? error.message : 'Could not retry.' }); return; }
@@ -629,6 +666,7 @@ export function createFactoryRouter() {
     if (!job) return;
     if (chatInTheWay(job, response)) return;
     if (job.status !== 'draft' && job.status !== 'paused') { response.status(409).json({ error: 'Only draft or paused jobs can be started — use Retry for blocked/failed jobs.' }); return; }
+    if (await storeBusy(job, response)) return;
     if (!(await holdRun(job, response))) return;
     await db.updateFactoryJob(job.id, { status: 'queued', status_detail: null });
     void factoryScheduler.tick();

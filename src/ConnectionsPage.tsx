@@ -1,9 +1,13 @@
-// Connections: everything Manasites is signed in to, what each one is used for, and the one
-// action you'd want on each. Plain language — no API versions or database internals.
+// Connections: what Manasites is signed in to, one row each, and the stores it can update.
+// Owner 2026-12-10 ("is it looking overwhelming?? why the build a new store here also??"): one list of
+// rows instead of five boxed cards full of text; one short status and one action per row; no "Build a
+// new store" (the rail's New build does that). Plain language — no API versions or database internals.
 import { useEffect, useState, type ReactNode } from 'react';
-import { Cpu, SlidersHorizontal, Chrome, ExternalLink, Trash2, Factory, FolderOpen, KeyRound, LogOut, Sparkles, Store, TerminalSquare, UserRound } from 'lucide-react';
+import { Cpu, ExternalLink, FolderOpen, LogOut, RefreshCw, Sparkles, Store, TerminalSquare, Trash2 } from 'lucide-react';
 import { api } from './factory/api';
 import type { FactoryStore } from './factory/types';
+import { desktopBridge } from './desktop-bridge';
+import { useAppUpdate } from './app-update';
 
 interface Props {
   claudeConnected: boolean;
@@ -16,26 +20,25 @@ interface Props {
   onDeveloperMode: (on: boolean) => void;
   onSwitchWorkspace: () => void;
   onLogoutClaude: () => void;
-  onOpenAccounts: () => void;
-  onNewBuild: () => void;
   confirm: (options: { title: string; body?: string; confirmLabel?: string; danger?: boolean }) => Promise<boolean>;
 }
 
-function Pill({ ok, children }: { ok: boolean | null; children: ReactNode }) {
-  return <span className={`conn-pill ${ok == null ? 'is-wait' : ok ? 'is-ok' : 'is-off'}`}><i />{children}</span>;
+type Tone = 'ok' | 'off' | 'wait' | 'idle';
+
+function Status({ tone, children }: { tone: Tone; children: ReactNode }) {
+  return <span className={`cx-status is-${tone}`}><i aria-hidden />{children}</span>;
 }
 
-function ConnCard({ icon, title, pill, usedFor, children, wide }: { icon: ReactNode; title: string; pill: ReactNode; usedFor: string; children: ReactNode; wide?: boolean }) {
+/** One row: icon, name with a one-line note, the value (an e-mail, a folder…), a status and the actions. */
+function Row({ icon, title, note, value, status, children }: { icon: ReactNode; title: string; note: string; value?: string | null; status?: ReactNode; children?: ReactNode }) {
   return (
-    <article className={`settings-card conn-card${wide ? ' conn-card--wide' : ''}`}>
-      <header className="conn-card__head">
-        <span className="conn-card__icon">{icon}</span>
-        <h3>{title}</h3>
-        {pill}
-      </header>
-      <p className="conn-card__use"><b>Used for</b> {usedFor}</p>
-      {children}
-    </article>
+    <li className="cx-row">
+      <span className="cx-row__icon" aria-hidden>{icon}</span>
+      <div className="cx-row__main"><b>{title}</b><small>{note}</small></div>
+      <span className="cx-row__value" title={value ?? undefined}>{value}</span>
+      <span className="cx-row__status">{status}</span>
+      <div className="cx-row__act">{children}</div>
+    </li>
   );
 }
 
@@ -43,17 +46,12 @@ const handleOf = (domain: string) => domain.replace(/^https?:\/\//, '').replace(
 
 export default function ConnectionsPage(props: Props) {
   const [stores, setStores] = useState<FactoryStore[] | null>(null);
-  const [profile, setProfile] = useState<{ exists: boolean; inUse: boolean } | null>(null);
-  const [profileFailed, setProfileFailed] = useState(false);
-  const [opening, setOpening] = useState(false);
-  const [browserError, setBrowserError] = useState('');
   const [busyShops, setBusyShops] = useState<Set<string>>(new Set());
   const [removing, setRemoving] = useState<string | null>(null);
   const [storeError, setStoreError] = useState('');
 
   useEffect(() => {
     api.listStores().then((data) => setStores(data.stores)).catch(() => setStores([]));
-    api.easyProfile().then(setProfile).catch(() => setProfileFailed(true));
     // Stores with a build in progress can't be removed (the build still needs their keys).
     api.listJobs().then(({ jobs }) => setBusyShops(new Set(jobs
       .filter((job) => job.running || ['queued', 'scaffolding', 'cloning', 'qa_running', 'fixing'].includes(job.status))
@@ -74,71 +72,67 @@ export default function ConnectionsPage(props: Props) {
     finally { setRemoving(null); }
   };
 
-  const openShopify = async () => {
-    setOpening(true); setBrowserError('');
-    try { await api.easySigninWindow('shopify'); }
-    catch (error) { setBrowserError(error instanceof Error ? error.message : 'Could not open the window.'); }
-    finally { setOpening(false); }
-  };
+  const signOut = desktopBridge?.signOut;
+  const update = useAppUpdate();
 
   return (
-    <section className="page-pad settings-page">
-      <div className="glass-heading"><div><h2>Connections</h2><p>What Manasites is signed in to, and what each one is used for.</p></div></div>
-      <div className="settings-grid conn-grid">
-        {props.account && <ConnCard wide icon={<Sparkles size={18} />} title="Manasites account" usedFor="your Manasites plan. New builds start only while Manasites can check it, so stay online while you build."
-          pill={<Pill ok={props.account.signedIn}>{props.account.signedIn ? 'Signed in' : 'Can’t reach Manasites'}</Pill>}>
-          <div className="conn-facts"><span>Signed in as</span><b>{props.account.email ?? 'Checking…'}</b></div>
-          <p className="conn-empty">To use Manasites on another computer, sign out here first: Help → Sign out of this PC.</p>
-        </ConnCard>}
+    <section className="page-pad settings-page cx-page">
+      <div className="glass-heading"><div><h2>Connections</h2><p>Your account, the AI engine, and the stores Manasites can update.</p></div></div>
 
-        <ConnCard icon={<Cpu size={18} />} title="AI engine" usedFor="the AI that builds your themes and checks them against your website. See which one is connected, sign in, or add API keys under Manage."
-          pill={<Pill ok={props.claudeConnected}>{props.claudeConnected ? 'Connected' : 'Not connected'}</Pill>}>
-          <div className="conn-facts"><span>Builds are saved in</span><b>{props.workspaceName ?? 'No folder chosen'}</b></div>
-          <div className="conn-actions">
-            <button type="button" className="gbtn gbtn--outline" onClick={props.onSwitchWorkspace}><FolderOpen size={14} /> Change folder</button>
-            <button type="button" className="gbtn gbtn--outline" onClick={() => window.dispatchEvent(new Event('manasites:open-engines'))}><SlidersHorizontal size={14} /> Manage AI engines</button>
-          </div>
-        </ConnCard>
+      <ul className="cx-list" aria-label="Connections">
+        {props.account && (
+          <Row icon={<Sparkles />} title="Manasites account" note="Your plan. Stay online while a build starts." value={props.account.email ?? 'Checking…'}
+            status={<Status tone={props.account.signedIn ? 'ok' : 'off'}>{props.account.signedIn ? 'Signed in' : 'Offline'}</Status>}>
+            {signOut && <button type="button" className="gbtn gbtn--outline" onClick={() => void signOut()}><LogOut size={14} /> Sign out</button>}
+          </Row>
+        )}
+        <Row icon={<Cpu />} title="AI engine" note="Builds your themes and checks them against your website."
+          status={<Status tone={props.claudeConnected ? 'ok' : 'off'}>{props.claudeConnected ? 'Connected' : 'Not connected'}</Status>}>
+          <button type="button" className="gbtn gbtn--outline" onClick={() => window.dispatchEvent(new Event('manasites:open-engines'))}>Manage</button>
+        </Row>
+        <Row icon={<FolderOpen />} title="Build folder" note="Where your builds are saved on this computer." value={props.workspaceName ?? 'No folder chosen'}>
+          <button type="button" className="gbtn gbtn--outline" onClick={props.onSwitchWorkspace}>Change</button>
+        </Row>
+        {props.showDeveloperTools !== false && (
+          <Row icon={<TerminalSquare />} title="Developer tools" note="Terminal and Browser in the side rail. Not needed to build stores."
+            status={<Status tone={props.developerMode ? 'ok' : 'idle'}>{props.developerMode ? 'Shown' : 'Hidden'}</Status>}>
+            <button type="button" className="gbtn gbtn--outline" onClick={() => props.onDeveloperMode(!props.developerMode)}>{props.developerMode ? 'Hide' : 'Show'}</button>
+          </Row>
+        )}
+        {update && (
+          <Row icon={<RefreshCw />} title="Manasites app" note="Checks for new versions every few hours." value={update.version ? `Version ${update.version}` : null}
+            status={<span title={update.view.status.title}><Status tone={update.view.status.tone}>{update.view.status.text}</Status></span>}>
+            <button type="button" className={`gbtn ${update.view.button.primary ? 'gbtn--primary' : 'gbtn--outline'}`} disabled={!update.view.button.action}
+              aria-live="polite" onClick={() => update.run(update.view.button.action)}>{update.view.button.label}</button>
+          </Row>
+        )}
+      </ul>
 
-        <ConnCard icon={<Chrome size={18} />} title="Manasites browser" usedFor="signing in to Shopify (and Google) to create your stores and connect them. It's a separate window: your everyday Chrome is never touched."
-          pill={<Pill ok={profile == null ? null : profile.exists}>{profile == null ? (profileFailed ? 'Status unknown' : 'Checking…') : profile.inUse ? 'In use now' : profile.exists ? 'Signed in' : 'Not signed in yet'}</Pill>}>
-          {browserError && <p className="conn-error">{browserError}</p>}
-          <div className="conn-actions">
-            <button type="button" className="gbtn gbtn--outline" onClick={props.onOpenAccounts}><UserRound size={14} /> Manage accounts</button>
-            <button type="button" className="gbtn gbtn--outline" disabled={opening || profile?.inUse} onClick={() => void openShopify()}><ExternalLink size={14} /> Open Shopify</button>
-          </div>
-        </ConnCard>
-
-        <ConnCard wide icon={<Store size={18} />} title="Your stores" usedFor="putting the finished theme on each store. Every store has its own keys, saved encrypted on this computer."
-          pill={<Pill ok={stores == null ? null : stores.length > 0}>{stores == null ? 'Checking…' : `${stores.length} connected`}</Pill>}>
-          {stores && stores.length > 0 ? (
-            <ul className="conn-stores">
-              {stores.map((store) => (
-                <li key={store.id}>
-                  <span className="conn-stores__mark"><Store size={15} /></span>
-                  <div><b>{store.label || handleOf(store.shop_domain)}</b><code>{store.shop_domain}</code></div>
-                  <span className="conn-stores__keys"><KeyRound size={12} /> Keys saved</span>
-                  <a className="glink" href={`https://admin.shopify.com/store/${handleOf(store.shop_domain)}`} target="_blank" rel="noreferrer">Store admin <ExternalLink size={12} /></a>
-                  <button type="button" className="conn-stores__remove" disabled={removing != null || busyShops.has(handleOf(store.shop_domain))}
-                    title={busyShops.has(handleOf(store.shop_domain)) ? 'A build is using this store right now' : 'Remove from Manasites'}
-                    aria-label={`Remove ${store.label || store.shop_domain}`} onClick={() => void removeStore(store)}>
-                    <Trash2 size={14} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : stores && <p className="conn-empty">No stores yet. When you build one, Manasites connects it here automatically.</p>}
-          {storeError && <p className="conn-error">{storeError}</p>}
-          <div className="conn-actions">
-            <button type="button" className="gbtn gbtn--outline" onClick={props.onNewBuild}><Factory size={14} /> Build a new store</button>
-          </div>
-        </ConnCard>
-
-        {props.showDeveloperTools !== false && <ConnCard wide icon={<TerminalSquare size={18} />} title="Developer tools" usedFor="fixing Manasites itself. Adds Terminal and Browser to the sidebar. You don't need them to build stores."
-          pill={<Pill ok={props.developerMode}>{props.developerMode ? 'Shown' : 'Hidden'}</Pill>}>
-          <label className="settings-toggle"><input type="checkbox" checked={props.developerMode} onChange={(event) => props.onDeveloperMode(event.target.checked)} /> Show developer tools</label>
-        </ConnCard>}
+      <div className="cx-head">
+        <h3>Stores</h3>
+        {stores && <span>{stores.length}</span>}
+        <p>Each store has its own keys, saved encrypted on this computer.</p>
       </div>
+      <ul className="cx-list" aria-label="Stores">
+        {stores == null && <li className="cx-empty">Checking…</li>}
+        {stores?.length === 0 && <li className="cx-empty">No stores yet. You connect a store with its two app keys when you start a build.</li>}
+        {stores?.map((store) => {
+          const handle = handleOf(store.shop_domain);
+          const busy = busyShops.has(handle);
+          return (
+            <Row key={store.id} icon={<Store />} title={store.label || handle} note="Keys saved" value={store.shop_domain}
+              status={busy ? <Status tone="wait">Building</Status> : <Status tone="ok">Connected</Status>}>
+              <a className="gbtn gbtn--outline" href={`https://admin.shopify.com/store/${handle}`} target="_blank" rel="noreferrer">Store admin <ExternalLink size={13} /></a>
+              <button type="button" className="gbtn gbtn--outline cx-icon cx-remove" disabled={removing != null || busy}
+                title={busy ? 'A build is using this store right now' : 'Remove from Manasites'} aria-label={`Remove ${store.label || store.shop_domain}`}
+                onClick={() => void removeStore(store)}>
+                <Trash2 size={14} />
+              </button>
+            </Row>
+          );
+        })}
+      </ul>
+      {storeError && <p className="cx-error" role="alert">{storeError}</p>}
     </section>
   );
 }

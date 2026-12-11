@@ -193,7 +193,8 @@ function RolesForm({ page, onPage }: { page: AiEnginePageData; onPage: (page: Ai
       <Panel title="Who does what" sub="Each role runs on a tier slot. Set the Orchestrator and Fix rounds here; the other roles follow fixed rules for now.">
         <TableScroll>
           <table className="adm-table">
-            <thead><tr><th>Role</th><th>What it does</th><th>Tier</th><th>Runs on now</th><th>Cheap first, then escalate to</th></tr></thead>
+            {/* "Cheap first, then escalate to" is hidden until that feature is built: every row said "Not available yet" and the column ran past the card (owner 2026-12-10). */}
+            <thead><tr><th>Role</th><th>What it does</th><th>Tier</th><th>Runs on now</th></tr></thead>
             <tbody>{page.roles.map((role) => (
               <tr key={role.id}>
                 <td className="is-name"><b className="font-semibold">{role.label}</b></td>
@@ -209,7 +210,6 @@ function RolesForm({ page, onPage }: { page: AiEnginePageData; onPage: (page: Ai
                   {role.settable && <p className="adm-muted text-[12px]">{SOURCE_WORD[role.source]}{role.source === 'env' && role.envName ? ` (${role.envName})` : ''}</p>}
                 </td>
                 <td>{role.runsOn}</td>
-                <td><span className="adm-muted">Not available yet</span></td>
               </tr>
             ))}</tbody>
           </table>

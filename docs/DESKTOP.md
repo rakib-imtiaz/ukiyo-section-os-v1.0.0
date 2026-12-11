@@ -379,6 +379,27 @@ into the old `win/` folder: see "App id change" above.
 
 Publishing a release is deploying: it happens only on an explicit go-ahead.
 
+## "Check for updates" button (since 1.0.12, owner 2026-12-11)
+
+Connections → **Manasites app** shows the version, the update state and one button. The side rail shows a lime row
+while a new version is found, downloading or ready. Help → "Check for updates…" uses the same check.
+All of it is in `desktop/updater.ts` (state, both platforms) and `src/app-update.ts` (the words).
+
+- **Windows:** electron-updater, as before (the feed above). The button checks now; the download starts by itself and
+  shows its percent; then "Restart to update".
+- **Mac (unsigned, no feed):** `desktop/mac-updater.ts`. The app reads the Cloud's download list
+  (`<cloud>/v1/downloads`, the same list as the download page), picks the `.dmg` for its processor, and checks that
+  the address is https on manasites.com and the file name matches the version. The automatic check (30 s after start,
+  then every 6 hours) only finds the new version. The click downloads it, opens it out of sight (`hdiutil`), checks
+  that the app inside has the same bundle id and the promised version, and copies it next to the app as
+  `.Manasites-<version>-update.app`. On quit, a small shell script waits for the app to exit, swaps the folders and,
+  for "Restart now", opens the new app. If a step fails, the old app stays. The script writes to `logs/updates.log`.
+- **Mac copies that can't replace themselves** (run from the `.dmg`, a translocated copy, or a folder the user can't
+  write to): the button becomes "Open the installer" (the downloaded `.dmg` opens in Finder).
+- **First time:** Mac users on 1.0.11 or older have no button. They install 1.0.12 by hand once; from then on the
+  button updates them. The Mac part was tested with mocks and dummy folders on Windows; it needs one real run on a
+  Mac (1.0.12 → 1.0.13) before we rely on it.
+
 ## Still to do before selling widely
 
 - Code signing: Windows (Azure Artifact Signing), macOS (Apple Developer ID + notarization).

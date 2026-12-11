@@ -618,30 +618,35 @@ body, :root[data-app-theme='dark'] body { background: var(--mm-bg); color: var(-
 /* ————————————————————————————————————————————————————————————————
    New build wizard: the four-part ruler (design 05) and the review
    ———————————————————————————————————————————————————————————————— */
-.mm-steps { display: grid; grid-template-columns: repeat(var(--parts, 4), minmax(0, 1fr)); gap: 0 36px; margin: 0; padding: 0; list-style: none; }
-.mm-step { position: relative; min-width: 0; }
-.mm-step + .mm-step::before { content: ''; position: absolute; top: 50%; right: calc(100% + 6px); width: 24px; height: 2px; background: var(--mm-line); }
-.mm-step + .mm-step::after { content: ''; position: absolute; top: 50%; right: calc(100% + 6px); width: 24px; height: 2px; background: var(--mm-blue); transform-origin: left; transform: scaleX(0); transition: transform 320ms var(--ease-snap); }
-.mm-step.is-done + .mm-step::after, .mm-step.is-auto + .mm-step::after { transform: none; }
-.mm-step button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 12px; border: 1px solid var(--mm-line); border-radius: 10px; background: var(--mm-surface); color: var(--mm-text); text-align: left; cursor: default; transition: background-color var(--t-state) ease, border-color var(--t-state) ease; }
+/* Owner 2026-12-10 ("full redesigned to look more professional"): the four boxes became one thin
+   progress line. Each part is a short bar with its number and name under it: ink = done, half ink =
+   now, grey = next. Done parts can still be clicked to go back. */
+.mm-steps { display: grid; grid-template-columns: repeat(var(--parts, 4), minmax(0, 1fr)); gap: 0 8px; margin: 0; padding: 0; list-style: none; }
+.mm-step { position: relative; min-width: 0; container-type: inline-size; }
+/* A narrow part (a window about 900–1100 px wide next to the side rail): drop the number, keep the name. */
+@media (min-width: 901px) {
+  @container (max-width: 130px) { .mm-steps .mm-step__n { display: none; } }
+}
+.mm-step button { position: relative; display: flex; align-items: flex-start; gap: 8px; width: 100%; min-height: 0; padding: 12px 0 2px; border: 0; border-radius: 0; background: none; color: var(--mm-text); text-align: left; cursor: default; }
+.mm-step button::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; border-radius: 3px; background: var(--mm-line); transition: background-color 320ms var(--ease-snap); }
+.mm-step.is-done button::before, .mm-step.is-auto button::before { background: var(--mm-text); }
+.mm-step.is-current button::before { background: linear-gradient(90deg, var(--mm-text) 0 50%, var(--mm-line) 50%); }
 .mm-step.is-done button:not([aria-disabled='true']) { cursor: pointer; }
-.mm-step.is-done button:not([aria-disabled='true']):hover { border-color: var(--mm-blue); }
-.mm-step__n { display: grid; place-items: center; min-width: 34px; height: 30px; padding: 0 6px; border: 1px solid var(--mm-line); border-radius: 6px; font: 500 14px/1 var(--mm-mono); }
-.mm-step__label { min-width: 0; font: 600 15px/1.2 var(--mm-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mm-step__check { display: grid; place-items: center; flex: none; width: 24px; height: 24px; margin-left: auto; border-radius: 50%; background: var(--mm-yellow); color: var(--mm-ink); animation: mm-pop 200ms var(--ease-snap) both; }
-.mm-step__check svg { width: 15px; height: 15px; stroke-width: 3; }
-.mm-step__auto { margin-left: auto; color: var(--mm-muted); font: 500 11px/1 var(--mm-mono); white-space: nowrap; }
-.mm-step.is-current button { border-color: color-mix(in srgb, var(--mm-blue) 45%, var(--mm-line)); background: var(--mm-selected); color: var(--mm-blue-text); }
-.mm-step.is-current .mm-step__n { border-color: var(--mm-blue); background: var(--mm-surface); color: var(--mm-blue-text); }
+.mm-step.is-done button:not([aria-disabled='true']):hover .mm-step__label { text-decoration: underline; text-underline-offset: 3px; }
+.mm-step button:focus-visible { outline: 2px solid var(--mm-text); outline-offset: 3px; border-radius: 4px; }
+.mm-step__n { flex: none; color: var(--mm-muted); font: 500 12px/1.35 var(--mm-mono); }
+.mm-step__label { min-width: 0; font: 600 13.5px/1.3 var(--mm-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mm-step.is-done .mm-step__n { display: none; } /* the check takes the number's place: "✓ Website" */
+.mm-step__check { order: -1; display: grid; place-items: center; flex: none; width: 16px; height: 16px; margin-top: 1px; border-radius: 50%; background: var(--mm-text); color: var(--mm-bg); animation: mm-pop 200ms var(--ease-snap) both; }
+.mm-step__check svg { width: 10px; height: 10px; stroke-width: 3.5; }
+.mm-step__text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mm-step__auto { overflow: hidden; color: var(--mm-muted); font: 500 11px/1.1 var(--mm-mono); text-overflow: ellipsis; white-space: nowrap; }
+.mm-step.is-current .mm-step__n { color: var(--mm-text); }
 .mm-step.is-todo button { color: var(--mm-muted); }
-.mm-step.is-auto button { border-style: dashed; }
 @media (max-width: 900px) {
-  .mm-steps { grid-template-columns: auto auto auto auto; justify-content: start; gap: 0 14px; }
-  .mm-step + .mm-step::before, .mm-step + .mm-step::after { right: calc(100% + 2px); width: 10px; }
-  .mm-step button { justify-content: center; min-height: 46px; padding: 6px; }
-  .mm-step__label, .mm-step__check, .mm-step__auto { display: none; }
-  .mm-step.is-current .mm-step__label { display: block; }
-  .mm-step.is-current button { padding: 6px 12px; }
+  .mm-step { container-type: normal; } /* the phone layout sizes the parts by hand */
+  .mm-step__label, .mm-step__auto { display: none; } /* a done part keeps its check */
+  .mm-step.is-current .mm-step__label { display: block; white-space: normal; } /* a phone: only the current name shows, and it wraps */
 }
 .mm-review { display: flex; flex-direction: column; gap: 18px; }
 .mm-review__grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
@@ -746,7 +751,7 @@ body, :root[data-app-theme='dark'] body { background: var(--mm-bg); color: var(-
 .eng-panel, .ud { border: 1px solid var(--mm-line); border-radius: var(--mm-r-l); background: var(--mm-surface); box-shadow: var(--mm-float); }
 .eng-overlay, .ud-overlay { background: rgba(25, 27, 36, .38); }
 .eng-panel h3, .ud-head h3 { font-family: var(--mm-head); font-weight: 600; letter-spacing: -.02em; }
-.factory-root .setup-choice__card.is-on { border-color: var(--mm-blue); background: var(--mm-selected); box-shadow: none; }
+.factory-root .setup-choice__card.is-on { border-color: var(--mm-text); background: var(--mm-surface-2); box-shadow: inset 0 0 0 1px var(--mm-text); }
 .factory-root .collapse-panel__inner { background: none; }
 /* Differences: a page that is not too tall fits the frame, so every box is in view. */
 .mm-diffpic .mm-scroll.is-fit { background: transparent; }

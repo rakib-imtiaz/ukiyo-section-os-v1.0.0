@@ -10,7 +10,7 @@ import path from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, screen, session, shell, type IpcMainInvokeEvent, type MenuItemConstructorOptions } from 'electron';
 import { ServerHost } from './server-host';
 import { Account, cloudConfigFrom, friendlyMessage, isTransient, type CloudAccount, type CloudFailure, type HeartbeatResult } from './account';
-import { checkForUpdatesFromMenu, checkForUpdatesNow, startAutoUpdates } from './updater';
+import { checkForUpdatesFromMenu, checkForUpdatesNow, checkNow, finishUpdateOnQuit, installUpdate, startAutoUpdates, updateState } from './updater';
 import { prepareDataFolder } from './data-folder';
 import { deleteEnvAll, envAny } from '../engine/src/env-names';
 
@@ -364,6 +364,13 @@ ipcMain.handle('manasites:signin-verify', async (event, email: unknown, code: un
 });
 ipcMain.handle('manasites:signin-retry', (event) => { if (fromOurWindow(event)) void openApp(); });
 ipcMain.handle('manasites:check-updates', (event) => fromOurWindow(event) && checkForUpdatesNow());
+// Connections → "Manasites app" and the side rail (owner 2026-12-11: "a button for check updates"). The state
+// itself is pushed on 'manasites:update-state' whenever it changes.
+ipcMain.handle('manasites:update-get', (event) => (fromOurWindow(event) ? updateState() : null));
+ipcMain.handle('manasites:update-check', (event) => (fromOurWindow(event) ? checkNow() : null));
+ipcMain.handle('manasites:update-install', (event) => { if (fromOurWindow(event)) installUpdate(); });
+// The side rail's "Sign out of this computer" (owner 2026-12-10): the same step as Help → Sign out of this PC, with its question.
+ipcMain.handle('manasites:sign-out', (event) => { if (fromOurWindow(event) && account.required) void signOutHere(); });
 ipcMain.handle('manasites:open-path', async (_event, target: unknown) => {
   if (typeof target !== 'string' || !path.isAbsolute(target) || !existsSync(target)) return 'That folder does not exist.';
   return shell.openPath(target);
@@ -418,9 +425,10 @@ if (isPrimaryInstance) app.whenReady().then(async () => {
   Menu.setApplicationMenu(buildMenu());
   mainWindow = createWindow();
   // Updates first: an "Update required" answer at startup can then start the download at once.
+  // The Mac has no update address (unsigned): it reads the Cloud's download list instead.
   startAutoUpdates(baked.updateUrl, () => mainWindow, (line) => {
     try { mkdirSync(logDir, { recursive: true }); writeFileSync(path.join(logDir, 'updates.log'), `${new Date().toISOString()} ${line}\n`, { flag: 'a' }); } catch { /* not critical */ }
-  });
+  }, { downloadsUrl: cloud ? `${cloud.url}/v1/downloads` : null, logFile: path.join(logDir, 'updates.log') });
   await openApp();
   // After sleep the pass has usually run out: heartbeat straight away instead of waiting.
   powerMonitor.on('resume', () => { if (heartbeatTimer) scheduleHeartbeat(3000); });
@@ -431,6 +439,9 @@ if (isPrimaryInstance) app.whenReady().then(async () => {
     void openApp();
   });
 }).catch((error) => { dialog.showErrorBox('Manasites could not start', String(error)); app.exit(1); });
+
+// A Mac update that is downloaded and checked goes in once the app has exited (desktop/mac-updater.ts).
+app.on('will-quit', () => finishUpdateOnQuit());
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();

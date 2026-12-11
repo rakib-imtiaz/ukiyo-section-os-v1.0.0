@@ -46,9 +46,9 @@ describe('manifest.json', () => {
 });
 
 describe('kept in sync with the app', () => {
-  it('scopes equal AUTOPILOT_SCOPES (server) and SCOPES (setup checklist)', () => {
+  it('scopes equal AUTOPILOT_SCOPES (server) and SCOPES (store keys guide)', () => {
     const routes = readFileSync(path.join(repoRoot, 'server', 'factory', 'routes.ts'), 'utf8');
-    const checklist = readFileSync(path.join(repoRoot, 'src', 'factory', 'SetupChecklist.tsx'), 'utf8');
+    const checklist = readFileSync(path.join(repoRoot, 'src', 'factory', 'StoreKeysGuide.tsx'), 'utf8');
     expect(routes.match(/AUTOPILOT_SCOPES = '([^']+)'/)?.[1]).toBe(REQUIRED_SCOPES);
     expect(checklist.match(/SCOPES = '([^']+)'/)?.[1]).toBe(REQUIRED_SCOPES);
   });

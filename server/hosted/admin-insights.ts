@@ -22,6 +22,7 @@ import { open, stat } from 'node:fs/promises';
 import { StringDecoder } from 'node:string_decoder';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { db, type FactoryJobRecord, type FactoryStoreRecord } from '../db';
+import { redactForJob } from '../factory/redact';
 import { aiUsageLogPath } from '../factory/runner';
 import { ACTIVE_STATUSES } from '../factory/types';
 import { hostedConfig } from './config';
@@ -382,6 +383,12 @@ async function queue(now = Date.now()) {
 
 interface CloudAccountDetail { desktop: { total: number; stores: Array<{ store: string; builds: number; lastBuildAt: string | null }>; builds: Array<Record<string, unknown>> }; webRuns: Array<{ jobId: string; runs: number; chargedUsd: number; aiCostUsd: number; heldUsd: number; lastRunAt: string | null }> }
 
+const STOPPED_STATUSES = new Set(['blocked', 'failed', 'aborted', 'exhausted']);
+function stopText(job: FactoryJobRecord): string | null {
+  const text = (job.status_detail || job.error || '').trim();
+  return text ? redactForJob(job, text).slice(0, 700) : null;
+}
+
 async function accountView(accountId: string) {
   const [jobs, stores] = await Promise.all([db.listFactoryJobsForAccount(accountId), db.listFactoryStores({ accountId }), usageLog.refresh()]);
   let cloud: CloudAccountDetail | null = null; let cloudNote: string | null = null;
@@ -398,6 +405,9 @@ async function accountView(accountId: string) {
           createdAt: job.created_at, startedAt: job.started_at, finishedAt: job.finished_at, score: job.best_score ?? job.last_score ?? null,
           tokensIn: used ? used.input + used.cacheRead + used.cacheWrite : 0, tokensOut: used?.output ?? 0, aiCostUsd: used ? round4(used.usd) : 0,
           runs: run?.runs ?? null, creditsUsd: run ? run.chargedUsd : null,
+          // The server's own stop text (not the customer's wording), so the owner can see why a build
+          // stopped without a server login. Only for stopped builds; the build's secrets removed.
+          detail: STOPPED_STATUSES.has(job.status) ? stopText(job) : null,
         };
       }),
     },

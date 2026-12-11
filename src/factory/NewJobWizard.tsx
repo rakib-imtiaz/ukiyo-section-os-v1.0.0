@@ -2,13 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, Eye, EyeOff, Rocket, ShieldCheck, XCircle } from 'lucide-react';
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, ConfirmDialog, Field, Input, Select, Separator, Slider, Spinner, Switch, useToast } from './ui';
 import { api } from './api';
-import { ChromeKeysCard, SetupChecklist } from './SetupChecklist';
+import { StoreKeysGuide } from './StoreKeysGuide';
 import { EasyFlow, WizardStepper, clearEasyDraft, getEasyDraft, wizardPhase, type Delivery, type ManualHandoff } from './EasyFlow';
 import { QaChoice } from './QaChoice';
 import { WatchVideoButton } from '../SetupVideo';
 import { chromeSetupNeeded, type CredCheckResult, type FactorySettings, type FactoryStore, type QaEngine } from './types';
 import { brand, isHosted, isHostedDemo, money } from '../hosted/mode';
-import { hostedApi, type HostedSettings } from '../hosted/api';
+import { hostedApi, intakeIdOf, type HostedSettings } from '../hosted/api';
 import { ReviewSummary } from './ReviewSummary';
 import { BudgetDialog, dollars } from '../hosted/BudgetDialog';
 import { AddCreditsPrompt } from '../hosted/CreditsPill';
@@ -200,10 +200,6 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
   const [savedStoreId, setSavedStoreId] = useState<string | null>(stored?.savedStoreId ?? null);
   const [rememberStore, setRememberStore] = useState(true);
   // Bot-delivery success screen + field highlight, and the keys-everywhere purge flow.
-  const [keysSuccess, setKeysSuccess] = useState(false);
-  const [fieldFlash, setFieldFlash] = useState(false);
-  const [purgeConfirm, setPurgeConfirm] = useState(false);
-  const [purging, setPurging] = useState(false);
 
   // Step 3 — options
   const [prefix, setPrefix] = useState(stored?.prefix ?? '');
@@ -306,8 +302,9 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
   const trySubmit = () => {
     if (!step1Ready || !step2Ready || !step3Ready) { setAttempted(true); setAdvancedOpen(true); setOptionsOpen(true); return; }
     if (chromeSetupMissing) { toast.push({ title: 'Finish the one-time Chrome setup', detail: 'Or pick the quiet automatic check instead.', variant: 'warning' }); return; }
-    // Online: the "Cost and budget" pop-up comes first; its button creates the build.
-    if (hosted) { setStartError(null); setBudgetOpen(true); return; }
+    // Online: the "Cost and budget" pop-up comes first; its button creates the build. With the budget
+    // from the estimate (Admin → Settings), there is no budget to pick: the build holds its "at most".
+    if (hosted && hostedBudget?.estimateMode?.autoBudget !== true) { setStartError(null); setBudgetOpen(true); return; }
     void submit();
   };
 
@@ -347,36 +344,6 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
     } finally { setBusy(false); }
   };
 
-  /** Close the success screen and take the user straight to the (now filled) key fields. */
-  const revealFilledKeys = () => {
-    setKeysSuccess(false);
-    document.getElementById('wizard-client-id')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    setFieldFlash(true);
-    window.setTimeout(() => setFieldFlash(false), 2600);
-  };
-
-  /** "Change key": unlock manual entry — clears the stored selection + fields for a fresh paste. */
-  const changeKey = () => {
-    setSavedStoreId(null); setClientId(''); setClientSecret(''); setCredCheck(null);
-    document.getElementById('wizard-client-id')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    toast.push({ title: 'Enter the new keys', detail: 'Paste the new Client ID and Secret, then press Test connection.', variant: 'default' });
-  };
-
-  /** Remove this store's credentials from every place Manasites keeps anything. */
-  const purgeKeys = async () => {
-    setPurging(true);
-    try {
-      const result = await api.purgeKeys(normalizedShop);
-      setSavedStoreId(null); setClientId(''); setClientSecret(''); setCredCheck(null);
-      const refreshed = await api.listStores().catch(() => ({ stores: [] as FactoryStore[] }));
-      setStores(refreshed.stores);
-      toast.push({ title: 'Keys removed everywhere', detail: `${result.stores} saved store(s), ${result.jobs} job(s), and ${result.files} API.txt file(s) wiped.`, variant: 'success' });
-    } catch (error) {
-      toast.push({ title: 'Could not remove the keys', detail: error instanceof Error ? error.message : undefined, variant: 'destructive' });
-    } finally { setPurging(false); setPurgeConfirm(false); }
-  };
-
-  const keysOnFile = Boolean(savedStoreId) || (idValid && secretValid);
 
   return (
     <div className={embedded ? 'relative flex w-full flex-col gap-6' : 'relative mx-auto flex w-full max-w-2xl flex-col gap-6'}>
@@ -454,21 +421,8 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
               : "Manasites needs the two keys from the app you created for this store in Shopify's Dev Dashboard (your app → Settings). They are stored encrypted on this computer and never leave it."}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-5">
-            {/* The key-fetching bots and the setup checklist drive this computer's own Chrome: not online. */}
-            {!hosted && <ChromeKeysCard
-              storeUrl={normalizedShop}
-              projectName={name.trim()}
-              keysOnFile={keysOnFile}
-              onChangeKey={changeKey}
-              onRemoveKeys={() => setPurgeConfirm(true)}
-              onKeys={({ clientId: gotId, clientSecret: gotSecret }) => {
-                if (gotId) setClientId(gotId);
-                if (gotSecret) setClientSecret(gotSecret);
-                if (gotId && gotSecret) { setSavedStoreId(null); setCredCheck(null); setKeysSuccess(true); }
-                else if (gotId || gotSecret) { setSavedStoreId(null); setCredCheck(null); toast.push({ title: 'Almost there', detail: 'Check the fields below — one key still needs to be pasted by hand.', variant: 'default' }); }
-              }}
-            />}
-            {!hosted && <SetupChecklist />}
+            {/* Owner 2026-12-11: no key-fetching bot. Six plain steps, then the two boxes below. */}
+            <StoreKeysGuide shop={normalizedShop} />
             {stores.length > 0 && (
               <Field label="Stores you connected before" help="Pick one and you do not need to paste anything.">
                 <Select value={savedStoreId ?? ''} onChange={(event) => pickSavedStore(event.target.value)} aria-label="Saved stores">
@@ -479,7 +433,7 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
             )}
             {/* A saved store's Client ID can arrive masked (hosted mode: ••••last4); the server uses the saved keys, so only check what was typed. */}
             <Field label="Client ID" error={!savedStoreId && clientId && !idValid ? 'A Client ID is 32 letters and numbers — check what you pasted.' : attempted && !clientId.trim() && !savedStoreId ? 'Please paste the Client ID.' : null}>
-              <Input id="wizard-client-id" value={clientId} onChange={(event) => { setClientId(event.target.value); setCredCheck(null); }} placeholder="186c0a1b…" spellCheck={false} autoComplete="off" disabled={!!savedStoreId} className={fieldFlash ? 'ring-2 ring-success ring-offset-2' : undefined} aria-invalid={(attempted && !clientId.trim() && !savedStoreId) || (!savedStoreId && !!clientId && !idValid) || undefined} />
+              <Input id="wizard-client-id" value={clientId} onChange={(event) => { setClientId(event.target.value); setCredCheck(null); }} placeholder="186c0a1b…" spellCheck={false} autoComplete="off" disabled={!!savedStoreId} aria-invalid={(attempted && !clientId.trim() && !savedStoreId) || (!savedStoreId && !!clientId && !idValid) || undefined} />
             </Field>
             {savedStoreId ? (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-success/30 bg-success/5 p-3.5">
@@ -492,7 +446,7 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
             ) : (
               <Field label="Client Secret" error={clientSecret && !secretValid ? 'The Client Secret starts with shpss_ — check what you pasted.' : attempted && !clientSecret.trim() ? 'Please paste the Client Secret.' : null}>
                 <div className="relative">
-                  <Input type={showSecret ? 'text' : 'password'} value={clientSecret} onChange={(event) => { setClientSecret(event.target.value); setCredCheck(null); }} placeholder="shpss_…" spellCheck={false} autoComplete="off" className={`pr-11 ${fieldFlash ? 'ring-2 ring-success ring-offset-2' : ''}`} aria-invalid={(attempted && !clientSecret.trim()) || (!!clientSecret && !secretValid) || undefined} />
+                  <Input type={showSecret ? 'text' : 'password'} value={clientSecret} onChange={(event) => { setClientSecret(event.target.value); setCredCheck(null); }} placeholder="shpss_…" spellCheck={false} autoComplete="off" className="pr-11" aria-invalid={(attempted && !clientSecret.trim()) || (!!clientSecret && !secretValid) || undefined} />
                   <button
                     type="button" onClick={() => setShowSecret((value) => !value)}
                     className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
@@ -549,7 +503,7 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
       {step === 2 && (
         <div key="step-2" className="mm-review rise-in">
           {/* Owner 2026-12-09: one short card (ReviewSummary) instead of 3 columns of paragraphs. */}
-          <ReviewSummary name={name} siteUrl={reactUrl} fromFiles={Boolean(reactFilesPath)} previewId={embedded?.previewId} pages={embedded?.pages ?? []}
+          <ReviewSummary name={name} siteUrl={reactUrl} fromFiles={Boolean(reactFilesPath)} previewId={embedded?.previewId} pages={embedded?.pages ?? []} intakeId={hosted ? intakeIdOf(reactFilesPath) : null}
             hosted={hosted} download={download} shop={normalizedShop} autoQa={autoQa} threshold={threshold} maxIterations={maxIterations} autoswap={autoswap}
             qaEngine={qaEngine} settings={hostedBudget} optionsOpen={optionsOpen || (attempted && !step3Ready)} onToggleOptions={() => setOptionsOpen((value) => !value)} />
         {(optionsOpen || (attempted && !step3Ready)) && (
@@ -684,6 +638,7 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
           onClose={() => setBudgetOpen(false)}
           subtitle={`${name.trim() || 'New build'} · ${reactUrl.trim().replace(/^https?:\/\//, '').replace(/\/$/, '') || 'your files'} → ${download ? 'theme zip' : normalizedShop || 'your store'}`}
           pages={embedded?.pages?.length ?? 0}
+          intakeId={intakeIdOf(reactFilesPath)}
           confirmLabel={(usd, cap) => `Start build · up to ${dollars(cap ?? usd)}`}
           onConfirm={(usd, remember) => create({ usd, remember })}
         />
@@ -698,33 +653,7 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
         onConfirm={() => { setAutoswapConfirm(false); setAutoswap(true); }}
       />
 
-      <ConfirmDialog
-        open={purgeConfirm}
-        title={`Remove all keys for ${normalizedShop || 'this store'}?`}
-        description="Deletes the saved store (and its secret), wipes the keys from every build that uses this store, and clears the bot's memory. Builds that are running for this store will stop being able to connect. You would have to fetch or paste the keys again."
-        confirmLabel={purging ? 'Removing…' : 'Remove everywhere'} destructive
-        onCancel={() => setPurgeConfirm(false)}
-        onConfirm={() => { if (!purging) void purgeKeys(); }}
-      />
 
-      {/* Big bot-delivery success screen — then jump the user to the filled fields. */}
-      {keysSuccess && (
-        <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-label="Keys collected" onClick={revealFilledKeys}>
-          <div className="rise-in w-full max-w-md rounded-2xl border border-success/40 bg-card p-8 text-center shadow-2xl" onClick={(event) => event.stopPropagation()}>
-            <span className="mx-auto flex size-20 items-center justify-center rounded-full bg-success/10">
-              <CheckCircle2 className="size-12 text-success" />
-            </span>
-            <h3 className="mt-4 text-2xl font-bold tracking-tight text-foreground">Keys collected! 🎉</h3>
-            <p className="mt-2 text-[14px] font-medium leading-relaxed text-muted-foreground">
-              The bot fetched the <b className="text-foreground">Client ID</b> and <b className="text-foreground">Client Secret</b> and filled them in for you.
-              They are stored encrypted inside Manasites. Your project folder is created when you start the build in the next step.
-            </p>
-            <div className="mt-5 flex justify-center">
-              <Button onClick={revealFilledKeys}><ShieldCheck /> Show me the keys</Button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

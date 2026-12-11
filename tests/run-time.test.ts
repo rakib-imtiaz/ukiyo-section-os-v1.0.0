@@ -73,7 +73,9 @@ describe('the card and the build page', () => {
     const routes = readFileSync('server/factory/routes.ts', 'utf8');
     const map = readFileSync('src/factory/buildMap.ts', 'utf8');
     expect(routes).toMatch(/run_ms: activeRunMs\(job, sessions\.get\(job\.id\) \?\? \[\], \{ running: factoryScheduler\.isRunning\(job\.id\) \}\)/);
-    expect(routes).toMatch(/\{ \.\.\.publicJob\(job, costs\.get\(job\.id\)\), run_ms, /);
+    // Since 2026-12-11 the build detail also carries the cost estimate: `shown` is publicJob(...).
+    expect(routes).toMatch(/const shown = publicJob\(job, costs\.get\(job\.id\)\);/);
+    expect(routes).toMatch(/\{ \.\.\.shown, run_ms, /);
     expect(routes).toMatch(/files, startedAt, elapsedMs, activeMs, etaMs,/);
     expect(routes).toMatch(/changedThisRun >= 3 && activeMs > 0 \? Math\.round\(remaining \/ \(changedThisRun \/ activeMs\)\)/);
     expect(map).toMatch(/\{ ms: progress\.activeMs \?\? progress\.elapsedMs, ticking: running/);

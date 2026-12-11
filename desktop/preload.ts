@@ -21,4 +21,18 @@ contextBridge.exposeInMainWorld('manasitesDesktop', {
   signinRetry: (): Promise<void> => ipcRenderer.invoke('manasites:signin-retry'),
   /** Update screen: starts downloading the latest version; false when this build can't self-update. */
   checkForUpdates: (): Promise<boolean> => ipcRenderer.invoke('manasites:check-updates'),
+  /** Connections → "Manasites app" and the side rail: the update state, "Check for updates", and the restart
+   *  (or "Open the installer" / the download page when this copy can't update itself). Since 1.0.12. */
+  updates: {
+    get: (): Promise<unknown> => ipcRenderer.invoke('manasites:update-get'),
+    check: (): Promise<unknown> => ipcRenderer.invoke('manasites:update-check'),
+    install: (): Promise<void> => ipcRenderer.invoke('manasites:update-install'),
+    onChange: (listener: (state: unknown) => void): (() => void) => {
+      const forward = (_event: unknown, state: unknown) => listener(state);
+      ipcRenderer.on('manasites:update-state', forward);
+      return () => { ipcRenderer.removeListener('manasites:update-state', forward); };
+    },
+  },
+  /** The side rail's "Sign out of this computer": asks first, then shows the sign-in screen. */
+  signOut: (): Promise<void> => ipcRenderer.invoke('manasites:sign-out'),
 });

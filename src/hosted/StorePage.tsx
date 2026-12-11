@@ -14,7 +14,7 @@ import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitl
 import { WatchVideoCard } from '../SetupVideo';
 import { api } from '../factory/api';
 import { BOOKMARKLET_HREF, parsePastedKeys } from '../factory/bookmarklet';
-import { SCOPES } from '../factory/SetupChecklist';
+import { SCOPES } from '../factory/StoreKeysGuide';
 import type { CredCheckResult, FactoryStore } from '../factory/types';
 import { isHostedDemo } from './mode';
 import { CONNECT_STEPS, ERROR_HINTS, ExtensionConnectError, browserCanUseExtension, connectWithExtension, detectExtension, type ConnectProgress } from './extensionConnect';

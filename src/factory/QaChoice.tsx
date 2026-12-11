@@ -26,10 +26,10 @@ export function QaChoice({ value, onChange, settings, onSettingsChange, hideSetu
   return (
     <div className="flex flex-col gap-3">
       <p className="text-[15px] font-bold">How should {brand()} check its work?</p>
-      <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label={`How ${brand()} checks its work`}>
+      <div className="grid gap-3" role="radiogroup" aria-label={`How ${brand()} checks its work`}>
         <button type="button" role="radio" aria-checked={!chrome} onClick={() => onChange(value === 'headed' ? 'headed' : 'playwright')}
           className={`flex flex-col gap-2 rounded-xl border p-4 text-left transition-colors ${!chrome ? 'border-primary bg-primary/5' : 'border-border bg-card hover:border-foreground/30'}`}>
-          <span className="flex items-center gap-2 text-[14px] font-bold text-foreground"><Zap className="size-4.5 text-primary" /> Quiet automatic check <span className="rounded-full bg-success/10 px-2 py-0.5 text-[11px] font-bold text-success">Recommended</span></span>
+          <span className="flex items-center gap-2 text-[14px] font-bold text-foreground"><Zap className="size-4.5 text-primary" /> Quiet automatic check <span className="qa-rec rounded-full px-2 py-0.5 text-[11px] font-semibold">Recommended</span></span>
           <span className="text-[12.5px] font-medium leading-relaxed text-muted-foreground">Runs in the background with its own hidden browser. Nothing to install, nothing to sign in to.</span>
         </button>
         <button type="button" role="radio" aria-checked={chrome} onClick={() => onChange('chrome')}

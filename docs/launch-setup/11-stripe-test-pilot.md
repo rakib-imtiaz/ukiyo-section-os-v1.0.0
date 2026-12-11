@@ -57,9 +57,10 @@ What is in the code now (details in `08-stripe.md`):
    scaffolding or the reference step failed). Stops the customer can act on (budget, credits, paused,
    cancelled, blocked) are charged as before. A failed run that is settled only when the build is
    started again is charged (rare).
-6. **The estimate is per page:** AI cost per page $0.30 to $0.78 (the T6 and T7 builds) × the markup,
-   shown as a credit range. It doesn't change what a build holds ("Budget per build").
-   `MANASITES_QUOTE_AI_PER_PAGE_USD` changes the range. No estimate when the page count is not known.
+6. **The estimate** (since 2026-12-11): "about $X · at most $Y" of credits, from the zip scan of the
+   upload (else the page count, else a typical site). It doesn't change what a build holds unless the
+   owner turns on "Budget from the estimate" (Admin → Settings → Cost estimate; off by default). See
+   `docs/HOSTED.md`, "Cost estimate".
 7. **Stripe always returns to Settings.** After "Add credits" on a build, Settings shows "Back to your
    build" once.
 8. **Desktop-plan subscribers** use the web app: sign in at app.manasites.com with the email they paid

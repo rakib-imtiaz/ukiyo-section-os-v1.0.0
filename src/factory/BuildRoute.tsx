@@ -12,13 +12,19 @@ import { api } from './api';
 import { STATUS_META, isBuilding, statGroup, type Job } from './types';
 
 export const ROUTE_STEPS = ['Waiting', 'Copying', 'Checking', 'Fixing', 'Finished'] as const;
-/** Builds shown on one step; the rest are a "+N". */
-const MAX_AT_STEP = 4;
+/** Builds shown on one step; the rest are a "+N" (over 99: "99+", so it fits the circle). Three, so
+ *  that neighbouring steps never run into each other (clean.css, .cs-route__track). */
+const MAX_AT_STEP = 3;
 const style = (vars: Record<string, string | number>) => vars as CSSProperties;
 /** Which way the builds on one step spread: right from the first step, left from the last, else both ways. */
 const align = (step: number) => (step === 0 ? 0 : step === ROUTE_STEPS.length - 1 ? 1 : 0.5);
 
-/** The step a build is on: where it works now, or how far it got before it stopped. */
+/**
+ * The step a build is on: where it works now, or where its work stopped. A build that was checked,
+ * or stopped at its check, rests on Checking; one stopped while its theme was built, on Copying.
+ * Fixing is only a build fixing right now. (Before 2026-12-11 any build with a check round rested on
+ * Fixing: three stopped builds showed as "Fixing 3", and none of them had run a fix.)
+ */
 export function stepOf(job: Pick<Job, 'status' | 'iteration' | 'last_score'>): number {
   switch (job.status) {
     case 'queued': case 'draft': return 0;
@@ -26,9 +32,18 @@ export function stepOf(job: Pick<Job, 'status' | 'iteration' | 'last_score'>): n
     case 'qa_running': return 2;
     case 'fixing': return 3;
     case 'converged': case 'checked': return 4;
-    default: return job.iteration > 0 ? 3 : job.last_score != null ? 2 : job.status === 'paused' ? 0 : 1;
+    default: return job.iteration > 0 || job.last_score != null ? 2 : job.status === 'paused' ? 0 : 1;
   }
 }
+
+/** On the route: every build but the ones the owner stopped (they are on no step; the "Stopped"
+ *  count beside the route has them). */
+export const onRoute = (job: Pick<Job, 'status'>) => job.status !== 'canceled';
+
+/** The number under a step: the builds there now, waiting, working or finished. A build that stopped
+ *  on a middle step shows there (amber when it needs you) but is not counted, so "Fixing 3" always
+ *  means three builds fixing now. */
+export const countedAt = (job: Pick<Job, 'status' | 'running'>, step: number) => step === 0 || step === ROUTE_STEPS.length - 1 || isBuilding(job);
 
 type Tone = 'now' | 'need' | 'done' | 'rest';
 function toneOf(job: Job): Tone {
@@ -55,10 +70,11 @@ export function BuildRoute({ jobs, onOpen }: { jobs: Job[]; onOpen: (id: string)
   const box = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState<number | null>(null);
   const [hovered, setHovered] = useState<number | null>(null);
-  if (!jobs.length) return null;
+  const shownJobs = jobs.filter(onRoute);
+  if (!shownJobs.length) return null;
 
   const byStep: Job[][] = ROUTE_STEPS.map(() => []);
-  for (const job of jobs) byStep[stepOf(job)].push(job);
+  for (const job of shownJobs) byStep[stepOf(job)].push(job);
   // Running builds and builds that need the owner first, so they are never hidden behind a "+N".
   const rank = (job: Job) => ({ now: 0, need: 1, done: 2, rest: 3 })[toneOf(job)];
   for (const list of byStep) list.sort((a, b) => rank(a) - rank(b));
@@ -106,18 +122,21 @@ export function BuildRoute({ jobs, onOpen }: { jobs: Job[]; onOpen: (id: string)
             }),
             ...(more > 0 ? [
               <span key={`more-${step}`} className="cs-route__bead is-more" style={style({ '--x': step * 25, '--k': shown.length, '--n': count, '--a': align(step), '--o': order++ })} aria-hidden>
-                <span className="cs-route__pic"><b>+{more}</b></span>
+                <span className="cs-route__pic"><b>{more > 99 ? '99+' : `+${more}`}</b></span>
               </span>,
             ] : []),
           ];
         })}
       </div>
       <ol className="cs-route__steps">
-        {ROUTE_STEPS.map((name, step) => (
-          <li key={name} className={lit(step) ? 'is-lit' : undefined} style={style({ '--x': step * 25, '--s': step })}>
-            <span>{name}</span>{byStep[step].length > 0 && <b>{byStep[step].length}</b>}
-          </li>
-        ))}
+        {ROUTE_STEPS.map((name, step) => {
+          const here = byStep[step].filter((job) => countedAt(job, step)).length;
+          return (
+            <li key={name} className={lit(step) ? 'is-lit' : undefined} style={style({ '--x': step * 25, '--s': step })}>
+              <span>{name}</span>{here > 0 && <b>{here}</b>}
+            </li>
+          );
+        })}
       </ol>
     </div>
   );

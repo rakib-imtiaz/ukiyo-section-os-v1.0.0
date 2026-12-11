@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isHosted } from '../hosted/mode';
-import type { ThemeExportState, Job, Iteration, SchedulerStatus, SettingsResponse, FactorySettings, QaSelftestResult, CredCheckResult, FactoryStore, CollectionMethod, LoginStatus, UploadResult, ProjectInfo, PreviewRun, EasyStatus, StoreAccess } from './types';
+import type { ThemeExportState, Job, Iteration, SchedulerStatus, SettingsResponse, FactorySettings, QaSelftestResult, CredCheckResult, FactoryStore, LoginStatus, UploadResult, ProjectInfo, PreviewRun } from './types';
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api/factory${path}`, {
@@ -19,6 +19,8 @@ export const api = {
   retry: (id: string) => request<{ job: Job }>(`/jobs/${id}/retry`, { method: 'POST' }),
   start: (id: string) => request<{ job: Job }>(`/jobs/${id}/start`, { method: 'POST' }),
   check: (id: string) => request<{ job: Job }>(`/jobs/${id}/check`, { method: 'POST' }),
+  /** Saves the store's password on the build (and on its saved store) for the check. */
+  storefrontPassword: (id: string, password: string) => request<{ ok: boolean }>(`/jobs/${id}/storefront-password`, { method: 'POST', body: JSON.stringify({ password }) }),
   fix: (id: string, rounds: number) => request<{ job: Job }>(`/jobs/${id}/fix`, { method: 'POST', body: JSON.stringify({ rounds }) }),
   syncStatus: (id: string, force = false) => request<{ ok: boolean; error?: string; themeId: number | null; missing: string[]; changed: string[]; total: number }>(`/jobs/${id}/sync${force ? '?force=1' : ''}`),
   syncUpload: (id: string) => request<{ uploaded: string[]; failed: Array<{ key: string; error: string }> }>(`/jobs/${id}/sync`, { method: 'POST' }),
@@ -75,16 +77,6 @@ export const api = {
   chromeStatus: () => request<{ chrome: { installed: boolean }; edge: { installed: boolean }; claudeExtension: { installed: boolean } }>('/chrome-status'),
   /** Open a Shopify admin/accounts page in the user's real Chrome/Edge (their profile, their logins). */
   openInChrome: (url: string) => request<{ ok: boolean; opened: string; browser: string }>('/open-in-chrome', { method: 'POST', body: JSON.stringify({ url }) }),
-  // Key collectors: 'llm' (Claude agent drives Chrome), 'scripted' (deterministic Playwright),
-  // 'partnerapi' (headless GraphQL secret-read). All report through the same status endpoint.
-  collectKeysStart: (storeUrl: string, projectName?: string, method: CollectionMethod = 'llm', extra?: { partnerToken?: string; orgId?: string; clientId?: string; chromeProfile?: string }) =>
-    request<{ started: boolean }>('/collect-keys/start', { method: 'POST', body: JSON.stringify({ storeUrl, projectName, method, ...extra }) }),
-  /** Chrome profiles for the scripted collector's profile picker (which is signed into Shopify). */
-  chromeProfiles: () => request<{ profiles: Array<{ dir: string; label: string }> }>('/chrome-profiles'),
-  collectKeysStatus: (take = false) => request<{ status: 'idle' | 'working' | 'delivered' | 'partial' | 'failed'; method: CollectionMethod | null; running: boolean; elapsedSec: number | null; finishedAgoSec: number | null; note: string | null; log: Array<{ at: number; text: string; kind?: 'thought' | 'action' | 'system' }>; clientId: string | null; clientSecret: string | null; hasSecret: boolean }>(`/collect-keys/status${take ? '?take=1' : ''}`),
-  collectKeysStop: () => request<{ stopped: boolean }>('/collect-keys/stop', { method: 'POST' }),
-  /** Persist keys the user obtained themselves (manual paste or bookmarklet): encrypted saved store + wizard hand-off. */
-  saveKeys: (body: { storeUrl: string; projectName?: string; clientId: string; clientSecret: string }) => request<{ ok: boolean }>('/keys/save', { method: 'POST', body: JSON.stringify(body) }),
   /** Remove a store's credentials from everywhere: saved stores, job ciphers, API.txt, collector memory. */
   purgeKeys: (storeUrl: string) => request<{ ok: boolean; stores: number; jobs: number; files: number }>('/keys/purge', { method: 'POST', body: JSON.stringify({ storeUrl }) }),
   installBrowser: () => request<{ installing: boolean; detail?: string }>('/browser/install', { method: 'POST' }),
@@ -101,7 +93,6 @@ export const api = {
   /** Test a saved store using its server-side stored secret (never round-trips to the browser). */
   testStore: (id: string, canary = false) => request<CredCheckResult>(`/stores/${id}/test`, { method: 'POST', body: JSON.stringify({ canary }) }),
 
-  // ---------- Easy mode ----------
   /** Is the built-in browser signed in to Shopify? (`fresh` skips the 45s server cache.) */
   shopifyLogin: (fresh = false) => request<LoginStatus>(`/shopify-login${fresh ? '?fresh=1' : ''}`),
   /** Open the Shopify sign-in page in a visible tab of the built-in browser. */
@@ -126,16 +117,6 @@ export const api = {
   previewStatus: (id: string) => request<{ preview: PreviewRun }>(`/intake/preview/${id}`),
   previewScreenshotUrl: (id: string) => `/api/factory/intake/preview/${id}/screenshot?t=${Date.now()}`,
   stopPreview: (id: string) => request<{ stopped: boolean }>(`/intake/preview/${id}/stop`, { method: 'POST' }),
-  easyStart: (body: { storeName: string; siteUrl?: string; reactFilesPath?: string; intakeId?: string; qaEngine?: string; shop?: string; newStore?: boolean; rightsConfirmed?: boolean }) => request<EasyStatus>('/easy/start', { method: 'POST', body: JSON.stringify(body) }),
-  easyStatus: () => request<EasyStatus>('/easy/status'),
-  easySigninWindow: (page?: 'shopify' | 'shopify-accounts' | 'google-add' | 'google-manage', shop?: string, adminPath?: string) => request<{ ok: boolean; browser: string }>('/easy/signin-window', { method: 'POST', body: JSON.stringify({ ...(page ? { page } : {}), ...(shop ? { shop } : {}), ...(adminPath ? { adminPath } : {}) }) }),
-  easyRememberedStore: (name: string) => request<{ shop: string | null }>(`/easy/remembered-store?name=${encodeURIComponent(name)}`),
-  easyStoreCheck: (shop: string, force = false) => request<StoreAccess>('/easy/store-check', { method: 'POST', body: JSON.stringify({ shop, force }) }),
-  easyProfile: () => request<{ exists: boolean; path: string; inUse: boolean }>('/easy/profile'),
-  easyProfileReset: () => request<{ ok: boolean; backup: string | null }>('/easy/profile-reset', { method: 'POST' }),
-  easyResume: (method?: 'scripted' | 'llm') => request<EasyStatus>('/easy/resume', { method: 'POST', body: JSON.stringify(method ? { method } : {}) }),
-  easyCancel: () => request<{ canceled: boolean }>('/easy/cancel', { method: 'POST' }),
-  easyDismiss: () => request<{ ok: boolean }>('/easy/dismiss', { method: 'POST' }),
 };
 
 /** Poll a fetcher on an interval while the component is mounted (and the tab visible). */

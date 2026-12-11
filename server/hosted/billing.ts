@@ -28,6 +28,7 @@ import { ACTIVE_STATUSES } from '../factory/types';
 import { MIN_RUN_USD, effectiveBudget, hostedSettings } from './accounts';
 import { HostedCloudError, hostedCloud } from './cloud';
 import { addCharge, budgetFor, holdFor, readBudgets, readCharges, readHolds, writeHold, type RunHold } from './holds';
+import { estimateSettings, noteRunEnd } from './estimate-flow';
 import { isOwnerAccount, markOwnerBuild } from './owners';
 import { rememberCredits } from './session';
 import { SpendLimitReached, assertSpendAllowed } from './usage';
@@ -85,6 +86,10 @@ async function customerRun(job: FactoryJobRecord & { account_id: string }) {
   // form's "limited to your free credit").
   const { usd: amount, clamped } = effectiveBudget(left, credits.availableUsd);
   if (clamped && amount < MIN_RUN_USD) throw tooLittleCredit(credits.availableUsd, Math.min(left, MIN_RUN_USD));
+  // Budget from the estimate (phase 3): the build holds its whole "at most" or does not start.
+  if (clamped && (await estimateSettings()).autoBudget) {
+    throw new BillingError(402, 'INSUFFICIENT_CREDITS', `This build can use up to $${left.toFixed(2)} of credits. You have $${Math.max(0, credits.availableUsd).toFixed(2)} free. Add credits to start.`, { neededUsd: left, availableUsd: credits.availableUsd });
+  }
   // A few cents can't pay for one AI step: the run would start and stop again at once.
   if (amount < MIN_RUN_USD) throw new BillingError(402, 'BUDGET_USED', `This build has only $${amount.toFixed(2)} of its budget left, not enough for its next step. Raise this build's budget, then press Resume.`, { budgetUsd: budget, chargedUsd: charged });
   return { credits, budget, spent, charges, charged, amount, clamped };
@@ -185,8 +190,15 @@ async function settleNow(jobId: string, options: { force?: boolean }) {
     // restart cut off is settled now, and the build holds again when it starts.
     if (job && (ACTIVE_STATUSES as string[]).includes(job.status)) return;
   }
-  // An owner build: nothing was held in the Cloud and nothing is charged.
-  if (hold.owner) { await addCharge(jobId, 0); await writeHold(jobId, null); return; }
+  const atLimit = /^Build budget reached/i.test(job?.status_detail ?? '');
+  // An owner build: nothing was held in the Cloud and nothing is charged (the estimate log still
+  // records what it would have cost).
+  if (hold.owner) {
+    await addCharge(jobId, 0); await writeHold(jobId, null);
+    const total = await engineSpent(jobId).catch(() => 0);
+    await noteRunEnd(jobId, { aiTotal: total, chargedUsd: 0, totalChargedUsd: round2(total * hold.markup), atLimit });
+    return;
+  }
   const engineUsd = Math.max(0, (await engineSpent(jobId)) - hold.ledgerBefore);
   let charged = 0;
   try {
@@ -199,6 +211,9 @@ async function settleNow(jobId: string, options: { force?: boolean }) {
   }
   await addCharge(jobId, charged);
   await writeHold(jobId, null);
+  // The estimate log: what the run really cost, and an owner alert above "at most" (estimate-flow.ts).
+  const totalCharged = (await readCharges().catch(() => ({} as Awaited<ReturnType<typeof readCharges>>)))[jobId]?.totalUsd ?? charged;
+  await noteRunEnd(jobId, { aiTotal: await engineSpent(jobId).catch(() => 0), chargedUsd: charged, totalChargedUsd: totalCharged, atLimit });
 }
 
 /** The run never started (the scheduler refused it): give the whole hold back. */

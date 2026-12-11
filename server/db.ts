@@ -350,10 +350,14 @@ class Repository {
     return memory.factoryJobs.get(id) ?? null;
   }
 
+  /** The build that is working on this store now (queued or running), if any. One store takes many
+   *  builds, one at a time (owner 2026-12-11: "every build needs a separate store?" — no). A finished
+   *  ("Checked" too), stopped, paused, blocked or draft build does not hold its store: starting it
+   *  again checks the store first (routes.ts storeBusy). */
   async findActiveFactoryJobByStore(storeUrl: string, excludeId: string | null = null) {
-    const terminal = ['converged','exhausted','aborted','failed','canceled'];
-    if (this.pool) return (await this.pool.query<FactoryJobRecord>('SELECT * FROM factory_jobs WHERE store_url=$1 AND NOT (status = ANY($2)) AND ($3::text IS NULL OR id<>$3) LIMIT 1', [storeUrl, terminal, excludeId])).rows[0] ?? null;
-    return [...memory.factoryJobs.values()].find((job) => job.store_url === storeUrl && !terminal.includes(job.status) && job.id !== excludeId) ?? null;
+    const working = ['queued','scaffolding','cloning','qa_running','fixing'];
+    if (this.pool) return (await this.pool.query<FactoryJobRecord>('SELECT * FROM factory_jobs WHERE store_url=$1 AND status = ANY($2) AND ($3::text IS NULL OR id<>$3) LIMIT 1', [storeUrl, working, excludeId])).rows[0] ?? null;
+    return [...memory.factoryJobs.values()].find((job) => job.store_url === storeUrl && working.includes(job.status) && job.id !== excludeId) ?? null;
   }
 
   async updateFactoryJob(id: string, patch: Partial<FactoryJobRecord>) {

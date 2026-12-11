@@ -6,7 +6,7 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { ChevronDown, Coins, Download, FileStack, Globe, Info, Store, Target, TriangleAlert } from 'lucide-react';
 import { api } from './api';
-import { useBuildQuote } from '../hosted/BuildQuote';
+import { scanFacts, useBuildQuote } from '../hosted/BuildQuote';
 import { AddCreditsPrompt } from '../hosted/CreditsPill';
 import { dollars } from '../hosted/BudgetDialog';
 import { money } from '../hosted/mode';
@@ -40,8 +40,10 @@ export function plainPages(paths: string[]): string[] {
 const PAGE_CHIPS = 12;
 const QA_SHORT: Record<string, string> = { playwright: 'Quiet check', chrome: 'Browser check', headed: 'Visible check' };
 
-export function ReviewSummary({ name, siteUrl, fromFiles, previewId, pages, hosted, download, shop, autoQa, threshold, maxIterations, autoswap, qaEngine, settings, optionsOpen, onToggleOptions }: {
+export function ReviewSummary({ name, siteUrl, fromFiles, previewId, pages, intakeId = null, hosted, download, shop, autoQa, threshold, maxIterations, autoswap, qaEngine, settings, optionsOpen, onToggleOptions }: {
   name: string; siteUrl: string; fromFiles: boolean; previewId?: string | null; pages: string[];
+  /** Web: the upload's id, so the estimate comes from its zip scan (server/factory/site-features.ts). */
+  intakeId?: string | null;
   hosted: boolean; download: boolean; shop: string; autoQa: boolean; threshold: number; maxIterations: number; autoswap: boolean;
   qaEngine: string; settings: HostedSettings | null; optionsOpen: boolean; onToggleOptions: () => void;
 }) {
@@ -49,7 +51,14 @@ export function ReviewSummary({ name, siteUrl, fromFiles, previewId, pages, host
   const [allPages, setAllPages] = useState(false);
   const [shotGone, setShotGone] = useState(false);
   const names = useMemo(() => plainPages(pages), [pages]);
-  const quote = useBuildQuote(pages.length, hosted);
+  const quote = useBuildQuote(pages.length, hosted, intakeId);
+  const facts = scanFacts(quote);
+  // The zip scan also counts pages made from the site's data (a blog post per entry): then the tile
+  // shows that count, and the list shows the page designs (one per page file).
+  const scanned = quote?.estimate?.stage === 'upload' && quote.estimate.sure ? quote.estimate.pages : 0;
+  const fromData = scanned > names.length && names.length > 0;
+  const pageCount = fromData ? scanned : names.length;
+  const autoBudget = settings?.estimateMode?.autoBudget === true;
   const host = siteUrl.replace(/^https?:\/\//, '').replace(/\/+$/, '');
   const usable = settings?.buildBudgetUsd ?? settings?.budgetUsd ?? null;
   const noCredit = Boolean(hosted && settings?.budgetLimitedByCredits && usable != null && usable < (settings.minRunUsd ?? 1));
@@ -72,17 +81,17 @@ export function ReviewSummary({ name, siteUrl, fromFiles, previewId, pages, host
             <li className="rv-tile" style={{ '--i': 0 } as CSSProperties}>
               <FileStack aria-hidden />
               <span className="rv-tile__label">Pages</span>
-              <b className="rv-tile__value">{names.length || '—'}</b>
+              <b className="rv-tile__value">{pageCount || '—'}</b>
               {names.length > 0
-                ? <button type="button" className="rv-tile__more" aria-expanded={pagesOpen} onClick={() => setPagesOpen((value) => !value)}>{pagesOpen ? 'Hide list' : 'See them'}</button>
+                ? <button type="button" className="rv-tile__more" aria-expanded={pagesOpen} onClick={() => setPagesOpen((value) => !value)}>{pagesOpen ? 'Hide list' : fromData ? `See the ${names.length} design${names.length === 1 ? '' : 's'}` : 'See them'}</button>
                 : <span className="rv-tile__note">counted when it plans</span>}
             </li>
             {hosted && (
               <li className={`rv-tile${noCredit || lowCredit ? ' is-warn' : ''}`} style={{ '--i': 1 } as CSSProperties}>
                 <Coins aria-hidden />
                 <span className="rv-tile__label">Estimate</span>
-                <b className="rv-tile__value">{quote ? `${dollars(quote.lowUsd)}–${dollars(quote.highUsd)}` : '—'}</b>
-                <span className="rv-tile__note">{quote ? 'pay only what it uses' : 'you set the budget next'}</span>
+                <b className="rv-tile__value">{quote ? `About ${dollars(quote.lowUsd)}` : '—'}</b>
+                <span className="rv-tile__note">{quote ? `at most ${dollars(quote.highUsd)} · pay only what it uses` : autoBudget ? 'counted when it plans' : 'you set the budget next'}</span>
               </li>
             )}
             <li className="rv-tile" style={{ '--i': 2 } as CSSProperties}>
@@ -122,6 +131,8 @@ export function ReviewSummary({ name, siteUrl, fromFiles, previewId, pages, host
           <details className="rv-how">
             <summary><Info aria-hidden /> How it works</summary>
             <ul>
+              {quote && <li>{facts ? `${facts} ` : ''}Builds like this use about {dollars(quote.lowUsd)} of credits{quote.typical ? ' (a typical site: the build counts the pages when it plans them)' : ''}; most stay under {dollars(quote.highUsd)}. We estimate again once the pages are planned.</li>}
+              {quote?.estimate && autoQa && <li>A fix round after the check uses about {dollars(quote.estimate.fixRound.aboutUsd)}, at most {dollars(quote.estimate.fixRound.atMostUsd)}.</li>}
               <li>It builds each page, compares it with your website and fixes what differs, then checks again.</li>
               {autoQa && <li>The match counts sections (50%), text (30%) and buttons and links (20%).</li>}
               {download

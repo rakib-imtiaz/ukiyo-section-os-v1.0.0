@@ -35,7 +35,7 @@ export interface DesktopBuild {
 export interface AccountBuildsAnswer {
   web: {
     stores: Array<{ domain: string; label: string; createdAt: string }>;
-    builds: Array<{ id: string; name: string; store: string | null; status: string; statusWord: string; createdAt: string; startedAt: string | null; finishedAt: string | null; score: number | null; tokensIn: number; tokensOut: number; aiCostUsd: number; runs: number | null; creditsUsd: number | null }>;
+    builds: Array<{ id: string; name: string; store: string | null; status: string; statusWord: string; createdAt: string; startedAt: string | null; finishedAt: string | null; score: number | null; tokensIn: number; tokensOut: number; aiCostUsd: number; runs: number | null; creditsUsd: number | null; detail?: string | null }>;
   };
   desktop: { total: number; stores: Array<{ store: string; builds: number; lastBuildAt: string | null }>; builds: DesktopBuild[] } | null;
   cloudNote: string | null;

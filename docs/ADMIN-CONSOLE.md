@@ -232,6 +232,12 @@ pages exist.
 
 ## Settings page — as built (2026-11-28)
 
+**Cost estimate card** (since 2026-12-11, between Web app and Plans & payments; `SettingsPage.tsx` `EstimatePanel`):
+- Two Off/On switches, both **Off** by default: **Budget from the estimate** and **“At most” is a promise** (the second needs the first). Turning one on asks first. Saved with `PUT /api/hosted/admin/app-settings { estimate }`.
+- A drift alarm when the last 10 builds cost outside 0.85–1.15× the estimate.
+- Facts: builds measured (sites), real ÷ estimate (after planning), off by (after planning), above “at most”, correction (“Fixed” until 5 finished sites).
+- A table of the last builds: about, at most, after planning, real, real ÷ about, with “above at most” and “hit the limit” marks; 10 rows, then “Show all”. Then up to 5 alerts. Data: `GET /api/hosted/admin/estimates` (`server/hosted/calibration.ts`).
+
 One page for both products. Cards in this order, each with its own Save where something is editable.
 
 | Card | Editable | Read-only |

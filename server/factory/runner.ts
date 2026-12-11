@@ -1028,13 +1028,15 @@ export function withModel(args: string[], model: string): string[] {
   return [...args.slice(0, at + 1), model, ...args.slice(at + 2)];
 }
 
-export function spawnStep(job: FactoryJobRecord, step: CloudStep, model: BotModel, scrub = true, timeouts: RunTimeouts = {}): RunHandle {
+/** `capUsd`: this step's own AI limit (--max-session-usd), on top of the build's budget. Web builds
+ *  only: they always run on Manasites Engine (the flag is the engine's own). */
+export function spawnStep(job: FactoryJobRecord, step: CloudStep, model: BotModel, scrub = true, timeouts: RunTimeouts = {}, capUsd: number | null = null): RunHandle {
   const reports = path.join(job.workspace_path, 'qa', 'reports');
   const signal = stepSignalPath(job.workspace_path, step.signal);
   if (!signal) throw new Error(`Manasites Cloud sent an invalid signal file for step ${step.id}.`);
   return run({
     cwd: job.workspace_path,
-    args: ['-p', '--model', model, ...buildStepTurns(step), ...(job.qa_engine === 'chrome' ? ['--chrome'] : []), '--no-session-persistence', ...STREAM_ARGS],
+    args: ['-p', '--model', model, ...buildStepTurns(step), ...(capUsd != null && capUsd > 0 ? ['--max-session-usd', String(capUsd)] : []), ...(job.qa_engine === 'chrome' ? ['--chrome'] : []), '--no-session-persistence', ...STREAM_ARGS],
     stdin: step.prompt,
     rawLog: false,
     ...(step.kind === 'page' ? { routeKind: 'page' as const } : {}),

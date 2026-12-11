@@ -13,6 +13,10 @@ export interface Job {
   score_threshold: number; last_score: number | null; score_history: Array<{ iter: number; score: number; at: string }>;
   error: string | null; created_at: string; updated_at: string; started_at: string | null; finished_at: string | null;
   running: boolean;
+  /** The check saw only the store's password page (server: needsStorePassword): ask for the password. */
+  needs_store_password?: boolean;
+  /** Web: the cost estimate (server/hosted/estimate-flow.ts estimateView): credits only. */
+  estimate?: JobEstimate;
   /** The time the build really ran: its sessions added up, pauses left out (server/factory/run-time.ts).
    *  Missing on older servers: then runDurationMs falls back to start → end. */
   run_ms?: number | null;
@@ -409,3 +413,13 @@ export type ThemeExportState =
   | { state: 'running'; startedAt?: number; done?: number }
   | { state: 'done'; result: { bytes: number; files: number; themeName: string; warnings: string[]; exportedAt: number; fileName: string; setup: { bytes: number; pages: number; menus: number; products: number; posts: number; images: number; missingImages: string[] } | null; setupError?: string } }
   | { state: 'error'; error: string; at: number };
+
+/** A web build's cost estimate (credits). `estimate`: after planning when there is one, else the one
+ *  shown at the start. `live`: used / to go during the page steps. `question`: "bigger than we counted". */
+export interface JobEstimate {
+  estimate: { stage: 'upload' | 'typical' | 'plan'; pages: number; sure: boolean; aboutUsd: number; atMostUsd: number } | null;
+  fixRound: { aboutUsd: number; atMostUsd: number } | null;
+  live: { usedUsd: number; toGoUsd: number | null; pagesDone: number; pagesTotal: number; above: boolean } | null;
+  question: { fromAtMostUsd: number; toAtMostUsd: number } | null;
+  autoBudget: boolean; promise: boolean;
+}

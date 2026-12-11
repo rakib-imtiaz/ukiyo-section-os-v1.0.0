@@ -124,7 +124,7 @@ Routing rules:
    1. **Create the Manasites app in Shopify**: open the Dev Dashboard, press **Copy permissions** and paste them into the app. "Show the detailed steps" opens a 6-step guide (37).
    2. **Paste the two keys**: the store address, then the Client ID and Client Secret, by hand or with **Paste keys** (61b, 31c).
    3. **Connect**: **Test & connect**. Manasites tests the keys with Shopify, saves them encrypted, and shows the toast "Store connected" (36).
-6. **New build** (70). A theme-zip build has a 3-part stepper: **01 Website**, **02 Delivery**, **03 Review & start**. A store build has 4 parts: **01 Website**, **02 Store**, **03 Permissions**, **04 Review & start**.
+6. **New build** (70). A theme-zip build has a 3-part stepper: **01 Website**, **02 Delivery**, **03 Review & start**. A store build has 4 parts: **01 Website**, **02 Store**, **03 App keys**, **04 Review & start**.
    - Website: a project name and the website link (required), plus an optional project .zip (73).
    - Then "Is this your website?": Manasites opens the link and shows a picture of the home page. They press **Yes, that's my website** (74).
    - **"How do you want the theme?"**: **Download a theme zip** (default, "No store needed") or **Send it to my Shopify store**. The download path goes straight to Review.
@@ -584,6 +584,8 @@ If an action fails, a toast "Could not <action>" carries the server's message.
     - Stopped by you: "Press Rebuild to start it again, or delete the build."
   - **Problem box** (amber for Paused needs you, red for Failed and Stopped) (93). First line: the server's status text in plain words, or "The build stopped.". Second line:
     - budget reached: "Everything built so far is kept." (If the budget was raised since: "This build's budget is now $X, so $Y is left." with **Resume**; else **Raise budget** opens the Cost and budget pop-up, since 2026-12-08.)
+    - cost estimate (since 2026-12-11, `src/factory/CostMeter.tsx`): under "Spent $X of $Y credits", while the pages build: "**$3.50** used · about **$5.00** to go (4 of 9 pages built)" (amber with ", a little above the estimate"); "Estimate from the plan: about **$9.00**, at most **$14.00**." (with the promise switch on: "you pay at most"); with checking on, "A fix round uses about **$1.50**, at most **$2.50**."
+    - "Your website is bigger than we counted: 16 pages, not 8. New estimate: about $19, at most $27 of credits. Press Continue to build it, or Stop. If you stop, you pay only the planning step." with **Continue · up to $27** (Resume) and **Stop here** (only with "Budget from the estimate" on). With the promise switch on, a stop at the limit says "We paused this build to check it. Everything built is kept. You pay no more than $14 of credits." and "The Manasites team has been told. You don’t need to do anything." Pictures: `_deliverables/2026-12-11_cost-estimate-plan/screens/job-*`.
     - website or store could not be loaded: "Manasites couldn't load your website or the store to compare them — one may be down, behind a password, or showing a blank page. Open both in your browser, then press Resume. Nothing built so far is lost."
     - a failed check: "The check couldn't run. Press Resume to try again. Nothing built so far is lost."
     - otherwise: "Everything built so far is kept. Press Resume to carry on from where it stopped." (Failed or Stopped: "Press Retry to try again. Anything already built on the draft theme is kept.")
@@ -646,7 +648,7 @@ If an action fails, a toast "Could not <action>" carries the server's message.
 - "Give your project a name and your website's link. Then choose how you get the theme: download it as a zip, or send it to your Shopify store."
 - (The web has no video button here; the setup video is on Stores.)
 
-**Stepper.** Theme-zip build: one 3-part ruler, **01 Website**, **02 Delivery**, **03 Review & start**. Store build: one 4-part ruler, **01 Website**, **02 Store**, **03 Permissions**, **04 Review & start**. The labels switch when the choice on the delivery screen changes. The current part is highlighted; done parts get a check. On a phone only the current part is named ("01 Website 02 03 04") (73p). Done parts of the store screens can be clicked to go back.
+**Stepper.** Theme-zip build: one 3-part ruler, **01 Website**, **02 Delivery**, **03 Review & start**. Store build: one 4-part ruler, **01 Website**, **02 Store**, **03 App keys**, **04 Review & start**. The labels switch when the choice on the delivery screen changes. The current part is highlighted; done parts get a check. On a phone only the current part is named ("01 Website 02 03 04") (73p). Done parts of the store screens can be clicked to go back.
 
 #### 01 Website: About your website (70–73, 73b, 73c)
 
@@ -692,11 +694,12 @@ If an action fails, a toast "Could not <action>" carries the server's message.
 - **Storefront password (optional)**, a password field. Help: "Only needed if visitors need a password to see your store (new stores usually do). Manasites uses it to check its work." When the picked store already has one: "A storefront password is already saved with this store — leave blank to reuse it."
 - Footer: **Cancel**, **← Back** and **Next →**. Back returns to the picture (which is taken again), or to the first screen.
 
-#### 03 Permissions: Store connection (79–80, 79b, 79c) — store builds only
+#### 03 App keys: Store connection (79–80, 79b, 79c) — store builds only
 
 **Skipped when a connected store was picked** in 02: Next goes straight to Review.
 
 - Card **"Connect Manasites to your store"** / "Manasites needs the two keys from the app you created for this store in Shopify's Dev Dashboard (your app → Settings). Manasites stores them encrypted and never shows them again."
+- Under the card text (since 2026-12-11, desktop and web): **How to get the two keys** ("About 3 minutes, once per store"), open, with a fold arrow. Six numbered steps: open the Shopify Dev Dashboard (dev.shopify.com link) and sign in as the store owner; Create app; Versions → New version → Access scopes, with **Copy the list** (turns to "Copied") and the scope list in small mono text; Install app on the store; Settings → copy Client ID and Client Secret; press Test connection. Then an amber note "Is “Install app” greyed out? The store has no Shopify plan yet. Pick a plan (the $1 starter is enough), then try again." and "Another store you own? Install the same app on it (step 4) and use the same two keys." (`src/factory/StoreKeysGuide.tsx`)
 - **With connected stores**, a dropdown **Stores you connected before**: "Enter new keys…" or a store. Help: "Pick one and you do not need to paste anything." (79)
 - **Client ID**, placeholder "186c0a1b…". With a saved store picked it is disabled and shows the masked ID "••••2a90". Errors: "A Client ID is 32 letters and numbers — check what you pasted." and "Please paste the Client ID." (79c)
 - **With a saved store (79):** a box "**Client Secret already saved.** Nothing to paste." (plus "A storefront password is saved with this store too."), with a **Use different keys** button.
@@ -712,7 +715,7 @@ If an action fails, a toast "Could not <action>" carries the server's message.
   - **"How it runs"**: with checking on, a small "Goal" ruler and "It compares the two sites and fixes differences, up to **5** rounds, until they match at least **92%**." plus "The match counts sections present (50%), text (30%) and interactions (20%)."; with checking off, "Automatic checking is turned off — you review the result yourself." Then the credit line:
     - "You choose this build's budget when you press **Start building**. You are charged only what it uses." (since 2026-12-08)
     - when free credit is under $1 (red): "You have **$X** of free credit. A build needs at least **$1.00** to start. Ask Manasites support for more credit first." With card payments on, an **Add credits** form opens right there (since 2026-12-06).
-    - **Credit estimate** (since 2026-12-06; only when the page count is known, that is for an uploaded project): a calculator icon and "Estimate: **$5.00 to $11.00** of credits for 7 pages, from past builds. It is not a fixed price: you pay only what the build uses. You set the budget on the next screen." When the free credit is below the low end: "You have **$X** of free credit, less than the estimate." and an **Add credits** form. Route: `GET /api/hosted/quote?pages=N`. Pilot screenshots `12` (1440 px) and `13` (390 px).
+    - **Credit estimate** (since 2026-12-11, `server/hosted/estimate.ts`): the **Estimate** tile says "About **$9**" and "at most $13 · pay only what it uses". For an upload it comes from a scan of the zip (no AI): the **Pages** tile then counts the pages made from the site's data too, and "See the 4 designs" opens the list of page files. **How it works** adds "We read your files: 10 pages with 3D effects. Builds like this use about $9 of credits; most stay under $13. We estimate again once the pages are planned." and, with checking on, the fix-round line. Without a scan or page count: a typical site of 5 to 8 pages. When the free credit is below "about": "You have **$X** of free credit, less than the estimate." and an **Add credits** form. Route: `GET /api/hosted/quote?intake=<upload id>` (or `?pages=N`). Pictures: `_deliverables/2026-12-11_cost-estimate-plan/screens/review-*`.
   - **Theme-zip build: "What you get"** instead of "Where it goes": "Delivery: theme zip download"; "A theme zip, "<name> (Manasites draft)", to download when the build finishes."; "A setup pack: the pages, menus and blog posts to add (and a products file, if your site shows products)."; "You import the zip in Shopify: Online Store → Themes → Import → Upload zip file. Your current theme stays live until you publish." The **Publish live when it passes** switch is not shown. The request is `POST /api/factory/jobs` with `delivery: 'download'` and no store fields.
   - **Store build: "Where it goes"**: the store; "Builds a new draft theme, "<name> (Manasites draft)"."; "Your current theme stays live until you publish." (or, with auto-publish on, "**When it passes, the new theme is published live automatically.**"); "It also adds the pages, menus and blog posts your site needs (and its products, if it shows any)."; a small "Live → Draft" picture.
 - **Options** card: "Everything below is a sensible default. Change it only if you know why."
@@ -729,11 +732,11 @@ If an action fails, a toast "Could not <action>" carries the server's message.
 - **Start building**, a large button. Disabled until the box is ticked (tooltip "Confirm you have the rights to this site first").
   - Online, it opens the **Cost and budget** pop-up first (since 2026-12-08, `src/hosted/BudgetDialog.tsx`):
     - Title "Cost and budget for this build", and "<name> · <site> → theme zip" (or the store).
-    - "Estimate: **$5 – $11** of credits for 7 pages, from past builds." Without a page count (a link-only build): "…for a typical site of 5 to 8 pages. The build counts the pages when it plans them." Route: `GET /api/hosted/quote?pages=N` (no `pages`: the typical range).
+    - "Estimate: about **$7**, at most **$14** of credits for 7 pages, from past builds." Without a page count: "…for a typical site of 5 to 8 pages. The build counts the pages when it plans them." Route: `GET /api/hosted/quote` (with the upload id when there is one). With the owner switch "Budget from the estimate" on, this pop-up is skipped: the build holds its "at most".
     - **Budget for this build**: three buttons (the low end, the high end marked "recommended", and a roomy one, rounded to whole dollars, then to $5 above $10) and an **Other** amount field ($1 to $500). It starts on the account's chosen starting budget, else the recommended one.
     - A bar with the estimate shaded in lime and a dot for the budget.
     - "You pay only what the build uses. If it reaches the budget, it pauses and keeps everything. Raise the budget and press Resume to carry on."
-    - Below the high end of the estimate (amber): "This budget is below the high end of the estimate, so the build may pause before it finishes."
+    - Below the estimate's "at most" (amber): "This budget is below the estimate’s “at most”, so the build may pause before it finishes."
     - "Free credits **$22.00** → **$7.00** while this build runs. What it does not use comes back when it ends." When the budget is more than the free credit: "Only $X is free, so this run can use up to $X. Add credits to give it the whole budget." and **Add credits**. Under $1 free (red): "You have $X of free credit. A build needs at least $1.00 to start." and **Add credits**; the start button is off.
     - A box, unticked: "Use $15 as my starting budget for new builds".
     - **Back** and **Start build · up to $15**. An error shows in red inside the pop-up.
@@ -1012,16 +1015,15 @@ An honest list from the code and the 2026-11-28 walk-through, roughly by impact.
 These exist in the same code but are switched off when `isHosted()` is true, or are not mounted on the hosted server.
 
 - **Home** screen (fleet overview, journey animation) and **Projects** page (workspace project cards, search, sort, filters).
-- **Connections** page (AI account, workspace, developer mode toggle) and the factory **Settings panel** (models, concurrency, timeouts, QA weights, extra permissions, QA self-test).
+- **Connections** page (AI account, workspace, developer mode toggle; since 2026-12-11 a **Manasites app** row: "Version 1.0.12", the update state ("Not checked yet", "Up to date", "1.0.13 available", "Getting 1.0.13", "Almost ready", "1.0.13 ready", "Check failed") and one button: Check for updates / Update to 1.0.13 / Downloading 42% / Preparing… / Restart to update / Open the installer / Download page / Try again. The side rail adds a lime row above the theme row while an update is found, downloading or ready. Pictures: `_deliverables/2026-12-11_update-button/`) and the factory **Settings panel** (models, concurrency, timeouts, QA weights, extra permissions, QA self-test).
 - **Terminal** and **Browser** panes, and **developer mode** (Log and Reports tabs; "Compare side by side" and "Terminal in project" panel actions).
 - **AI-account card** in the rail (the desktop's own AI sign-in) and the **onboarding gate** (AI connection plus workspace folder picker).
 - **Server-health pill** in the top bar and the **intro splash**.
 - **Global queue controls** (Pause queue / Resume queue, and the queue-paused banner).
-- **"Let Manasites do it"**: creates a new Shopify store and app with a bot in Manasites' own browser (the "How should the Shopify store be set up?" choice, "Ready to go", and the "Setting up "<store>"" progress screen).
-- **Key-fetching bots and setup checklist** in the wizard (Chrome keys card, "Keys collected!" screen, "Remove all keys for <store>?" purge).
+- **No store bot since 2026-12-11** (owner: "completely remove the bot part"): the desktop New build goes Website → Store → App keys → Review & start, like the web. The "How should the Shopify store be set up?" choice, "Ready to go", the "Setting up <store>" screen, the key-fetching bots, the "Keys collected!" screen, the Manasites browser (Settings → Accounts, Connections → "Shopify sign-in") and the home feed of the setup are gone. The keys screen (desktop and web) shows **How to get the two keys**: six steps in Shopify's Dev Dashboard, a "Copy the list" button for the access scopes, and two notes ("Install app" greyed out = no plan; another store you own = the same app and keys) (`src/factory/StoreKeysGuide.tsx`). The store admin opens in the user's own browser. Pictures: `_deliverables/2026-12-11_store-bot-removed/`.
 - **Local folder inputs** ("The project is already a folder on this computer", "Website source folder (optional)") and the local project preview that runs the project.
 - **"Show me the window while it checks"** and **"Check in my own Chrome"** with its one-time setup; the "One-time download needed" checking-browser install.
-- **Open project folder** (panel … menu), **website thumbnails** on build cards, and the store admin opened in Manasites' own window.
+- **Open project folder** (panel … menu) and **website thumbnails** on build cards.
 - **Fix-round cost estimates** in the Fix differences menu, and the operator's engine usage screens.
 - The **"Watch how it works"** video button in the wizard heading.
 - The **Claude Code** build engine choice (the web always uses the Manasites AI engine).

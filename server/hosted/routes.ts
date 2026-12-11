@@ -23,10 +23,11 @@
 //                         when the account never paid by card)
 //   GET  /auto-recharge, PUT /auto-recharge { enabled, lowUsd, targetUsd, consent, removeCard }   auto-recharge
 //   GET  /quote?pages=N                    → the credit estimate on the review step (quote.ts)
+import path from 'node:path';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { MAX_BUDGET_USD, hostedConfig } from './config';
 import { HostedCloudError, hostedCloud } from './cloud';
-import { MIN_RUN_USD, defaultBudget, effectiveBudget, hostedSettings, saveDefaultBudget, saveHostedSettings, startingBudgetChosen } from './accounts';
+import { MIN_RUN_USD, accountIntakeRoot, defaultBudget, effectiveBudget, hostedSettings, saveDefaultBudget, saveHostedSettings, startingBudgetChosen } from './accounts';
 import { buildSlotsView } from './build-slots';
 import { clearSessionCookie, clientIp, currentAccount, forgetSession, rememberCredits, rememberOf, rememberSession, requireHostedAccount, resolveSession, sessionToken, setSessionCookie } from './session';
 import type { CloudCredits } from './cloud';
@@ -36,7 +37,9 @@ import { jobBudget, runSpentUsd } from './billing';
 import { db } from '../db';
 import { saveSpendLimits, spendLimitsView, usageCsv, usageDashboard, usageWindow } from './usage';
 import { isSuperAdminEmail, notAvailable, roleOf } from './roles';
-import { TYPICAL_PAGES, buildQuote } from './quote';
+import { estimateFor, quoteFrom } from './quote';
+import { estimateSettings, featuresOf, saveEstimateSettings } from './estimate-flow';
+import { calibration, estimateFactors } from './calibration';
 
 type AsyncHandler = (request: Request, response: Response, next: NextFunction) => Promise<unknown>;
 const handle = (handler: AsyncHandler) => (request: Request, response: Response, next: NextFunction) => handler(request, response, next).catch(next);
@@ -75,9 +78,11 @@ async function holdsOf(accountId: string): Promise<{ count: number; usd: number;
 }
 
 const settingsView = async (accountId: string, credits: CloudCredits | undefined) => {
-  const [settings, chosen] = await Promise.all([hostedSettings(accountId), startingBudgetChosen(accountId)]);
+  const [settings, chosen, estimateMode] = await Promise.all([hostedSettings(accountId), startingBudgetChosen(accountId), estimateSettings()]);
   const build = effectiveBudget(settings.budgetUsd, credits?.availableUsd);
   return {
+    /** The cost estimate's switches (estimate-flow.ts): with autoBudget the customer picks no budget. */
+    estimateMode,
     ...settings, maxBudgetUsd: MAX_BUDGET_USD, markup: credits?.markup ?? null, engine: 'manasites' as const,
     /** The owner of the account chose the starting budget (Settings before 2026-12-08, or the pop-up's box). */
     budgetChosen: chosen,
@@ -226,21 +231,21 @@ export function createHostedRouter() {
   // The credit estimate before "Start build" (quote.ts): credits only, never AI prices.
   router.get('/quote', requireHostedAccount, handle(async (request, response) => {
     const account = currentAccount(response)!;
-    // No page count yet (a link-only build): the range of a typical site (quote.ts TYPICAL_PAGES).
-    const typical = request.query.pages === undefined || request.query.pages === '';
-    const pages = Number(request.query.pages);
-    if (!typical && (!Number.isFinite(pages) || pages < 1)) { response.status(400).json({ error: 'Say how many pages the website has.', code: 'BAD_REQUEST' }); return; }
+    // ?intake=<upload id>: the upload's own zip scan (intake.json, in this account's folder only).
+    // ?pages=N: a page count only. Neither: a typical site (quote.ts TYPICAL_PAGES).
+    const intake = typeof request.query.intake === 'string' && /^[0-9a-f-]{36}$/i.test(request.query.intake) ? request.query.intake : null;
+    const pagesRaw = request.query.pages;
+    const pages = pagesRaw === undefined || pagesRaw === '' ? null : Number(pagesRaw);
+    if (pages !== null && (!Number.isFinite(pages) || pages < 1)) { response.status(400).json({ error: 'Say how many pages the website has.', code: 'BAD_REQUEST' }); return; }
     const credits = response.locals.credits as CloudCredits | undefined;
     const view = await settingsView(account.id, credits);
     // The "Cost and budget" pop-up asks about the budget it shows (?budget=), else the starting budget.
     const asked = Number(request.query.budget);
     const runBudget = Number.isFinite(asked) && asked >= 1 && asked <= MAX_BUDGET_USD ? effectiveBudget(asked, credits?.availableUsd).usd : view.buildBudgetUsd;
-    const markup = credits?.markup ?? 3;
+    const features = intake ? await featuresOf(path.join(accountIntakeRoot(account.id), intake, 'react_files')).catch(() => null) : null;
+    const estimate = estimateFor({ features, pages }, credits?.markup ?? 2, await estimateFactors());
     response.setHeader('Cache-Control', 'no-store');
-    if (!typical) { response.json(buildQuote(pages, markup, runBudget, view.availableUsd)); return; }
-    const low = buildQuote(TYPICAL_PAGES[0], markup, runBudget, view.availableUsd);
-    const high = buildQuote(TYPICAL_PAGES[1], markup, runBudget, view.availableUsd);
-    response.json({ ...high, pages: 0, lowUsd: low.lowUsd, shortOfCredits: low.shortOfCredits, typical: { fromPages: TYPICAL_PAGES[0], toPages: TYPICAL_PAGES[1] } });
+    response.json(quoteFrom(estimate, runBudget, view.availableUsd));
   }));
 
   // The welcome card on Builds, for an account on the free web plan that never bought credits:
@@ -318,13 +323,16 @@ export function createHostedRouter() {
   //   GET /admin/app-settings → { limits: { dailyUsd, monthlyUsd, source, env }, defaultBudgetUsd,
   //       defaultBudgetSource, envDefaultBudgetUsd, maxBudgetUsd, concurrency, concurrencyFromEnv }
   //       (concurrency: builds the server runs at the same time, set on Admin → AI engine; build-slots.ts)
-  //   PUT /admin/app-settings { defaultBudgetUsd: 1-500 | null }   null = back to MANASITES_HOSTED_BUDGET_USD
+  //   PUT /admin/app-settings { defaultBudgetUsd: 1-500 | null, estimate: { autoBudget?, promise? } }
+  //       null budget = back to MANASITES_HOSTED_BUDGET_USD; estimate = the cost estimate's switches
+  //       (estimate-flow.ts: phase 3 "budget from the estimate", phase 4 "at most is a promise")
+  //   GET /admin/estimates → the estimate's calibration: real ÷ estimate per build and site, alerts (calibration.ts)
   // The AI caps are saved with PUT /admin/limits. Builds at the same time is read-only here (Admin → AI engine sets it).
   const appSettings = async () => {
-    const [limits, budget, slots] = await Promise.all([spendLimitsView(), defaultBudget(), buildSlotsView()]);
+    const [limits, budget, slots, estimate] = await Promise.all([spendLimitsView(), defaultBudget(), buildSlotsView(), estimateSettings()]);
     return {
       limits, defaultBudgetUsd: budget.usd, defaultBudgetSource: budget.source, envDefaultBudgetUsd: hostedConfig.defaultBudgetUsd, maxBudgetUsd: MAX_BUDGET_USD,
-      concurrency: slots.server.value, concurrencyFromEnv: slots.server.source === 'env',
+      concurrency: slots.server.value, concurrencyFromEnv: slots.server.source === 'env', estimate,
     };
   };
   router.get('/admin/app-settings', requireHostedAccount, requireOwner, handle(async (_request, response) => {
@@ -341,7 +349,19 @@ export function createHostedRouter() {
       }
       await saveDefaultBudget(amount);
     }
+    const estimate = request.body?.estimate as { autoBudget?: unknown; promise?: unknown } | undefined;
+    if (estimate !== undefined) {
+      const flag = (value: unknown) => (value === undefined ? undefined : value === true ? true : value === false ? false : null);
+      const autoBudget = flag(estimate?.autoBudget);
+      const promise = flag(estimate?.promise);
+      if (autoBudget === null || promise === null) { response.status(422).json({ error: 'The estimate switches are on or off (true or false).' }); return; }
+      await saveEstimateSettings({ ...(autoBudget !== undefined ? { autoBudget } : {}), ...(promise !== undefined ? { promise } : {}) });
+    }
     response.json(await appSettings());
+  }));
+  router.get('/admin/estimates', requireHostedAccount, requireOwner, handle(async (_request, response) => {
+    response.setHeader('Cache-Control', 'no-store');
+    response.json(await calibration());
   }));
 
   return router;

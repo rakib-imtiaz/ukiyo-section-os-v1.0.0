@@ -17,6 +17,7 @@ import { isolatedProbe } from '../hosted/probe';
 import { hostedConfig } from '../hosted/config';
 import { BlockedAddressError, safeFetchStatus } from '../hosted/safe-net';
 import { buildSpawnEnv } from './runner';
+import { scanSite } from './site-features';
 import { ingestReactSource } from './scaffolder';
 import { killTree, ownProcessGroup } from '../platform/proc';
 import { buildReference, listHtml, planReference, projectBuildsAllowed, serveStatic, stopAllLocalReferences } from './local-reference';
@@ -218,7 +219,9 @@ export async function ingestUpload(upload: Buffer | { file: string }, originalNa
   await ingestReactSource(zipPath, reactFilesPath);
   const info = await inspectProject(reactFilesPath);
   if (config.hosted && info.kind === 'node' && !projectBuildsAllowed()) info.needsLink = true;
-  await writeFile(path.join(dir, 'intake.json'), JSON.stringify({ intakeId, originalName, zipPath, reactFilesPath, info, createdAt: new Date().toISOString() }, null, 2));
+  // Web version: the zip scan behind the cost estimate (site-features.ts; reads files, runs nothing).
+  const features = config.hosted ? await scanSite(info.root).catch(() => null) : null;
+  await writeFile(path.join(dir, 'intake.json'), JSON.stringify({ intakeId, originalName, zipPath, reactFilesPath, info, ...(features ? { features } : {}), createdAt: new Date().toISOString() }, null, 2));
   return { intakeId, dir, reactFilesPath, info };
 }
 
@@ -301,12 +304,14 @@ function event(run: PreviewRun, kind: ActivityKind, text: string) {
 }
 
 /** Classify a line of program output: npm's registry calls become `net`, errors `err`. */
-function classify(line: string): ActivityKind {
+export function classify(line: string): ActivityKind {
   if (/^Preview ready/.test(line)) return 'ok';
   if (/^Local site stopped|^The project's lockfile/.test(line)) return 'info';
   if (/^npm (http|sill)? ?fetch|^npm http /i.test(line) || /\bGET \d{3} https?:\/\//.test(line)) return 'net';
-  if (/\b(ERR!|error)\b/i.test(line) && !/0 errors?/i.test(line)) return 'err';
+  // Before the error test: "npm warn tar TAR_ENTRY_ERROR … unknown error" is a warning, not a failure
+  // (owner 2026-12-10: these showed as red ✗ lines on the "Is this your website?" step).
   if (/^npm warn/i.test(line)) return 'info';
+  if (/\bERR!|\berror\b/i.test(line) && !/0 errors?/i.test(line)) return 'err'; // `\bERR!\b` never matched "npm ERR! code …"
   return 'out';
 }
 

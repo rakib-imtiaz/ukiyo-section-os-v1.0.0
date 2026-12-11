@@ -1,0 +1,80 @@
+=== A. Today's formula vs the real total (all-in, as it claims) ===
+H&W (after)          p= 6 range  1.80- 4.68 mid  3.24 actual  1.85 midErr  +75.1%  inside=True
+H&W (fix steps)      p= 6 range  1.80- 4.68 mid  3.24 actual  2.11 midErr  +53.6%  inside=True
+3d furniture fresh   p=10 range  3.00- 7.80 mid  5.40 actual  7.80 midErr  -30.8%  inside=True
+Omari Rose           p= 7 range  2.10- 5.46 mid  3.78 actual  4.09 midErr   -7.6%  inside=True
+omari                p= 7 range  2.10- 5.46 mid  3.78 actual  5.01 midErr  -24.6%  inside=True
+Omari`               p= 7 range  2.10- 5.46 mid  3.78 actual  3.52 midErr   +7.4%  inside=True
+WC                   p=46 range 13.80-35.88 mid 24.84 actual 12.13 midErr +104.8%  inside=False
+Warriors Council     p=16 range  4.80-12.48 mid  8.64 actual  8.35 midErr   +3.5%  inside=True
+WC1                  p=16 range  4.80-12.48 mid  8.64 actual  4.84 midErr  +78.5%  inside=True
+MAPE mid 42.9%  median APE 30.8%  inside 8/9  range width hi/lo = 2.60x
+
+=== B. Proposed formula, build part (no fix rounds) ===
+H&W (after)          pred  2.10 actual build  1.85 err  +13.5%  actual/pred 0.88
+H&W (fix steps)      pred  2.10 actual build  1.71 err  +22.8%  actual/pred 0.81
+3d furniture fresh   pred  6.10 actual build  5.66 err   +7.8%  actual/pred 0.93
+Omari Rose           pred  3.70 actual build  4.09 err   -9.5%  actual/pred 1.11
+omari                pred  3.70 actual build  3.86 err   -4.1%  actual/pred 1.04
+Omari`               pred  3.70 actual build  3.52 err   +5.1%  actual/pred 0.95
+WC                   pred 10.10 actual build 12.13 err  -16.7%  actual/pred 1.20
+Warriors Council     pred  7.30 actual build  6.72 err   +8.6%  actual/pred 0.92
+WC1                  pred  7.30 actual build  4.84 err  +50.8%  actual/pred 0.66
+MAPE 15.5%  median APE 9.5%  max actual/pred 1.20  min 0.66
+
+=== B2. Today's midpoint vs the build part (for a like-for-like view) ===
+MAPE 44.2%  median 28.6%  inside 7/9
+
+=== C. Proposed, all-in: likely = build x1.15, at most = build x1.6 ===
+H&W (after)          likely  2.42 at most  3.36 actual  1.85 err  +30.5%  under at-most=True
+H&W (fix steps)      likely  2.42 at most  3.36 actual  2.11 err  +14.5%  under at-most=True
+3d furniture fresh   likely  7.01 at most  9.76 actual  7.80 err  -10.1%  under at-most=True
+Omari Rose           likely  4.25 at most  5.92 actual  4.09 err   +4.0%  under at-most=True
+omari                likely  4.25 at most  5.92 actual  5.01 err  -15.1%  under at-most=True
+Omari`               likely  4.25 at most  5.92 actual  3.52 err  +20.9%  under at-most=True
+WC                   likely 11.62 at most 16.16 actual 12.13 err   -4.2%  under at-most=True
+Warriors Council     likely  8.39 at most 11.68 actual  8.35 err   +0.5%  under at-most=True
+WC1                  likely  8.39 at most 11.68 actual  4.84 err  +73.5%  under at-most=True
+MAPE 19.3%  median APE 14.5%  under at-most 9/9  width at-most/likely = 1.39x
+
+=== D. Leave one site out (refit the numbers without that site) ===
+hold out hw    F=1.01 light=0.234 normal=0.339 3D x1.49 | H&W (after)          pred  2.41 actual  1.85 err  +30.3%
+hold out hw    F=1.01 light=0.234 normal=0.339 3D x1.49 | H&W (fix steps)      pred  2.41 actual  1.71 err  +41.0%
+hold out 3d    F=0.95 light=0.214 normal=0.339 3D x1.00 | 3d furniture fresh   pred  4.35 actual  5.66 err  -23.2%
+hold out omari F=0.86 light=0.214 normal=0.300 3D x1.68 | Omari Rose           pred  2.96 actual  4.09 err  -27.7%
+hold out omari F=0.86 light=0.214 normal=0.300 3D x1.68 | omari                pred  2.96 actual  3.86 err  -23.4%
+hold out omari F=0.86 light=0.214 normal=0.300 3D x1.68 | Omari`               pred  2.96 actual  3.52 err  -16.0%
+hold out wc    F=0.82 light=0.137 normal=0.399 3D x1.26 | WC                   pred  7.11 actual 12.13 err  -41.4%
+hold out wc    F=0.82 light=0.137 normal=0.399 3D x1.26 | Warriors Council     pred  7.20 actual  6.72 err   +7.2%
+hold out wc    F=0.82 light=0.137 normal=0.399 3D x1.26 | WC1                  pred  7.20 actual  4.84 err  +48.9%
+LOSO MAPE 28.8%  median APE 27.7%
+
+=== E. Simplest model, leave one site out: build = F + r x pages ===
+hold out hw    F=1.01 r=0.310 | H&W (after)          pred  2.87 actual  1.85 err  +55.0%
+hold out hw    F=1.01 r=0.310 | H&W (fix steps)      pred  2.87 actual  1.71 err  +67.6%
+hold out 3d    F=0.95 r=0.274 | 3d furniture fresh   pred  3.69 actual  5.66 err  -34.8%
+hold out omari F=0.86 r=0.270 | Omari Rose           pred  2.75 actual  4.09 err  -32.7%
+hold out omari F=0.86 r=0.270 | omari                pred  2.75 actual  3.86 err  -28.7%
+hold out omari F=0.86 r=0.270 | Omari`               pred  2.75 actual  3.52 err  -21.8%
+hold out wc    F=0.82 r=0.350 | WC                   pred 16.93 actual 12.13 err  +39.6%
+hold out wc    F=0.82 r=0.350 | Warriors Council     pred  6.42 actual  6.72 err   -4.4%
+hold out wc    F=0.82 r=0.350 | WC1                  pred  6.42 actual  4.84 err  +32.7%
+LOSO MAPE 35.3%  median APE 32.7%
+
+=== F. Noise floor: the same site run again (build part) ===
+Omari x3 [4.09, 3.86, 3.52] mean 3.82 spread -8% to +7%
+H&W x2 [1.85, 1.71] mean 1.78 spread -4% to +4%
+Warriors x2 [6.72, 4.84] mean 5.78 spread -16% to +16%
+
+=== G. Fix rounds as share of the build part (builds with a real check) ===
+H&W fix steps   fix  0.40 =  23.4% of build
+3d fresh        fix  2.14 =  37.8% of build
+omari           fix  1.15 =  29.7% of build
+Warriors        fix  1.63 =  24.3% of build
+Omari Rose      fix  0.00 =   0.0% of build
+WC              fix  0.00 =   0.0% of build
+3d old          fix 11.65 = 148.8% of build
+cinamtic old    fix  4.35 =  50.2% of build
+
+fixed part: mean all 9 = 0.917  first 3 (to Dec 2) = 0.607  later 6 = 1.072
+per page: [('H&W (after)', 0.137), ('H&W (fix steps)', 0.137), ('3d furniture fresh', 0.504), ('Omari Rose', 0.419), ('omari', 0.423), ('Omari`', 0.356), ('WC', 0.234), ('Warriors Council', 0.354), ('WC1', 0.246)]

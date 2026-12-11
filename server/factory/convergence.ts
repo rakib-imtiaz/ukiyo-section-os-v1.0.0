@@ -9,7 +9,8 @@ import { decrypt } from '../security';
 import { CloudPassError, CloudRequestError, cloudFetch, cloudRequired } from '../cloud-client';
 import { checkIssues, runQa, summarizeCheck } from './qa';
 import { appendFixRecord, countBy, fixPagesOf, jobValues, meanStepCost, planFixRound, roundStopReason, readFixRecords, recordRoundResult, renderFixStepPrompt, savePromptCopy, sectionFilesFor, sharedFixStep, type PlannedFixStep } from './fix-steps';
-import { hostedEngineCap } from '../hosted/holds';
+import { holdFor, hostedEngineCap } from '../hosted/holds';
+import { afterPlanning, noteStepCost, pageStepCap } from '../hosted/estimate-flow';
 import { guardedLedgerTotal } from './ledger-guard';
 import { QaCaptureError, runQaViaCloud } from './qa-cloud';
 import { buildSpawnEnv, clearSignalFiles, cloneBlockerSignals, effectiveModel, engineLedgerPath, forgetCloneSession, modelCapNote, noteActivity, removeWorkspaceTranscripts, resumableCloneSession, spawnClone, spawnFix, spawnFixStep, spawnStep, stepSignalPath, type CloudStep, type RunHandle } from './runner';
@@ -19,7 +20,7 @@ import { DraftThemeError, draftTheme, uploadToDraft } from './theme-sync';
 import { rememberJobToken } from './redact';
 import { getFactorySettings } from './settings';
 import { dropOpenStepTimes, pageProgress, readLocalBuild, readStepProgress, stampSteps, stepsDir, writeLocalBuild, writeStepProgress, type LocalBuild, type StepEntry, type StepProgress } from './progress';
-import type { FactorySettings, RunResult, SessionUsage } from './types';
+import { ACTIVE_STATUSES, type FactorySettings, type RunResult, type SessionUsage } from './types';
 import { resourcePath } from '../runtime-paths';
 import { killTree, ownProcessGroup } from '../platform/proc';
 import { hostedConfig } from '../hosted/config';
@@ -260,6 +261,27 @@ async function recordIteration(job: FactoryJobRecord, iteration: number, kind: s
  * is resume-aware: it inspects the workspace to skip completed stages on retry.
  */
 export async function driveJob(jobId: string, control: DriveControl) {
+  await driveStages(jobId, control);
+  await settleIfLeftRunning(jobId, control.signal.aborted);
+}
+
+/** The text of a build whose run ended but was still marked as running (settleIfLeftRunning). */
+export const LEFT_RUNNING_DETAIL = 'The build stopped before its next step. Press Resume to try again.';
+
+/**
+ * Every way out of a run sets a resting status (checked, converged, blocked, …). If one ever does
+ * not, the build would show "Building your theme" for good: Run check says it is busy, and the
+ * deploy guard counts it as running. So a run that ended without a stop (pause, cancel, shutdown:
+ * those set their own status) and left a running status parks the build as blocked.
+ */
+export async function settleIfLeftRunning(jobId: string, stopped: boolean) {
+  if (stopped) return;
+  const job = await db.getFactoryJob(jobId).catch(() => null);
+  if (!job || !(ACTIVE_STATUSES as string[]).includes(job.status)) return;
+  await transition(jobId, 'blocked', LEFT_RUNNING_DETAIL);
+}
+
+async function driveStages(jobId: string, control: DriveControl) {
   const settings = await getFactorySettings();
   let job = await db.getFactoryJob(jobId);
   if (!job) return;
@@ -705,7 +727,9 @@ async function runStepBuild(job: FactoryJobRecord, settings: FactorySettings, co
     // The user's model setting caps every step; say so once (per model it lowered) in the activity.
     const capNote = notedCaps.has(String(step.model)) || config.hosted ? null : modelCapNote(step.model, settings.cloneModel, step.kind === 'page' && step.model === 'opus' ? 'complex pages' : 'some steps');
     if (capNote) { notedCaps.add(String(step.model)); await noteActivity(workspace, capNote); }
-    const handle = spawnStep(job, step, model, settings.secretScrub, { inactivityMs: min(settings.inactivityTimeoutMin), wallClockMs: min(settings.cloneTimeoutMin) });
+    // Budget from the estimate (phase 3): a page step may use at most 3 × its own estimate (at least $1).
+    const capUsd = config.hosted ? await pageStepCap(job, step).catch(() => null) : null;
+    const handle = spawnStep(job, step, model, settings.secretScrub, { inactivityMs: min(settings.inactivityTimeoutMin), wallClockMs: min(settings.cloneTimeoutMin) }, capUsd);
     running.set(step.id, { step, handle, ended: handle.result.then((result) => ({ id: step.id, result })) });
     ranSteps += 1;
     await save();
@@ -797,7 +821,19 @@ async function runStepBuild(job: FactoryJobRecord, settings: FactorySettings, co
       // Stopped (pause, cancel, quit): no network on the way out — the result goes with the next run's
       // first request instead.
       await report(entry.step.id, outcome, detail, control.signal.aborted, result.usage);
-      if (outcome === 'done' || outcome === 'failed') { if (running.size && !control.signal.aborted) await transition(job.id, 'cloning', describe()); continue; }
+      if (config.hosted) {
+        // The cost estimate (estimate-flow.ts): each step's AI cost feeds "used / to go"; once the plan
+        // is ready the estimate is made again, and (budget from the estimate on) a plan above the first
+        // "at most" stops the build once with one question.
+        await noteStepCost(workspace, entry.step, result.usage?.costUsd);
+        if (outcome === 'done' && entry.step.kind === 'inventory' && !control.signal.aborted && !stop) {
+          // Never stops a build by failing: a hold that can't be read only means "markup unknown".
+          const markup = await holdFor(job.id).then((hold) => hold?.markup ?? 0, () => 0);
+          const question = await afterPlanning(job, markup).catch(() => null);
+          if (question) stop = { status: 'blocked', detail: question, iteration: 'failed' };
+        }
+      }
+      if (outcome === 'done' || outcome === 'failed') { if (running.size && !control.signal.aborted && !stop) await transition(job.id, 'cloning', describe()); continue; }
       if (outcome === 'killed' || stop) continue; // paused/cancelled, or already stopping: let the rest end
       // Anything else stops the build once the steps still running have ended (no new ones start).
       if (result.outcome === 'aborted') stop = { status: 'aborted', detail: detail || 'Identity mismatch (ABORTED.md)', iteration: 'failed' };
@@ -862,6 +898,20 @@ export async function fixPromptFromCloud(job: FactoryJobRecord, iteration: numbe
 export const checkAgainstSite = (job: FactoryJobRecord, iteration: number, settings: FactorySettings, signal?: AbortSignal) =>
   (cloudRequired ? runQaViaCloud : runQa)(job, iteration, settings, signal);
 
+/**
+ * The check rounds one run does: from the round after the last finished check (`start`) to `last`.
+ * A plain run (Resume) of a build that used all its rounds gets `extra` more (`maxRounds`), and its
+ * last round moves with them. Before 2026-12-10 the last round stayed at the old limit, so the run
+ * did no round, ended still marked "Building your theme" and blocked deploys (build "Omari`").
+ */
+export function checkRounds(maxIterations: number, lastDone: number, mode: RunMode | undefined, extra: number) {
+  const start = lastDone + 1;
+  // Counted from the last finished check: hand-started checks can go past the build's rounds.
+  const maxRounds = !mode && start > maxIterations ? Math.max(maxIterations, lastDone) + Math.max(1, extra) : maxIterations;
+  const last = mode?.kind === 'check' ? start : mode?.kind === 'fix' ? start + mode.rounds : maxRounds;
+  return { start, last, maxRounds };
+}
+
 async function runConvergenceLoop(job: FactoryJobRecord, settings: FactorySettings, control: DriveControl) {
   const history = [...job.score_history];
   let regressionStreak = 0;
@@ -871,10 +921,11 @@ async function runConvergenceLoop(job: FactoryJobRecord, settings: FactorySettin
   for (const entry of history) if (!best || entry.score > best.score) best = { iteration: entry.iter, score: entry.score };
 
   const lastDone = await lastCompletedQaIteration(job);
-  const startIteration = lastDone + 1;
   const mode = control.mode;
+  const rounds = checkRounds(job.max_iterations, lastDone, mode, settings.defaultMaxIterations);
+  const startIteration = rounds.start;
   // The pass that ends the run: one check → that check; N fix rounds → the check after the Nth fix.
-  let limit = mode?.kind === 'check' ? startIteration : mode?.kind === 'fix' ? startIteration + mode.rounds : job.max_iterations;
+  let limit = rounds.last;
   let fixesDone = 0;
   const fixLabel = (iteration: number) => mode?.kind === 'fix' ? `Fix round ${++fixesDone} of ${mode.rounds}` : `Iteration ${iteration}/${job.max_iterations}`;
   // Fix rounds right after a check: the theme hasn't changed since, so fix from that report
@@ -900,13 +951,11 @@ async function runConvergenceLoop(job: FactoryJobRecord, settings: FactorySettin
       limit = startIteration + mode.rounds - 1;
     }
   }
-  // Retrying an already-exhausted job (all iterations used) would skip the loop entirely
-  // and strand the job in the transient 'scaffolding' status. Give it more headroom so a
-  // manual retry actually runs at least one more QA+fix pass.
-  if (!mode && startIteration > job.max_iterations) {
-    const bumped = job.max_iterations + Math.max(1, settings.defaultMaxIterations);
-    await db.updateFactoryJob(job.id, { max_iterations: bumped });
-    job = { ...job, max_iterations: bumped };
+  // A Resume of a build that used all its rounds gets more of them (checkRounds), so it runs at
+  // least one more check instead of skipping the loop.
+  if (rounds.maxRounds !== job.max_iterations) {
+    await db.updateFactoryJob(job.id, { max_iterations: rounds.maxRounds });
+    job = { ...job, max_iterations: rounds.maxRounds };
   }
 
   for (let iteration = startIteration; iteration <= limit; iteration++) {

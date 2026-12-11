@@ -321,25 +321,27 @@ describe('no charge for builds that fail on our side', () => {
 });
 
 describe('credit estimate before a build', () => {
-  it('GET /api/hosted/quote: credits only (pages × AI cost per page × markup), against the run budget and the free credits', async () => {
+  it('GET /api/hosted/quote: credits only ("about" and "at most" from estimate.ts), against the run budget and the free credits', async () => {
     const e = await signIn('builder-e@example.com'); // $20 free, markup 2
     await call(e.cookie, 'PUT', '/api/hosted/settings', { budgetUsd: 10 });
     const quote = await call(e.cookie, 'GET', '/api/hosted/quote?pages=7');
-    // 7 × $0.30 × 2 = $4.20 → $5; 7 × $0.78 × 2 = $10.92 → $11.
-    expect(quote.body).toEqual({ pages: 7, lowUsd: 5, highUsd: 11, runBudgetUsd: 10, availableUsd: 20, aboveBudget: true, shortOfCredits: false });
-    expect(JSON.stringify(quote.body)).not.toMatch(/markup|0\.78|0\.3/);
-    expect((await call(e.cookie, 'GET', '/api/hosted/quote?pages=40')).body).toMatchObject({ lowUsd: 24, shortOfCredits: true });
-    // No page count yet (a link-only build): the range of a typical site of 5 to 8 pages.
-    // 5 × $0.30 × 2 = $3; 8 × $0.78 × 2 = $12.48 → $13.
-    expect((await call(e.cookie, 'GET', '/api/hosted/quote')).body).toMatchObject({ pages: 0, lowUsd: 3, highUsd: 13, typical: { fromPages: 5, toPages: 8 } });
+    // A page count only: $0.90 + 7 × $0.30 = $3.00 of AI. About = × 1.15 × 2 = $6.90 → $7; at most = × 1.8 × 2 = $10.80 → $11.
+    // One fix round: $0.60 of AI (one step) → $1.20 → $1.50; at most double → $2.50.
+    expect(quote.body).toEqual({
+      pages: 7, lowUsd: 7, highUsd: 11, runBudgetUsd: 10, availableUsd: 20, aboveBudget: true, shortOfCredits: false,
+      estimate: { stage: 'upload', pages: 7, sure: true, aboutUsd: 7, atMostUsd: 11, fixRound: { aboutUsd: 1.5, atMostUsd: 2.5 } },
+    });
+    expect(JSON.stringify(quote.body)).not.toMatch(/markup|ai"|0\.9|0\.3/);
+    expect((await call(e.cookie, 'GET', '/api/hosted/quote?pages=40')).body).toMatchObject({ lowUsd: 30, shortOfCredits: true });
+    // No page count yet (a link-only build): a typical site of 5 to 8 pages, with a wide "at most".
+    expect((await call(e.cookie, 'GET', '/api/hosted/quote')).body).toMatchObject({ pages: 0, lowUsd: 7, highUsd: 14, typical: { fromPages: 5, toPages: 8 }, estimate: { stage: 'typical', sure: false } });
+    // An upload id that is not this account's (or not an id): the page count / typical site, never another folder.
+    expect((await call(e.cookie, 'GET', '/api/hosted/quote?intake=../../etc&pages=7')).body).toMatchObject({ lowUsd: 7, highUsd: 11 });
+    expect((await call(e.cookie, 'GET', '/api/hosted/quote?intake=00000000-0000-0000-0000-000000000000')).body).toMatchObject({ estimate: { stage: 'typical' } });
     // The pop-up asks about the budget it shows (?budget=), limited to the free credits.
     expect((await call(e.cookie, 'GET', '/api/hosted/quote?pages=7&budget=30')).body).toMatchObject({ runBudgetUsd: 19.99, aboveBudget: false });
     expect((await call(e.cookie, 'GET', '/api/hosted/quote?pages=0')).status).toBe(400);
     expect((await call(null, 'GET', '/api/hosted/quote?pages=3')).status).toBe(401);
-    const { aiPerPageUsd } = await import('../server/hosted/quote');
-    expect(aiPerPageUsd('0.2,0.5')).toEqual([0.2, 0.5]);
-    expect(aiPerPageUsd('0.9,0.2')).toEqual([0.3, 0.78]);
-    expect(aiPerPageUsd('nope')).toEqual([0.3, 0.78]);
   });
 });
 

@@ -226,18 +226,26 @@
 .cs-rail__mark .mm-mark__dot { fill: var(--mm-pt); }
 .cs-rail__tags { display: flex; flex-wrap: nowrap; gap: 6px; margin-top: -8px; padding: 0 8px; overflow: hidden; transition: opacity .2s ease .14s; }
 .cs-rail__nav { position: relative; display: flex; flex-direction: column; gap: 2px; }
-.cs-rail__nav > a { position: relative; z-index: 1; }
+.cs-rail__nav > :is(a, .cs-rail__item) { position: relative; z-index: 1; }
 .cs-rail__nav p { position: relative; margin: 16px 0 6px; padding: 0 12px; overflow: hidden; color: var(--cl-ink-3); font: 600 11px/1 var(--mm-body); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; transition: color .2s ease .14s; }
 /* folded, a short line stands in for the group name */
 .cs-rail__nav p::after { content: ''; position: absolute; top: 50%; left: 8px; width: 24px; height: 1px; background: var(--mm-line-strong); opacity: 0; transition: opacity .15s ease; }
 .cs-rail__nav p:first-child { margin-top: 0; }
-.cs-rail__nav a, .cs-rail__row { display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 12px; overflow: hidden; border: 0; border-radius: 8px; background: transparent; color: var(--mm-muted); font: 500 14px/1 var(--mm-body); text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer; transition: background-color .15s ease, color .15s ease; }
-.cs-rail__nav a svg, .cs-rail__row svg { width: 17px; height: 17px; flex: none; }
-.cs-rail__nav a span, .cs-rail__row span { transition: opacity .2s ease .14s; }
-.cs-rail__nav a:hover, .cs-rail__row:hover { background: var(--cl-hover); color: var(--mm-text); }
-.cs-rail__nav a[aria-current='page'], .cs-rail__nav a[aria-current='page']:hover { background: transparent; color: var(--mm-bg); transition: color .22s ease .1s; }
-:root[data-ui='clean'][data-app-theme='dark'] .cs-rail__nav a[aria-current='page'] { color: var(--mm-text); }
+.cs-rail__nav :is(a, .cs-rail__item), .cs-rail__row { display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 12px; overflow: hidden; border: 0; border-radius: 8px; background: transparent; color: var(--mm-muted); font: 500 14px/1 var(--mm-body); text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer; transition: background-color .15s ease, color .15s ease; }
+.cs-rail__nav :is(a, .cs-rail__item) svg, .cs-rail__row svg { width: 17px; height: 17px; flex: none; }
+.cs-rail__nav :is(a, .cs-rail__item) > span:not(.cs-rail__eng-icon), .cs-rail__row span { transition: opacity .2s ease .14s; }
+.cs-rail__nav :is(a, .cs-rail__item):hover, .cs-rail__row:hover { background: var(--cl-hover); color: var(--mm-text); }
+.cs-rail__nav :is(a, .cs-rail__item)[aria-current='page'], .cs-rail__nav :is(a, .cs-rail__item)[aria-current='page']:hover { background: transparent; color: var(--mm-bg); transition: color .22s ease .1s; }
+:root[data-ui='clean'][data-app-theme='dark'] .cs-rail__nav :is(a, .cs-rail__item)[aria-current='page'] { color: var(--mm-text); }
 .cs-rail__out:hover { background: color-mix(in srgb, var(--cs-bad) 9%, transparent); color: var(--cs-bad); }
+/* Desktop: a new app version found, downloading or ready (owner 2026-12-11). Lime like "New build", so it is seen. */
+.cs-rail .cs-rail__update { color: #d9f24a; }
+.cs-rail .cs-rail__update:hover { background: color-mix(in srgb, #d9f24a 12%, transparent); color: #e8f78c; }
+.cs-rail .cs-rail__update.is-busy { cursor: default; }
+.cs-rail .cs-rail__update.is-busy:hover { background: transparent; color: #d9f24a; }
+.cs-rail .cs-rail__update.is-busy svg { animation: cs-update-bob 1.6s ease-in-out infinite; }
+@keyframes cs-update-bob { 50% { transform: translateY(2px); } }
+@media (prefers-reduced-motion: reduce) { .cs-rail .cs-rail__update.is-busy svg { animation: none; } }
 .cs-rail__foot { display: flex; flex-direction: column; gap: 10px; margin-top: auto; }
 .cs-rail__foot .hosted-offline { align-self: flex-start; max-width: 100%; overflow: hidden; white-space: nowrap; }
 .cs-rail__me { display: flex; }
@@ -291,7 +299,7 @@
 :root[data-ui='clean'] .hosted-credits-wrap.is-card .hosted-credits-pop { top: auto; right: auto; bottom: calc(100% + 8px); left: 0; width: 340px; }
 
 /* Folded (68 px): words out fast (no delay), short forms in after the slide. */
-.cs-rail.is-collapsed :is(.cs-rail__brand .mm-lockup, .cs-rail__tags, .cs-rail__nav a span, .cs-rail__row span, .cs-rail__who) { opacity: 0; transition: opacity .1s ease; }
+.cs-rail.is-collapsed :is(.cs-rail__brand .mm-lockup, .cs-rail__tags, .cs-rail__nav :is(a, .cs-rail__item) > span:not(.cs-rail__eng-icon), .cs-rail__row span, .cs-rail__who) { opacity: 0; transition: opacity .1s ease; }
 .cs-rail.is-collapsed .cs-rail__nav p { color: transparent; transition: color .1s ease; }
 .cs-rail.is-collapsed .cs-rail__nav p::after { opacity: 1; transition: opacity .2s ease .14s; }
 .cs-rail.is-collapsed .cs-rail__mark { opacity: 1; transform: translateY(-50%); transition: opacity .2s ease .14s, transform .32s var(--cs-ease) .1s; }
@@ -494,10 +502,10 @@
 .cs-rail__pill { position: absolute; top: 0; left: 0; right: 0; z-index: 0; border-radius: 8px; background: var(--mm-text); pointer-events: none; }
 .cs-rail__pill.is-ready { transition: transform .42s var(--cs-ease), height .42s var(--cs-ease); }
 :root[data-ui='clean'][data-app-theme='dark'] .cs-rail__pill { background: var(--mm-surface-2); box-shadow: inset 2px 0 0 var(--cl-signal); }
-.cs-rail__nav a, .cs-rail__row { transition: background-color .18s ease, color .18s ease, transform .18s var(--cs-ease); }
-.cs-rail__nav a:active, .cs-rail__row:active { transform: scale(.97); }
-.cs-rail__nav a svg, .cs-rail__row svg { transition: transform .3s var(--cs-ease); }
-.cs-rail__nav a:hover svg, .cs-rail__row:hover svg { transform: translateX(1px) scale(1.08); }
+.cs-rail__nav :is(a, .cs-rail__item), .cs-rail__row { transition: background-color .18s ease, color .18s ease, transform .18s var(--cs-ease); }
+.cs-rail__nav :is(a, .cs-rail__item):active, .cs-rail__row:active { transform: scale(.97); }
+.cs-rail__nav :is(a, .cs-rail__item) svg, .cs-rail__row svg { transition: transform .3s var(--cs-ease); }
+.cs-rail__nav :is(a, .cs-rail__item):hover svg, .cs-rail__row:hover svg { transform: translateX(1px) scale(1.08); }
 .cs-rail__out:hover svg { transform: translateX(2px); }
 .cs-rail__tip { position: absolute; left: calc(100% + 10px); z-index: 60; padding: 7px 10px; border-radius: 8px; background: var(--mm-text); color: var(--mm-bg); font: 600 12.5px/1 var(--mm-body); white-space: nowrap; box-shadow: var(--mm-float); pointer-events: none; opacity: 0; transform: translate(-6px, -50%) scale(.96); transform-origin: left center; transition: opacity .12s ease, transform .2s var(--cs-ease); }
 .cs-rail__tip::before { content: ''; position: absolute; top: 50%; left: -4px; width: 8px; height: 8px; border-radius: 2px; background: inherit; transform: translateY(-50%) rotate(45deg); }
@@ -648,14 +656,18 @@
 /* ── Build route: the hero's steps with every build on them (owner 2026-12-08: "add animations
    here, interactive animation here"). src/factory/BuildRoute.tsx. Flat: a hairline, round website
    pictures with a status ring; lime only for a build that runs now. ── */
-.cs-route { max-width: 560px; margin: 32px 0 0; padding: 0 16px; user-select: none; }
-.cs-route__track { position: relative; height: 52px; cursor: crosshair; }
+.cs-route { max-width: 560px; margin: 32px 0 0; padding: 0 16px; user-select: none; container-type: inline-size; }
+/* The track is a size container: the pictures on one step spread by --spread, at most 20px and less
+   when the steps are close (narrow screens), so two neighbouring steps never touch (2026-12-11, 100
+   simulated builds). Share per step: (25cqw - 34px) over 1.5 x (pictures - 1) (a first or last step
+   spreads one way, a middle step both ways). */
+.cs-route__track { position: relative; height: 52px; cursor: crosshair; container-type: inline-size; }
 .cs-route__line { position: absolute; top: 50%; left: 0; right: 0; height: 2px; margin-top: -1px; border-radius: 2px; background: var(--mm-line-strong); transform-origin: left center; animation: cs-route-draw .9s cubic-bezier(.2, .8, .2, 1) .3s backwards; }
 .cs-route__stop { position: absolute; top: 50%; left: calc(var(--x) * 1%); width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border: 2px solid var(--mm-line-strong); border-radius: 50%; background: var(--mm-bg); transition: border-color .2s ease, scale .25s cubic-bezier(.2, .8, .2, 1); animation: cs-route-pop .35s cubic-bezier(.2, .8, .2, 1) calc(.45s + var(--s) * 110ms) backwards; }
 .cs-route__stop.is-lit { border-color: var(--mm-text); scale: 1.4; }
 .cs-route__cursor { position: absolute; top: 4px; bottom: 4px; left: var(--px, 0); width: 1px; background: var(--mm-text); opacity: 0; pointer-events: none; transition: opacity .2s ease; }
 .cs-route.is-pointing .cs-route__cursor { opacity: .3; }
-.cs-route__bead { position: absolute; top: 50%; left: calc(var(--x) * 1%); z-index: calc(10 - var(--k)); width: 32px; height: 32px; margin: -16px 0 0 -16px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; translate: calc((var(--k) - (var(--n) - 1) * var(--a)) * 20px) 0; animation: cs-route-go 1s cubic-bezier(.2, .8, .2, 1) calc(.75s + var(--o) * 90ms) backwards; }
+.cs-route__bead { position: absolute; top: 50%; left: calc(var(--x) * 1%); z-index: calc(10 - var(--k)); width: 32px; height: 32px; margin: -16px 0 0 -16px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; --spread: clamp(6px, calc((25cqw - 34px) / (1.5 * max(var(--n) - 1, 1))), 20px); translate: calc((var(--k) - (var(--n) - 1) * var(--a)) * var(--spread)) 0; animation: cs-route-go 1s cubic-bezier(.2, .8, .2, 1) calc(.75s + var(--o) * 90ms) backwards; }
 .cs-route__pic { position: relative; display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; border: 2px solid var(--mm-bg); border-radius: 50%; background: var(--mm-surface-2); box-shadow: 0 0 0 1.5px var(--ring, var(--mm-line-strong)); transition: scale .25s cubic-bezier(.2, .8, .2, 1), box-shadow .2s ease; }
 .cs-route__pic b { color: var(--mm-muted); font: 700 12px/1 var(--mm-head); }
 .cs-route__pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top center; }
@@ -663,7 +675,8 @@
 .cs-route__bead.is-need { --ring: var(--cs-needs); }
 .cs-route__bead.is-now { --ring: var(--cl-signal, #d9f24a); animation: cs-route-go 1s cubic-bezier(.2, .8, .2, 1) calc(.75s + var(--o) * 90ms) backwards, cs-route-lean 2.4s ease-in-out 2s infinite alternate; }
 .cs-route__bead.is-now::before { content: ''; position: absolute; inset: -6px; border: 1.5px dashed var(--mm-text); border-radius: 50%; opacity: .55; animation: cs-route-turn 7s linear infinite; }
-.cs-route__bead.is-more { cursor: default; }
+/* The "+N" is the last of its step and sits on top, or the picture beside it covers its "+". */
+.cs-route__bead.is-more { z-index: 11; cursor: default; }
 .cs-route__bead.is-more .cs-route__pic b { color: var(--mm-text); font-size: 11px; }
 .cs-route__bead:hover, .cs-route__bead:focus-visible { z-index: 20; outline: none; }
 .cs-route__bead:not(.is-more):hover .cs-route__pic, .cs-route__bead:focus-visible .cs-route__pic { scale: 1.2; box-shadow: 0 0 0 2px var(--mm-text); }
@@ -678,6 +691,14 @@
 .cs-route__steps li:last-child { translate: calc(-100% + 6px) 0; }
 .cs-route__steps li b { color: var(--mm-text); font-weight: 700; font-variant-numeric: tabular-nums; }
 .cs-route__steps li.is-lit { color: var(--mm-text); }
+/* Narrow (a phone): the number goes under the step name, so "Fixing 6" and "Finished 968" never run
+   into each other (2026-12-11, 999 simulated builds at 390 px). */
+@container (max-width: 460px) {
+  .cs-route__steps { height: 30px; }
+  .cs-route__steps li { flex-direction: column; align-items: center; gap: 3px; }
+  .cs-route__steps li:first-child { align-items: flex-start; }
+  .cs-route__steps li:last-child { align-items: flex-end; }
+}
 .cs-card.is-spot { box-shadow: 0 0 0 2px var(--mm-text); }
 @keyframes cs-route-draw { from { transform: scaleX(0); } }
 @keyframes cs-route-pop { from { scale: 0; } }
@@ -797,3 +818,82 @@
 .cl-queue > span { flex: 1 1 260px; min-width: 0; }
 .cl-queue .cl-btn { height: 36px; color: var(--mm-text); background: var(--mm-surface); }
 .cl-btn[aria-pressed='true'] { border-color: color-mix(in srgb, var(--mm-amber) 45%, transparent); }
+
+/* ── Desktop rail (DesktopRail.tsx, owner 2026-12-10: "this side bar also old design"): the web rail's
+   parts plus the desktop's own. Items are buttons there (the desktop app has no page links). ── */
+/* New build: the rail's one action, under the logo. Lime on the black rail (the logo's point colour).
+   `.cs-rail` in front: `button:not(.factory-root *) { color: inherit }` outranked one class and made the label white. */
+.cs-rail .cs-rail__new { display: flex; align-items: center; gap: 10px; width: 100%; height: 38px; margin-top: -6px; padding: 0 11px; overflow: hidden; border: 1px solid transparent; border-radius: 9px; background: #d9f24a; color: #0c0c0d; font: 600 14px/1 var(--mm-body); white-space: nowrap; cursor: pointer; transition: background-color .15s ease, transform .18s var(--cs-ease), box-shadow .15s ease; }
+.cs-rail .cs-rail__new svg { width: 18px; height: 18px; flex: none; }
+.cs-rail .cs-rail__new span { transition: opacity .2s ease .14s; }
+.cs-rail .cs-rail__new:hover { background: #e4f77a; }
+.cs-rail .cs-rail__new:active { transform: scale(.97); }
+.cs-rail .cs-rail__new.is-active { box-shadow: 0 0 0 2px var(--cs-side, #0c0c0d), 0 0 0 4px #d9f24a; }
+.cs-rail .cs-rail__new:focus-visible { outline: 2px solid #d9f24a; outline-offset: 3px; }
+/* AI engine row: the dot on the chip icon tells the state; a word shows only for a problem. */
+.cs-rail__eng-icon { position: relative; display: grid; flex: none; place-items: center; width: 17px; height: 17px; }
+.cs-rail__eng-icon svg { width: 17px; height: 17px; }
+.cs-rail__eng-icon .eng-card__dot { position: absolute; right: -3px; bottom: -3px; width: 9px; height: 9px; border: 2px solid var(--cs-side, var(--mm-bg)); box-sizing: border-box; box-shadow: none; }
+.cs-rail__eng-note { margin-left: auto; color: #e0a526; font: 600 11.5px/1 var(--mm-body); transition: opacity .2s ease .14s; }
+.cs-rail.is-collapsed :is(.cs-rail__new span, .cs-rail__eng-note) { opacity: 0; transition: opacity .1s ease; }
+
+/* ── Store setup (EasyFlow.tsx EasyProgress, owner 2026-12-10: "full redesigned to look more professional").
+   The current step large, a progress bar, every step as one line, the log folded away. Lime = now. ── */
+.su { display: flex; flex-direction: column; gap: 16px; }
+.su-card { overflow: hidden; border: 1px solid var(--mm-line); border-radius: 16px; background: var(--mm-surface); }
+.su-now { padding: 22px 24px 20px; border-bottom: 1px solid var(--mm-line); }
+.su-now__kicker { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; color: var(--mm-muted); font: 600 11.5px/1 var(--mm-mono); letter-spacing: .06em; text-transform: uppercase; }
+.su-live { width: 8px; height: 8px; border-radius: 50%; background: var(--cl-signal, #d9f24a); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cl-signal, #d9f24a) 35%, transparent); animation: suPulse 1.6s ease-in-out infinite; }
+@keyframes suPulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--cl-signal, #d9f24a) 0%, transparent); } }
+.glass-main .su-now h3, .su-now h3 { margin: 0; color: var(--mm-text); font: 700 22px/1.25 var(--mm-display, var(--mm-body)); letter-spacing: -.02em; }
+.su-now__note { margin: 6px 0 0; color: var(--mm-muted); font-size: 14px; line-height: 1.5; }
+.su-card.is-bad .su-now__note { color: var(--mm-red, #d9473c); font-weight: 600; }
+.su-now__latest { margin: 10px 0 0; overflow: hidden; color: var(--mm-muted); font: 500 12px/1.4 var(--mm-mono); text-overflow: ellipsis; white-space: nowrap; }
+.su-now__latest::before { content: '› '; }
+.su-bar { height: 4px; margin-top: 18px; overflow: hidden; border-radius: 4px; background: var(--mm-line); }
+.su-bar i { display: block; height: 100%; border-radius: inherit; background: var(--mm-text); transition: width .5s var(--cs-ease, ease); }
+.su-card.is-ok .su-bar i { background: var(--cl-signal, #d9f24a); }
+.su-card.is-bad .su-bar i { background: var(--mm-red, #d9473c); }
+.su-steps { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 12px 16px; list-style: none; }
+.su-steps li { display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 0 8px; border-radius: 8px; color: var(--mm-muted); font-size: 14px; }
+.su-steps li[aria-current='step'] { background: var(--mm-surface-2); color: var(--mm-text); font-weight: 600; }
+.su-steps li.is-done { color: var(--mm-text); }
+.su-steps li.is-failed { color: var(--mm-red, #d9473c); font-weight: 600; }
+.su-steps__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.su-steps small { margin-left: auto; color: var(--mm-muted); font-size: 12px; }
+.su-dot { display: grid; flex: none; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--mm-line-strong); border-radius: 50%; color: var(--mm-muted); font: 600 11px/1 var(--mm-mono); }
+.su-dot svg { width: 13px; height: 13px; stroke-width: 2.6; }
+.su-steps li.is-done .su-dot { border-color: var(--mm-text); background: var(--mm-text); color: var(--mm-bg); }
+.su-steps li.is-active .su-dot { border-color: var(--mm-text); background: var(--cl-signal, #d9f24a); color: #0c0c0d; }
+.su-steps li.is-failed .su-dot { border-color: var(--mm-red, #d9473c); background: var(--mm-red, #d9473c); color: #fff; }
+.su-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 24px; border-top: 1px solid var(--mm-line); }
+.su-foot__act { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.su-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 6px 2px; border: 0; background: none; color: var(--mm-muted); font: 600 13.5px/1 var(--mm-body); cursor: pointer; }
+.su-toggle:hover { color: var(--mm-text); }
+.su-toggle svg { width: 15px; height: 15px; transition: transform .2s ease; }
+.su-toggle[aria-expanded='true'] svg { transform: rotate(180deg); }
+.su-card > :last-child:not(.su-foot) { margin: 0 24px 22px; }
+/* The sign-in the setup waits for: one card, one main button at a time. */
+.su-ask { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; align-items: start; padding: 18px 20px; border: 1px solid var(--mm-text); border-radius: 16px; background: var(--mm-surface); box-shadow: 0 0 0 4px color-mix(in srgb, var(--cl-signal, #d9f24a) 45%, transparent); }
+.su-ask__icon { display: grid; grid-row: 1 / span 2; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--mm-text); color: var(--mm-bg); }
+.su-ask__icon svg { width: 18px; height: 18px; }
+.glass-main .su-ask h3, .su-ask h3 { margin: 0; color: var(--mm-text); font: 700 17px/1.3 var(--mm-body); }
+.su-ask__text p { margin: 4px 0 0; color: var(--mm-muted); font-size: 14px; line-height: 1.5; }
+.su-ask__act { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; grid-column: 2; margin-top: 10px; }
+.su .su-link { padding: 0; border: 0; background: none; color: var(--mm-text); font: 600 13.5px/1 var(--mm-body); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.su .su-link:disabled { opacity: .5; cursor: default; }
+:root[data-motion='off'] .su-live { animation: none; }
+@media (prefers-reduced-motion: reduce) { .su-live { animation: none; } .su-bar i { transition: none; } }
+@media (max-width: 560px) {
+  .su-now { padding: 18px 16px; } .su-steps { padding: 10px 8px; } .su-foot { padding: 12px 16px; }
+  .su-ask { grid-template-columns: minmax(0, 1fr); } .su-ask__icon { display: none; } .su-ask__act { grid-column: 1; }
+}
+
+/* ── New build wizard (owner 2026-12-10: one question per screen). More options holds the check method. ── */
+.more-opts { display: flex; flex-direction: column; gap: 12px; }
+.more-opts > .su-toggle { align-self: flex-start; }
+.more-opts__now { color: var(--mm-muted); font-weight: 500; }
+.more-opts__body { padding: 14px; border: 1px solid var(--mm-line); border-radius: 14px; background: var(--mm-surface-2); }
+.qa-rec { background: var(--cl-signal, #d9f24a); color: #0c0c0d; }
+.factory-root button.ez-link { padding: 0; border: 0; background: none; color: var(--mm-muted); font: 600 13px/1.3 var(--mm-body); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.factory-root button.ez-link:hover { color: var(--mm-text); }

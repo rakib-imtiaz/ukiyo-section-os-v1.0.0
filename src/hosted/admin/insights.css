@@ -22,3 +22,6 @@
 .ins-gift__word { display: none; }
 @media (max-width: 640px) { .ins-gift__word { display: inline; } }
 .ins-table .is-name { min-width: 12rem; }
+
+/* A stopped build's own stop text under its status (AccountBuilds): three lines, the rest on hover. */
+.adm-table .ins-stop { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; max-width: 380px; margin-top: 6px; line-height: 1.4; }

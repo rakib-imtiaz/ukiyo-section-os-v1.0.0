@@ -1,0 +1,51 @@
+/* "How to get the two keys" (StoreKeysGuide.tsx, owner 2026-12-11): the plain steps that replaced
+   the store bot on the keys screen. Theme colours only, so it reads in light and dark. */
+.keys-guide { border: 1px solid var(--border, #e4e4e7); border-radius: 12px; background: var(--card, #fff); overflow: hidden; }
+.keys-guide__head {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 12px; row-gap: 2px;
+  width: 100%; padding: 14px 16px; border: 0; background: transparent; color: var(--foreground, #09090b); text-align: left; cursor: pointer;
+}
+.keys-guide__head:hover { background: var(--accent, #ececee); }
+.keys-guide__title { grid-column: 1; font-size: 14.5px; font-weight: 700; letter-spacing: -0.01em; }
+.keys-guide__sub { grid-column: 1; font-size: 12.5px; font-weight: 500; color: var(--muted-foreground, #52525b); }
+.keys-guide__chev { grid-column: 2; grid-row: 1 / 3; align-self: center; width: 18px; height: 18px; color: var(--muted-foreground, #52525b); transition: transform 0.2s ease; }
+.keys-guide__chev.is-open { transform: rotate(180deg); }
+:root[data-motion='off'] .keys-guide__chev { transition: none; }
+
+.keys-guide__body { padding: 4px 16px 16px; border-top: 1px solid var(--border, #e4e4e7); }
+.keys-guide__steps { counter-reset: keys-step; display: flex; flex-direction: column; gap: 12px; margin: 14px 0 0; padding: 0; list-style: none; }
+.keys-guide__steps > li {
+  counter-increment: keys-step; position: relative; padding-left: 34px; min-height: 24px;
+  font-size: 13.5px; font-weight: 500; line-height: 1.55; color: var(--muted-foreground, #52525b); overflow-wrap: anywhere;
+}
+.keys-guide__steps > li::before {
+  content: counter(keys-step); position: absolute; left: 0; top: 0; display: grid; place-items: center;
+  width: 24px; height: 24px; border-radius: 999px; background: var(--foreground, #09090b); color: var(--card, #fff);
+  font-size: 12px; font-weight: 700;
+}
+.keys-guide__steps b { color: var(--foreground, #09090b); font-weight: 700; }
+.keys-guide__steps a { display: inline-flex; align-items: center; gap: 4px; color: var(--foreground, #09090b); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.keys-guide__steps a svg { width: 13px; height: 13px; }
+
+.keys-guide__copy { display: flex; align-items: center; gap: 8px; margin-top: 8px; min-width: 0; }
+.keys-guide__copy button {
+  display: inline-flex; flex: none; align-items: center; gap: 6px; height: 30px; padding: 0 11px;
+  border: 1px solid var(--border, #e4e4e7); border-radius: 8px; background: var(--card, #fff); color: var(--foreground, #09090b);
+  font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
+.keys-guide__copy button:hover { background: var(--accent, #ececee); }
+.keys-guide__copy button svg { width: 14px; height: 14px; }
+.keys-guide__copy code {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 11.5px; color: var(--muted-foreground, #52525b); user-select: all;
+}
+
+.keys-guide__note { display: flex; align-items: flex-start; gap: 8px; margin: 14px 0 0; font-size: 12.5px; font-weight: 500; line-height: 1.5; color: var(--muted-foreground, #52525b); }
+.keys-guide__note + .keys-guide__note { margin-top: 6px; }
+.keys-guide__note.is-warn { color: var(--warning, #b45309); font-weight: 600; }
+.keys-guide__note svg { flex: none; width: 15px; height: 15px; margin-top: 2px; }
+
+@media (max-width: 560px) {
+  .keys-guide__copy { flex-direction: column; align-items: stretch; }
+  .keys-guide__copy code { white-space: normal; overflow-wrap: anywhere; max-height: 4.5em; }
+}

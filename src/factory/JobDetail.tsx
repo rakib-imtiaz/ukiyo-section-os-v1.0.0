@@ -11,6 +11,7 @@ import { LiveCode } from './LiveCode';
 import { BuildChat } from './BuildChat';
 import { BuildProgressCard } from './BuildProgressCard';
 import { CheckPanel } from './CheckPanel';
+import { StorePasswordFix } from './StorePasswordFix';
 import { CompareView } from './CompareView';
 import { MatchRuler } from './MatchRuler';
 import {
@@ -643,14 +644,11 @@ export function JobDetail({ jobId, onClose, onNavigate, page = false }: { jobId:
     finally { setActing(false); }
   };
 
-  // The store admin opens in Manasites' own window: it is signed in to the Shopify account that
-  // owns the store (the user's everyday Chrome may be on another account).
+  // The store admin opens in the user's own browser (owner 2026-12-11: Manasites opens no browser window of its own).
   const openAdmin = async (adminPath: string) => {
     if (!job || isDownloadJob(job)) return; // a Manasites build store: never opened for the customer
-    // Online: the customer's own browser (it is signed in to their Shopify) — never a window on the server.
-    if (isHosted()) { const handle = job.store_url.replace(/^https?:\/\//, '').replace(/\.myshopify\.com.*$/i, ''); window.open(`https://admin.shopify.com/store/${handle}${adminPath}`, '_blank', 'noopener'); return; }
-    try { await api.easySigninWindow(undefined, job.store_url, adminPath); }
-    catch (error) { toast.push({ title: 'Could not open the store admin', detail: error instanceof Error ? friendlyError(error.message) : undefined, variant: 'destructive' }); }
+    const handle = job.store_url.replace(/^https?:\/\//, '').replace(/\.myshopify\.com.*$/i, '');
+    window.open(`https://admin.shopify.com/store/${handle}${adminPath}`, '_blank', 'noopener');
   };
 
   const copyLink = async () => {
@@ -710,15 +708,34 @@ export function JobDetail({ jobId, onClose, onNavigate, page = false }: { jobId:
   const nextBox = (current: Job) => {
     // A budget stop has its own box at the top of the panel (budgetBox).
     if (isBudgetStop(current)) return null;
+    // "Your website is bigger than we counted" (server/hosted/estimate-flow.ts): one question, two answers.
+    if (current.status === 'blocked' && current.estimate?.question) {
+      return (
+        <div className="rounded-xl border border-warning/40 bg-warning/10 p-4 text-[13.5px] font-semibold leading-6 text-warning" data-testid="estimate-question">
+          <p>{plainDetail(current.status_detail)}</p>
+          {/* jd-ask__actions (build-panel.css): one line per button; full width each on a phone. */}
+          <div className="jd-ask__actions mt-3">
+            <button type="button" className="jd-btn jd-btn--primary" disabled={acting} onClick={() => { setTab('code'); void act('Build continues', 'Could not continue the build', () => api.retry(current.id)); }}><Play /> Continue · up to {dollars(current.estimate.question.toAtMostUsd)}</button>
+            <button type="button" className="jd-btn jd-btn--outline" disabled={acting} onClick={() => setConfirmCancel(true)}><Square /> Stop here</button>
+          </div>
+        </div>
+      );
+    }
     if (['failed', 'blocked', 'aborted'].includes(current.status)) {
+      // "At most" as a promise: the build paused at the owner's limit; the customer has nothing to do.
+      const ownerCheck = current.estimate?.promise === true && /^We paused this build to check it/.test(current.status_detail ?? '');
       return (
         <div className={`rounded-xl border p-4 text-[13.5px] font-semibold leading-6 ${current.status === 'blocked' ? 'border-warning/40 bg-warning/10 text-warning' : 'border-destructive/40 bg-destructive/10 text-destructive'}`}>
           <p>{friendlyError(plainDetail(current.status_detail)) || 'The build stopped.'}</p>
-          <p className="mt-1 font-medium text-muted-foreground">{current.status === 'blocked' ? blockedHint(current.status_detail) : isDownloadJob(current) ? 'Press Retry to try again. Anything already built is kept.' : 'Press Retry to try again. Anything already built on the draft theme is kept.'}</p>
+          {/* The check saw only the store's password page: ask for the password right here. */}
+          {current.needs_store_password
+            ? <StorePasswordFix busy={acting} onSave={(password) => act('Store password saved. The check is running.', 'Could not save the store password', async () => { await api.storefrontPassword(current.id, password); await api.check(current.id); })} />
+            : ownerCheck ? <p className="mt-1 font-medium text-muted-foreground">The Manasites team has been told. You don’t need to do anything.</p>
+            : <p className="mt-1 font-medium text-muted-foreground">{current.status === 'blocked' ? blockedHint(current.status_detail) : isDownloadJob(current) ? 'Press Retry to try again. Anything already built is kept.' : 'Press Retry to try again. Anything already built on the draft theme is kept.'}</p>}
           {/* Online: a run that failed on our side is not charged (server/hosted/billing.ts waiveFor). */}
           {isHosted() && current.status === 'failed' && <p className="mt-1 font-medium text-muted-foreground">The run that failed is not charged.</p>}
           {/* Stopped for credits: "Add credits" right here, then Resume. */}
-          {isHosted() && current.status === 'blocked' && /credit/i.test(current.status_detail ?? '') && <div className="mt-2"><AddCreditsPrompt /></div>}
+          {isHosted() && current.status === 'blocked' && !ownerCheck && /credit/i.test(current.status_detail ?? '') && <div className="mt-2"><AddCreditsPrompt /></div>}
         </div>
       );
     }
@@ -803,7 +820,7 @@ export function JobDetail({ jobId, onClose, onNavigate, page = false }: { jobId:
         {/* Hidden until there is a score; then the goal is a labelled marker, not a second number. */}
         {meter && <MatchRuler className="mm-jd-head__match pb-match" value={meter.value} target={job.score_threshold} caption={meter.caption} history={job.score_history.map((entry) => entry.score)} />}
       <div className="jd-actions">
-        {can?.start && <button type="button" disabled={acting} className="jd-btn jd-btn--primary" onClick={() => { if (isHosted()) { askBudget(job); return; } setTab('code'); void act('Build started', 'Could not start the build', () => api.start(job.id)); }}><Play /> Start</button>}
+        {can?.start && <button type="button" disabled={acting} className="jd-btn jd-btn--primary" onClick={() => { if (isHosted() && job.estimate?.autoBudget !== true) { askBudget(job); return; } setTab('code'); void act('Build started', 'Could not start the build', () => api.start(job.id)); }}><Play /> Start</button>}
         {can?.pause && <button type="button" disabled={acting} className="jd-btn jd-btn--outline" title="Pause the build — you can resume it later" onClick={() => act('Build paused', 'Could not pause the build', () => api.pause(job.id))}><Pause /> Pause</button>}
         {(can?.resume || can?.retry) && (
           <button type="button" disabled={acting} className="jd-btn jd-btn--primary" title="Carry on from where it stopped" onClick={() => { setTab('code'); void act(can.resume ? 'Build resumed' : 'Retrying the build', can.resume ? 'Could not resume the build' : 'Could not retry the build', () => api.retry(job.id)); }}>

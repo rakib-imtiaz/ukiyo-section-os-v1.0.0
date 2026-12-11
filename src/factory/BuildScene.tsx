@@ -2,6 +2,7 @@
 // assembles itself block by block as the real stages complete; each stage adds its own touch:
 // files scanned (prepare), packages dropping in (install), a power pulse (start), a signal
 // ping (check), a camera flash (capture). Pure CSS — no blur stacking, respects reduced motion.
+// Owner 2026-12-10: flat white/onyx with one lime accent (was a navy sky with floating dots).
 import { useState } from 'react';
 import { Gamepad2 } from 'lucide-react';
 import { CatchGame } from './CatchGame';
@@ -39,8 +40,6 @@ export function BuildScene({ stages, elapsedSec, packages }: { stages: PreviewSt
           <span className="bscene__play-text"><b>Play while you wait</b><small>{bestScore() > 0 ? `Beat your best: ${bestScore()}` : 'Catch the boxes, dodge the bugs'}</small></span>
         </button>
       )}
-      <div className="bscene__sky" aria-hidden><i /><i /><i /><i /><i /><i /></div>
-
       <div className="bscene__stage" aria-hidden>
         {/* the page being assembled */}
         <div className="bscene__browser">

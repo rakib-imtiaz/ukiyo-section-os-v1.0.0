@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { parseArgs } from '../engine/src/args';
 import { forgivingInput } from '../engine/src/tools/index';
 import { structureAlike as cloudStructureAlike } from '../cloud/src/qa/sections';
-import { HOSTED_CHECK_FAILED_SITE, HOSTED_CHECK_FAILED_THEME, HOSTED_SOURCE_MISSING, hostedDetail } from '../server/factory/customer-text';
+import { HOSTED_CHECK_FAILED_SITE, HOSTED_CHECK_FAILED_THEME, HOSTED_CHECK_STORE_PASSWORD, HOSTED_SOURCE_MISSING, hostedDetail } from '../server/factory/customer-text';
 // @ts-expect-error — plain-JS workspace template
 import { SCORING_VERSION, structureAlike } from '../templates/factory/qa/qa-shared.mjs';
 
@@ -28,10 +28,12 @@ describe('C1: the structure part of a section pair can match across React and Li
 
 describe('C2 / C10: plain words for the customer', () => {
   it('turns a failed check and a missing source into one clear next step', () => {
-    expect(hostedDetail('QA failed: QA capture failed — the check could not read the draft theme on 5 of 19 pages (the storefront password page showed instead of the theme)')).toBe(HOSTED_CHECK_FAILED_THEME);
+    // The store's own password page has its own next step since 2026-12-10 (tests/store-password-pause.test.ts).
+    expect(hostedDetail('QA failed: QA capture failed — the check could not read the draft theme on 5 of 19 pages (the storefront password page showed instead of the theme)')).toBe(HOSTED_CHECK_STORE_PASSWORD);
+    expect(hostedDetail('QA failed: QA capture failed — the check could not read the draft theme on 5 of 19 pages (the pages did not load in time)')).toBe(HOSTED_CHECK_FAILED_THEME);
     expect(hostedDetail('QA failed: QA capture failed — the check could not read the React site on 9 of 14 pages (the React page shows no content bands)')).toBe(HOSTED_CHECK_FAILED_SITE);
     expect(hostedDetail('# BLOCKED: React source missing | `react_files/` exists but is completely empty (no `src/`). Without it, routes can\'t be enumerated (step 0.3)')).toBe(HOSTED_SOURCE_MISSING);
-    for (const line of [HOSTED_CHECK_FAILED_THEME, HOSTED_CHECK_FAILED_SITE, HOSTED_SOURCE_MISSING]) expect(line).not.toMatch(/react_files|step 0\.3|Claude|Anthropic/);
+    for (const line of [HOSTED_CHECK_FAILED_THEME, HOSTED_CHECK_STORE_PASSWORD, HOSTED_CHECK_FAILED_SITE, HOSTED_SOURCE_MISSING]) expect(line).not.toMatch(/react_files|step 0\.3|Claude|Anthropic/);
   });
 });
 

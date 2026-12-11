@@ -296,7 +296,18 @@
 .usage-page .u-table-wrap td:is([title='canceled'], [title='draft']) { color: var(--mm-muted); }
 /* cost chips: a tidy wrap, at most about 2 lines wide */
 .usage-page .u-table-wrap td:has(> .u-chip) { min-width: 240px; max-width: 420px; line-height: 1.9; }
-.usage-page .u-table-wrap td:not(.num):not(.font-semibold):not([title]):not(:first-child):not(:has(> .u-chip)) { overflow-wrap: anywhere; min-width: 130px; }
+.usage-page .u-table-wrap td:not(.num, .font-semibold, [title], :first-child, :has(> .u-chip), .u-cut, .u-more, [colspan]) { overflow-wrap: anywhere; min-width: 130px; }
+/* Builds table: one line per build (owner 2026-12-10: rows were ~190 px tall and Margin sat off the card).
+   Long names and emails end in "…" (full text on hover); the cost breakdown opens in a row below. */
+.usage-page .u-table-wrap td.u-cut { width: 24%; min-width: 110px; max-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* max-width 0: these two columns take the room that is left, so the table fits its card */
+.usage-page .u-table-wrap td.u-more { width: 1%; padding-left: 4px; text-align: right; white-space: nowrap; }
+.usage-page .u-more__btn { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border: 1px solid var(--mm-line); border-radius: 8px; background: var(--mm-surface); color: var(--mm-text); font: 600 12.5px/1.2 var(--mm-body); cursor: pointer; }
+.usage-page .u-more__btn:hover { border-color: var(--mm-text); }
+.usage-page .u-more__btn svg { transition: transform 160ms ease; }
+.usage-page .u-more__btn[aria-expanded='true'] svg { transform: rotate(180deg); }
+.usage-page .u-table-wrap tr.is-open td { border-bottom-color: transparent; }
+.usage-page .u-table-wrap tr.u-detail td { min-width: 0; max-width: none; padding: 4px 12px 14px; line-height: 2.1; white-space: normal; }
+.usage-page .u-detail__label { margin-right: 10px; color: var(--mm-muted); font: 600 11px/1.2 var(--mm-mono); letter-spacing: .08em; text-transform: uppercase; }
 .usage-page .u-chip { margin: 0 4px 0 0; padding: 2px 8px; border: 1px solid rgba(var(--v-blue), .16); background: rgba(var(--v-blue), .06); color: var(--mm-text); font-weight: 600; }
 .usage-page .u-chip:first-child { background: rgb(var(--v-blue)); border-color: transparent; color: #fff; }
 

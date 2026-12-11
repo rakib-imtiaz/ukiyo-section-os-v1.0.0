@@ -158,11 +158,30 @@ self-test. These routes don't exist in hosted mode (404), whatever the UI shows.
   or the new-build wizard remembers that page for the browser tab; Settings then offers "Back to your
   build". The out-of-credits messages (review step, start error, a build blocked for credits) show
   an **Add credits** form in place (or "Request credits in Settings" while card payments are off).
-- **Credit estimate** on the new-build review (`GET /api/hosted/quote?pages=N`,
-  server/hosted/quote.ts): "$X to $Y of credits for N pages, from past builds", and lines for "one
-  run stops at the budget" and "less free credit than the estimate" (with Add credits). It shows only
-  when the page count is known (an uploaded project). Only credit amounts reach the browser: the AI
-  cost per page (`MANASITES_QUOTE_AI_PER_PAGE_USD`) and the markup stay on the server.
+- **Cost estimate** (since 2026-12-11; plan and backtest: `_deliverables/2026-12-11_cost-estimate-plan/`).
+  Credits only reach the browser: never AI prices or the markup.
+  - **At upload:** `server/factory/site-features.ts` scans the zip (routes, page files, sections, code
+    size, 3D) and saves the result in `intake.json`. `GET /api/hosted/quote?intake=<id>` (or `?pages=N`,
+    or nothing for a typical site) answers "about $X · at most $Y" (`server/hosted/estimate.ts`,
+    `quote.ts`). The review step and the "Cost and budget" pop-up show it.
+  - **After planning:** the plan's pages and bands give a closer estimate (`afterPlanning` in
+    `server/hosted/estimate-flow.ts`). While the pages build, the cost meter shows "$X used · about $Y
+    to go" and the fix-round line (`GET /jobs/:id` → `job.estimate`).
+  - **Owner switches** (Admin → Settings → Cost estimate; DB key `hosted_estimate_settings`). Both are
+    OFF by default:
+    - *Budget from the estimate:* a build holds its own "at most"; the customer picks no budget. A
+      customer with less free credit than "at most" is asked to add credits first. If the plan is
+      bigger than the upload showed, the build stops once with "Your website is bigger than we
+      counted" (Continue = Resume, which raises the budget to the new "at most"). Page steps get an AI
+      cap of 3 × their estimate (at least $1).
+    - *"At most" is a promise* (needs the first switch): the engine may use up to 90% of the held
+      credits (not 50%), so Manasites pays when a build costs more; at the limit the build pauses for
+      the owner's check (`hostedEngineCap` in `holds.ts`).
+  - **Log and calibration:** every start, plan, run end and alert goes to
+    `<workspaceRoot>/.factory/estimates.jsonl`. `server/hosted/calibration.ts` compares real with
+    estimated per site. From 5 finished sites it corrects "about"; from 9 it sets "at most" at the 90%
+    level. A drift alarm shows when the last 10 builds move outside 0.85–1.15×. Admin → Settings →
+    Cost estimate shows the table and the alerts (`GET /api/hosted/admin/estimates`).
 - **Auto-recharge** (Settings → Credits): after a run settles, if the free credits are below the
   customer's low mark, the Cloud charges the saved card off-session to bring them up to the refill
   amount (limits per payment, per day and per month). A failed payment turns it off and emails.
@@ -250,7 +269,6 @@ App server (hosted):
 | `MANASITES_LEDGER_DIR` | Where each build's AI ledger is kept (SEC-04). Default online: `<MANASITES_DATA_DIR>/ledgers`, outside the builds folder; the runner writes it, never the engine. A build with a ledger in the old place (`<FACTORY_WORKSPACE_ROOT>/.factory/engine-ledger`) has its total carried over once. |
 | `MANASITES_PREVIEWS_PER_DAY`, `MANASITES_UPLOADS_PER_DAY` | Link previews and project uploads one account may start per UTC day (defaults 30 and 20; `0` = no daily count). One preview and one upload at a time per account. Over a limit: 429 in plain words (SEC-16, `server/hosted/limits.ts`). The counts are in memory and start again at a restart. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | "Continue with Google" (server/hosted/google.ts). Both unset = no button, and `/api/hosted/auth/google/*` answers 404. In `/etc/vibeport-app/app.env`, never in the repo. Redirect URI to register at Google: `https://app.manasites.com/api/hosted/auth/google/callback` (built from `APP_URL`). |
-| `MANASITES_QUOTE_AI_PER_PAGE_USD` | The AI cost per page for the credit estimate on the new-build review, as `low,high` in US dollars (default `0.30,0.78`, from the T6/T7 test builds). The estimate is this × the credit markup × the page count, rounded up to whole dollars. A bad value falls back to the default. Never sent to a browser. |
 | `HOSTED_DEV_FAKE_STRIPE=1`, `HOSTED_DEV_DIR` | `npm run hosted:dev` only (dev): the fake Stripe Cloud with stand-in Checkout and portal pages, and the demo data folder. See "Run it locally". |
 | `MANASITES_SUPPORT_EMAIL` | The address the welcome card gives for "more credit" (none = no address shown). manasites.com has no mail (MX) records yet, so set it only once that mailbox receives mail. |
 | `GOOGLE_OAUTH_AUTH_URL`, `GOOGLE_OAUTH_TOKEN_URL` | Tests and local demos only (a fake Google); ignored in production. |

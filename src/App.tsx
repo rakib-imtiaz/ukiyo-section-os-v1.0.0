@@ -6,8 +6,8 @@ import {
 import FactoryApp from './factory/FactoryApp';
 import { applyFactoryTheme } from './factory/applyTheme';
 import HomeScreen from './HomeScreen';
-import Sidebar, { MobileTabBar, useHealth, type NavEntry } from './Sidebar';
-import { EngineCard } from './EngineCard';
+import { MobileTabBar, useHealth, type NavEntry } from './Sidebar';
+import { DesktopRail } from './DesktopRail';
 import { BrandLockup } from './brand/Logo';
 import './glass.css';
 import TerminalPane from './TerminalPane';
@@ -289,18 +289,22 @@ export default function App() {
   const statusText = cloudOffline ? 'Can’t reach Manasites — check your internet' : healthState === 'online' ? 'All systems normal' : healthState === 'offline' ? 'Could not reach Manasites' : 'Checking…';
 
   return (
-    <div className="glass-shell">
+    // data-layout="rail": the web app's side rail and its fold (clean.css), owner 2026-12-10.
+    <div className="glass-shell" data-layout="rail">
       <IntroSplash />
       <div className="glass-window">
-      <Sidebar
+      <DesktopRail
         groups={[
           { label: 'Workspace', entries: workspaceEntries },
           ...(devEntries.length ? [{ label: 'Developer', entries: devEntries }] : []),
-          { label: 'Settings', entries: [connections, { key: 'engine', node: <EngineCard /> }, preferences] },
+          { label: 'Settings', entries: [connections, 'engine', preferences] },
         ]}
+        openPage={view}
         dark={dark}
         onToggleTheme={toggleTheme}
         newBuild={{ onSelect: go('new'), active: view === 'new' }}
+        email={session?.cloud?.required ? session.cloud.email ?? null : null}
+        onOpenSettings={go('preferences')}
       />
       <MobileTabBar
         tabs={[entry('home', 'Home', LayoutGrid), entry('builds', 'Builds', Layers), entry('projects', 'Projects', FolderKanban)]}
@@ -392,8 +396,6 @@ export default function App() {
           onDeveloperMode={setDeveloperMode}
           onSwitchWorkspace={() => void switchWorkspace()}
           onLogoutClaude={() => void logoutClaude()}
-          onOpenAccounts={() => { try { localStorage.setItem('manasites-settings-tab', 'accounts'); } catch { /* opens on the last tab instead */ } setView('preferences'); }}
-          onNewBuild={() => setView('new')}
           confirm={confirm}
         />}
 

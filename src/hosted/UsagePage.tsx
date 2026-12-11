@@ -1,14 +1,15 @@
 // The owner's Usage page: every AI dollar the service spends — per build (with what the customer was
 // charged and the margin), internal calls outside builds, per model and per customer — plus the
 // server-wide daily / monthly spend limits. Data: GET /api/hosted/admin/usage (server/hosted/usage.ts).
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BarChart3, Boxes, Cpu, Download, Gauge, RefreshCw, Save, ShieldAlert, Users, Wrench } from 'lucide-react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { BarChart3, Boxes, ChevronDown, Cpu, Download, Gauge, RefreshCw, Save, ShieldAlert, Users, Wrench } from 'lucide-react';
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Field, Input, Spinner, useToast } from '../factory/ui';
 import { STATUS_META, type JobStatus } from '../factory/types';
 import { hostedApi, type UsageDashboard } from './api';
 
 /** AI costs are often fractions of a cent: show 4 decimals below one cent. */
-const cost = (usd: number | null | undefined) => (usd == null || !Number.isFinite(usd) ? '—' : usd !== 0 && Math.abs(usd) < 0.01 ? `$${usd.toFixed(4)}` : `$${usd.toFixed(2)}`);
+const cost = (usd: number | null | undefined) => (usd == null || !Number.isFinite(usd) ? '—' : usd !== 0 && Math.abs(usd) < 0.01 ? `$${usd.toFixed(4)}`
+  : `${usd < 0 ? '-' : ''}$${Math.abs(usd).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`); // $123,456.78, not $123456.78
 const int = (value: number) => value.toLocaleString();
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -19,7 +20,11 @@ const PURPOSE: Record<string, string> = {
   // A build that runs in steps: one purpose per step kind.
   'build:preflight': 'Getting ready', 'build:inventory': 'Planning', 'build:bootstrap': 'Theme setup', 'build:store-setup': 'Store setup step',
   'build:page': 'Building pages', 'build:verify': 'Checking pages', 'build:final': 'Wrapping up',
+  // A web build's fix round in short steps (server/factory/fix-steps.ts).
+  'fix:all': 'Fix round, whole site', 'fix:pattern': 'Fix round, repeated differences', 'fix:pages': 'Fix round, pages', 'fix:shared': 'Fix round, shared parts',
 };
+/** "fix 2" (a fix round's own purpose) → "Fix round 2". */
+const purposeLabel = (purpose: string) => PURPOSE[purpose] ?? purpose.replace(/^fix (\d+)$/, 'Fix round $1');
 /** A build's status as the customer sees it ("Done", not "converged"). */
 const statusLabel = (status: string | null) => (status ? STATUS_META[status as JobStatus]?.label ?? status.replace(/_/g, ' ') : '—');
 
@@ -128,6 +133,7 @@ function niceStep(raw: number) {
 export function UsagePage() {
   const toast = useToast();
   const [range, setRange] = useState<RangeId>('30');
+  const [openBuild, setOpenBuild] = useState<string | null>(null); // the build whose cost breakdown is open
   const [data, setData] = useState<UsageDashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -181,7 +187,8 @@ export function UsagePage() {
         <span className="ml-auto flex items-center gap-2">
           <span className="text-[12px] font-medium text-muted-foreground">Updated {when(data.generatedAt)} · UTC days</span>
           <Button size="sm" variant="outline" onClick={() => void load()} disabled={loading}>{loading ? <Spinner /> : <RefreshCw />} Refresh</Button>
-          <a className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-[13px] font-semibold hover:bg-muted" href={csvHref} download><Download className="size-4" /> CSV</a>
+          {/* The same button as Refresh (owner 2026-12-10: the CSV link was smaller); a link with `download` starts the file. */}
+          <Button size="sm" variant="outline" onClick={() => { const link = document.createElement('a'); link.href = csvHref; link.download = ''; link.click(); }}><Download /> CSV</Button>
         </span>
       </div>
 
@@ -215,25 +222,46 @@ export function UsagePage() {
           {data.builds.length === 0 ? <p className="py-4 text-center text-[13px] font-medium text-muted-foreground">No builds in this range.</p> : (
             <div className="u-table-wrap">
               <table>
-                <thead><tr><th>Last activity</th><th>Build</th><th>Customer</th><th>Status</th><th className="num">Runs</th><th className="num">AI cost</th><th className="num">Charged</th><th className="num">Margin</th><th>Where the AI cost went</th></tr></thead>
+                <thead><tr><th>Last activity</th><th>Build</th><th>Customer</th><th>Status</th><th className="num">Runs</th><th className="num">AI cost</th><th className="num">Charged</th><th className="num">Margin</th><th><span className="sr-only">Where the AI cost went</span></th></tr></thead>
                 <tbody>
-                  {data.builds.map((build) => (
-                    <tr key={build.jobId}>
-                      <td>{when(build.last)}</td>
-                      <td className="font-semibold">{build.name}</td>
-                      <td>{build.account ?? '—'}</td>
-                      <td title={build.status ?? undefined}>{statusLabel(build.status)}</td>
-                      <td className="num">{build.runs || '—'}</td>
-                      <td className="num font-semibold">{cost(build.aiUsd)}</td>
-                      {build.ownerBuild && build.chargedUsd == null
-                        ? <><td className="num text-muted-foreground" title="Your own build (an admin account): it skipped the credit check">owner build — no credits used</td><td className="num">—</td></>
-                        : <><td className="num">{cost(build.chargedUsd)}</td><td className="num">{cost(build.marginUsd)}</td></>}
-                      <td>
-                        {Object.entries(build.byModel).sort((a, b) => b[1] - a[1]).map(([model, usd]) => <span key={model} className="u-chip">{shortModel(model)} {cost(usd)}</span>)}
-                        {Object.entries(build.byPurpose).sort((a, b) => b[1] - a[1]).map(([purpose, usd]) => <span key={purpose} className="u-chip">{PURPOSE[purpose] ?? purpose} {cost(usd)}</span>)}
-                      </td>
-                    </tr>
-                  ))}
+                  {/* One line per build; "Details" opens where its AI cost went in a row below (owner 2026-12-10:
+                      the chips in their own column made every row ~190 px tall and pushed Margin off the card). */}
+                  {data.builds.map((build) => {
+                    const models = Object.entries(build.byModel).sort((a, b) => b[1] - a[1]);
+                    const purposes = Object.entries(build.byPurpose).sort((a, b) => b[1] - a[1]);
+                    const open = openBuild === build.jobId;
+                    return (
+                      <Fragment key={build.jobId}>
+                        <tr className={open ? 'is-open' : undefined}>
+                          <td>{when(build.last)}</td>
+                          <td className="font-semibold u-cut"><span title={build.name}>{build.name}</span></td>
+                          <td className="u-cut"><span title={build.account ?? undefined}>{build.account ?? '—'}</span></td>
+                          <td title={build.status ?? undefined}>{statusLabel(build.status)}</td>
+                          <td className="num">{build.runs || '—'}</td>
+                          <td className="num font-semibold">{cost(build.aiUsd)}</td>
+                          {build.ownerBuild && build.chargedUsd == null
+                            ? <><td className="num text-muted-foreground"><span title="Your own build (an admin account): it skipped the credit check, so no credits were used">Owner build</span></td><td className="num">—</td></>
+                            : <><td className="num">{cost(build.chargedUsd)}</td><td className="num">{cost(build.marginUsd)}</td></>}
+                          <td className="u-more">
+                            {models.length + purposes.length > 0 && (
+                              <button type="button" className="u-more__btn" aria-expanded={open} onClick={() => setOpenBuild(open ? null : build.jobId)}>
+                                Details <ChevronDown className="size-3.5" />
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                        {open && (
+                          <tr className="u-detail">
+                            <td colSpan={9}>
+                              <span className="u-detail__label">Where the AI cost went</span>
+                              {models.map(([model, usd]) => <span key={model} className="u-chip">{shortModel(model)} {cost(usd)}</span>)}
+                              {purposes.map(([purpose, usd]) => <span key={purpose} className="u-chip">{purposeLabel(purpose)} {cost(usd)}</span>)}
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -241,7 +269,8 @@ export function UsagePage() {
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+      {/* One card per row: side by side, "By AI model" hid Cache read and Cost behind a sideways scroll (owner 2026-12-10). */}
+      <div className="grid grid-cols-1 gap-5">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><Cpu className="size-5" /> By AI model</CardTitle>
@@ -287,7 +316,7 @@ export function UsagePage() {
             <div className="u-table-wrap"><table>
               <thead><tr><th>When</th><th>What</th><th>Model</th><th className="num">Tokens</th><th className="num">Cost</th></tr></thead>
               <tbody>{data.internal.map((row, index) => (
-                <tr key={`${row.session}-${index}`}><td>{when(row.at)}</td><td>{PURPOSE[row.purpose] ?? row.purpose}</td><td>{shortModel(row.model)}</td><td className="num">{int(row.tokens)}</td><td className="num font-semibold">{cost(row.usd)}</td></tr>
+                <tr key={`${row.session}-${index}`}><td>{when(row.at)}</td><td>{purposeLabel(row.purpose)}</td><td>{shortModel(row.model)}</td><td className="num">{int(row.tokens)}</td><td className="num font-semibold">{cost(row.usd)}</td></tr>
               ))}</tbody>
             </table></div>
           )}

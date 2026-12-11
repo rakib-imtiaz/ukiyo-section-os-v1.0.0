@@ -67,6 +67,19 @@ export interface AppSettings {
   limits: { dailyUsd: number | null; monthlyUsd: number | null; source: SettingSource; env: { dailyUsd: number | null; monthlyUsd: number | null } };
   defaultBudgetUsd: number; defaultBudgetSource: SettingSource; envDefaultBudgetUsd: number; maxBudgetUsd: number;
   concurrency: number; concurrencyFromEnv: boolean;
+  /** The cost estimate's switches (server/hosted/estimate-flow.ts). Both off by default. */
+  estimate?: { autoBudget: boolean; promise: boolean };
+}
+/** GET /estimates (server/hosted/calibration.ts): estimate vs real, in credits. */
+export interface EstimateCalibration {
+  builds: number; sites: number;
+  middleRatio: number | null; middlePlanRatio: number | null;
+  meanError: number | null; meanPlanError: number | null;
+  aboveShare: number | null;
+  factors: { about: number; atMost: number } | null;
+  drift: { middleRatio: number; builds: number } | null;
+  rows: Array<{ job: string; site: string; at: string; status: string | null; aboutUsd: number | null; atMostUsd: number | null; planAboutUsd: number | null; realUsd: number; ratio: number | null; planRatio: number | null; above: boolean; atLimit: boolean }>;
+  alerts: Array<{ at: string; job: string; alert: string; detail: string }>;
 }
 /** GET /ai (server/hosted/admin-ai.ts): keys only masked. */
 export type AiProvider = 'anthropic' | 'openrouter';
@@ -165,7 +178,8 @@ export const adminApi = {
   settings: () => request<AdminSettings>('/settings'),
   saveSettings: (body: SettingsChange) => send<AdminSettings>('POST', '/settings', body),
   appSettings: () => request<AppSettings>('/app-settings'),
-  saveAppSettings: (body: { defaultBudgetUsd: number }) => send<AppSettings>('PUT', '/app-settings', body),
+  saveAppSettings: (body: { defaultBudgetUsd?: number; estimate?: { autoBudget?: boolean; promise?: boolean } }) => send<AppSettings>('PUT', '/app-settings', body),
+  estimates: () => request<EstimateCalibration>('/estimates'),
   /** Replaces both AI caps (null = no cap). */
   saveLimits: (body: { dailyUsd: number | null; monthlyUsd: number | null }) => send<{ limits: { dailyUsd: number | null; monthlyUsd: number | null } }>('PUT', '/limits', body),
   ai: () => request<AiEnginePageData>('/ai'),

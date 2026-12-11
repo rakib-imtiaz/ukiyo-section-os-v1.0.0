@@ -123,7 +123,8 @@ function AccountRow({ status, onChange }: { status: AccountStatus; onChange: () 
   );
 }
 
-export function EngineCard() {
+/** rail: drawn as an item of the desktop side rail (DesktopRail.tsx); `tip` is its name while the rail is folded. */
+export function EngineCard({ rail }: { rail?: { tip?: string } } = {}) {
   const [data, setData] = useState<EnginesResponse | null>(null);
   const [failed, setFailed] = useState(false);
   const [building, setBuilding] = useState(false);
@@ -177,8 +178,19 @@ export function EngineCard() {
   const limitRecent = !building && Boolean(usage?.lastLimit && Date.now() - usage.lastLimit.at < 12 * 3_600_000
     && !usage.builds.some((build) => build.lastAt > usage.lastLimit!.at));
 
+  const statusWord = limitRecent ? 'Paused — limit reached' : !data ? (failed ? 'Status unknown' : '') : active?.connected ? 'Connected' : 'Not connected';
+  // In the rail: one row like the others; the dot on the icon tells the state, and a word shows only for a problem.
+  const problem = limitRecent ? 'Paused' : data && !active?.connected ? 'Not connected' : failed ? 'Unknown' : '';
   return (
     <>
+      {rail ? (
+        <button type="button" className={`cs-rail__item cs-rail__eng${limitRecent ? ' is-limited' : ''}`} onClick={() => setOpen(true)} aria-haspopup="dialog"
+          aria-label={`AI engine${statusWord ? `: ${statusWord}` : ''}`} data-tip={rail.tip}>
+          <span className="cs-rail__eng-icon" aria-hidden><Cpu strokeWidth={1.8} /><i className={`eng-card__dot${active?.connected ? ' is-on' : ''}${limitRecent ? ' is-warn' : ''}`} /></span>
+          <span>AI engine</span>
+          {problem && <small className="cs-rail__eng-note">{problem}</small>}
+        </button>
+      ) : (
       <button type="button" className={`eng-card${limitRecent ? ' is-limited' : ''}`} onClick={() => setOpen(true)} aria-haspopup="dialog" title="AI engine and usage">
         <span className="eng-card__logo">
           {/* A neutral "AI engine" icon here — the provider's own logo only appears inside the panel. */}
@@ -190,6 +202,7 @@ export function EngineCard() {
           <small className={limitRecent ? 'is-warn' : ''}>{limitRecent ? 'Paused — limit reached' : !data ? (failed ? 'Status unknown' : ' ') : active?.connected ? 'Connected' : 'Not connected'}</small>
         </span>
       </button>
+      )}
 
       {open && createPortal(
         <div className="eng-overlay" onMouseDown={(event) => { if (!panel.current?.contains(event.target as Node)) setOpen(false); }}>
