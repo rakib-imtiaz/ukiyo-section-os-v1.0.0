@@ -1,4 +1,4 @@
-// Download page: fills the three installer buttons from the Manasites Cloud (GET /v1/downloads) and marks
+// Download page: fills the two installer buttons from the Manasites Cloud (GET /v1/downloads) and marks
 // the one for the visitor's computer. The Cloud only gives out links; the app itself needs a signed-in
 // account with a seat before it does anything.
 (() => {
@@ -8,7 +8,8 @@
   const override = local ? new URLSearchParams(location.search).get('api') : null;
   const apiUrl = (override || (local ? 'http://127.0.0.1:8800' : root.dataset.apiUrl || '')).replace(/\/+$/, '');
   const $ = (sel, el = document) => el.querySelector(sel);
-  const PLATFORMS = ['windows', 'macArm', 'macIntel'];
+  // No Intel Mac card since 2026-12-15 (owner: "hide the intel card"; Intel Macs are no longer built).
+  const PLATFORMS = ['windows', 'macArm'];
   const option = (platform) => $(`[data-dl="${platform}"]`);
   const status = $('[data-status]');
   const retry = $('[data-retry]');
@@ -106,13 +107,14 @@
   detect().then(({ os, arch }) => {
     root.dataset.os = os;
     if (os === 'windows') mark(['windows']);
-    else if (os === 'mac') mark(arch ? [arch] : []);
+    // A Mac: the Apple Silicon card, unless the browser says for sure it is an Intel Mac (Chromium only).
+    else if (os === 'mac') mark(arch === 'macIntel' ? [] : ['macArm']);
     else mark([]);
     const help = $('[data-mac-help]');
-    if (os === 'phone' || os === 'other') help.classList.add('is-wide');
     if (os === 'phone') help.textContent = 'On a phone or tablet? Open this page on your Windows PC or Mac to download the app.';
-    else if (os === 'other') help.textContent = 'The desktop app runs on Windows and Mac. On a Mac, Apple menu → About This Mac shows your chip: "Apple M…" is Apple Silicon.';
-    else if (os === 'mac' && arch) help.hidden = true;
+    else if (os === 'other') help.textContent = 'The desktop app runs on Windows, and on Macs with Apple Silicon (M1 and newer).';
+    else if (os === 'mac' && arch === 'macArm') help.hidden = true;
+    else if (os === 'mac' && arch === 'macIntel') help.textContent = 'This Mac has an Intel chip. The Mac app needs Apple Silicon (M1 and newer), so it does not run on this Mac.';
   });
   load();
 })();

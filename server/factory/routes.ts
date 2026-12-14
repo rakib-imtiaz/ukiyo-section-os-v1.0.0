@@ -14,6 +14,7 @@ import { forgetLedgerHigh } from './ledger-guard';
 import { csvCell } from '../csv';
 import { factoryScheduler } from './scheduler';
 import { getFactorySettings, lockedFields, updateFactorySettings } from './settings';
+import { SPEED_MAX, SPEED_MIN, clampSpeed, memoryAdvice, readBuildSpeed, slowedUntil, writeBuildSpeed } from './build-speed';
 import { buildSpawnEnv, scrubSecrets } from './runner';
 import { claudeEnv } from '../claude-connect';
 import { TERMINAL_STATUSES, type CollectionMethod, type JobIntake } from './types';
@@ -494,6 +495,13 @@ export function createFactoryRouter() {
     if (account && ownBudget != null && request.body?.rememberBudget === true) await saveHostedSettings(account.id, { budgetUsd: ownBudget }).catch(() => {});
     void recordRights(String(request.body?.reactUrl ?? request.body?.reactFilesPath ?? ''), String(request.body?.storeUrl ?? ''));
     const result = await intakeJob(request.body as JobIntake, account);
+    // Desktop: the speed picked on the review screen is this build's own (build-speed.ts).
+    const createdId = (result.payload as { job?: { id?: string } } | undefined)?.job?.id;
+    const pages = Number(request.body?.pageConcurrency);
+    if (!account && createdId && Number.isInteger(pages) && pages >= SPEED_MIN && pages <= SPEED_MAX) {
+      const created = await db.getFactoryJob(createdId).catch(() => null);
+      if (created) await writeBuildSpeed(created.workspace_path, created.id, pages).catch(() => {});
+    }
     response.status(result.status).json(result.payload);
   }));
 
@@ -858,6 +866,35 @@ export function createFactoryRouter() {
     return { ...live, aiLimit: null, tasks: live.tasks.map((task) => ({ ...task, label: plain(task.label), lastLine: task.lastLine ? hostedActivityText(task.lastLine) : null })), command: live.command ? { ...live.command, label: plain(live.command.label) } : null };
   };
   const STEP_LABELS: Record<string, string> = { '0': 'Getting ready', '1': 'Planning the pages', '2': 'Setting up the theme', '3': 'Setting up the store', '4': 'Building the pages', '5': 'Checking each page', '6': 'Wrapping up' };
+  /** The build's speed on its card (desktop only; build-speed.ts): pages at the same time, the
+   *  Settings default, the busy slow-down, and what this computer's memory allows. Not a hosted
+   *  route: the web app's builds run on the server at its own speed. */
+  const speedView = async (job: FactoryJobRecord) => {
+    const settings = await getFactorySettings();
+    const own = await readBuildSpeed(job.workspace_path);
+    const pages = own ?? clampSpeed(settings.pageConcurrency);
+    const until = slowedUntil(job.id);
+    return { pages, own: own != null, defaultPages: clampSpeed(settings.pageConcurrency), effective: until ? Math.max(SPEED_MIN, pages - 1) : pages, slowedUntil: until, max: SPEED_MAX, memory: memoryAdvice() };
+  };
+  /** The review screen's speed choice before a build exists: the default and the memory advice. */
+  router.get('/speed', handle(async (_request, response) => {
+    const settings = await getFactorySettings();
+    response.json({ defaultPages: clampSpeed(settings.pageConcurrency), max: SPEED_MAX, memory: memoryAdvice() });
+  }));
+  router.get('/jobs/:id/speed', handle(async (request, response) => {
+    const job = await jobFor(request, response);
+    if (!job) return;
+    response.json(await speedView(job));
+  }));
+  router.put('/jobs/:id/speed', handle(async (request, response) => {
+    const job = await jobFor(request, response);
+    if (!job) return;
+    const pages = Number(request.body?.pages);
+    if (!Number.isInteger(pages) || pages < SPEED_MIN || pages > SPEED_MAX) { response.status(422).json({ error: `Choose ${SPEED_MIN} to ${SPEED_MAX} pages at the same time.` }); return; }
+    await writeBuildSpeed(job.workspace_path, job.id, pages);
+    response.json(await speedView(job));
+  }));
+
   router.get('/jobs/:id/progress', handle(async (request, response) => {
     const job = await jobFor(request, response);
     if (!job) return;

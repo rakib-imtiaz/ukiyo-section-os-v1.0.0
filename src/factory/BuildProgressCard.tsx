@@ -6,7 +6,7 @@
 // Reads GET /jobs/:id/progress (every 3 s while it builds), Live code's recent files (which rows just
 // changed) and the newest check reports (which sections match and which are still different).
 // BuildProgressCard fetches; BuildProgressView only draws, so the layout lab can show it with fixtures.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Activity, AlertCircle, AlertTriangle, CheckCircle2, ChevronDown, Flag, Hourglass, MinusCircle, RotateCw } from 'lucide-react';
 import { api, usePoll } from './api';
 import { formatDuration, liveSentence, type BuildProgress, type BuildStepStatus, type InteractionsReport, type Iteration, type Job, type SectionsReport } from './types';
@@ -14,6 +14,8 @@ import { buildEta, isNotFoundName, progressCounts, rememberProgress } from './pa
 import { reportRounds } from './match';
 import { BuildMap } from './BuildMapConsole';
 import { buildMapView, CHECK_ROUNDS_READ, type CheckRound } from './buildMap';
+import { SpeedChip } from './SpeedChip';
+import { isHosted } from '../hosted/mode';
 
 const STEP_STATE: Record<BuildStepStatus, string> = { pending: 'to do', running: 'working on it', done: 'done', failed: 'will try again', skipped: 'skipped for now' };
 
@@ -97,10 +99,15 @@ export function BuildProgressCard({ jobId, running, actions, job, iterations = [
   const recent = useRecentFiles(jobId, running);
   const { checks, accepted } = useCheckRounds(jobId, reports, job.status);
   if (!data) return null;
-  return <BuildProgressView data={data} running={running} actions={actions} job={job} iterations={iterations} etaShown={etaShown} recent={recent} checks={checks} accepted={accepted} fetchedAt={fetchedAt} />;
+  // Desktop: the build's speed, next to the time left, while the build is not finished (SpeedChip.tsx).
+  const speed = !isHosted() && (running || SPEED_STATUSES.has(job.status)) ? <SpeedChip jobId={jobId} etaMs={running ? etaShown : null} /> : null;
+  return <BuildProgressView data={data} running={running} actions={actions} job={job} iterations={iterations} etaShown={etaShown} recent={recent} checks={checks} accepted={accepted} fetchedAt={fetchedAt} speed={speed} />;
 }
 
-export function BuildProgressView({ data, running, actions, job, iterations, etaShown, recent, checks, accepted, fetchedAt, frozen = false }: {
+/** Not running, but its speed still counts for the next run: waiting, paused or stopped. */
+const SPEED_STATUSES = new Set(['queued', 'paused', 'blocked']);
+
+export function BuildProgressView({ data, running, actions, job, iterations, etaShown, recent, checks, accepted, fetchedAt, frozen = false, speed = null }: {
   data: BuildProgress; running: boolean; actions?: BuildProgressActions;
   job: MapJob; iterations: MapIteration[]; etaShown: number | null;
   recent: { files: Array<{ path: string; mtime: number }>; now: number } | null;
@@ -108,6 +115,8 @@ export function BuildProgressView({ data, running, actions, job, iterations, eta
   fetchedAt: number;
   /** Layout lab screenshots: timers stand still. */
   frozen?: boolean;
+  /** The speed chip (desktop), drawn after the counters. */
+  speed?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [stepsOpen, setStepsOpen] = useState(false);
@@ -135,7 +144,7 @@ export function BuildProgressView({ data, running, actions, job, iterations, eta
 
   return (
     <div className="bp bp--map">
-      <BuildMap view={view} fetchedAt={fetchedAt} frozen={frozen} />
+      <BuildMap view={view} fetchedAt={fetchedAt} frozen={frozen} countersEnd={speed} />
 
       {/* What it is doing or waiting on right now (the helpers themselves are in the map's "At work"). */}
       {live && sentence && (

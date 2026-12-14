@@ -3,24 +3,26 @@
 // keeps its own rail (Sidebar.tsx). Styles: clean.css, "Side rail".
 // 2026-12-08 (owner: "collapsebar for the sidebar"): the rail folds to its icons (68 px). The icons stay
 // in place; only the words fade. The choice is kept in this browser.
-// 2026-12-13 (owner notes, same as the desktop rail): one account menu (the chip at the bottom: e-mail,
-// plan, theme, Sign out; no rows under it), Stores with its count, the fold button inside the rail.
+// 2026-12-13 (owner notes, same as the desktop rail): Stores with its count, the fold button inside the rail.
+// 2026-12-15 (owner: the desktop changes "clickable for the web app also"): the bottom is a Profile row
+// (the round initial + "Profile", no e-mail) that opens the Profile page (#profile: e-mail, plan, Sign
+// out). The theme switch is in Settings → Look. Phones keep the account menu in the top bar.
 import { WifiOff } from 'lucide-react';
 import { useRail } from '../rail/useRail';
 import { RailHead } from '../rail/RailHead';
-import { planName, storeCountText, useStoreCount } from '../rail/account';
+import { storeCountText, useStoreCount } from '../rail/account';
 import type { CreditRequest, HostedCredits } from './api';
 import { CreditsPill } from './CreditsPill';
-import { AccountMenu, customerLinks, type HostedRole } from './HostedNav';
-import { EmailLines } from './EmailLines';
+import { customerLinks, type HostedRole } from './HostedNav';
+import { initialOf } from '../profile/ProfilePage';
 import type { HostedView } from './mode';
 
 const RAIL_KEY = 'manasites-rail';
 
-export function WorkspaceRail({ view, role, roleLabel, email, plan, demo, reconnecting, credits, holds, request, dark, onToggleTheme, onOpenSettings, onChanged, onSignOut }: {
-  view: HostedView; role: HostedRole; roleLabel: string | null; email?: string; plan?: string | null; demo: boolean; reconnecting: boolean;
+export function WorkspaceRail({ view, role, roleLabel, email, demo, reconnecting, credits, holds, request, dark, onOpenSettings, onChanged }: {
+  view: HostedView; role: HostedRole; roleLabel: string | null; email?: string; demo: boolean; reconnecting: boolean;
   credits: HostedCredits | undefined; holds: { count: number; usd: number; spentUsd?: number } | undefined; request: CreditRequest | null | undefined;
-  dark: boolean; onToggleTheme: () => void; onOpenSettings: () => void; onChanged: () => void; onSignOut: () => void;
+  dark: boolean; onOpenSettings: () => void; onChanged: () => void;
 }) {
   // Fold, tooltips and the sliding highlight: shared with the desktop app's rail (rail/useRail.ts).
   const { collapsed, toggle, tip, rail, nav, hint, showHint, hideHint, pill } = useRail(RAIL_KEY, [view, role]);
@@ -60,10 +62,11 @@ export function WorkspaceRail({ view, role, roleLabel, email, plan, demo, reconn
         {reconnecting && <span className="glass-pill hosted-offline" role="status" title="Your builds keep running. This page reconnects by itself."><WifiOff size={14} /> Reconnecting…</span>}
         <CreditsPill variant="card" compact={collapsed} credits={credits} holds={holds} request={request} dark={dark} onOpenSettings={onOpenSettings} onChanged={onChanged} />
         <div className="cs-rail__me">
-          {/* Owner 2026-12-09: "any length of email". The whole row opens the one account menu (e-mail,
-              plan, theme, Sign out); the e-mail shows as name + "@domain" (EmailLines). */}
-          <AccountMenu email={email} plan={planName(plan)} dark={dark} onToggleTheme={onToggleTheme} onSignOut={onSignOut}
-            label={<span className="cs-rail__who">{email ? <EmailLines email={email} glide /> : <b>Signed in</b>}</span>} />
+          {/* The same row as the desktop rail's (profile.css): the initial and "Profile"; the page has the rest. */}
+          <a className="cs-rail__row cs-rail__profile" href="#profile" aria-current={view === 'profile' ? 'page' : undefined}
+            aria-label={`Profile: ${email ?? 'signed in'}${reconnecting ? ' (reconnecting)' : ''}`} data-tip={tip('Profile')} data-testid="rail-profile">
+            <i className="cs-rail__face" aria-hidden>{initialOf(email)}{reconnecting && <b />}</i><span>Profile</span>
+          </a>
         </div>
       </div>
       {hint && <span className={`cs-rail__tip${hint.on ? ' is-on' : ''}${hint.moving ? ' is-moving' : ''}`} aria-hidden style={{ top: hint.top }}>{hint.text}</span>}

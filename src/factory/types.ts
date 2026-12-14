@@ -234,6 +234,21 @@ export const rebuildText = (job?: Pick<Job, 'delivery'> | null) => (isDownloadJo
   : 'Manasites starts this build again from the first step, on the same store with the same connection. The last run’s reports are kept in the project folder; its rounds are cleared from this timeline.');
 
 /** "under 1 min", "12 min", "1 h 5 min" — the one way build times are written. */
+/** A build's speed (server/factory/build-speed.ts, desktop only): pages at the same time. */
+export interface BuildSpeed {
+  /** The build's chosen speed (its own, else the Settings default). */
+  pages: number;
+  /** true: chosen on the card or the review screen; false: the Settings default. */
+  own: boolean;
+  defaultPages: number;
+  /** What it runs now: one fewer while the AI engine is busy (until slowedUntil). */
+  effective: number;
+  slowedUntil: number | null;
+  max: number;
+  /** Total memory of this computer and the speed it has the memory for. */
+  memory: { totalGb: number; recommended: number; needsGb: Record<number, number> };
+}
+
 export function formatDuration(ms: number): string {
   const minutes = Math.round(Math.max(0, ms) / 60_000);
   if (minutes < 1) return 'under 1 min';
@@ -276,7 +291,11 @@ export function plainDetail(detail: string | null | undefined): string {
   const pct = (value: string) => `${value.replace(/\.0$/, '')}%`;
   const rounds = (count: string) => `${count} round${count === '1' ? '' : 's'}`;
   return detail
-    .replace(/^AI plan limit reached — resets at (\S+)$/, (_all, at: string) => (Number.isNaN(Date.parse(at)) ? 'Paused: your AI plan’s usage limit is reached.' : `Paused: your AI plan’s usage limit is reached. It opens again at ${resetTime(Date.parse(at))}.`))
+    // Desktop: the build goes on by itself a minute after the limit opens again (scheduler.ts resumeWhenOpen).
+    .replace(/^AI plan limit reached — resets at (\S+)$/, (_all, at: string) => (Number.isNaN(Date.parse(at)) ? 'Paused: your AI plan’s usage limit is reached.' : `Paused: your AI plan’s usage limit is reached. It opens again at ${resetTime(Date.parse(at))} and the build goes on by itself.`))
+    // "AI busy" (429 / 529): the AI service, not the plan (convergence.ts busyStopText).
+    .replace(/^AI engine busy — tries again at (\S+)$/, (_all, at: string) => (Number.isNaN(Date.parse(at)) ? 'Paused: the AI engine is busy right now.' : `Paused: the AI engine is busy right now. The build tries again by itself at ${resetTime(Date.parse(at))}.`))
+    .replace(/^AI engine busy — press Resume in a few minutes$/, 'Paused: the AI engine is busy right now. Press Resume in a few minutes.')
     .replace(/^Usage limit reached — retry later$/, 'Paused: your AI plan’s usage limit is reached.')
     .replace(/CLI stalled:\s*no CLI activity for (\d+)m/i, 'Paused: nothing happened for $1 minutes')
     .replace(/no CLI activity for (\d+)m/i, 'nothing happened for $1 minutes')

@@ -4,6 +4,13 @@ Newest entries at the top. No passwords or keys in this file — those live in t
 
 ---
 
+## 2026-12-15: build speed on the build card, AI-busy wait, auto-resume; desktop 1.0.16 + web app
+
+- **Owner:** asked how to make builds faster with more agents at the same time; then "dig a deep research"; then "yes build the speed chip and fixes and deploy".
+- **Research:** `_deliverables/2026-12-15_build-speed-research/Manasites-Build-Speed-Research-2026-12-15.pdf` (5 pages). Memory is the limit, not CPU (7.4 GB PC: 2 at a time is the safe top). One AI login is enough; all agents share the plan, which runs out sooner.
+- **Built:** the "Speed" chip on the build card (Steady 1, Balanced 2, Fast 3, Turbo 4), the same choice on the review screen; AI busy waits and tries again instead of stopping as a plan limit; a stopped build resumes by itself at the limit's reset time. Desktop only; the web app shows no chip. Defaults used for the open decisions D1–D6.
+- **Released:** desktop 1.0.16 (tag `desktop-all-11`) and the web app (Profile page, rail, Start building fix). Details: `docs/launch-setup/06-deploy.md` (57).
+
 ## 2026-12-15: decisions D1–D4 agreed; stop messages and one build per store (local, not released)
 
 - **Owner:** "agree all" (D1–D4 of the 14 December report), then "make the edits". Recorded in `TODO.md` ("Decisions agreed 2026-12-14"); the report's decisions page now says Agreed.

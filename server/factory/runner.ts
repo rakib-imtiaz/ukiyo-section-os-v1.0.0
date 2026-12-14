@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { engineCommand, providerKey, recordLimit, recordUsage } from './engines';
+import { noteBusy } from './build-speed';
 import { createWriteStream, type WriteStream } from 'node:fs';
 import { access, appendFile, mkdir, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -31,8 +32,16 @@ import { serverPermissionPolicy } from './scaffolder';
 // SEC-11: the pattern layer moved to redact.ts (with more prefixes); callers still import it from here.
 export { scrubSecrets };
 // Narrowly scoped so ordinary prose like "respects rate limits" does not false-positive:
-// require an explicit limit/quota-exceeded phrasing or a 429 status token.
-const USAGE_LIMIT_PATTERNS = [/usage limit (reached|exceeded|hit)/i, /\blimit reached\b/i, /rate[_ ]limit(_error| reached| exceeded| hit)/i, /too many requests/i, /overloaded_error/i, /quota exceeded/i];
+// require an explicit limit/quota-exceeded phrasing.
+// A PLAN limit: the person's AI plan is used up until a set time. Claude Code says "You've hit your
+// session limit · resets 3:45pm" (also "weekly limit", "Opus limit"; older versions "Usage limit
+// reached"). The build stops and goes on by itself when the plan opens again (scheduler.ts).
+const USAGE_LIMIT_PATTERNS = [/usage limit (reached|exceeded|hit)/i, /\blimit reached\b/i, /\bhit your (?:session|weekly|usage|opus|sonnet|fable|5-hour|daily)? ?limit\b/i, /rate[_ ]limit (reached|exceeded|hit)/i, /quota exceeded/i];
+/** The AI engine is BUSY, not the plan (2026-12-15, build speed research): 429 rate_limit_error =
+ *  too many requests per minute, 529 overloaded_error = the service is overloaded for everyone.
+ *  Claude Code already retried by itself. Before, these stopped the build as a plan limit and it
+ *  waited for a manual Resume; now the step waits a few minutes and runs again (convergence.ts). */
+const BUSY_PATTERNS = [/too many requests/i, /overloaded_error/i, /\brate_limit_error\b/i, /repeated 529/i, /request rejected \(429\)/i, /\b529\b[^\n]{0,40}overloaded/i];
 /** The AI provider ACCOUNT is out of room: its spending limit, or no credit left. Every build then
  *  stops at its first AI call until the limit is raised or credit is added. Seen 2026-11-29 (HTTP 400):
  *  "You have reached your specified API usage limits. You will regain access on 2026-12-01 at 00:00 UTC."
@@ -41,7 +50,24 @@ const ACCOUNT_LIMIT_PATTERNS = [/reached your specified API usage limits?/i, /cr
 
 /** The stop line for a session that hit a limit: `text` is what the AI program said, `resetsAt` when
  *  its plan window opens again (rate_limit_event). Scheduler and customer-text.ts read these openings. */
+/** When Claude Code's own limit line says the plan opens again ("… · resets 3:45pm", "resets Mon
+ *  12:00am", "resets 9pm (Asia/Dhaka)"), as epoch ms in this computer's time; null when it doesn't say. */
+export function resetTimeFromText(text: string | null, now = Date.now()): number | null {
+  const match = /\bresets\s+(?:(sun|mon|tue|wed|thu|fri|sat)[a-z]*\.?\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i.exec(text ?? '');
+  if (!match) return null;
+  const hour = Number(match[2]) % 12 + (match[4].toLowerCase() === 'pm' ? 12 : 0);
+  const at = new Date(now);
+  at.setHours(hour, Number(match[3] ?? 0), 0, 0);
+  if (match[1]) {
+    const day = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].indexOf(match[1].toLowerCase());
+    at.setDate(at.getDate() + ((day - at.getDay() + 7) % 7));
+    if (at.getTime() <= now) at.setDate(at.getDate() + 7);
+  } else if (at.getTime() <= now) at.setDate(at.getDate() + 1);
+  return at.getTime();
+}
+
 export function limitDetail(text: string | null, resetsAt: number | null): string {
+  resetsAt ??= text && !ACCOUNT_LIMIT_PATTERNS.some((pattern) => pattern.test(text)) ? resetTimeFromText(text) : null;
   if (resetsAt) return `AI plan limit reached — resets at ${new Date(resetsAt).toISOString()}`;
   if (text && ACCOUNT_LIMIT_PATTERNS.some((pattern) => pattern.test(text))) {
     const when = /regain access on (\d{4}-\d{2}-\d{2})(?: at (\d{2}:\d{2}) UTC)?/i.exec(text);
@@ -51,24 +77,43 @@ export function limitDetail(text: string | null, resetsAt: number | null): strin
   return 'CLI output mentioned a usage/rate limit';
 }
 
+/** The stop line for a session that ended because the AI engine was busy (429 / 529). */
+export const BUSY_DETAIL = 'AI engine busy (too many requests or overloaded)';
+
+/** A plan limit, or only "busy"? Busy patterns never count as a plan limit. */
+export function limitKind(text: string): 'plan' | 'busy' | null {
+  if ([...USAGE_LIMIT_PATTERNS, ...ACCOUNT_LIMIT_PATTERNS].some((pattern) => pattern.test(text))) return 'plan';
+  return BUSY_PATTERNS.some((pattern) => pattern.test(text)) ? 'busy' : null;
+}
+
+/** Claude Code's `system/api_retry` event for a 429 or a 529: it waits and asks again by itself. */
+export function busyRetryEvent(message: Record<string, unknown>): boolean {
+  if (message.type !== 'system' || message.subtype !== 'api_retry') return false;
+  const status = Number(message.error_status);
+  return status === 429 || status === 529 || /rate_limit|overloaded/i.test(String(message.error ?? ''));
+}
+
 /** Only the AI program's OWN errors count as a usage limit — never the pages, files and command
  *  output the build reads (those are full of "429"s and the word "limit"). In stream-json that means
  *  error results and top-level error fields; plain (non-JSON) lines are the program's own messages. */
-function limitMessage(line: string): string | null {
+function limitMessage(line: string): { text: string; kind: 'plan' | 'busy' } | null {
   const trimmed = line.trim();
   if (!trimmed) return null;
   let candidate: string | null = null;
   if (trimmed.startsWith('{')) {
     try {
-      const message = JSON.parse(trimmed) as { type?: string; is_error?: boolean; result?: unknown; error?: unknown };
-      if (message.type === 'result' && message.is_error) candidate = String(message.result ?? '');
+      const message = JSON.parse(trimmed) as { type?: string; subtype?: string; is_error?: boolean; result?: unknown; error?: unknown };
+      // Claude Code's own retry notes (system/api_retry) are not a stop: it asks again by itself.
+      if (message.type === 'system') candidate = null;
+      else if (message.type === 'result' && message.is_error) candidate = String(message.result ?? '');
       else if (typeof message.error === 'string') candidate = message.error;
       else if (message.error && typeof message.error === 'object') candidate = JSON.stringify(message.error);
     } catch { candidate = null; }   // a JSON line split across chunks — ignored, the next full line decides
   } else {
     candidate = trimmed;
   }
-  return candidate && [...USAGE_LIMIT_PATTERNS, ...ACCOUNT_LIMIT_PATTERNS].some((pattern) => pattern.test(candidate!)) ? candidate : null;
+  const kind = candidate ? limitKind(candidate) : null;
+  return candidate && kind ? { text: candidate, kind } : null;
 }
 
 /** 2026-12-13 (lifecycle audit): the AI engine program on this computer is signed out. Before, the step
@@ -477,6 +522,7 @@ function run(spec: RunSpec): RunHandle {
   let settingsRefused = false;           // the AI program rejected --settings (too old)
   let signedOut = false;                 // the AI program is signed out (its own error says so)
   let limitText: string | null = null;   // what the AI program said when it hit the limit
+  let busySeen = false;                  // the AI engine said it is busy (429 / 529), not the plan
   let sessionId: string | null = null;
   // Manasites Engine sessions only: set from its final result message.
   let useEngine = false;
@@ -637,7 +683,10 @@ function run(spec: RunSpec): RunHandle {
       if (!usageLimitSeen) {
         for (const line of lines) {
           const hit = limitMessage(line);
-          if (hit) { void recordLimit(hit); usageLimitSeen = true; limitText = hit; break; }
+          if (!hit) continue;
+          // Busy: the build runs one page fewer for a while (build-speed.ts); never the plan's limit.
+          if (hit.kind === 'busy') { if (!busySeen && spec.usageTag?.jobId) noteBusy(spec.usageTag.jobId); busySeen = true; continue; }
+          void recordLimit(hit.text); usageLimitSeen = true; limitText = hit.text; break;
         }
       }
       // SEC-11: whole lines only, so a secret split across two chunks is still found and hidden.
@@ -754,6 +803,7 @@ function run(spec: RunSpec): RunHandle {
               sessionId = message.session_id;
               if (spec.sessionFile) void writeFile(spec.sessionFile, JSON.stringify({ sessionId, at: new Date().toISOString() })).catch(() => {});
             }
+            if (busyRetryEvent(message) && spec.usageTag?.jobId) noteBusy(spec.usageTag.jobId);
             if (message.type === 'rate_limit_event') {
               const info = (message.rate_limit_info ?? {}) as { status?: string; resetsAt?: number };
               if (info.status === 'rejected') {
@@ -865,6 +915,7 @@ function run(spec: RunSpec): RunHandle {
           if (killedReason) { settle({ outcome: killedReason === 'timeout' ? 'timeout' : killedReason === 'inactivity' ? 'inactivity' : 'killed', exitCode: code }); return; }
           if (budgetStop) { settle({ outcome: 'budget', exitCode: code, detail: `${budgetStop} Raise "Budget per build" on the AI engine page, then press Resume.` }); return; }
           if (usageLimitSeen) { settle({ outcome: 'usage_limit', exitCode: code, detail: limitDetail(limitText, limitResetsAt) }); return; }
+          if (busySeen) { settle({ outcome: 'ai_busy', exitCode: code, detail: BUSY_DETAIL }); return; }
           // No signal file and the AI program refused several commands: say it was the permissions, not
           // "ended without writing …" (which a customer can't act on).
           const refusedDetail = settingsRefused ? OLD_ENGINE_DETAIL : signedOut ? SIGNED_OUT_DETAIL : refusedCalls >= PERMISSION_STOP_REFUSALS ? permissionStopDetail(refusedCalls) : null;

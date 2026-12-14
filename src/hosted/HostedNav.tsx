@@ -6,7 +6,7 @@
 //   super admin  + Usage; the console menu comes from admin/superNav.tsx (a chunk only super
 //                admins load), passed in as `superNav`.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft, BarChart3, ChevronsUpDown, Layers, LogOut, Moon, Receipt, Settings, ShieldCheck, Store, Sun, Ticket, Warehouse } from 'lucide-react';
+import { ArrowLeft, BarChart3, ChevronsUpDown, Layers, LogOut, Moon, Receipt, Settings, ShieldCheck, Store, Sun, Ticket, UserRound, Warehouse } from 'lucide-react';
 import Sidebar, { MobileTabBar, type NavEntry } from '../Sidebar';
 import type { HostedView } from './mode';
 import { usePresence } from './usePresence';
@@ -57,10 +57,12 @@ export function customerLinks(view: HostedView, role: HostedRole) {
  *  button: the round initial, the label, an up/down mark.
  *  plan: "Agency plan" (rail/account.ts planName). offline: the account can't be reached now.
  *  onToggleTheme + dark: the "Dark theme" / "White theme" item (the menu stays open, so the change shows).
- *  onSignOut null: no Sign out item. signOutLabel: the desktop app says "Sign out of this computer". */
-export function AccountMenu({ email, onSignOut, label, plan, offline, dark, onToggleTheme, signOutLabel = 'Sign out' }: {
+ *  onSignOut null: no Sign out item. signOutLabel: the desktop app says "Sign out of this computer".
+ *  profileHref: a "Profile" item first (the web app's phone top bar, owner 2026-12-15: the initial leads
+ *  to the Profile page, as the side bar's Profile row does on wide screens). */
+export function AccountMenu({ email, onSignOut, label, plan, offline, dark, onToggleTheme, signOutLabel = 'Sign out', profileHref }: {
   email?: string | null; onSignOut: (() => void) | null; label?: ReactNode; plan?: string | null; offline?: boolean;
-  dark?: boolean; onToggleTheme?: () => void; signOutLabel?: string;
+  dark?: boolean; onToggleTheme?: () => void; signOutLabel?: string; profileHref?: string;
 }) {
   const [open, setOpen] = useState(false);
   const pop = usePresence(open);
@@ -94,6 +96,7 @@ export function AccountMenu({ email, onSignOut, label, plan, offline, dark, onTo
               {(plan || offline) && <span className={`cl-menu__plan${offline ? ' is-off' : ''}`}><i aria-hidden />{[plan, offline ? 'Offline' : null].filter(Boolean).join(' · ')}</span>}
             </div>
           )}
+          {profileHref && <a role="menuitem" href={profileHref} onClick={() => setOpen(false)}><UserRound size={16} aria-hidden /> Profile</a>}
           {onToggleTheme && (
             <button type="button" role="menuitem" onClick={onToggleTheme} aria-label={dark ? 'Switch to the white theme' : 'Switch to the dark theme'}>
               {dark ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />} {dark ? 'White theme' : 'Dark theme'}

@@ -33,9 +33,10 @@ describe('e-mail lines', () => {
     // The top bar keeps its round button.
     expect(text(renderToString(createElement(AccountMenu, { email: 'a@b.co', onSignOut: () => {} })))).toContain('class="cl-avatar" aria-haspopup="menu"');
   });
-  it('uses the row in the rail, without the old "Your workspace" line', () => {
+  it('the rail has no e-mail row any more (a Profile row since 2026-12-15); the menu keeps the gliding e-mail styles', () => {
     const rail = read('src/hosted/WorkspaceRail.tsx');
-    expect(rail).toContain('<EmailLines email={email} glide />');
+    expect(rail).not.toContain('<EmailLines');
+    expect(rail).toContain('href="#profile"');
     expect(rail).not.toContain("'Your workspace'");
     const css = read('src/hosted/clean.css');
     expect(css).toContain('.cl-account__row:is(:hover, :focus-visible) .cs-email.is-glide .cs-email__line.is-over > span { transform: translateX(var(--over));');
@@ -147,7 +148,9 @@ describe('review step', () => {
     const wizard = read('src/factory/NewJobWizard.tsx');
     expect(wizard).toContain('<ReviewSummary ');
     expect(wizard).not.toContain('<RightsCheck');
-    expect(wizard).toMatch(/<label className="rv-rights"[\s\S]{0,500}<\/label>\s*<div className="rv-actions__row">[\s\S]{0,500}<Button size="lg" className="bd-go" \{\.\.\.startClick\}/);
+    expect(wizard).toMatch(/<label className=\{`rv-rights[\s\S]{0,700}<\/label>\s*\{rightsAsk && !rightsOk && <p id="rv-rights-ask"[^\n]*\n\s*<div className="rv-actions__row">[\s\S]{0,500}<Button size="lg" className="bd-go" \{\.\.\.startClick\} disabled=\{busy\}>/);
+    // Owner 2026-12-15: never a greyed-out Start that says nothing. Without the tick it marks the box.
+    expect(wizard).toContain("if (!rightsOk) { setRightsAsk(true); rightsBox.current?.focus(); return; }");
   });
 });
 

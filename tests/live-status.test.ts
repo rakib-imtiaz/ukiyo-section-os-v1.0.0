@@ -113,7 +113,7 @@ describe('live status', () => {
 describe('build status wording', () => {
   it('turns the AI plan limit into a plain sentence with the time it opens again', () => {
     const text = plainDetail('AI plan limit reached — resets at 2026-10-27T06:00:00.000Z');
-    expect(text).toMatch(/^Paused: your AI plan’s usage limit is reached\. It opens again at .+\.$/);
+    expect(text).toMatch(/^Paused: your AI plan’s usage limit is reached\. It opens again at .+ and the build goes on by itself\.$/);
     expect(plainDetail('Usage limit reached — retry later')).toBe('Paused: your AI plan’s usage limit is reached.');
   });
 });

@@ -92,6 +92,12 @@
 .rv-rights { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; color: var(--mm-text, var(--foreground)); font-size: 13.5px; font-weight: 500; line-height: 1.4; cursor: pointer; }
 .rv-rights input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--mm-text, var(--foreground)); }
 .rv-rights svg { flex: none; width: 15px; height: 15px; color: var(--mm-muted, var(--muted-foreground)); }
+/* Start building pressed without the tick: an amber ring round the row and one line under it. */
+.rv-rights.is-ask { margin: -6px -10px; padding: 6px 10px; border-radius: 8px; box-shadow: 0 0 0 1.5px var(--mm-amber, #b45309); background: color-mix(in srgb, var(--mm-amber, #b45309) 8%, transparent); }
+.rv-rights.is-ask input { accent-color: var(--mm-amber, #b45309); }
+.rv-rights__ask { margin: 4px 0 0; color: var(--mm-amber, #b45309); font-size: 12.5px; font-weight: 600; }
+/* "Could not start the build": scrolled into view clear of the sticky Start bar below it. */
+.rv-start-error { scroll-margin-bottom: 150px; }
 /* A phone: the row stays in the page (pinned, its three lines would cover a quarter of the screen);
    Start building goes full width under Back / Cancel. */
 @media (max-width: 560px) {
@@ -113,3 +119,28 @@
 :root[data-motion='off'] .rv-row, :root[data-motion='off'] .rv-pages li { animation: none !important; }
 :root[data-motion='off'] .rv-pages-wrap, :root[data-motion='off'] .rv-pages li { transition: none !important; }
 :root[data-motion='off'] .rv-options-fold, :root[data-motion='off'] .rv-browser__view img { transition: none !important; }
+
+/* Build speed on the review screen (SpeedChip.tsx SpeedPicker, desktop): four choices in a row. */
+.speed-pick { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--mm-line, var(--border)); border-radius: 12px; background: var(--mm-surface, var(--card)); }
+.speed-pick__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; color: var(--mm-text, var(--foreground)); font-size: 14px; font-weight: 700; }
+.speed-pick__head svg { width: 16px; height: 16px; color: var(--mm-muted, var(--muted-foreground)); }
+.speed-pick__head span { color: var(--mm-muted, var(--muted-foreground)); font-size: 12.5px; font-weight: 500; }
+.speed-pick .speed-opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.speed-pick .speed-opt { display: grid; grid-template-columns: 14px minmax(0, 1fr); align-content: start; align-items: center; gap: 3px 8px; padding: 10px 11px; border: 1px solid var(--mm-line, var(--border)); border-radius: 10px; background: transparent; color: var(--mm-muted, var(--muted-foreground)); font: inherit; font-size: 12.5px; line-height: 1.4; text-align: left; cursor: pointer; transition: border-color .15s ease, background-color .15s ease; }
+.speed-pick .speed-opt:hover:not(:disabled) { border-color: var(--mm-line-strong, var(--ring)); }
+.speed-pick .speed-opt:focus-visible { outline: 2px solid var(--mm-text, var(--ring)); outline-offset: 2px; }
+.speed-pick .speed-opt.is-on { border-color: var(--mm-text, var(--foreground)); box-shadow: 0 0 0 1px var(--mm-text, var(--foreground)); background: var(--mm-surface-2, var(--muted)); }
+.speed-pick .speed-opt.is-off { cursor: not-allowed; opacity: .5; }
+.speed-pick .speed-opt__dot { width: 12px; height: 12px; border: 1.5px solid var(--mm-muted, var(--muted-foreground)); border-radius: 50%; }
+.speed-pick .speed-opt.is-on .speed-opt__dot { border-color: var(--mm-text, var(--foreground)); background: var(--mm-text, var(--foreground)); box-shadow: inset 0 0 0 2.5px var(--mm-surface-2, var(--muted)); }
+.speed-pick .speed-opt__name { color: var(--mm-text, var(--foreground)); font-size: 13.5px; font-weight: 700; }
+.speed-pick .speed-opt__name em { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: #d9f24a; color: #17181a; font-size: 10.5px; font-style: normal; font-weight: 700; vertical-align: 1px; }
+.speed-pick .speed-opt__line, .speed-pick .speed-opt__mem { grid-column: 2; }
+.speed-pick .speed-opt__mem.is-warn { color: var(--mm-amber, #b45309); font-weight: 600; }
+/* Narrow cards: "2 at a time" and the plan line each on their own line; no word alone on a line. */
+.speed-pick .speed-opt__n, .speed-pick .speed-opt__plan { display: block; }
+.speed-pick .speed-opt__sep { display: none; }
+.speed-pick .speed-opt__line, .speed-pick .speed-opt__mem { text-wrap: pretty; }
+.speed-pick__foot { margin: 0; color: var(--mm-muted, var(--muted-foreground)); font-size: 12px; line-height: 1.5; }
+@media (max-width: 760px) { .speed-pick .speed-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .speed-pick .speed-opt { transition: none; } }

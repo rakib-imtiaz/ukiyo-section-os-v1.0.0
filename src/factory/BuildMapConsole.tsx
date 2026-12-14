@@ -2,7 +2,7 @@
 // their sections, counters, what is at work, and the differences after a check). It only draws the
 // view model from buildMap.ts. Motion is CSS only (transform / opacity, steps() for the glyph
 // spinners); prefers-reduced-motion and a resting build keep everything still.
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useState, type ReactNode } from 'react';
 import { clock, type BuildMapView, type DiffRow, type DiffState, type FilesRegion, type MapStage, type PageRegion, type TaskRow } from './buildMap';
 import './build-map.css';
 
@@ -159,8 +159,10 @@ function Legend({ rows }: { rows: DiffRow[] }) {
   );
 }
 
-export function BuildMap({ view, fetchedAt, frozen = false }: {
+export function BuildMap({ view, fetchedAt, frozen = false, countersEnd = null }: {
   view: BuildMapView;
+  /** Drawn at the end of the counters line: the build's speed chip (desktop, SpeedChip.tsx). */
+  countersEnd?: ReactNode;
   /** When the data was read (client clock): running timers add the time since then. */
   fetchedAt: number;
   /** Screenshots: timers stand still. */
@@ -208,14 +210,17 @@ export function BuildMap({ view, fetchedAt, frozen = false }: {
 
       <MapGrid view={view} />
 
-      <p className="bm-counters">
-        {view.counters.map((counter, index) => (
-          <span key={counter.id} className="bm-counter" title={counter.title}>
-            {index > 0 && <i aria-hidden>·</i>}
-            <b>{counter.value}</b>{counter.label && ` ${counter.label}`}
-          </span>
-        ))}
-      </p>
+      <div className={`bm-counters-row${countersEnd ? ' has-end' : ''}`}>
+        <p className="bm-counters">
+          {view.counters.map((counter, index) => (
+            <span key={counter.id} className="bm-counter" title={counter.title}>
+              {index > 0 && <i aria-hidden>·</i>}
+              <b>{counter.value}</b>{counter.label && ` ${counter.label}`}
+            </span>
+          ))}
+        </p>
+        {countersEnd}
+      </div>
       {view.funnel && (
         <p className="bm-funnel">
           <span><b>{view.funnel.found}</b> differences found</span><i aria-hidden>›</i>

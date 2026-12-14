@@ -194,6 +194,41 @@
   .bm-flash, .bm.is-scanning .bm-map__grid::after, .bm-row.is-active::after { display: none; }
 }
 
+/* ---------- Build speed (SpeedChip.tsx, desktop): a chip after the counters, a menu under it ---------- */
+.bm-counters-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
+.bm-counters-row > .bm-counters { flex: 1 1 320px; min-width: 0; }
+.speed { position: relative; flex: 0 0 auto; }
+.speed-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 9px; border: 1px solid var(--bm-rule); border-radius: 999px; background: rgba(231, 234, 242, .04); color: var(--bm-text); font: inherit; cursor: pointer; transition: border-color .15s ease, background-color .15s ease; }
+.speed-chip:hover, .speed-chip.is-open { border-color: var(--bm-accent); background: rgba(157, 170, 255, .08); }
+.speed-chip:focus-visible { outline: 2px solid var(--bm-accent); outline-offset: 2px; }
+.speed-chip svg { flex: none; width: 14px; height: 14px; color: var(--bm-accent); }
+.speed-chip b { color: var(--bm-bright); }
+.speed-chip i { color: var(--bm-amber); font-style: normal; }
+.speed-chip.is-slowed { border-color: rgba(242, 193, 78, .5); }
+.speed-chip.is-slowed svg:first-child { color: var(--bm-amber); }
+.speed-chip svg.speed-chip__caret { color: var(--bm-faint); transition: transform .15s ease; }
+.speed-chip.is-open svg.speed-chip__caret { transform: rotate(180deg); }
+.speed-menu { position: absolute; top: calc(100% + 8px); right: 0; z-index: 30; width: min(392px, calc(100vw - 32px)); padding: 12px; border: 1px solid var(--bm-rule); border-radius: 12px; background: var(--bm-bg); box-shadow: 0 18px 44px rgba(0, 0, 0, .5); font-family: var(--mm-sans, 'Segoe UI', system-ui, sans-serif); }
+.speed-menu__head { margin: 0 0 8px; color: var(--bm-bright); font-size: 12.5px; font-weight: 600; }
+.speed-menu__note { margin: 0 0 8px; padding: 6px 9px; border-radius: 8px; background: rgba(242, 193, 78, .1); color: var(--bm-amber); font-size: 12px; line-height: 1.45; }
+.speed-menu .speed-opts { display: grid; gap: 6px; }
+.speed-menu .speed-opt { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 2px 9px; width: 100%; padding: 8px 10px; border: 1px solid var(--bm-line); border-radius: 9px; background: transparent; color: var(--bm-text); font: inherit; font-size: 12.5px; line-height: 1.4; text-align: left; cursor: pointer; }
+.speed-menu .speed-opt:hover:not(:disabled) { border-color: var(--bm-rule); background: rgba(231, 234, 242, .04); }
+.speed-menu .speed-opt:focus-visible { outline: 2px solid var(--bm-accent); outline-offset: 1px; }
+.speed-menu .speed-opt.is-on { border-color: var(--bm-accent); background: rgba(157, 170, 255, .1); }
+.speed-menu .speed-opt.is-off { cursor: not-allowed; opacity: .5; }
+.speed-menu .speed-opt__dot { width: 12px; height: 12px; border: 1.5px solid var(--bm-faint); border-radius: 50%; }
+.speed-menu .speed-opt.is-on .speed-opt__dot { border-color: var(--bm-accent); background: var(--bm-accent); box-shadow: inset 0 0 0 2.5px var(--bm-bg); }
+.speed-menu .speed-opt__name { color: var(--bm-bright); font-weight: 600; }
+.speed-menu .speed-opt__name em { margin-left: 7px; padding: 1px 6px; border-radius: 999px; background: var(--bm-point); color: #191B24; font-size: 10.5px; font-style: normal; font-weight: 700; vertical-align: 1px; }
+.speed-menu .speed-opt__time { color: var(--bm-built); white-space: nowrap; }
+.speed-menu .speed-opt__line, .speed-menu .speed-opt__mem { grid-column: 2 / -1; }
+.speed-menu .speed-opt__mem.is-warn { color: var(--bm-amber); }
+.speed-menu .speed-opt__mem.is-off { color: var(--bm-faint); }
+.speed-menu__foot { margin: 10px 0 0; color: var(--bm-faint); font-size: 11.5px; line-height: 1.5; }
+.speed-menu__error { margin: 6px 0 0; color: #FF8A80; font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .speed-chip, .speed-chip svg.speed-chip__caret { transition: none; } }
+
 /* ---------- Narrow (phones, and narrow panels) ---------- */
 @container (max-width: 620px) {
   .bm-rail { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 6px; }

@@ -275,10 +275,10 @@
    inside the rail. Open: a small square button at the row's right end. Folded: the button lies over the
    "m." logo (both 40 px wide, centred on the icon column); pointing at it or focusing it swaps the logo
    for "›", a click opens the rail. Nothing hangs outside the rail, so nothing can be drawn over it. ── */
-.cs-rail__head { position: relative; display: flex; align-items: center; height: 28px; }
+.cs-rail__head { position: relative; display: flex; align-items: flex-start; height: 28px; transition: height var(--cs-fold) var(--cs-ease); }
 .cs-rail__head .cs-rail__brand { flex: 1; min-width: 0; }
-.cs-rail .cs-rail__toggle { position: absolute; top: 50%; right: 0; z-index: 2; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid var(--mm-line); border-radius: 8px; background: transparent; color: var(--mm-muted); box-shadow: none; transform: translateY(-50%); cursor: pointer; transition: background-color .15s ease, border-color .15s ease, color .15s ease, width var(--cs-fold) var(--cs-ease), height var(--cs-fold) var(--cs-ease); }
-.cs-rail .cs-rail__toggle svg { width: 16px; height: 16px; transition: transform var(--cs-fold) var(--cs-ease), opacity .15s ease; }
+.cs-rail .cs-rail__toggle { position: absolute; top: 50%; right: 0; z-index: 2; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid var(--mm-line); border-radius: 8px; background: transparent; color: var(--mm-muted); box-shadow: none; transform: translateY(-50%); cursor: pointer; transition: background-color .15s ease, border-color .15s ease, color .15s ease, top var(--cs-fold) var(--cs-ease), width var(--cs-fold) var(--cs-ease), height var(--cs-fold) var(--cs-ease); }
+.cs-rail .cs-rail__toggle svg { width: 16px; height: 16px; }
 .cs-rail .cs-rail__toggle:hover { border-color: var(--mm-line-strong); background: var(--cl-hover); color: var(--mm-text); }
 .cs-rail .cs-rail__toggle:active svg { transform: scale(.9); }
 .cs-rail .cs-rail__toggle:focus-visible { outline: 2px solid #d9f24a; outline-offset: 1px; }
@@ -323,11 +323,9 @@
 .cs-rail.is-collapsed .cs-rail__nav p { color: transparent; transition: color .1s ease; }
 .cs-rail.is-collapsed .cs-rail__nav p::after { opacity: 1; transition: opacity .2s ease .14s; }
 .cs-rail.is-collapsed .cs-rail__mark { opacity: 1; transform: translateY(-50%); transition: opacity .2s ease .14s, transform .32s var(--cs-ease) .1s; }
-.cs-rail.is-collapsed .cs-rail__toggle { width: 40px; height: 36px; border-color: transparent; background: transparent; }
-.cs-rail.is-collapsed .cs-rail__toggle svg { opacity: 0; transform: rotate(180deg); }
-.cs-rail.is-collapsed .cs-rail__toggle:is(:hover, :focus-visible) { border-color: var(--mm-line); background: var(--cl-hover); color: var(--mm-text); }
-.cs-rail.is-collapsed .cs-rail__toggle:is(:hover, :focus-visible) svg { opacity: 1; }
-.cs-rail.is-collapsed .cs-rail__head:has(.cs-rail__toggle:is(:hover, :focus-visible)) .cs-rail__mark { opacity: 0; transform: translateY(-50%) scale(.7); transition: opacity .1s ease, transform .2s ease; }
+/* Folded: the "m." logo on top, the expand button under it, always visible (owner 2026-12-15). */
+.cs-rail.is-collapsed .cs-rail__head { height: 68px; }
+.cs-rail.is-collapsed .cs-rail__toggle { top: calc(100% - 16px); width: 100%; height: 32px; }
 .cs-rail.is-collapsed :is(.cs-rail__count, .cs-rail__ver span) { opacity: 0; transition: opacity .1s ease; }
 .cs-rail.is-collapsed .cs-wallet { padding: 9px 0 8px; }
 .cs-rail.is-collapsed .cs-wallet__full { grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--cs-fold) var(--cs-ease), opacity .1s ease; }

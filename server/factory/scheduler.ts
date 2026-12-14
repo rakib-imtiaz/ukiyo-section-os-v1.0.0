@@ -26,11 +26,18 @@ export const HOSTED_LIMIT_PAUSE_MS = 5 * 60_000;
 /** When a limit stop line says the limit opens again (runner.ts limitDetail), as epoch ms. */
 export function limitOpensAt(detail: string | undefined | null): number | null {
   if (!detail) return null;
-  const plan = /resets at (\d{4}-\d{2}-\d{2}T[\d:.]+Z)/.exec(detail);
+  const plan = /(?:resets|tries again) at (\d{4}-\d{2}-\d{2}T[\d:.]+Z)/.exec(detail);
   if (plan) return Date.parse(plan[1]) || null;
   const account = /opens again on (\d{4}-\d{2}-\d{2})(?: at (\d{2}:\d{2}) UTC)?/.exec(detail);
   return account ? Date.parse(`${account[1]}T${account[2] ?? '00:00'}:00Z`) || null : null;
 }
+/** A stop by the busy AI engine (convergence.ts busyStopText), not by the plan: the queue keeps going. */
+export const isBusyStop = (detail: string | undefined | null) => Boolean(detail?.startsWith('AI engine busy'));
+
+/** A limit stop older than this is never resumed by itself after Manasites starts (the person may
+ *  have left it on purpose). */
+export const AUTO_RESUME_MAX_AGE_MS = 2 * 60 * 60_000;
+
 /** beforeLaunch's answer: start; refused (the policy moved the build out of the queue and said why);
  *  later (keep it queued and try again in a minute). */
 export type LaunchAnswer = 'go' | 'refused' | 'later';
@@ -131,6 +138,8 @@ export class FactoryScheduler {
       }
     }
     await db.setSetting(KEY, JSON.stringify(history)).catch(() => {});
+    // Builds a limit stopped shortly before Manasites closed still go on by themselves.
+    for (const job of await db.listFactoryJobs()) if (job.status === 'blocked') this.resumeWhenOpen(job.id, job.status_detail);
     void this.tick();
   }
 
@@ -238,7 +247,7 @@ export class FactoryScheduler {
     const control: DriveControl = {
       signal: abort.signal,
       registerKill: (kill) => { slot.kill = kill; },
-      onUsageLimit: (detail) => this.pauseQueueOnUsageLimit(detail),
+      onUsageLimit: (detail) => { if (!isBusyStop(detail)) this.pauseQueueOnUsageLimit(detail); this.resumeWhenOpen(jobId, detail); },
       mode,
     };
     // A stopped run of this job may still be winding down (killing its sessions, saving its step
@@ -304,6 +313,30 @@ export class FactoryScheduler {
     });
   }
   private resumeTimer: NodeJS.Timeout | null = null;
+
+  /**
+   * 2026-12-15 (build speed): a build stopped by the plan's limit or by a busy AI engine goes on by
+   * itself a minute after the limit says it opens again; before, only the queue did and the build
+   * waited for Resume. Only while nothing changed: still blocked by the same stop, not running.
+   * Desktop only: a web build holds credits per run, and the web queue has its own 5-minute pause.
+   */
+  private jobResumeTimers = new Map<string, NodeJS.Timeout>();
+  resumeWhenOpen(jobId: string, detail: string | null | undefined, now = Date.now()) {
+    if (this.policy.describeWaits || !detail) return;
+    const opens = limitOpensAt(detail);
+    if (!opens || opens < now - AUTO_RESUME_MAX_AGE_MS) return;
+    const old = this.jobResumeTimers.get(jobId);
+    if (old) clearTimeout(old);
+    const timer = setTimeout(() => { this.jobResumeTimers.delete(jobId); void this.autoResume(jobId, detail); }, Math.min(Math.max(opens - now + 60_000, 1_000), 2_147_000_000));
+    timer.unref?.();
+    this.jobResumeTimers.set(jobId, timer);
+  }
+  private async autoResume(jobId: string, detail: string) {
+    if (this.closing) return;
+    const job = await db.getFactoryJob(jobId).catch(() => null);
+    if (!job || job.status !== 'blocked' || job.status_detail !== detail || this.running.has(jobId)) return;
+    await this.retry(jobId).catch(() => {});
+  }
 
   setQueuePaused(paused: boolean, reason: string | null = null) {
     if (this.resumeTimer) { clearTimeout(this.resumeTimer); this.resumeTimer = null; }

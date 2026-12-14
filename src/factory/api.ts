@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isHosted } from '../hosted/mode';
-import type { ThemeExportState, Job, Iteration, SchedulerStatus, SettingsResponse, FactorySettings, QaSelftestResult, CredCheckResult, FactoryStore, LoginStatus, UploadResult, ProjectInfo, PreviewRun } from './types';
+import type { ThemeExportState, Job, Iteration, SchedulerStatus, SettingsResponse, FactorySettings, QaSelftestResult, CredCheckResult, FactoryStore, LoginStatus, UploadResult, ProjectInfo, PreviewRun, BuildSpeed } from './types';
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api/factory${path}`, {
@@ -33,6 +33,9 @@ export const api = {
   getJob: (id: string) => request<{ job: Job; iterations: Iteration[]; reports: string[] }>(`/jobs/${id}`),
   createJob: (input: Record<string, unknown>) => request<{ job: Job }>('/jobs', { method: 'POST', body: JSON.stringify(input) }),
   retry: (id: string) => request<{ job: Job }>(`/jobs/${id}/retry`, { method: 'POST' }),
+  buildSpeed: (id: string) => request<BuildSpeed>(`/jobs/${id}/speed`),
+  setBuildSpeed: (id: string, pages: number) => request<BuildSpeed>(`/jobs/${id}/speed`, { method: 'PUT', body: JSON.stringify({ pages }) }),
+  speedOptions: () => request<Pick<BuildSpeed, 'defaultPages' | 'max' | 'memory'>>('/speed'),
   start: (id: string) => request<{ job: Job }>(`/jobs/${id}/start`, { method: 'POST' }),
   check: (id: string) => request<{ job: Job }>(`/jobs/${id}/check`, { method: 'POST' }),
   /** Saves the store's password on the build (and on its saved store) for the check. */

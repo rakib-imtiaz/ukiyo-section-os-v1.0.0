@@ -187,13 +187,13 @@ export function SettingsView({ response, draft, change, topic, onTopic, jobs, ge
             info="Stores built at the same time, and pages built side by side inside one store. Fine-tune also sets the wait between starting builds."
             options={SPEED_PRESETS} value={presetOf(draft, SPEED_PRESETS)} onChange={choose(SPEED_PRESETS)} disabled={SPEED_PRESETS.some(anyLocked)}
             note={SPEED_PRESETS.some(anyLocked) ? 'Some of these values are locked by an environment variable.' : undefined} />
-          <Row title="Pause when my AI usage limit is reached" help="Waiting builds hold instead of starting and failing one after another."
+          <Row title="Pause when my AI usage limit is reached" help="Waiting builds hold instead of starting and failing one after another. A stopped build goes on by itself when the limit opens again."
             control={<Switch checked={draft.pauseQueueOnUsageLimit} onCheckedChange={(value) => change({ pauseQueueOnUsageLimit: value })} aria-label="Pause when my AI usage limit is reached" />} />
           <FineTune summary={`${draft.concurrency} at once · ${draft.pageConcurrency ?? 2} pages each · ${draft.launchStaggerSec}s apart`}>
             <Field label="Stores built at the same time" help={lockNote('concurrency') ?? '2 is a good balance. More than 3 uses up your AI plan quickly.'}>
               <Slider value={draft.concurrency} onValueChange={(value) => change({ concurrency: value })} min={1} max={5} disabled={locked.concurrency} />
             </Field>
-            <Field label="Pages built at once" help="Inside one store, how many pages the AI engine works on side by side.">
+            <Field label="Pages built at once (new builds)" help="Inside one store, how many pages the AI engine works on side by side. Change a running build on its card: “Speed”.">
               <Slider value={draft.pageConcurrency ?? 2} onValueChange={(value) => change({ pageConcurrency: value })} min={1} max={4} />
             </Field>
             <Field label="Wait between starting builds" help={lockNote('launchStaggerSec') ?? 'Spaces out new builds so they don’t all start at the same moment.'}>

@@ -38,7 +38,7 @@ function expectNoSuperAdmin(html: string, { workspace = false } = {}) {
 const noop = () => {};
 const nav = (props: Partial<Parameters<typeof HostedNav>[0]>) => renderToStaticMarkup(createElement(HostedNav, { view: 'admin', hash: '#admin/purchases', role: 'admin', dark: false, onToggleTheme: noop, onSignOut: noop, email: 'patrick@example.com', ...props }));
 /** The customer pages' menus (Builds home v2, 2026-12-07): the side rail and the phone tabs. */
-const rail = (role: 'admin' | null) => renderToStaticMarkup(createElement(WorkspaceRail, { view: 'builds', role, roleLabel: null, email: 'patrick@example.com', demo: false, reconnecting: false, credits: undefined, holds: undefined, request: null, dark: false, onToggleTheme: noop, onOpenSettings: noop, onChanged: noop, onSignOut: noop }));
+const rail = (role: 'admin' | null) => renderToStaticMarkup(createElement(WorkspaceRail, { view: 'builds', role, roleLabel: null, email: 'patrick@example.com', demo: false, reconnecting: false, credits: undefined, holds: undefined, request: null, dark: false, onOpenSettings: noop, onChanged: noop }));
 const workspaceNav = (role: 'admin' | null) => rail(role) + nav({ view: 'builds', hash: '#builds', role });
 
 describe('the menu as an admin', () => {

@@ -11,6 +11,7 @@ import { chromeSetupNeeded, type CredCheckResult, type FactorySettings, type Fac
 import { brand, isHosted, isHostedDemo, money } from '../hosted/mode';
 import { hostedApi, intakeIdOf, type HostedSettings } from '../hosted/api';
 import { ReviewSummary } from './ReviewSummary';
+import { SpeedPicker } from './SpeedChip';
 import { BudgetDialog, dollars } from '../hosted/BudgetDialog';
 import { AddCreditsPrompt } from '../hosted/CreditsPill';
 
@@ -157,12 +158,18 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
   // Online (hosted mode): stores come from "Your store", no Chrome helpers or bots, no local folders.
   // The local demo of it never contacts a store, so checking against the site is off there.
   const hosted = isHosted();
+  // Pages at the same time for this build (desktop; null until the Settings default is read).
+  const [speedPages, setSpeedPages] = useState<number | null>(null);
   const demo = isHostedDemo();
   const download = hosted && embedded?.delivery === 'download';
   const [stored] = useState(loadDraft);
   // (An older draft can sit on the keys screen with a saved store picked: online that screen is skipped.
   // A theme-zip build has only the review screen.)
-  const [step, setStep] = useState(() => (download ? 2 : hosted && stored?.savedStoreId && stored.step === 1 ? 0 : stored?.step ?? 0));
+  // The Client Secret is never kept in a draft, so a draft with typed keys (no saved store) that sat on
+  // the review screen reopens on the keys screen, with a note to paste it again (owner 2026-12-15: after
+  // the app restarted for an update, Start building did nothing: the secret was empty).
+  const secretAgain = !download && Boolean(stored?.clientId) && !stored?.savedStoreId && (stored?.step ?? 0) >= 1;
+  const [step, setStep] = useState(() => (download ? 2 : hosted && stored?.savedStoreId && stored.step === 1 ? 0 : secretAgain ? 1 : stored?.step ?? 0));
   useEffect(() => { if (download && step < 2) setStep(2); }, [download, step]);
   const [busy, setBusy] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
@@ -189,6 +196,7 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
   // Once refused for it, the label says this store needs the password (it no longer says "optional").
   const [passwordNeeded, setPasswordNeeded] = useState(false);
   const passwordBox = useRef<HTMLDivElement>(null);
+  const secretBox = useRef<HTMLDivElement>(null);
   const [reactFilesPath, setReactFilesPath] = useState(embedded ? embedded.reactFilesPath : stored?.reactFilesPath ?? '');
   // Fields already answered in step 1 of the one flow are not asked again.
   const givenName = Boolean(embedded?.name);
@@ -264,6 +272,14 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
   const prefixValid = isPrefix(prefix);
 
   const [rightsOk, setRightsOk] = useState(false);
+  // Start building pressed without the tick: the box is marked and gets the cursor (it used to be a
+  // greyed-out button that said nothing; owner 2026-12-15: "take me there to fill it").
+  const [rightsAsk, setRightsAsk] = useState(false);
+  const rightsBox = useRef<HTMLInputElement>(null);
+  // A refusal shows above the sticky Start bar: bring the whole box into view (scroll-margin keeps it
+  // clear of the bar, review-step.css).
+  const startErrorBox = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (startError) window.requestAnimationFrame(() => startErrorBox.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })); }, [startError]);
   // The review's Options card is folded into one line until opened (owner 2026-12-09: too much to read).
   const [optionsOpen, setOptionsOpen] = useState(false);
   const form: JobForm = { name, reactUrl, reactFilesPath, storeUrl, clientId, clientSecret, savedStoreId, storefrontPassword, prefix, devThemeName, autoswap, autoQa, qaMode, qaEngine, maxIterations, threshold, rightsConfirmed: rightsOk };
@@ -316,6 +332,17 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
   useEffect(() => {
     if (step === 0 && passwordError) window.requestAnimationFrame(() => passwordBox.current?.querySelector('input')?.focus());
   }, [step, passwordError]);
+  // On the keys screen with the secret to paste (a restored draft, or Start building sent you here): show
+  // the two boxes and put the cursor in the secret box.
+  const wantSecret = step === 1 && !savedStoreId && !clientSecret && (secretAgain || attempted);
+  useEffect(() => {
+    if (wantSecret) keysGuide.showKeys();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per arrival on the screen
+  }, [wantSecret]);
+  // The boxes render after showKeys, so the cursor goes in once they are there.
+  useEffect(() => {
+    if (wantSecret && keysGuide.keysShown) window.requestAnimationFrame(() => secretBox.current?.querySelector('input')?.focus());
+  }, [wantSecret, keysGuide.keysShown]);
   // Next/Queue never fail silently: an invalid attempt flags empty required fields inline.
   const goNext = () => {
     if (step === 0 ? !step1Ready : !step2Ready) { setAttempted(true); if (step === 1) keysGuide.showKeys(); return; }
@@ -327,7 +354,27 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
     else setStep((value) => (value === 2 && skipKeys ? 0 : Math.max(0, value - 1)));
   };
   const trySubmit = () => {
-    if (!step1Ready || !step2Ready || !step3Ready) { setAttempted(true); setAdvancedOpen(true); setOptionsOpen(true); return; }
+    // Never silent (owner 2026-12-15): go to the screen that needs something, mark it, and say what.
+    if (!step1Ready && reactFilesPath && !hosted && reactFilesCheck?.ok !== true) {
+      toast.push(reactFilesCheck
+        ? { title: 'The website files have a problem', detail: `${reactFilesCheck.detail ?? 'Manasites cannot read them.'} Go back to the first screen and pick them again.`, variant: 'warning' }
+        : { title: 'Still checking the website files', detail: 'Press Start building again in a moment.', variant: 'warning' });
+      return;
+    }
+    if (!step1Ready) { setAttempted(true); setStep(0); toast.push({ title: 'Check the store details', detail: 'The box that needs something is marked in red.', variant: 'warning' }); return; }
+    if (!step2Ready) {
+      setAttempted(true); keysGuide.showKeys(); setStep(1);
+      toast.push(!form.clientSecret.trim() && form.clientId.trim()
+        ? { title: 'Paste the Client Secret again', detail: 'Manasites never keeps it in a saved form, so it is empty after the app restarts.', variant: 'warning' }
+        : { title: 'Check the app keys', detail: 'The key that needs something is marked in red.', variant: 'warning' });
+      return;
+    }
+    if (!step3Ready) {
+      setAttempted(true); setAdvancedOpen(true); setOptionsOpen(true);
+      toast.push({ title: 'Check the build options', detail: 'The box that needs something is marked in red.', variant: 'warning' });
+      return;
+    }
+    if (!rightsOk) { setRightsAsk(true); rightsBox.current?.focus(); return; }
     if (chromeSetupMissing) { toast.push({ title: 'Finish the one-time Chrome setup', detail: 'Or pick the quiet automatic check instead.', variant: 'warning' }); return; }
     // Online: the "Cost and budget" pop-up comes first; its button creates the build. With the budget
     // from the estimate (Admin → Settings), there is no budget to pick: the build holds its "at most".
@@ -360,7 +407,7 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
       try { await api.saveStore({ storeUrl: normalizedShop, clientId: clientId.trim(), clientSecret: clientSecret.trim(), storefrontPassword: storefrontPassword || undefined }); }
       catch { /* non-fatal by design */ }
     }
-    await api.createJob({ ...jobRequest(form, download ? 'download' : 'store'), ...(budget ? { budgetUsd: budget.usd, rememberBudget: budget.remember } : {}) });
+    await api.createJob({ ...jobRequest(form, download ? 'download' : 'store'), ...(budget ? { budgetUsd: budget.usd, rememberBudget: budget.remember } : {}), ...(!hosted && speedPages ? { pageConcurrency: speedPages } : {}) });
     localStorage.removeItem(DRAFT_KEY);
     setClientId(''); setClientSecret(''); setStorefrontPassword(''); // never keep secrets in form state
     toast.push({ title: 'Build started', detail: `"${name.trim()}" begins as soon as a slot is free.`, variant: 'success' });
@@ -490,8 +537,8 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
                 <Button variant="ghost" size="sm" onClick={() => pickSavedStore('')}>Use different keys</Button>
               </div>
             ) : (
-              <Field label="Client Secret" error={clientSecret && !secretValid ? 'The Client Secret starts with shpss_ — check what you pasted.' : attempted && !clientSecret.trim() ? 'Please paste the Client Secret.' : null}>
-                <div className="relative">
+              <Field label="Client Secret" error={clientSecret && !secretValid ? 'The Client Secret starts with shpss_ — check what you pasted.' : attempted && !clientSecret.trim() ? 'Please paste the Client Secret again. Manasites never keeps it in a saved form.' : null} help={secretAgain && !clientSecret ? 'Paste it again: Manasites never keeps the secret in a saved form, so it is empty after the app restarts.' : undefined}>
+                <div className="relative" ref={secretBox}>
                   <Input type={showSecret ? 'text' : 'password'} value={clientSecret} onChange={(event) => { setClientSecret(event.target.value); setCredCheck(null); }} placeholder="shpss_…" spellCheck={false} autoComplete="off" className="pr-11" aria-invalid={(attempted && !clientSecret.trim()) || (!!clientSecret && !secretValid) || undefined} />
                   <button
                     type="button" onClick={() => setShowSecret((value) => !value)}
@@ -628,8 +675,11 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
         </div>
       )}
 
+      {/* Desktop: this build's speed, chosen here and changed later on its card (SpeedChip.tsx). */}
+      {step === 2 && !hosted && <SpeedPicker value={speedPages} onChange={(pages) => { pageChanged(); setSpeedPages(pages); }} />}
+
       {step === 2 && startError && (
-        <div role="alert" className="rise-in flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
+        <div ref={startErrorBox} role="alert" className="rv-start-error rise-in flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
           <XCircle className="mt-0.5 size-4.5 shrink-0 text-destructive" />
           <div className="min-w-0 text-[13.5px] leading-relaxed">
             <p className="font-bold text-foreground">Could not start the build</p>
@@ -656,16 +706,18 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
         // Sticks to the bottom of the window (review-step.css rv-actions), so it never runs away from the
         // pointer; Start building reacts only to a steady click on itself (steadyClick.ts).
         <div className="rv-actions">
-          <label className="rv-rights" title={`${brand()} copies the site's design and content into a Shopify theme. Only build sites you have the rights to.`}>
-            <input type="checkbox" checked={rightsOk} onChange={(event) => setRightsOk(event.target.checked)} />
+          <label className={`rv-rights${rightsAsk && !rightsOk ? ' is-ask' : ''}`} title={`${brand()} copies the site's design and content into a Shopify theme. Only build sites you have the rights to.`}>
+            <input ref={rightsBox} type="checkbox" checked={rightsOk} onChange={(event) => { setRightsOk(event.target.checked); setRightsAsk(false); }}
+              aria-invalid={rightsAsk && !rightsOk ? true : undefined} aria-describedby={rightsAsk && !rightsOk ? 'rv-rights-ask' : undefined} />
             <ShieldCheck aria-hidden /> I own this website, or have the owner's permission
           </label>
+          {rightsAsk && !rightsOk && <p id="rv-rights-ask" className="rv-rights__ask" role="alert">Tick this box to start the build.</p>}
           <div className="rv-actions__row">
             <div className="rv-actions__left">
               <Button variant="ghost" onClick={goBack} disabled={busy}><ArrowLeft /> Back</Button>
               <Button variant="ghost" onClick={cancelClick} disabled={busy}>Cancel</Button>
             </div>
-            <Button size="lg" className="bd-go" {...startClick} disabled={busy || !rightsOk} title={!rightsOk ? 'Confirm you have the rights to this site first' : undefined}>{busy ? <Spinner className="text-primary-foreground" /> : <Rocket />} Start building</Button>
+            <Button size="lg" className="bd-go" {...startClick} disabled={busy}>{busy ? <Spinner className="text-primary-foreground" /> : <Rocket />} Start building</Button>
           </div>
         </div>
       )}

@@ -11,7 +11,7 @@ export type IterationKind = 'clone' | 'qa' | 'fix';
 export type IterationStatus = 'running' | 'succeeded' | 'failed' | 'timed_out' | 'killed' | 'regressed';
 
 // 'budget': a Manasites Engine session stopped at the build's budget cap (never from Claude Code).
-export type RunOutcome = 'final' | 'blocked' | 'aborted' | 'sentinel' | 'exit' | 'timeout' | 'inactivity' | 'killed' | 'usage_limit' | 'spawn_error' | 'budget';
+export type RunOutcome = 'final' | 'blocked' | 'aborted' | 'sentinel' | 'exit' | 'timeout' | 'inactivity' | 'killed' | 'usage_limit' | 'ai_busy' | 'spawn_error' | 'budget';
 
 export interface RunResult {
   outcome: RunOutcome;

@@ -12,12 +12,20 @@
 .pf-plan { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border: 1px solid var(--mm-line); border-radius: 999px; background: var(--mm-surface-2); color: var(--mm-text); font: 600 12.5px/1 var(--mm-body); white-space: nowrap; }
 .pf-body { max-width: 1020px; margin-top: 8px; }
 
-/* The rail's round initial (DesktopRail.tsx): no name beside it. */
-.cs-rail__me .cs-rail__profile { display: flex; align-items: center; padding: 2px; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
-.cs-rail__me .cs-rail__profile:focus-visible { outline: 2px solid var(--mm-text); outline-offset: 2px; }
-.cs-rail__profile .cl-avatar { position: relative; }
-.cs-rail__profile[aria-current='page'] .cl-avatar { border-color: var(--mm-text); box-shadow: 0 0 0 2px var(--mm-surface), 0 0 0 3.5px var(--mm-text); }
-.cs-rail__profile .cl-avatar i { position: absolute; right: -2px; bottom: -2px; width: 10px; height: 10px; box-sizing: border-box; border: 2px solid var(--mm-surface); border-radius: 50%; background: var(--mm-amber); }
+/* The rail's Profile row (DesktopRail.tsx): a row like Overview or Settings (.cs-rail__row in clean.css),
+   with the small round initial in the icon's place, centred on the icon column. Owner 2026-12-15 ("why it
+   looks so ugly"): no lone circle with a ring, no line between it and the version row. */
+/* Desktop: right under the version row, 2 px apart like the menu rows (the foot's gap is 10 px). */
+.cs-rail__foot .cs-rail__ver + .cs-rail__me { margin-top: -8px; padding-top: 0; border-top: 0; }
+.cs-rail a.cs-rail__profile { text-decoration: none; }
+.cs-rail__profile .cs-rail__face { position: relative; display: grid; flex: none; place-items: center; width: 22px; height: 22px; margin-left: -2.5px; margin-right: -2.5px; box-sizing: border-box; border: 1px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: 50%; color: inherit; font: 600 10.5px/1 var(--mm-body); font-style: normal; text-transform: uppercase; transition: border-color .18s ease; }
+.cs-rail__profile:hover .cs-rail__face { border-color: currentColor; }
+.cs-rail__profile .cs-rail__face b { position: absolute; right: -3px; bottom: -3px; width: 9px; height: 9px; box-sizing: border-box; border: 2px solid var(--cs-side); border-radius: 50%; background: var(--mm-amber); }
+/* Open page: the same look as the lit menu item (the sliding pill: ink on light; dark theme: a raised row with a lime edge). */
+.cs-rail .cs-rail__profile[aria-current='page'], .cs-rail .cs-rail__profile[aria-current='page']:hover { background: var(--mm-text); color: var(--mm-bg); }
+:root[data-ui='clean'][data-app-theme='dark'] .cs-rail .cs-rail__profile[aria-current='page'] { background: var(--mm-surface-2); color: var(--mm-text); box-shadow: inset 2px 0 0 var(--cl-signal); }
+/* Folded rail: the word fades (clean.css), the initial stays. */
+.cs-rail.is-collapsed .cs-rail__profile .cs-rail__face { opacity: 1; }
 
 /* Narrow windows and phones: a long e-mail reads in fewer lines. */
 @container (max-width: 560px) {

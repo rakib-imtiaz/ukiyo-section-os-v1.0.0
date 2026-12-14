@@ -71,10 +71,11 @@ export function DesktopRail({ groups, openPage, dark, onToggleTheme, newBuild, a
         <VersionLine tip={tip} />
         {account ? (
           <div className="cs-rail__me">
-            {/* Only the round initial (no name): it opens the Profile page. An amber dot: offline. */}
-            <button type="button" className="cs-rail__profile" onClick={profile?.onSelect} aria-current={profile?.active ? 'page' : undefined}
-              aria-label={`Profile: ${account.email}${account.offline ? ' (offline)' : ''}`} title={account.email} data-tip={tip('Profile')} data-testid="rail-profile">
-              <span className="cl-avatar" aria-hidden>{initialOf(account.email)}{account.offline && <i />}</span>
+            {/* A rail row like the others: the small round initial and "Profile" (no name or e-mail;
+                owner 2026-12-15). It opens the Profile page. An amber dot: offline. Folded: the initial only. */}
+            <button type="button" className="cs-rail__row cs-rail__profile" onClick={profile?.onSelect} aria-current={profile?.active ? 'page' : undefined}
+              aria-label={`Profile: ${account.email}${account.offline ? ' (offline)' : ''}`} data-tip={tip('Profile')} data-testid="rail-profile">
+              <i className="cs-rail__face" aria-hidden>{initialOf(account.email)}{account.offline && <b />}</i><span>Profile</span>
             </button>
           </div>
         ) : (

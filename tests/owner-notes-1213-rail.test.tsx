@@ -20,9 +20,9 @@ const count = (html: string, needle: string) => html.split(needle).length - 1;
 const noop = () => {};
 
 const webRail = () => text(renderToStaticMarkup(createElement(WorkspaceRail, {
-  view: 'builds', role: null, roleLabel: null, email: 'very.long.name.for.testing@some-agency-domain.example', plan: 'web', demo: false, reconnecting: false,
+  view: 'builds', role: null, roleLabel: null, email: 'very.long.name.for.testing@some-agency-domain.example', demo: false, reconnecting: false,
   credits: { balanceUsd: 22, heldUsd: 0, availableUsd: 22 } as never, holds: undefined, request: null, dark: false,
-  onToggleTheme: noop, onOpenSettings: noop, onChanged: noop, onSignOut: noop,
+  onOpenSettings: noop, onChanged: noop,
 })));
 
 const entry = (id: string, label: string, icon: typeof Layers) => ({ id, label, icon, active: id === 'builds', onSelect: noop });
@@ -42,27 +42,30 @@ const desktopRail = (account: { email: string; plan: string | null; offline: boo
 };
 
 describe('one account menu', () => {
-  it('web rail: no rows under the account chip, so no second theme switch or Sign out', () => {
+  it('web rail: the same Profile row as the desktop rail; it links to #profile (owner 2026-12-15)', () => {
     const html = webRail();
-    expect(html).not.toContain('cs-rail__row');
-    expect(html).not.toContain('cs-rail__rows');
+    expect(count(html, 'cs-rail__row')).toBe(1);
+    expect(html).toContain('<a class="cs-rail__row cs-rail__profile" href="#profile"');
+    expect(html).toMatch(/<i class="cs-rail__face" aria-hidden="true">V<\/i><span>Profile<\/span>/);
     expect(html).not.toContain('Sign out');
-    expect(html).toContain('class="cl-account__row" aria-haspopup="menu"');
+    expect(html).not.toContain('cl-account');
+    expect(html).not.toContain('cs-email');
   });
-  it('desktop rail: only the round initial, no name; it opens the Profile page (owner 2026-12-15)', () => {
+  it('desktop rail: one Profile row with the initial, no name or e-mail; it opens the Profile page (owner 2026-12-15)', () => {
     const html = desktopRail({ email: 'owner@manasites.test', plan: 'desktop_agency', offline: false });
-    expect(html).not.toContain('cs-rail__row');
+    expect(count(html, 'cs-rail__row')).toBe(1);               // the Profile row only
+    expect(html).toContain('class="cs-rail__row cs-rail__profile"');
     expect(html).not.toContain('cs-rail__update');
     expect(html).not.toContain('Sign out');
     expect(html).not.toContain('cl-account');                  // no menu, no e-mail lines beside the initial
     expect(html).not.toContain('cs-email');
     expect(html).toContain('data-testid="rail-profile"');
     expect(html).toContain('aria-label="Profile: owner@manasites.test"');
-    expect(html).toMatch(/<span class="cl-avatar" aria-hidden="true">O<\/span>/);
+    expect(html).toMatch(/<i class="cs-rail__face" aria-hidden="true">O<\/i><span>Profile<\/span>/);
     // Offline: an amber dot on the initial, and the label says so.
     const offline = desktopRail({ email: 'owner@manasites.test', plan: null, offline: true });
     expect(offline).toContain('aria-label="Profile: owner@manasites.test (offline)"');
-    expect(offline).toMatch(/<span class="cl-avatar" aria-hidden="true">O<i><\/i><\/span>/);
+    expect(offline).toMatch(/<i class="cs-rail__face" aria-hidden="true">O<b><\/b><\/i>/);
   });
   it('desktop copies without an account keep a single theme row (there is no menu to hold it)', () => {
     const html = desktopRail(null);
@@ -128,10 +131,17 @@ describe('the fold button sits inside the rail', () => {
     expect(webRail()).toMatch(/<div class="cs-rail__head"><a class="cs-rail__brand"[^>]*>.*?<\/a><button type="button" class="cs-rail__toggle" aria-expanded="true" aria-label="Collapse the menu"/);
     expect(desktopRail(null)).toMatch(/<div class="cs-rail__head"><span class="cs-rail__brand">.*?<\/span><button type="button" class="cs-rail__toggle" aria-expanded="true" aria-label="Collapse the menu"/);
   });
-  it('folded: the same button lies over the logo and is named "Expand the menu"', () => {
+  it('folded: the same button sits under the logo, always visible, named "Expand the menu" (owner 2026-12-15)', () => {
     const html = desktopRail(null, true);
     expect(html).toContain('class="cs-rail is-collapsed"');
-    expect(html).toMatch(/class="cs-rail__toggle" aria-expanded="false" aria-label="Expand the menu" data-tip="Expand menu"/);
+    expect(html).toMatch(/class="cs-rail__toggle" aria-expanded="false" aria-label="Expand the menu" data-tip="Expand menu"><svg[^>]*lucide-panel-left-open/);
+    expect(desktopRail(null)).toMatch(/aria-label="Collapse the menu"[^>]*><svg[^>]*lucide-panel-left-close/);
+    const css = read('src/hosted/clean.css');
+    // Never hidden until hovered, and never laid over the logo any more.
+    expect(css).not.toMatch(/is-collapsed \.cs-rail__toggle svg \{ opacity: 0/);
+    expect(css).not.toMatch(/:has\(\.cs-rail__toggle:is\(:hover/);
+    expect(css).toMatch(/\.cs-rail\.is-collapsed \.cs-rail__head \{ height: 68px; \}/);
+    expect(css).toMatch(/\.cs-rail\.is-collapsed \.cs-rail__toggle \{ top: calc\(100% - 16px\); width: 100%; height: 32px; \}/);
   });
   it('no rule moves it past the rail\'s edge any more', () => {
     const css = read('src/hosted/clean.css');

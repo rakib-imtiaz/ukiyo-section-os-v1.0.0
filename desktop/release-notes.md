@@ -1,3 +1,3 @@
-- Start building works with every click again, and a paused build says why it stopped and what to do.
-- Saving the store password works now: a wrong one is caught at once, and Resume uses the saved one.
-- New Profile page: click your initial at the bottom of the side bar.
+- New Speed on the build card: choose how many pages a build makes at the same time, also while it runs.
+- If the AI engine is busy, the build waits and tries again by itself. After an AI plan limit, it goes on by itself when the limit opens.
+- Profile is in the side bar, and Start building takes you to any field that is still missing.

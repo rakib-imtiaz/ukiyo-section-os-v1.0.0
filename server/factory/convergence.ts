@@ -24,6 +24,7 @@ import { ACTIVE_STATUSES, type FactorySettings, type RunResult, type SessionUsag
 import { resourcePath } from '../runtime-paths';
 import { killTree, ownProcessGroup } from '../platform/proc';
 import { hostedConfig } from '../hosted/config';
+import { effectiveSpeed, readBuildSpeed, speedWake } from './build-speed';
 import { exportWhenFinished } from './theme-export';
 import { localRecipe, localStepService, type StepCall } from './step-service';
 import { envAny } from '../../engine/src/env-names';
@@ -221,6 +222,18 @@ export interface DriveControl { signal: AbortSignal; registerKill: (kill: ((reas
 export const limitStopText = (detail: string | undefined, general = 'Usage limit reached — retry later') =>
   detail && /^AI (?:plan|engine spending) limit/.test(detail) ? detail : general;
 
+/** "AI busy" (429 / 529, runner.ts BUSY_PATTERNS): a step waits and runs again this many times. */
+export const BUSY_RETRIES = 3;
+/** Wait before busy retry n (1-based): 1, 2, then 4 minutes. */
+export const busyWaitMs = (attempt: number) => 60_000 * 2 ** Math.max(0, attempt - 1);
+/** Still busy after the retries: the build stops and (desktop) goes on by itself this much later. */
+export const BUSY_RESUME_MS = 15 * 60_000;
+/** The stop line for a build the busy AI engine stopped. On the desktop app the scheduler resumes it
+ *  at that time (limitOpensAt); the web app has no automatic resume for a stopped build. */
+export const busyStopText = (now = Date.now()) => config.hosted
+  ? 'AI engine busy — press Resume in a few minutes'
+  : `AI engine busy — tries again at ${new Date(now + BUSY_RESUME_MS).toISOString()}`;
+
 async function transition(jobId: string, status: string, detail: string | null = null, extra: Partial<FactoryJobRecord> = {}) {
   const job = await db.updateFactoryJob(jobId, { status, status_detail: detail, ...extra });
   // A finished build (converged / exhausted / failed / aborted / canceled) → one usage 'build' line.
@@ -400,10 +413,10 @@ async function runLocalClone(job: FactoryJobRecord, settings: FactorySettings, c
     await transition(job.id, 'blocked', await firstLines(outcome.signalFile!) || 'Blocked (BLOCKED.md)');
     return false;
   }
-  if (outcome.outcome === 'usage_limit') {
+  if (outcome.outcome === 'usage_limit' || outcome.outcome === 'ai_busy') {
     await db.finishFactoryIteration(iterationRow.id, 'failed');
     // "AI plan limit reached — resets at <time>" when the plan said when; the panel shows the time.
-    const detail = limitStopText(outcome.detail);
+    const detail = outcome.outcome === 'ai_busy' ? busyStopText() : limitStopText(outcome.detail);
     await transition(job.id, 'blocked', detail);
     control.onUsageLimit?.(detail);
     return false;
@@ -655,6 +668,8 @@ const isPageStep = (step: CloudStep) => step.kind === 'page' || step.kind === 'v
 const STEP_OUTCOME: Record<RunResult['outcome'], string> = {
   sentinel: 'done', final: 'done', blocked: 'blocked', aborted: 'aborted', exit: 'failed',
   timeout: 'timeout', inactivity: 'inactivity', killed: 'killed', usage_limit: 'usage_limit', spawn_error: 'spawn_error',
+  // Still busy after its retries: a limit for the Cloud too, so the step keeps both of its tries.
+  ai_busy: 'usage_limit',
   // Manasites Engine stopped at the build's budget cap: the Cloud knows it as a blocked step.
   budget: 'blocked',
 };
@@ -733,7 +748,16 @@ async function runStepBuild(job: FactoryJobRecord, settings: FactorySettings, co
   const running = new Map<string, { step: CloudStep; handle: RunHandle; ended: Promise<{ id: string; result: RunResult }> }>();
   // Builds from the local recipe (web builds, desktop step builds) run at most 3 steps side by side:
   // the server runs a few builds at once. The setting picks 1 to 3 (web default 3, desktop 2).
-  const limit = Math.min(source.local ? 3 : 4, Math.max(1, settings.pageConcurrency ?? 2));
+  // Desktop (2026-12-15): the build's own speed from its card (build-speed.ts), read again before
+  // the loop fills free slots, so a change applies at the next free slot without a pause; one page
+  // fewer for 10 minutes while the AI engine is busy.
+  const cap = source.local ? 3 : 4;
+  const slotLimit = async () => {
+    const own = config.hosted ? null : await readBuildSpeed(workspace);
+    const chosen = Math.min(cap, Math.max(1, own ?? settings.pageConcurrency ?? 2));
+    return config.hosted ? chosen : effectiveSpeed(chosen, job.id);
+  };
+  let limit = await slotLimit();
   let ranSteps = 0;
   let recreated = false;
   // D2: the Cloud said another computer builds this store (set by /next; the loop then waits).
@@ -795,8 +819,31 @@ async function runStepBuild(job: FactoryJobRecord, settings: FactorySettings, co
     if (capNote) { notedCaps.add(String(step.model)); await noteActivity(workspace, capNote); }
     // Budget from the estimate (phase 3): a page step may use at most 3 × its own estimate (at least $1).
     const capUsd = config.hosted ? await pageStepCap(job, step).catch(() => null) : null;
-    const handle = spawnStep(job, step, model, settings.secretScrub, { inactivityMs: min(settings.inactivityTimeoutMin), wallClockMs: min(settings.cloneTimeoutMin) }, capUsd);
-    running.set(step.id, { step, handle, ended: handle.result.then((result) => ({ id: step.id, result })) });
+    const launch = () => spawnStep(job, step, model, settings.secretScrub, { inactivityMs: min(settings.inactivityTimeoutMin), wallClockMs: min(settings.cloneTimeoutMin) }, capUsd);
+    // "AI busy" (429 / 529): the step waits 1, 2, then 4 minutes and runs again in its place; the
+    // Cloud still sees it running. A stop during the wait ends it as stopped.
+    let current = launch();
+    const quit = new AbortController();
+    const handle: RunHandle = {
+      get result() { return current.result; },
+      get logPath() { return current.logPath; },
+      kill: (reason) => { quit.abort(); return current.kill(reason); },
+      sessionId: () => current.sessionId(),
+    };
+    const ended = (async () => {
+      let result = await current.result;
+      for (let attempt = 1; result.outcome === 'ai_busy' && attempt <= BUSY_RETRIES; attempt++) {
+        const wait = busyWaitMs(attempt);
+        await noteActivity(workspace, `The AI engine is busy: “${step.title}” tries again in ${Math.round(wait / 60_000)} min (try ${attempt + 1} of ${BUSY_RETRIES + 1}).`);
+        const stopWait = AbortSignal.any([control.signal, quit.signal]);
+        await pauseFor(wait, stopWait);
+        if (stopWait.aborted) return { id: step.id, result: { ...result, outcome: 'killed' as const } };
+        current = launch();
+        result = await current.result;
+      }
+      return { id: step.id, result };
+    })();
+    running.set(step.id, { step, handle, ended });
     ranSteps += 1;
     await save();
     // Stopped during those awaits: the kill hook already ran — stop this one too, and leave the
@@ -821,6 +868,7 @@ async function runStepBuild(job: FactoryJobRecord, settings: FactorySettings, co
     for (;;) {
       // 1. Fill the free slots — never while stopping, and never past a step that must run alone.
       let answer: NextAnswer | null = null;
+      limit = await slotLimit();
       while (!stop && !control.signal.aborted && running.size < limit) {
         try {
           build = await syncPages(job, build, call);
@@ -881,8 +929,13 @@ async function runStepBuild(job: FactoryJobRecord, settings: FactorySettings, co
         break;
       }
 
-      // 2. Wait for a running step to end, report it, then go round again.
-      const ended = await Promise.race([...running.values()].map((entry) => entry.ended));
+      // 2. Wait for a running step to end, report it, then go round again. A faster speed (or the end
+      // of a busy slow-down) wakes the loop at once, so it can start more pages (desktop).
+      const speedUp = config.hosted ? null : speedWake(job.id);
+      const first = await Promise.race([...[...running.values()].map((entry) => entry.ended), ...(speedUp ? [speedUp.promise.then(() => null)] : [])]);
+      speedUp?.cancel();
+      if (!first) continue;
+      const ended = first;
       const entry = running.get(ended.id)!;
       running.delete(ended.id);
       // Transcripts: just this session's while other steps still run in the same folder.
@@ -922,6 +975,7 @@ async function runStepBuild(job: FactoryJobRecord, settings: FactorySettings, co
       if (result.outcome === 'aborted') stop = { status: 'aborted', detail: detail || 'Identity mismatch (ABORTED.md)', iteration: 'failed' };
       else if (result.outcome === 'blocked') stop = { status: 'blocked', detail: detail || 'Blocked (BLOCKED.md)', iteration: 'failed' };
       else if (result.outcome === 'usage_limit') stop = { status: 'blocked', detail: limitStopText(result.detail), iteration: 'failed', usageLimit: true };
+      else if (result.outcome === 'ai_busy') stop = { status: 'blocked', detail: busyStopText(), iteration: 'failed', usageLimit: true };
       else if (result.outcome === 'budget') stop = { status: 'blocked', detail: result.detail ?? 'Build budget reached', iteration: 'failed' };
       else if (result.outcome === 'spawn_error') stop = { status: 'failed', detail: result.detail ?? 'Could not launch the Claude CLI — check the path in Settings.', iteration: 'failed' };
       else stop = { status: 'blocked', detail: `CLI stalled: ${result.detail ?? result.outcome}`, iteration: 'timed_out' };
@@ -1202,9 +1256,9 @@ async function runFixSession(job: FactoryJobRecord, iteration: number, summaryPa
     await transition(job.id, 'failed', outcome.detail ?? 'Could not launch the AI for the fix session.', { error: outcome.detail ?? null, finished_at: new Date().toISOString() });
     return false;
   }
-  if (outcome.outcome === 'usage_limit') {
+  if (outcome.outcome === 'usage_limit' || outcome.outcome === 'ai_busy') {
     await db.finishFactoryIteration(fixRow.id, 'failed');
-    const detail = limitStopText(outcome.detail, 'Usage limit reached during fix session — retry later');
+    const detail = outcome.outcome === 'ai_busy' ? busyStopText() : limitStopText(outcome.detail, 'Usage limit reached during fix session — retry later');
     await transition(job.id, 'blocked', detail);
     control.onUsageLimit?.(detail);
     return false;
@@ -1320,6 +1374,7 @@ async function runFixSteps(job: FactoryJobRecord, iteration: number, regressed: 
     const cost = result.usage?.costUsd != null ? ` — $${result.usage.costUsd.toFixed(2)}` : '';
     await noteActivity(workspace, `${step.label}: ${result.outcome === 'sentinel' ? 'done' : `ended (${result.detail && /step (?:cost|context) limit/.test(result.detail) ? result.detail : result.outcome})`}${cost}`, `fix-${iteration}`);
     if (result.outcome === 'usage_limit') stop = { status: 'blocked', detail: limitStopText(result.detail, 'Usage limit reached during a fix round — retry later'), usageLimit: true };
+    else if (result.outcome === 'ai_busy') stop ??= { status: 'blocked', detail: busyStopText(), usageLimit: true };
     else if (result.outcome === 'budget') stop ??= { status: 'blocked', detail: result.detail ?? 'Build budget reached during a fix round' };
     else if (result.outcome === 'spawn_error') stop ??= { status: 'failed', detail: result.detail ?? 'Could not launch the AI for the fix round.' };
     if (!control.signal.aborted && running.size) await transition(job.id, 'fixing', describe());

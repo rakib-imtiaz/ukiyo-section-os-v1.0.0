@@ -26,7 +26,7 @@ export const money = (usd: number | null | undefined) => (usd == null || !Number
 
 // The web app's pages live in the address bar (#builds, #new, …), one browser-history entry each, so
 // Back and Forward move between them. Anything after the page name ("#builds/…") is left to that page.
-export const HOSTED_VIEWS = ['builds', 'new', 'store', 'settings', 'usage', 'admin'] as const;
+export const HOSTED_VIEWS = ['builds', 'new', 'store', 'settings', 'usage', 'admin', 'profile'] as const;
 /** Pages only the owner accounts see (MANASITES_ADMIN_EMAILS); anyone else lands on Builds. */
 export const OWNER_VIEWS: readonly HostedView[] = ['usage', 'admin'];
 export type HostedView = typeof HOSTED_VIEWS[number];

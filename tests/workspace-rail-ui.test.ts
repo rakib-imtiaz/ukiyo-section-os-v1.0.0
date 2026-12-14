@@ -12,15 +12,16 @@ const noop = () => {};
 const rail = () => renderToStaticMarkup(createElement(WorkspaceRail, {
   view: 'builds', role: null, roleLabel: null, email: 'owner@example.com', demo: false, reconnecting: false,
   credits: { balanceUsd: 45, heldUsd: 0, availableUsd: 45 } as never, holds: undefined, request: null, dark: false,
-  onToggleTheme: noop, onOpenSettings: noop, onChanged: noop, onSignOut: noop,
+  onOpenSettings: noop, onChanged: noop,
 }));
 
 describe('side rail', () => {
-  it('has no rows under the account: theme and Sign out are in the account menu only', () => {
+  it('ends with one Profile row (owner 2026-12-15): Sign out is on the Profile page, the theme in Settings', () => {
     const html = rail();
-    expect(html).not.toContain('cs-rail__row');
+    expect(html.split('cs-rail__row').length - 1).toBe(1);
+    expect(html).toMatch(/<a class="cs-rail__row cs-rail__profile" href="#profile" aria-label="Profile: owner@example.com" data-testid="rail-profile"><i class="cs-rail__face" aria-hidden="true">O<\/i><span>Profile<\/span><\/a>/);
     expect(html).not.toContain('Sign out');
-    expect(html).toContain('class="cl-account__row" aria-haspopup="menu"');
+    expect(html).not.toContain('cl-account');
   });
 
   it('opens unfolded, with a button in the logo row that folds it', () => {
