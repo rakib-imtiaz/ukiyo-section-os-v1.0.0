@@ -10,6 +10,7 @@ Newest entries at the top. No passwords or keys in this file — those live in t
 - **Research:** `_deliverables/2026-12-15_build-speed-research/Manasites-Build-Speed-Research-2026-12-15.pdf` (5 pages). Memory is the limit, not CPU (7.4 GB PC: 2 at a time is the safe top). One AI login is enough; all agents share the plan, which runs out sooner.
 - **Built:** the "Speed" chip on the build card (Steady 1, Balanced 2, Fast 3, Turbo 4), the same choice on the review screen; AI busy waits and tries again instead of stopping as a plan limit; a stopped build resumes by itself at the limit's reset time. Desktop only; the web app shows no chip. Defaults used for the open decisions D1–D6.
 - **Released:** desktop 1.0.16 (tag `desktop-all-11`) and the web app (Profile page, rail, Start building fix). Details: `docs/launch-setup/06-deploy.md` (57).
+- **Then 1.0.18 (owner: "go"):** the app said the AI sign-in stopped working because a Temp clean-up removed its check folder; the folder is now made again before every check. Run #17 (1.0.17) lost its Mac runner, so the same commit shipped as 1.0.18 (`06-deploy.md` 58).
 
 ## 2026-12-15: decisions D1–D4 agreed; stop messages and one build per store (local, not released)
 
