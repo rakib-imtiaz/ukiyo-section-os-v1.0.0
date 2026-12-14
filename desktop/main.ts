@@ -34,6 +34,12 @@ if (dataFolder.copiedFrom || dataFolder.error) {
 const isPrimaryInstance = app.requestSingleInstanceLock();
 if (!isPrimaryInstance) app.exit(0);
 
+// 2026-12-15 (owner's note: the build page kept "Building · 3:24 so far" for 4 minutes after the build
+// had stopped, and changed only after a click): on Windows, Chromium marks a window as hidden when it
+// thinks other windows cover it, and that guess can be wrong for a window the person is looking at.
+// A hidden page stops its updates. The guess is turned off, so the page updates whenever it is open.
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+
 // ---- small persisted host settings (port, window size) -------------------------------------------
 interface HostSettings { port?: number; bounds?: { width: number; height: number; x?: number; y?: number }; maximized?: boolean }
 const hostSettingsFile = path.join(userData, 'desktop-host.json');

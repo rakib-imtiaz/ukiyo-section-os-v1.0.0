@@ -43,7 +43,7 @@ describe('check stopped on the store password page', () => {
     const api = readFileSync(path.join(__dirname, '..', 'src', 'factory', 'api.ts'), 'utf8');
     expect(api).toContain('`/jobs/${id}/storefront-password`');
     const routes = readFileSync(path.join(__dirname, '..', 'server', 'factory', 'routes.ts'), 'utf8');
-    expect(routes).toMatch(/needs_store_password, store_password_resume, \.\.\.\(cost/);
+    expect(routes).toMatch(/needs_store_password, store_password_resume, store_password_rebuild, \.\.\.\(cost/);
     expect(routes).toContain('storefront-password|sync|export'); // the route exists in the web app
   });
 });

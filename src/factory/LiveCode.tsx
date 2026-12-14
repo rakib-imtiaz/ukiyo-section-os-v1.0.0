@@ -11,6 +11,8 @@ import { useFillHeight } from './useFillHeight';
 
 interface Replay { path: string; before: string[]; typed: string; prefix: string[]; suffix: string[]; mtime: number; truncated: boolean }
 
+/** A file changed this recently is being written now (first load types it out; older ones show as they are). */
+const RECENT_MS = 60_000;
 const TYPE_SECONDS = 3;          // longest a single replay takes, however big the change
 const MAX_LINES = 1200;          // rendering cap per file
 
@@ -112,7 +114,10 @@ export function LiveCode({ jobId, running }: { jobId: string; running: boolean }
         for (const file of incoming) {
           if (!toReplay.includes(file)) known.current.set(file.path, { content: file.content, mtime: file.mtime });
         }
-        for (const file of toReplay) enqueue(file);
+        // First load: a newest file that changed a while ago (e.g. right after Rebuild, the earlier
+        // run's files) is shown as it is, not typed out and tagged "writing" (owner 2026-12-14).
+        if (!primed.current && toReplay.length === 1 && data.now - toReplay[0].mtime > RECENT_MS) showAsIs(toReplay[0]);
+        else for (const file of toReplay) enqueue(file);
         primed.current = true;
         // What the AI is doing right now — shown while waiting, and under the code between files.
         if (running) {
@@ -120,6 +125,12 @@ export function LiveCode({ jobId, running }: { jobId: string; running: boolean }
           if (alive && activity) setDoing(friendlySteps(activity.events.map((event) => event.text)));
         }
       } catch { if (alive) setError(true); }
+    };
+    const showAsIs = (file: LiveCodeFile) => {
+      known.current.set(file.path, { content: file.content, mtime: file.mtime });
+      const lines = file.content.split('\n').slice(0, MAX_LINES);
+      queue.current = queue.current.filter((item) => item.path !== file.path);
+      queue.current.push({ path: file.path, before: lines, typed: '', prefix: lines, suffix: [], mtime: file.mtime, truncated: file.truncated });
     };
     const enqueue = (file: LiveCodeFile) => {
       const before = known.current.get(file.path)?.content ?? '';

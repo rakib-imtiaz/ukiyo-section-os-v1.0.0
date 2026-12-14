@@ -3,7 +3,7 @@
 // PUTs each with 429 backoff. Env: THEME_ID (default = dev from qa/state/theme.json),
 // ONLY=a,b (substring filter — push only edited files; never bulk-push blindly).
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
-import { mint, client, ROOT, pushRank } from './qa/lib.mjs';
+import { mint, client, ROOT, pushRank, takeStoreLock } from './qa/lib.mjs';
 
 const state = JSON.parse(readFileSync(`${ROOT}/qa/state/theme.json`, 'utf8'));
 const THEME_ID = process.env.THEME_ID || state.dev_theme_id;
@@ -52,10 +52,19 @@ if (ONLY.length) assets = assets.filter((a) => ONLY.some((o) => a.key.includes(o
 // Upload order: what a file names must exist first (see pushRank in qa/lib.mjs).
 assets.sort((a, b) => pushRank(a.key) - pushRank(b.key) || a.key.localeCompare(b.key));
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// One upload at a time per store (G6, takeStoreLock in qa/lib.mjs): pages built side by side take turns.
+const releaseLock = await takeStoreLock(ROOT);
+if (!releaseLock) {
+  console.error('REFUSED: another upload to this store has not finished for 20 minutes. Nothing was pushed. Run this push again in a few minutes.');
+  process.exit(4);
+}
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { releaseLock(); process.exit(130); });
+
 console.log(`pushing ${assets.length} asset(s) to theme ${THEME_ID} on ${host}`);
 let ok = 0, fail = 0;
 const failures = [];
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Font and image files go up as base64 `attachment`: read as text they arrive broken (2026-12-02,
 // the theme's own font files from qa/fonts.mjs).
@@ -89,5 +98,6 @@ for (let i = 0; i < assets.length;) {
   for (const rr of res) { if (rr.ok) ok++; else { fail++; failures.push(rr.msg); } }
   await sleep(350);
 }
+releaseLock();
 console.log(`done: ${ok} ok, ${fail} failed`);
 if (failures.length) { console.log('\nFAILURES:'); failures.forEach((f) => console.log('  ' + f)); process.exit(1); }

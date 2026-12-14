@@ -98,7 +98,7 @@ describe('"AI busy" is not the plan limit (runner.ts)', () => {
     const source = read('server/factory/convergence.ts');
     expect(source).toMatch(/ai_busy: 'usage_limit'/);                  // the Cloud keeps both of the step's tries
     expect(source).toMatch(/result\.outcome === 'ai_busy' && attempt <= BUSY_RETRIES/);
-    expect(source).toMatch(/limit = await slotLimit\(\);\r?\n\s+while \(!stop/); // read again before filling free slots
+    expect(source).toMatch(/limit = await slotLimit\(\);[\s\S]{0,400}while \(!stop/); // read again before filling free slots
     expect(source).toMatch(/speedWake\(job\.id\)/);
   });
 

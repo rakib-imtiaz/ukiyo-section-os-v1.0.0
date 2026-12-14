@@ -21,6 +21,8 @@ export const isNotFoundName = (name: string | null | undefined) => /\bnot[\s_-]?
 
 export interface ProgressCounts {
   pagesDone: number;
+  /** After Rebuild: pages built in the last run that the new run has not built again yet (not in pagesDone). */
+  pagesKept: number;
   /** null: no page plan yet, so there is no "of N". */
   pagesTotal: number | null;
   sectionsBuilt: number;
@@ -38,10 +40,15 @@ export function progressCounts(progress: BuildProgress): ProgressCounts {
   const pages = (progress.pages ?? []).filter((page) => !isNotFoundName(page.name) && !isNotFoundName(page.route));
   const pageSteps = (progress.steps ?? []).filter((step) => step.kind === 'page' && !isNotFoundName(step.page) && !isNotFoundName(step.title.replace(/^Building page:\s*/i, '')));
   const planDone = pages.filter((page) => page.built >= page.planned).length;
-  let pagesDone: number; let pagesTotal: number | null;
+  let pagesDone: number; let pagesTotal: number | null; let pagesKept = 0;
   if (pageSteps.length) {
     pagesTotal = pageSteps.length;
-    pagesDone = Math.min(pagesTotal, Math.max(pageSteps.filter((step) => step.status === 'done' || step.status === 'skipped').length, progress.planned ? planDone : 0));
+    // After Rebuild, the last run's pages are on disk but not this run's work yet (owner 2026-12-14:
+    // "2/34 pages" next to "0 of 73 steps done"): they count once their step is done again.
+    const kept = new Set(progress.kept ?? []);
+    const stepDone = new Set(pageSteps.filter((step) => step.status === 'done' || step.status === 'skipped').map((step) => step.page));
+    pagesKept = kept.size ? pages.filter((page) => kept.has(page.route) && page.built >= page.planned && !stepDone.has(page.route)).length : 0;
+    pagesDone = Math.min(pagesTotal, Math.max(pageSteps.filter((step) => step.status === 'done' || step.status === 'skipped').length, progress.planned ? planDone - pagesKept : 0));
   } else if (progress.planned) {
     pagesTotal = pages.length;
     pagesDone = planDone;
@@ -55,7 +62,7 @@ export function progressCounts(progress: BuildProgress): ProgressCounts {
   const sectionFiles = progress.files?.sections ?? 0;
   const useFiles = !progress.planned || (sectionsBuilt < sectionFiles && sectionsPlanned <= pages.length);
   return {
-    pagesDone, pagesTotal,
+    pagesDone, pagesKept, pagesTotal,
     sectionsBuilt: useFiles ? sectionFiles : sectionsBuilt,
     sectionsTotal: useFiles ? null : sectionsPlanned || null,
     files,
@@ -284,7 +291,7 @@ export function storeWaitLine(detail: string | null | undefined): string | null 
  *  it runs, and for a build the customer stopped. action "password": the row shows an Enter store
  *  password button that jumps to the box with the field. */
 export interface StopRow { label: string; tone: 'warning' | 'destructive'; why: string; todo: string; action: 'password' | null }
-export function stopRow(job: Pick<Job, 'status' | 'status_detail' | 'error' | 'needs_store_password' | 'store_password_resume'>, running: boolean): StopRow | null {
+export function stopRow(job: Pick<Job, 'status' | 'status_detail' | 'error' | 'needs_store_password' | 'store_password_resume' | 'store_password_rebuild'>, running: boolean): StopRow | null {
   if (running || !['blocked', 'failed'].includes(job.status)) return null;
   const label = job.status === 'blocked' ? 'Paused, needs you' : 'Stopped by an error';
   const tone = job.status === 'blocked' ? 'warning' : 'destructive';
@@ -293,7 +300,9 @@ export function stopRow(job: Pick<Job, 'status' | 'status_detail' | 'error' | 'n
     return {
       label, tone, action: 'password',
       why: `${step ? `Stopped at “${step}”. ` : ''}Your store asks visitors for a password, so the build can’t open its pages to check them.`,
-      todo: job.store_password_resume
+      todo: job.store_password_rebuild
+        ? 'Enter the store password, then press Save and rebuild. The rebuild starts again from the first step.'
+        : job.store_password_resume
         ? 'Enter the store password, then press Save and resume. Everything built so far is kept.'
         : 'Enter the store password, then press Save and run check. Everything built so far is kept.',
     };

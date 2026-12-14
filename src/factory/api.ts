@@ -140,6 +140,18 @@ export const api = {
 };
 
 /** Poll a fetcher on an interval while the component is mounted (and the tab visible). */
+/** How often a hidden page still asks (usePoll). */
+export const HIDDEN_POLL_MS = 10_000;
+/** A request that has not answered after this long no longer holds the next one back (usePoll). */
+export const POLL_HANG_MS = 20_000;
+
+/** usePoll's rule: ask now? `force`: the page was just seen again or got focus. */
+export function pollDue(state: { busySince: number; last: number }, now: number, hidden: boolean, intervalMs: number, force = false): boolean {
+  if (state.busySince && now - state.busySince < POLL_HANG_MS) return false;
+  if (force || !hidden) return true;
+  return now - state.last >= Math.max(intervalMs, HIDDEN_POLL_MS);
+}
+
 export function usePoll<T>(fetcher: () => Promise<T>, intervalMs: number, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -147,14 +159,38 @@ export function usePoll<T>(fetcher: () => Promise<T>, intervalMs: number, deps: 
   const savedFetcher = useRef(fetcher);
   savedFetcher.current = fetcher;
 
+  // Only the newest request's answer is used (2026-12-15: after Rebuild, an older answer that came in
+  // late put "Stopped by you" back on the card for a few seconds).
+  const latest = useRef(0);
   const refresh = useCallback(async () => {
-    try { setData(await savedFetcher.current()); setError(null); } catch (caught) { setError(caught instanceof Error ? caught.message : 'Request failed'); } finally { setLoading(false); }
+    const mine = ++latest.current;
+    try {
+      const next = await savedFetcher.current();
+      if (mine === latest.current) { setData(next); setError(null); }
+    } catch (caught) {
+      if (mine === latest.current) setError(caught instanceof Error ? caught.message : 'Request failed');
+    } finally { if (mine === latest.current) setLoading(false); }
   }, []);
 
+  // 2026-12-15 (owner: a build page kept "Building · 3:24 so far" for 4 minutes after the build had
+  // stopped, and changed only after a click): a page that counted as hidden never asked again. Now
+  // it asks at once when it is seen again or gets focus, and while hidden it still asks every
+  // HIDDEN_POLL_MS. One request at a time (a slow answer is not asked for twice).
   useEffect(() => {
-    void refresh();
-    const timer = setInterval(() => { if (!document.hidden) void refresh(); }, intervalMs);
-    return () => clearInterval(timer);
+    const state = { busySince: 0, last: 0 };
+    const tick = (force = false) => {
+      const now = Date.now();
+      if (!pollDue(state, now, document.hidden, intervalMs, force)) return;
+      state.busySince = now;
+      state.last = now;
+      void refresh().finally(() => { state.busySince = 0; });
+    };
+    tick(true);
+    const timer = setInterval(() => tick(), intervalMs);
+    const onSeen = () => { if (!document.hidden) tick(true); };
+    document.addEventListener('visibilitychange', onSeen);
+    window.addEventListener('focus', onSeen);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', onSeen); window.removeEventListener('focus', onSeen); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [intervalMs, refresh, ...deps]);
 

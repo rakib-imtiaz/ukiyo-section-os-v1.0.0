@@ -417,8 +417,11 @@ export async function refreshMintWiring(root: string): Promise<{ jobJson: boolea
  * to the live theme, or take over a theme by its name). At the start of every run, a copy without the
  * guard is replaced with the current one. Returns the files it replaced.
  */
+// 2026-12-15: qa/lib.mjs too (the store proxy client and the upload lock), first, because the new
+// push.mjs imports takeStoreLock from it. push.mjs is replaced until it has the upload lock (G6).
 export const SAFETY_SCRIPTS: Array<{ source: string; target: string; marker: string }> = [
-  { source: 'workspace/push.mjs', target: 'push.mjs', marker: "never write to the store's LIVE theme" },
+  { source: 'workspace/qa/lib.mjs', target: 'qa/lib.mjs', marker: 'Store calls go through the Manasites app' },
+  { source: 'workspace/push.mjs', target: 'push.mjs', marker: 'takeStoreLock' },
   { source: 'workspace/qa/bootstrap-theme.mjs', target: 'qa/bootstrap-theme.mjs', marker: 'no reuse by name' },
   { source: 'workspace/preflight.mjs', target: 'preflight.mjs', marker: 'no "canary" write on the LIVE theme' },
 ];

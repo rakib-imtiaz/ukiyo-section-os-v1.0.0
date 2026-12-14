@@ -550,6 +550,7 @@ export function buildMapView(input: BuildMapInput): BuildMapView {
   counters.push(counts.pagesTotal != null
     ? { id: 'pages', value: `${counts.pagesDone}/${counts.pagesTotal}`, label: 'pages', title: 'Pages built of the planned pages. This is not the match score.' }
     : { id: 'pages', value: String(counts.pagesDone), label: counts.pagesDone === 1 ? 'page started' : 'pages started' });
+  if (counts.pagesKept) counters.push({ id: 'kept', value: String(counts.pagesKept), label: 'from the last run', title: 'Pages built in the last run. This run checks them and counts them once it has built them again.' });
   counters.push(counts.sectionsTotal != null
     ? { id: 'sections', value: `${counts.sectionsBuilt}/${counts.sectionsTotal}`, label: 'sections' }
     : { id: 'sections', value: String(counts.sectionsBuilt), label: 'sections written' });
@@ -592,7 +593,7 @@ export function buildMapView(input: BuildMapInput): BuildMapView {
   // --- the map in words
   const at = regions.filter((region) => region.state === 'active').map((region) => region.label);
   const parts = [
-    counts.pagesTotal != null ? `${counts.pagesDone} of ${counts.pagesTotal} pages built` : `${plural(counts.pagesDone, 'page')} started`,
+    counts.pagesTotal != null ? `${counts.pagesDone} of ${counts.pagesTotal} pages built${counts.pagesKept ? ` (${counts.pagesKept} more from the last run)` : ''}` : `${plural(counts.pagesDone, 'page')} started`,
     counts.sectionsTotal != null ? `${counts.sectionsBuilt} of ${counts.sectionsTotal} sections` : `${plural(counts.sectionsBuilt, 'section')} written`,
     plural(counts.files, 'theme file'),
   ];

@@ -354,6 +354,32 @@ describe('the store password reaches the build', () => {
     expect(await decryptCipher((await db.getFactoryJob(job.id))!.storefront_password_cipher)).toBe('from-the-store');
   });
 
+  // 2026-12-15: Rebuild skipped this check, so on a locked store it stopped again at its first page check.
+  it('Rebuild on a locked store with no password asks for it first, and the box then says Save and rebuild', async () => {
+    const { factoryScheduler } = await import('../server/factory/scheduler');
+    const rebuild = vi.spyOn(factoryScheduler, 'rebuild').mockResolvedValue(undefined as never);
+    const shopC = `pwrebuild-${Math.random().toString(36).slice(2, 8)}.myshopify.com`;
+    const { workspace } = await fixture('pw-rebuild');
+    const job = await newJob(workspace, { store: shopC });
+    await db.updateFactoryJob(job.id, { status: 'converged', status_detail: 'Done' });
+    sync.setStorefrontLockCheckForTests(async () => true);
+    const refused = await fetch(`${base}/jobs/${job.id}/rebuild`, { method: 'POST' });
+    expect(refused.status).toBe(409);
+    const body = await refused.json();
+    expect(body.code).toBe('STORE_PASSWORD_MISSING');
+    expect(body.error).toContain('then press Save and rebuild');
+    expect(rebuild).not.toHaveBeenCalled();
+    const shown = (await (await fetch(`${base}/jobs/${job.id}`)).json()).job;
+    expect(shown).toMatchObject({ status: 'blocked', needs_store_password: true, store_password_resume: true, store_password_rebuild: true });
+    expect(shown.status_detail).toMatch(/^Waiting for the store password to rebuild/);
+    // With the password saved, Rebuild runs.
+    expect((await fetch(`${base}/jobs/${job.id}/storefront-password`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'Blue-Door-7' }) })).status).toBe(200);
+    const again = await fetch(`${base}/jobs/${job.id}/rebuild`, { method: 'POST' });
+    expect((await again.json().catch(() => ({}))).code).not.toBe('STORE_PASSWORD_MISSING');
+    expect(rebuild).toHaveBeenCalledTimes(1);
+    rebuild.mockRestore();
+  });
+
   it('"Remove keys" really clears the build\'s keys and password', async () => {
     const shopB = `pwpurge-${Math.random().toString(36).slice(2, 8)}.myshopify.com`;
     const { workspace } = await fixture('pw-purge');

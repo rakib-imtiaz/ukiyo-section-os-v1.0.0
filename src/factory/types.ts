@@ -17,6 +17,8 @@ export interface Job {
   needs_store_password?: boolean;
   /** The password stop came from a build step: saving the password resumes the build (not a check). */
   store_password_resume?: boolean;
+  /** The password stop came from Rebuild: saving the password starts the rebuild. */
+  store_password_rebuild?: boolean;
   /** Web: the cost estimate (server/hosted/estimate-flow.ts estimateView): credits only. */
   estimate?: JobEstimate;
   /** The time the build really ran: its sessions added up, pauses left out (server/factory/run-time.ts).
@@ -227,11 +229,13 @@ export function buildIdFromHash(hash: string): string | null {
 }
 
 /** The Rebuild confirmation — the same on the card menu and in the panel. */
+// What Rebuild keeps and what starts again (owner 2026-12-14 saw a full file tree right after Rebuild
+// and asked why): scheduler.ts rebuild() keeps the theme files and the draft theme on purpose.
 export const rebuildText = (job?: Pick<Job, 'delivery'> | null) => (isDownloadJob(job)
-  ? 'Manasites starts this build again from the first step. It can use what is left of its budget, and its earlier rounds are cleared from the timeline. When it finishes, you download the new theme zip.'
+  ? 'Manasites starts this build again from the first step. Kept: the theme files from the last run. The new run checks the pages already built and writes them again only where they need it. It can use what is left of its budget, and its earlier rounds are cleared from the timeline. When it finishes, you download the new theme zip.'
   : isHosted()
-  ? 'Manasites starts this build again from the first step, in the same store. It can use what is left of its budget, and its earlier rounds are cleared from the timeline.'
-  : 'Manasites starts this build again from the first step, on the same store with the same connection. The last run’s reports are kept in the project folder; its rounds are cleared from this timeline.');
+  ? 'Manasites starts this build again from the first step, in the same store. Kept: the theme files and the draft theme from the last run. The new run checks the pages already built and writes them again only where they need it. It can use what is left of its budget, and its earlier rounds are cleared from the timeline.'
+  : 'Manasites starts this build again from the first step, on the same store with the same connection. Kept: the theme files and the draft theme from the last run. The new run checks the pages already built and writes them again only where they need it. The last run’s reports stay in the project folder; its rounds are cleared from this timeline.');
 
 /** "under 1 min", "12 min", "1 h 5 min" — the one way build times are written. */
 /** A build's speed (server/factory/build-speed.ts, desktop only): pages at the same time. */
@@ -393,6 +397,8 @@ export interface BuildProgress {
   cost?: { kind: 'credits' | 'engine'; usd: number; budgetUsd: number | null; live: boolean } | null;
   /** Manasites Cloud builds: the real step list the Cloud planned (ids, titles, states — never prompts). */
   steps?: BuildStep[];
+  /** Step builds after Rebuild: routes of pages already built in the last run (qa/state/already-built.json). */
+  kept?: string[];
   /** What the build is doing or waiting on right now; null when no session runs. */
   live?: LiveStatus | null;
   stepTotals?: { done: number; total: number };

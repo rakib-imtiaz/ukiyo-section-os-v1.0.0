@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { access, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { NextFunction, Request, Response } from 'express';
-import { Router } from 'express';
+import express, { Router } from 'express';
 import { config } from '../config';
 import { NO_BROWSER_TEXT, detectEngines, pageCheckBrowserMissing, resolveExtensions } from '../browser';
 import { centeredWindowArgs, chromeProfileInUse, prepareFreshWindow } from '../window-placement';
@@ -23,7 +23,8 @@ import { fetchAppSecretViaPartnerApi } from './partner-api';
 import { pageProgress, stepProgressSummary, writeAlreadyBuilt } from './progress';
 import { aiNow, registerAcceptedIssues } from './accepted-issues';
 import { checkProgressOf } from './qa';
-import { buildThemeIsLive, storefrontLocked, storePasswordWorks, syncStatus, uploadToDraft } from './theme-sync';
+import { boundThemeId, buildThemeIsLive, storefrontLocked, storePasswordWorks, syncStatus, uploadToDraft } from './theme-sync';
+import { PROXY_TOKEN_TEXT, STORE_PROXY_CONTENT_TYPE, judgeStoreCall, liveThemeId, madeFromGraphql, madeFromRest, madeItems, readOperations, rememberMade, storeProxyOn } from './store-proxy';
 import { downloadName, exportState, savedExport, setupZipPath, startExport } from './theme-export';
 import { PENDING_STORE_URL, forgetDownloadBuild, leaseProblem } from './build-stores';
 import { ChatError, applyProposal, askForChange, cancelProposal, chatBusy, chatView, forgetChat, undoChange } from './chat';
@@ -46,7 +47,7 @@ import { forgetJob, hostedEngineCap, writeBudget } from '../hosted/holds';
 import { answerBigger, estimateView, hardLimitText, recordStartEstimate, waitsForAnswer } from '../hosted/estimate-flow';
 import { hostedCloud } from '../hosted/cloud';
 import { MAX_BUDGET_USD } from '../hosted/config';
-import { HOSTED_BUDGET_STOP, STORE_LOCKED_DETAIL, dedupeActivity, hostedActivityText, hostedDetail, needsStorePassword, storePasswordResume } from './customer-text';
+import { HOSTED_BUDGET_STOP, STORE_LOCKED_DETAIL, STORE_REBUILD_LOCKED_DETAIL, dedupeActivity, hostedActivityText, hostedDetail, needsStorePassword, storePasswordRebuild, storePasswordResume } from './customer-text';
 import { liveSnapshot } from './live-status';
 import { checkWorkspaceFile, listWorkspaceDir, readWorkspaceText, sendWorkspaceFile, tailWorkspaceText, writeWorkspaceFile } from './safe-files';
 import { jobRedactor, redactStrings, rememberJobToken } from './redact';
@@ -93,11 +94,13 @@ function publicJob(job: FactoryJobRecord, cost?: JobCost) {
   const needs_store_password = needsStorePassword(job);
   // store_password_resume: the stop came from a build step, so saving the password resumes the build.
   const store_password_resume = needs_store_password && storePasswordResume(job);
-  if (!config.hosted) return { ...rest, running: factoryScheduler.isRunning(job.id), checkProgress, referenceLabel, needs_store_password, store_password_resume };
+  // store_password_rebuild: the stop came from Rebuild, so saving the password starts the rebuild.
+  const store_password_rebuild = store_password_resume && storePasswordRebuild(job);
+  if (!config.hosted) return { ...rest, running: factoryScheduler.isRunning(job.id), checkProgress, referenceLabel, needs_store_password, store_password_resume, store_password_rebuild };
   // Hosted mode: no server paths or account ids in the browser.
   const { workspace_path: _workspace, account_id: _account, ...visible } = rest;
   // A download build runs on a Manasites build store: its address is never shown to the customer.
-  return { ...visible, ...(job.delivery === 'download' ? { store_url: '' } : {}), workspace_path: '', status_detail: hostedDetail(job.status_detail), error: hostedDetail(job.error), running: factoryScheduler.isRunning(job.id), checkProgress, referenceLabel, needs_store_password, store_password_resume, ...(cost ? { cost } : {}) };
+  return { ...visible, ...(job.delivery === 'download' ? { store_url: '' } : {}), workspace_path: '', status_detail: hostedDetail(job.status_detail), error: hostedDetail(job.error), running: factoryScheduler.isRunning(job.id), checkProgress, referenceLabel, needs_store_password, store_password_resume, store_password_rebuild, ...(cost ? { cost } : {}) };
 }
 
 // --- Hosted mode: who may call what -------------------------------------------------------------
@@ -122,12 +125,15 @@ const HOSTED_ROUTES: Array<[string, RegExp]> = [
   ['GET', /^\/intake\/preview\/[^/]+(\/screenshot)?$/], ['POST', /^\/intake\/preview\/[^/]+\/stop$/],
 ];
 const MINT_PATH = /^\/jobs\/[^/]+\/mint-token$/;
+/** The store proxy (store-proxy.ts): a running build's own processes, checked by its run key. */
+const STORE_PROXY_PATH = /^\/jobs\/[^/]+\/store\//;
 export function hostedRouteAllowed(method: string, routePath: string): boolean {
   const verb = method === 'HEAD' ? 'GET' : method;
   return HOSTED_ROUTES.some(([allowed, pattern]) => allowed === verb && pattern.test(routePath));
 }
 async function hostedGuard(request: Request, response: Response, next: NextFunction) {
   if (request.method === 'POST' && MINT_PATH.test(request.path)) { next(); return; }
+  if (STORE_PROXY_PATH.test(request.path)) { next(); return; }
   await requireHostedAccount(request, response, () => {
     if (!hostedRouteAllowed(request.method, request.path)) { response.status(404).json({ error: 'Not available.' }); return; }
     next();
@@ -232,7 +238,13 @@ function runCalibration(script: string): Promise<CalibrationOutcome> {
 export function createFactoryRouter() {
   const router = Router();
   // Desktop/internal: this machine only. Hosted: a signed-in account, on the allowed routes only.
-  router.use(requireFactoryEnabled, config.hosted ? hostedGuard : requireLoopback, rateLimit(300));
+  // The store proxy is not counted: a theme upload sends hundreds of calls, Shopify limits them itself,
+  // and only a running build's own processes (run key) get through it.
+  const limited = rateLimit(300);
+  router.use(requireFactoryEnabled, config.hosted ? hostedGuard : requireLoopback, (request: Request, response: Response, next: NextFunction) => {
+    if (STORE_PROXY_PATH.test(request.path)) { next(); return; }
+    limited(request, response, next);
+  });
 
   /** The job named in the URL — 404 when it doesn't exist or (hosted mode) belongs to another account. */
   /** 2026-12-13 (store safety audit): a run that would write to the theme refuses (409) when the build's
@@ -252,7 +264,7 @@ export function createFactoryRouter() {
     response.status(409).json({ error: NO_BROWSER_TEXT });
     return true;
   };
-  const storePasswordMissing = async (job: FactoryJobRecord, response: Response): Promise<boolean> => {
+  const storePasswordMissing = async (job: FactoryJobRecord, response: Response, rebuild = false): Promise<boolean> => {
     if (job.delivery === 'download' || job.storefront_password_cipher) return false;
     const shop = normalizeShop(job.store_url);
     // The saved store has the password (typed on another build of this store, or saved while the job
@@ -262,11 +274,11 @@ export function createFactoryRouter() {
     if (!shop || await storefrontLocked(shop) !== true) return false;
     const updated = job.status === 'draft'
       ? job
-      : await db.updateFactoryJob(job.id, { status: 'blocked', status_detail: STORE_LOCKED_DETAIL });
+      : await db.updateFactoryJob(job.id, { status: 'blocked', status_detail: rebuild ? STORE_REBUILD_LOCKED_DETAIL : STORE_LOCKED_DETAIL });
     if (updated && updated !== job) await db.syncCloneProjectFromJob(updated).catch(() => {});
     // Where to type it, in words the customer can follow from any screen (owner 2026-12-15: "i dont
     // know where the build page is"). On the build page itself the app also jumps to the box.
-    response.status(409).json({ error: `Your store asks visitors for a password, and this build has none saved. Open the build “${job.name}” from All builds, type the store password in the Store password box at the top of its page, then press Save and resume.`, code: 'STORE_PASSWORD_MISSING', job: publicJob(updated ?? job) });
+    response.status(409).json({ error: `Your store asks visitors for a password, and this build has none saved. Open the build “${job.name}” from All builds, type the store password in the Store password box at the top of its page, then press ${rebuild ? 'Save and rebuild' : 'Save and resume'}.`, code: 'STORE_PASSWORD_MISSING', job: publicJob(updated ?? job) });
     return true;
   };
   /** Rebuild of a build whose theme is live: forget that theme and give the next one its own name, so the
@@ -557,28 +569,35 @@ export function createFactoryRouter() {
   // never through the proxy. The key is random per run and ends with the run (mint-keys.ts); the
   // scheduler hands it to the run's processes in FACTORY_MINT_KEY. Caddy also answers 404 for this path
   // (deploy/app/manasites.caddy).
-  router.post('/jobs/:id/mint-token', handle(async (request, response) => {
+  /** The caller is a process of a RUNNING build of this job, on this machine, with the run's key. When
+   *  it is not, the refusal is sent and null comes back. */
+  const runCaller = async (request: Request, response: Response): Promise<FactoryJobRecord | null> => {
     // Hosted builds run on the server in production too, so their scripts need it there (still
     // this machine only, still the run's key).
-    if (config.production && !config.hosted) { response.status(404).json({ error: 'Token minting is disabled in production.' }); return; }
+    if (config.production && !config.hosted) { response.status(404).json({ error: 'Token minting is disabled in production.' }); return null; }
     // Through the proxy = from the internet: the route does not exist there.
-    if (cameThroughProxy(request)) { response.status(404).json({ error: 'Not available.' }); return; }
-    if (!isLoopback(request)) { response.status(403).json({ error: 'Token minting is available on localhost only.' }); return; }
+    if (cameThroughProxy(request)) { response.status(404).json({ error: 'Not available.' }); return null; }
+    if (!isLoopback(request)) { response.status(403).json({ error: 'Token minting is available on localhost only.' }); return null; }
     const job = await db.getFactoryJob(String(request.params.id));
-    if (!job) { response.status(404).json({ error: 'Job not found.' }); return; }
+    if (!job) { response.status(404).json({ error: 'Job not found.' }); return null; }
     const provided = String(request.headers['x-factory-mint-key'] ?? '');
     const check = factoryScheduler.isRunning(job.id) ? checkMintKey(job.id, provided) : 'no-run';
-    if (check === 'no-run') { response.status(404).json({ error: 'No run of this build is active.' }); return; }
-    if (check !== 'ok') { response.status(401).json({ error: 'Invalid or missing mint key.' }); return; }
-    if (config.hosted && hostedConfig.demo) { response.status(503).json({ error: DEMO_STORE }); return; }
+    if (check === 'no-run') { response.status(404).json({ error: 'No run of this build is active.' }); return null; }
+    if (check !== 'ok') { response.status(401).json({ error: 'Invalid or missing mint key.' }); return null; }
+    if (config.hosted && hostedConfig.demo) { response.status(503).json({ error: DEMO_STORE }); return null; }
     // SEC-05: a download build may use its build store's keys only while it holds that store.
     const lease = await leaseProblem(job);
-    if (lease) { response.status(409).json({ error: lease }); return; }
+    if (lease) { response.status(409).json({ error: lease }); return null; }
+    return job;
+  };
 
+  /** A fresh store token for the job, made here (OAuth client_credentials) from its stored keys. */
+  type Minted = { ok: true; token: string; scope: string; host: string } | { ok: false; status: number; error: string };
+  const mintStoreToken = async (job: FactoryJobRecord): Promise<Minted> => {
     let clientId: string;
     let clientSecret: string;
     try { clientId = decrypt(job.client_id_cipher); clientSecret = decrypt(job.client_secret_cipher); }
-    catch { response.status(500).json({ error: 'Could not decrypt the stored credentials for this job.' }); return; }
+    catch { return { ok: false, status: 500, error: 'Could not decrypt the stored credentials for this job.' }; }
 
     const shop = normalizeShop(job.store_url) ?? new URL(job.store_url).host;
     let minted: { access_token: string; scope?: string };
@@ -587,13 +606,12 @@ export function createFactoryRouter() {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ client_id: clientId, client_secret: clientSecret, grant_type: 'client_credentials' }),
       });
-      if (!mintResponse.ok) { response.status(502).json({ error: `Token mint failed: HTTP ${mintResponse.status}. Check that the custom app is still installed and its credentials are current.` }); return; }
+      if (!mintResponse.ok) return { ok: false, status: 502, error: `Token mint failed: HTTP ${mintResponse.status}. Check that the custom app is still installed and its credentials are current.` };
       minted = await mintResponse.json() as { access_token: string; scope?: string };
       // SEC-11: the build's logs and outputs hide this token by its value from now on.
       if (typeof minted.access_token === 'string') rememberJobToken(job.id, minted.access_token);
     } catch (error) {
-      response.status(502).json({ error: `Token mint request failed: ${error instanceof Error ? error.message : 'unknown error'}` });
-      return;
+      return { ok: false, status: 502, error: `Token mint request failed: ${error instanceof Error ? error.message : 'unknown error'}` };
     }
 
     // Resolve the canonical myshopify host (store_url may carry a custom/alias domain form).
@@ -602,8 +620,97 @@ export function createFactoryRouter() {
       const shopResponse = await fetch(`https://${shop}/admin/api/${config.shopify.apiVersion}/shop.json`, { headers: { 'X-Shopify-Access-Token': minted.access_token } });
       if (shopResponse.ok) host = ((await shopResponse.json()) as { shop: { myshopify_domain: string } }).shop.myshopify_domain;
     } catch { /* fall back to the request host */ }
+    return { ok: true, token: minted.access_token, scope: minted.scope ?? '', host };
+  };
 
-    response.json({ access_token: minted.access_token, scope: minted.scope ?? '', host, expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() });
+  // The store proxy keeps the token here, never in the session (30 min, then a new one).
+  const proxyTokens = new Map<string, { token: string; scope: string; host: string; at: number }>();
+  const proxyToken = async (job: FactoryJobRecord): Promise<Minted> => {
+    const cached = proxyTokens.get(job.id);
+    if (cached && Date.now() - cached.at < 30 * 60_000) return { ok: true, token: cached.token, scope: cached.scope, host: cached.host };
+    const minted = await mintStoreToken(job);
+    if (minted.ok) proxyTokens.set(job.id, { token: minted.token, scope: minted.scope, host: minted.host, at: Date.now() });
+    return minted;
+  };
+
+  router.post('/jobs/:id/mint-token', handle(async (request, response) => {
+    const job = await runCaller(request, response);
+    if (!job) return;
+    const minted = storeProxyOn() ? await proxyToken(job) : await mintStoreToken(job);
+    if (!minted.ok) { response.status(minted.status).json({ error: minted.error }); return; }
+    const expires_at = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    // Store proxy on: the session gets the address of the proxy, never the token (store-proxy.ts).
+    if (storeProxyOn()) {
+      const local = request.socket.localAddress ?? '';
+      const hostPart = local.includes(':') && !local.startsWith('::ffff:') ? `[${local}]` : '127.0.0.1';
+      response.json({ access_token: PROXY_TOKEN_TEXT, scope: minted.scope, host: minted.host, expires_at, proxy_url: `http://${hostPart}:${request.socket.localPort}/api/factory/jobs/${encodeURIComponent(job.id)}/store` });
+      return;
+    }
+    response.json({ access_token: minted.token, scope: minted.scope, host: minted.host, expires_at });
+  }));
+
+  // The store proxy (store safety audit item 5, store-proxy.ts): a running build's scripts send their
+  // Admin API calls here, this app checks each one against the store owner's content rule, then sends
+  // it to Shopify with the token. Same callers as the mint route. Off until MANASITES_STORE_PROXY=1.
+  router.use('/jobs/:id/store', express.raw({ type: STORE_PROXY_CONTENT_TYPE, limit: '40mb' }), handle(async (request, response) => {
+    if (!storeProxyOn()) { response.status(404).json({ errors: 'Not available.' }); return; }
+    const job = await runCaller(request, response);
+    if (!job) return;
+    const match = /^\/admin\/api\/(\d{4}-\d{2}|unstable)\/([^?]+)$/.exec(request.path);
+    if (!match) { response.status(404).json({ errors: 'Only Shopify Admin API addresses (/admin/api/<version>/…) go through Manasites.' }); return; }
+    const [, version, apiPath] = match;
+    // No way out of /admin/api/ (an encoded "..", a double slash): plain path parts only.
+    if (!/^[A-Za-z0-9_./-]+$/.test(apiPath) || apiPath.includes('..') || apiPath.includes('//')) { response.status(400).json({ errors: 'Manasites sends only plain Admin API paths to the store.' }); return; }
+    let body: unknown = null;
+    let sent: Buffer | null = null;
+    if (Buffer.isBuffer(request.body)) {
+      sent = request.body.length ? request.body : null;
+      if (sent) { try { body = JSON.parse(sent.toString('utf8')); } catch { response.status(400).json({ errors: 'The body is not JSON.' }); return; } }
+    } else if (request.body && typeof request.body === 'object' && Object.keys(request.body as object).length) {
+      body = request.body;
+      sent = Buffer.from(JSON.stringify(body));
+    }
+    const minted = await proxyToken(job);
+    if (!minted.ok) { response.status(minted.status).json({ errors: minted.error }); return; }
+    const shop = normalizeShop(job.store_url) ?? minted.host;
+    const draft = boundThemeId(job, minted.host) ?? boundThemeId(job, shop);
+    const verdict = judgeStoreCall({ method: request.method, apiPath, body }, {
+      liveThemeId: await liveThemeId(minted.host, minted.token, config.shopify.apiVersion),
+      draftThemeId: draft != null ? String(draft) : null,
+      made: await madeItems(job.id),
+    });
+    if (!verdict.ok) {
+      console.warn(`[store-proxy] ${job.id}: refused ${request.method} ${apiPath}: ${verdict.reason}`);
+      // Shopify's own error form ({ errors }), so the build's scripts print it as they print Shopify's.
+      response.status(403).json({ errors: `Manasites refused this store call: ${verdict.reason}` });
+      return;
+    }
+    const query = request.originalUrl.includes('?') ? request.originalUrl.slice(request.originalUrl.indexOf('?')) : '';
+    const method = request.method.toUpperCase();
+    const upstream = await fetch(`https://${minted.host}/admin/api/${version}/${apiPath}${query}`, {
+      method,
+      headers: { 'X-Shopify-Access-Token': minted.token, Accept: 'application/json', ...(sent ? { 'Content-Type': 'application/json' } : {}) },
+      body: sent && method !== 'GET' && method !== 'HEAD' ? new Uint8Array(sent) : undefined,
+      signal: AbortSignal.timeout(180_000),
+    });
+    const answer = Buffer.from(await upstream.arrayBuffer());
+    if (upstream.ok && verdict.record) {
+      try {
+        const parsed = JSON.parse(answer.toString('utf8'));
+        const items = verdict.record === 'rest'
+          ? madeFromRest(parsed)
+          : madeFromGraphql(parsed, readOperations(String((body as { query?: unknown }).query)).filter((operation) => operation.kind === 'mutation').flatMap((operation) => operation.fields));
+        await rememberMade(job.id, items);
+      } catch (error) { console.warn(`[store-proxy] ${job.id}: could not note what was made: ${error instanceof Error ? error.message : error}`); }
+    }
+    for (const name of ['content-type', 'x-shopify-shop-api-call-limit', 'retry-after', 'x-request-id']) {
+      const value = upstream.headers.get(name);
+      if (value) response.setHeader(name, value);
+    }
+    // Next-page links point back here, so a script that follows them stays on the proxy.
+    const link = upstream.headers.get('link');
+    if (link) response.setHeader('link', link.split(`https://${minted.host}/admin/api/`).join(`${request.protocol}://${request.get('host')}${request.baseUrl}/admin/api/`));
+    response.status(upstream.status).send(answer);
   }));
 
   router.post('/jobs/:id/rebuild', handle(async (request, response) => {
@@ -613,6 +720,9 @@ export function createFactoryRouter() {
     if (chatInTheWay(target, response)) return;
     if (factoryScheduler.isRunning(target.id)) { response.status(409).json({ error: 'Job is currently running.' }); return; }
     if (await storeBusy(target, response)) return;
+    // 2026-12-15: a locked store with no saved password stopped the rebuild again at its first page
+    // check. Now Rebuild asks for the password first, like Start, Retry and Check.
+    if (await storePasswordMissing(target, response, true)) return;
     // 2026-12-13 (store safety audit): the build's theme is live now: Rebuild makes a NEW draft theme.
     if (await buildThemeIsLive(target) === true) await startNewDraftTheme(target);
     if (!(await holdRun(target, response))) return;
@@ -916,6 +1026,12 @@ export function createFactoryRouter() {
     // Current step: a Cloud build's own step list, else the newest "Phase N" the build's log mentions.
     let step: { n: string; label: string } | null = null;
     const cloudSteps = await stepProgressSummary(job.workspace_path);
+    // Pages that Rebuild found built from the last run (qa/state/already-built.json): the build map
+    // says "from the last run" for them until the new run has built them again (owner 2026-12-14).
+    const kept = cloudSteps ? await readFile(path.join(job.workspace_path, 'qa', 'state', 'already-built.json'), 'utf8').then((text) => {
+      const list = (JSON.parse(text) as { pages?: Array<{ route?: unknown }> }).pages;
+      return Array.isArray(list) ? list.map((page) => page.route).filter((route): route is string => typeof route === 'string').slice(0, 500) : [];
+    }, () => [] as string[]) : [];
     if (cloudSteps) {
       step = job.status === 'cloning' ? cloudSteps.step : null;
     } else {
@@ -949,6 +1065,7 @@ export function createFactoryRouter() {
       step, planned, pages: pages.map(({ template: _template, ...page }) => page),
       // A build that isn't building right now (paused, blocked, crashed mid-step) runs no step, whatever
       // the last saved list says.
+      ...(kept.length ? { kept } : {}),
       ...(cloudSteps ? { steps: job.status === 'cloning' ? cloudSteps.steps : cloudSteps.steps.map((entry) => (entry.status === 'running' ? { ...entry, status: 'pending' as const } : entry)), stepTotals: { done: cloudSteps.done, total: cloudSteps.total } } : {}),
       totals: { pagesPlanned: pages.length, pagesStarted: pages.filter((page) => page.hasTemplate).length, pagesDone: pages.filter((page) => page.built >= page.planned).length, sectionsPlanned, sectionsBuilt, changedThisRun },
       files, startedAt, elapsedMs, activeMs, etaMs,

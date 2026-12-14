@@ -30,6 +30,8 @@ const STORE_PASSWORD_STOP = /storefront password page (?:showed instead of the t
  *  on a locked store with no password (routes.ts storePasswordMissing). */
 const RECIPE_PASSWORD_BLOCK = /^#\s*BLOCKED[\s\S]*(?:password-protected|redirects? to `?\/password|store pass:)/i;
 export const STORE_LOCKED_DETAIL = 'Waiting for the store password: your store asks visitors for a password, so the build cannot open its pages. Enter the store password below, then press Save and resume. Everything built so far is kept.';
+/** Rebuild on a locked store with no password (routes.ts /jobs/:id/rebuild): saving it starts the rebuild. */
+export const STORE_REBUILD_LOCKED_DETAIL = 'Waiting for the store password to rebuild: your store asks visitors for a password, so the rebuild cannot open its pages. Enter the store password below, then press Save and rebuild.';
 export const STORE_PASSWORD_RESUME_TEXT = 'The build could not open your store: it asks visitors for a password. Enter the store password below, then press Save and resume. Everything built so far is kept.';
 
 /** True when a build stopped because its check could not get past the store's password page. */
@@ -45,6 +47,11 @@ export function storePasswordResume(job: { status_detail?: string | null; delive
   if (job.delivery === 'download') return false;
   const text = job.status_detail ?? '';
   return text.startsWith('Waiting for the store password') || RECIPE_PASSWORD_BLOCK.test(text);
+}
+
+/** The password stop came from Rebuild: saving the password starts the rebuild (not a resume). */
+export function storePasswordRebuild(job: { status_detail?: string | null; delivery?: string | null }): boolean {
+  return job.delivery !== 'download' && (job.status_detail ?? '').startsWith('Waiting for the store password to rebuild');
 }
 
 /** A check that could not open most pages of the customer's website. */

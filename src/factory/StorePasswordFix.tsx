@@ -42,7 +42,9 @@ export function StorePasswordFix({ busy, onSave, actionLabel = 'Save and run che
           className="h-10 min-w-0 flex-1 basis-56 rounded-lg border border-border bg-background px-3 text-[14px] font-medium text-foreground"
           placeholder="The password visitors type to open your store"
         />
-        <button type="submit" className="jd-btn jd-btn--primary" disabled={busy || saving || !password.trim()}>
+        {/* Never squeezed: on a narrow screen it goes under the field (2026-12-15: at 390 px it showed "and",
+            because glass.css gives .jd-btn "flex: 1" on phones; the inline style wins over it). */}
+        <button type="submit" className="jd-btn jd-btn--primary whitespace-nowrap" style={{ flex: '0 0 auto' }} disabled={busy || saving || !password.trim()}>
           {saving ? <Loader2 className="animate-spin" /> : <KeyRound />} {actionLabel}
         </button>
       </div>

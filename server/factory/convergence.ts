@@ -25,6 +25,7 @@ import { resourcePath } from '../runtime-paths';
 import { killTree, ownProcessGroup } from '../platform/proc';
 import { hostedConfig } from '../hosted/config';
 import { effectiveSpeed, readBuildSpeed, speedWake } from './build-speed';
+import { holdPcSlot, pcGate, pcWake, releasePcSlot, type PcWait } from './pc-slots';
 import { exportWhenFinished } from './theme-export';
 import { localRecipe, localStepService, type StepCall } from './step-service';
 import { envAny } from '../../engine/src/env-names';
@@ -760,6 +761,7 @@ async function runStepBuild(job: FactoryJobRecord, settings: FactorySettings, co
   let limit = await slotLimit();
   let ranSteps = 0;
   let recreated = false;
+  let notedMemory = false;
   // D2: the Cloud said another computer builds this store (set by /next; the loop then waits).
   let busy: CloudRequestError | null = null;
   // D2: this build holds its store (a /next went through): beat every heartbeatMs until it ends.
@@ -844,6 +846,7 @@ async function runStepBuild(job: FactoryJobRecord, settings: FactorySettings, co
       return { id: step.id, result };
     })();
     running.set(step.id, { step, handle, ended });
+    if (!config.hosted) holdPcSlot(job.id, step.id);
     ranSteps += 1;
     await save();
     // Stopped during those awaits: the kill hook already ran — stop this one too, and leave the
@@ -869,7 +872,15 @@ async function runStepBuild(job: FactoryJobRecord, settings: FactorySettings, co
       // 1. Fill the free slots — never while stopping, and never past a step that must run alone.
       let answer: NextAnswer | null = null;
       limit = await slotLimit();
+      // G4 + G5 (desktop): the computer's limits over all builds (pc-slots.ts) come before the
+      // build's own speed: the most sessions at once, 20 s between starts, enough free memory.
+      let pcWait: PcWait | null = null;
       while (!stop && !control.signal.aborted && running.size < limit) {
+        pcWait = config.hosted ? null : pcGate();
+        if (pcWait) {
+          if (pcWait.reason === 'memory' && running.size && !notedMemory) { notedMemory = true; await noteActivity(workspace, `${pcWait.text.replace(/^Waiting for memory: /, 'Memory is low: ')} Pages already running carry on.`); }
+          break;
+        }
         try {
           build = await syncPages(job, build, call);
           const finished = unackedBatch(progress.unacked);
@@ -921,6 +932,17 @@ async function runStepBuild(job: FactoryJobRecord, settings: FactorySettings, co
         }
       }
 
+      if (pcWait && running.size === 0 && !stop && !control.signal.aborted) {
+        // Nothing of this build runs, and the computer is full (other builds) or short of memory:
+        // wait until a session ends anywhere, or a short while, then ask again.
+        await save();
+        if (pcWait.text) await transition(job.id, 'cloning', pcWait.text);
+        const wake = pcWake(pcWait.waitMs);
+        await Promise.race([wake.promise, pauseFor(pcWait.waitMs, control.signal)]);
+        wake.cancel();
+        continue;
+      }
+
       if (running.size === 0) {
         if (!stop && !control.signal.aborted) {
           if (answer?.done) done = true;
@@ -932,12 +954,17 @@ async function runStepBuild(job: FactoryJobRecord, settings: FactorySettings, co
       // 2. Wait for a running step to end, report it, then go round again. A faster speed (or the end
       // of a busy slow-down) wakes the loop at once, so it can start more pages (desktop).
       const speedUp = config.hosted ? null : speedWake(job.id);
-      const first = await Promise.race([...[...running.values()].map((entry) => entry.ended), ...(speedUp ? [speedUp.promise.then(() => null)] : [])]);
+      // A free start on the computer (the 20 s gap passed, memory came back, another build's session
+      // ended) also wakes it, when this build waits for one.
+      const pcFree = pcWait && running.size < limit ? pcWake(pcWait.waitMs) : null;
+      const first = await Promise.race([...[...running.values()].map((entry) => entry.ended), ...(speedUp ? [speedUp.promise.then(() => null)] : []), ...(pcFree ? [pcFree.promise.then(() => null)] : [])]);
       speedUp?.cancel();
+      pcFree?.cancel();
       if (!first) continue;
       const ended = first;
       const entry = running.get(ended.id)!;
       running.delete(ended.id);
+      releasePcSlot(job.id, ended.id);
       // Transcripts: just this session's while other steps still run in the same folder.
       const sessionId = entry.handle.sessionId();
       await cleanTranscripts(job, running.size ? (sessionId ? [sessionId] : []) : undefined);
@@ -996,6 +1023,7 @@ async function runStepBuild(job: FactoryJobRecord, settings: FactorySettings, co
       await Promise.allSettled([...running.values()].map((entry) => entry.ended));
       running.clear();
     }
+    releasePcSlot(job.id);
     control.registerKill(null);
     await cleanTranscripts(job);
   }
@@ -1355,12 +1383,14 @@ async function runFixSteps(job: FactoryJobRecord, iteration: number, regressed: 
     await savePromptCopy(workspace, step.id, prompt);
     const handle = spawnFixStep(job, { id: step.id, kind: step.kind, iteration, prompt, signal: step.signal, maxTurns: step.maxTurns, label: step.label, capUsd: step.capUsd, maxContext: step.maxContext }, step.model, settings.secretScrub, { inactivityMs: min(settings.inactivityTimeoutMin), wallClockMs: min(settings.fixTimeoutMin) });
     running.set(step.id, { step, handle, startedAt: Date.now(), promptChars: prompt.length, ended: handle.result.then((result) => ({ id: step.id, result })) });
+    if (!config.hosted) holdPcSlot(job.id, step.id);
     if (control.signal.aborted) { void handle.kill('killed'); return; }
     await transition(job.id, 'fixing', describe());
   };
   const settle = async (id: string, result: RunResult) => {
     const entry = running.get(id)!;
     running.delete(id);
+    releasePcSlot(job.id, id);
     const { step } = entry;
     const summary = await readFile(signalOf(step), 'utf8').then((text) => text.trim().slice(0, 1500), () => null);
     await appendFixRecord(job, {
@@ -1383,7 +1413,19 @@ async function runFixSteps(job: FactoryJobRecord, iteration: number, regressed: 
     const ended = await Promise.race([...running.values()].map((entry) => entry.ended));
     await settle(ended.id, ended.result);
   };
+  // G4 + G5 (desktop): wait while the computer is full or short of memory (only with nothing of this
+  // round running: a running step ends first and frees its place).
+  const waitForPc = async () => {
+    for (let gate = config.hosted ? null : pcGate(); gate && !control.signal.aborted; gate = pcGate()) {
+      if (gate.text) await transition(job.id, 'fixing', gate.text);
+      const wake = pcWake(gate.waitMs);
+      await Promise.race([wake.promise, pauseFor(gate.waitMs, control.signal)]);
+      wake.cancel();
+    }
+  };
   const runAlone = async (step: PlannedFixStep) => {
+    if (stop || control.signal.aborted) return;
+    await waitForPc();
     if (stop || control.signal.aborted) return;
     await start(step);
     if (running.size) await waitOne();
@@ -1415,8 +1457,21 @@ async function runFixSteps(job: FactoryJobRecord, iteration: number, regressed: 
     const queue = plan.filter((step) => step.kind === 'pages');
     const limit = Math.min(2, Math.max(1, settings.pageConcurrency ?? 2));
     while (queue.length || running.size) {
-      while (!stop && !control.signal.aborted && running.size < limit && queue.length) await start(queue.shift()!);
+      while (!stop && !control.signal.aborted && running.size < limit && queue.length) {
+        if (!config.hosted && pcGate()) { if (running.size) break; await waitForPc(); continue; }
+        await start(queue.shift()!);
+      }
       if (!running.size) break;
+      // Waiting for the computer (the 20 s gap, memory) with a free place here: a step that ends or a
+      // free start, whichever comes first.
+      const gate = !config.hosted && !stop && !control.signal.aborted && queue.length && running.size < limit ? pcGate() : null;
+      if (gate) {
+        const wake = pcWake(gate.waitMs);
+        const ended = await Promise.race([...[...running.values()].map((entry) => entry.ended), wake.promise.then(() => null)]);
+        wake.cancel();
+        if (ended) await settle(ended.id, ended.result);
+        continue;
+      }
       await waitOne();
     }
     if (plan.some((step) => step.kind === 'pages')) await pushLeftovers('page steps');
@@ -1429,6 +1484,7 @@ async function runFixSteps(job: FactoryJobRecord, iteration: number, regressed: 
     }
   } finally {
     control.signal.removeEventListener('abort', onAbort);
+    releasePcSlot(job.id);
   }
 
   // One completion file for the round (the build page's reports and the next round read it).

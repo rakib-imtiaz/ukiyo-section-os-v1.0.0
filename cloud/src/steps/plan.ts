@@ -184,7 +184,11 @@ export function decideNext(plan: PlannedStep[], records: Map<string, StepRecord>
   }
   // Checks of built pages first (in page order), then pages still to build.
   candidates.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'verify' ? -1 : 1));
-  if (candidates.length) return { decision: { kind: 'issue', step: candidates[0] }, skipped };
+  // G7: never two steps on the same files at once. With nothing running, the first one always goes.
+  const free = sideBySide(plan, records, running);
+  const ready = candidates.find(free);
+  if (ready) return { decision: { kind: 'issue', step: ready }, skipped };
+  if (candidates.length) return running.size ? { decision: { kind: 'wait' }, skipped } : { decision: { kind: 'issue', step: candidates[0] }, skipped };
   if ([...running].some((id) => id.startsWith('page:') || id.startsWith('verify:'))) return { decision: { kind: 'wait' }, skipped };
 
   const final = record(records, 'final');
@@ -192,6 +196,33 @@ export function decideNext(plan: PlannedStep[], records: Map<string, StepRecord>
   if (running.size) return { decision: { kind: 'wait' }, skipped };
   if (exhausted('final')) return { decision: { kind: 'blocked', reason: `"Wrapping up" did not finish after ${MAX_TRIES} tries${final.lastDetail ? ` (${final.lastDetail})` : ''}. Press Resume to try again.` }, skipped };
   return { decision: { kind: 'issue', step: plan.find((step) => step.id === 'final')! }, skipped };
+}
+
+/**
+ * G7 (2026-12-15, build speed report; owner: "all accepted"): which candidate steps may start next
+ * to the running ones without two AI sessions writing the same theme files.
+ * - Pages on one template (six product pages share `templates/product.json`): one at a time,
+ *   their checks too.
+ * - Pages drawn by one React file (seven service pages from `Services.tsx`): the first of them is
+ *   built alone, so it makes the shared sections once; the others start after it is built (then
+ *   side by side). If the first page fails all its tries, the others may go.
+ */
+export function sideBySide(plan: PlannedStep[], records: Map<string, StepRecord>, running: Set<string>): (step: PlannedStep) => boolean {
+  const busyTemplates = new Set(plan.filter((step) => running.has(step.id) && step.page?.template).map((step) => step.page!.template!));
+  const firstOfFile = new Map<string, PlannedStep>();
+  const perFile = new Map<string, number>();
+  for (const step of plan) if (step.kind === 'page' && step.page?.file) perFile.set(step.page.file, (perFile.get(step.page.file) ?? 0) + 1);
+  for (const step of plan) if (step.kind === 'page' && step.page?.file && (perFile.get(step.page.file) ?? 0) > 1 && !firstOfFile.has(step.page.file)) firstOfFile.set(step.page.file, step);
+  return (step) => {
+    const page = step.page;
+    if (!page) return true;
+    if (page.template && busyTemplates.has(page.template)) return false;
+    if (step.kind !== 'page' || !page.file) return true;
+    const first = firstOfFile.get(page.file);
+    if (!first || first.id === step.id) return true;
+    const state = record(records, first.id);
+    return state.done || state.failuresThisSession >= MAX_TRIES;
+  };
 }
 
 /** The plan as the app shows it: ids, titles and states — never prompts. */

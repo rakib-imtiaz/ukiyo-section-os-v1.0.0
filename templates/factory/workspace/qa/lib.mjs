@@ -1,7 +1,7 @@
 // Shared helpers for every workspace script: project identity, credentials,
 // token mint (OAuth client_credentials), REST + GraphQL clients.
 // Path-agnostic: ROOT is derived from this file's location (qa/lib.mjs -> project root).
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, mkdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 export const ROOT = path.resolve(import.meta.dirname, '..');
@@ -60,6 +60,9 @@ export async function mint() {
     });
     if (!r.ok) throw new Error(`mint endpoint HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`);
     const tok = JSON.parse(await r.text());
+    // Store calls go through the Manasites app when it sends a proxy_url: the app holds the token,
+    // checks each call (only ADD; never the live theme) and sends it on. client() uses it.
+    storeProxy = typeof tok.proxy_url === 'string' && /^http:\/\/(127\.0\.0\.1|\[::1\]):\d+\//.test(tok.proxy_url) ? tok.proxy_url : null;
     return { token: tok.access_token, scope: tok.scope || '', host: tok.host || loginHost() };
   }
   const { id, secret, loginHost: host0 } = creds();
@@ -76,8 +79,22 @@ export async function mint() {
   return { token: tok.access_token, scope: tok.scope, host };
 }
 
-/** REST + GraphQL clients bound to a minted token. */
+/** Set by mint(): the Manasites app's store proxy, when it sends store calls through itself. */
+let storeProxy = null;
+
+/** REST + GraphQL clients bound to a minted token. With the store proxy, the calls go to the
+ *  Manasites app instead (same paths, same answers; a refused call answers 403 with the reason). */
 export function client(token, host) {
+  if (storeProxy) {
+    const P = { 'x-factory-mint-key': process.env.FACTORY_MINT_KEY || '', 'Content-Type': 'application/x-manasites-store' };
+    return {
+      rest: (p, init = {}) => fetch(`${storeProxy}/admin/api/${API_VER}/${p}`, { ...init, headers: P }),
+      gql: (query, variables = {}) => fetch(`${storeProxy}/admin/api/${API_VER}/graphql.json`, {
+        method: 'POST', headers: P, body: JSON.stringify({ query, variables }),
+      }),
+      host,
+    };
+  }
   const H = { 'X-Shopify-Access-Token': token, 'Content-Type': 'application/json' };
   return {
     rest: (p, init = {}) => fetch(`https://${host}/admin/api/${API_VER}/${p}`, { ...init, headers: H }),
@@ -101,4 +118,46 @@ export function pushRank(key) {
   if (key.startsWith('layout/')) return 4;
   if (key.startsWith('templates/')) return 5;
   return 6; // config/
+}
+
+/**
+ * One upload at a time per store (2026-12-15, build speed G6). Pages are built side by side (speed
+ * 2 to 4) and each one pushes. Shopify takes about 2 theme uploads a second per store, so two
+ * pushes at the same time run into 429s and can fail. A lock folder (qa/state/push.lock) makes
+ * pushes take turns. The holder refreshes it while it uploads; a lock that is not refreshed for
+ * `staleMs` (a push that crashed or was killed) is taken over. Returns the release function, or
+ * null after `waitMs` (the caller says so and pushes nothing).
+ */
+export async function takeStoreLock(root = ROOT, { staleMs = 2 * 60_000, waitMs = 20 * 60_000, refreshMs = 30_000, log = console.log } = {}) {
+  const lock = path.join(root, 'qa', 'state', 'push.lock');
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const started = Date.now();
+  let told = false;
+  for (;;) {
+    try {
+      mkdirSync(lock);
+      break;
+    } catch (error) {
+      if (error?.code === 'ENOENT') { mkdirSync(path.dirname(lock), { recursive: true }); continue; }
+      if (error?.code !== 'EEXIST') throw error;
+    }
+    let age = 0;
+    try { age = Date.now() - statSync(lock).mtimeMs; } catch { continue; }
+    if (age > staleMs) { rmSync(lock, { recursive: true, force: true }); continue; }
+    if (Date.now() - started > waitMs) return null;
+    if (!told) { log('waiting: another page is uploading to this store (uploads take turns)…'); told = true; }
+    await sleep(Math.min(1000, Math.max(50, staleMs / 4)) + Math.floor(Math.random() * 200));
+  }
+  try { writeFileSync(path.join(lock, 'owner.json'), JSON.stringify({ pid: process.pid, at: new Date().toISOString() })); } catch { /* the folder is the lock */ }
+  const keep = setInterval(() => { try { const now = new Date(); utimesSync(lock, now, now); } catch { /* gone */ } }, refreshMs);
+  keep.unref?.();
+  let held = true;
+  const release = () => {
+    if (!held) return;
+    held = false;
+    clearInterval(keep);
+    try { rmSync(lock, { recursive: true, force: true }); } catch { /* gone */ }
+  };
+  process.once('exit', release);
+  return release;
 }

@@ -558,7 +558,7 @@ function Wrap({ on, className, children }: { on: boolean; className: string; chi
 }
 
 /** page: the web app shows the build as a page with a vertical menu; the desktop app keeps the panel. */
-export function JobDetail({ jobId, onClose, onNavigate, page = false }: { jobId: string | null; onClose: () => void; onNavigate?: (view: 'terminal' | 'browser') => void; page?: boolean }) {
+export function JobDetail({ jobId, onClose, onNavigate, onChanged, page = false }: { jobId: string | null; onClose: () => void; onNavigate?: (view: 'terminal' | 'browser') => void; onChanged?: () => void; page?: boolean }) {
   const { data, refresh } = usePoll(() => jobId ? api.getJob(jobId) : Promise.resolve(null), 3000, [jobId]);
   const toast = useToast();
   const [tab, setTab] = useState<PanelTab>('timeline');
@@ -627,6 +627,11 @@ export function JobDetail({ jobId, onClose, onNavigate, page = false }: { jobId:
   const [themeId, setThemeId] = useState<number | null>(null);
   useEffect(() => { setTab('timeline'); setConfirmCancel(false); setConfirmFinish(false); setThemeId(null); setCompareFocus(null); if (panelBody.current) panelBody.current.style.minHeight = ''; }, [jobId]);
   const job: Job | undefined = data?.job;
+  // The build list behind this page asks again when this build's status changes (Rebuild, Resume, Stop,
+  // or a change by itself), so its card is right when the person goes back (owner 2026-12-14).
+  const savedOnChanged = useRef(onChanged);
+  savedOnChanged.current = onChanged;
+  useEffect(() => { if (job?.status) savedOnChanged.current?.(); }, [job?.status, job?.status_detail]);
   // A theme-zip build (web): no store links, the download is the finish step.
   const download = isDownloadJob(job);
   // Once per opened build: a build that has been checked opens on Compare (design 04's centre).
@@ -695,7 +700,7 @@ export function JobDetail({ jobId, onClose, onNavigate, page = false }: { jobId:
     catch (error) {
       // The store asks for a password and the build has none: the box is on this page, so go to it.
       if (errorCode(error) === 'STORE_PASSWORD_MISSING') {
-        toast.push({ title: 'Type the store password first', detail: 'Your store asks visitors for a password. Type it in the Store password box (now in view), then press Save and resume.', variant: 'warning' });
+        toast.push({ title: 'Type the store password first', detail: 'Your store asks visitors for a password. Type it in the Store password box (now in view), then press the Save button under it.', variant: 'warning' });
         setTab('timeline');
         await refresh();
         window.setTimeout(() => revealStop(true), 120);
@@ -706,21 +711,21 @@ export function JobDetail({ jobId, onClose, onNavigate, page = false }: { jobId:
 
   // Save the store password, then carry on: two steps, two answers under the field (owner 2026-12-15:
   // "Could not save the store password" showed when the save had worked and only the resume was refused).
-  const savePassword = async (current: Job, password: string, next: 'resume' | 'check'): Promise<string | null> => {
+  const savePassword = async (current: Job, password: string, next: 'resume' | 'check' | 'rebuild'): Promise<string | null> => {
     if (acting) return null;
     setActing(true);
     try {
       try { await api.storefrontPassword(current.id, password); }
       catch (error) { return error instanceof Error ? friendlyError(error.message) : 'The password was not saved. Try again.'; }
       try {
-        await (next === 'resume' ? api.retry(current.id) : api.check(current.id));
-        toast.push({ title: next === 'resume' ? 'Store password saved. The build carries on.' : 'Store password saved. The check is running.', variant: 'default' });
+        await (next === 'resume' ? api.retry(current.id) : next === 'rebuild' ? api.rebuild(current.id) : api.check(current.id));
+        toast.push({ title: next === 'resume' ? 'Store password saved. The build carries on.' : next === 'rebuild' ? 'Store password saved. The rebuild has started.' : 'Store password saved. The check is running.', variant: 'default' });
         return null;
       } catch (error) {
         const why = error instanceof Error ? friendlyError(error.message) : '';
         // The reason may already say when to try again; then the button is named without saying it twice.
-        const button = next === 'resume' ? 'Resume' : 'Run check';
-        return `The password is saved, but the ${next === 'resume' ? 'build' : 'check'} did not start again.${why ? ` ${why}` : ''} ${/try again/i.test(why) ? `Then press ${button} at the top of this page.` : `Press ${button} at the top of this page to try again.`}`;
+        const button = next === 'resume' ? 'Resume' : next === 'rebuild' ? 'Rebuild' : 'Run check';
+        return `The password is saved, but the ${next === 'resume' ? 'build' : next === 'rebuild' ? 'rebuild' : 'check'} did not start${next === 'rebuild' ? '' : ' again'}.${why ? ` ${why}` : ''} ${/try again/i.test(why) ? `Then press ${button} at the top of this page.` : `Press ${button} at the top of this page to try again.`}`;
       }
     } finally { setActing(false); await refresh(); }
   };
@@ -807,10 +812,12 @@ export function JobDetail({ jobId, onClose, onNavigate, page = false }: { jobId:
       const ownerCheck = current.estimate?.promise === true && /^We paused this build to check it/.test(current.status_detail ?? '');
       return (
         <div data-stop-box className={`rounded-xl border p-4 text-[13.5px] font-semibold leading-6 ${current.status === 'blocked' ? 'border-warning/40 bg-warning/10 text-warning' : 'border-destructive/40 bg-destructive/10 text-destructive'}`}>
-          <p>{current.store_password_resume && !isHosted() ? STORE_PASSWORD_RESUME_TEXT : friendlyError(plainDetail(current.status_detail)) || 'The build stopped.'}</p>
+          <p>{current.store_password_resume && !current.store_password_rebuild && !isHosted() ? STORE_PASSWORD_RESUME_TEXT : friendlyError(plainDetail(current.status_detail)) || 'The build stopped.'}</p>
           {/* The check saw only the store's password page: ask for the password right here. */}
           {current.needs_store_password
-            ? (current.store_password_resume
+            ? (current.store_password_rebuild
+              ? <StorePasswordFix busy={acting} actionLabel="Save and rebuild" onSave={(password) => savePassword(current, password, 'rebuild')} />
+              : current.store_password_resume
               ? <StorePasswordFix busy={acting} actionLabel="Save and resume" onSave={(password) => savePassword(current, password, 'resume')} />
               : <StorePasswordFix busy={acting} onSave={(password) => savePassword(current, password, 'check')} />)
             : ownerCheck ? <p className="mt-1 font-medium text-muted-foreground">The Manasites team has been told. You don’t need to do anything.</p>

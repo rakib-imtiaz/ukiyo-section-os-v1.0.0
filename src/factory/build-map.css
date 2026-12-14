@@ -126,6 +126,11 @@
 .bm-counters, .bm-funnel { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 0; margin: 0; color: var(--bm-faint); }
 .bm-counter { white-space: nowrap; }
 .bm-counter i, .bm-funnel i { padding: 0 8px; color: var(--bm-dim); font-style: normal; }
+/* 2026-12-15: a wrapped counter line never starts with a lone "·". Each dot sits in the gap before its
+   counter; the dot of the first counter on a line falls left of the box and is clipped. */
+.bm-counters { column-gap: 17px; overflow: hidden; }
+.bm-counter { position: relative; }
+.bm-counter i { position: absolute; left: -17px; width: 17px; padding: 0; text-align: center; }
 .bm-counters b, .bm-funnel b { color: var(--bm-bright); }
 .bm-funnel .is-fixed b { color: var(--bm-green); }
 .bm-funnel .is-open b { color: var(--bm-amber); }

@@ -40,6 +40,7 @@ function FactoryInner({ onNavigate, tab, onTabChange, focusJobId, banner, settin
   // Before the browser draws, so the list doesn't show for a moment first.
   useLayoutEffect(() => { if (focusJobId) openJob(focusJobId); }, [focusJobId]); // eslint-disable-line react-hooks/exhaustive-deps
   const closeJob = () => {
+    void refresh(); // back on the list: its cards show the newest status at once
     if (window.history.state?.buildPage === openJobId) { window.history.back(); return; }
     setOpenJobId(null);
   };
@@ -98,7 +99,7 @@ function FactoryInner({ onNavigate, tab, onTabChange, focusJobId, banner, settin
             <Dashboard jobs={jobs} scheduler={data?.scheduler ?? null} loading={loading} refresh={refresh} onOpen={openJob} onNew={() => onTabChange('new')} banner={banner} />
           </div>
         )}
-        {tab === 'dashboard' && openJobId && <JobDetail page jobId={openJobId} onClose={closeJob} onNavigate={onNavigate} />}
+        {tab === 'dashboard' && openJobId && <JobDetail page jobId={openJobId} onClose={closeJob} onNavigate={onNavigate} onChanged={() => void refresh()} />}
         {tab === 'new' && <NewJobWizard defaults={defaults} onCreated={() => { onTabChange('dashboard'); refresh(); }} onCancel={() => onTabChange('dashboard')} onOpenBrowser={onNavigate ? () => onNavigate('browser') : undefined} />}
         {tab === 'settings' && (
           <>
