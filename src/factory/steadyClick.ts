@@ -8,6 +8,16 @@ import { useEffect, useRef, type MouseEvent, type PointerEvent, type RefObject }
 /** Where the button was when the pointer went down on it, and when. */
 export interface Press { x: number; y: number; at: number }
 
+/**
+ * The point of a button that tells whether it moved: its centre. Buttons shrink a little while pressed
+ * (ui.tsx: active:scale-[0.98]), which moves their left and top edges by about 2 px but never their
+ * centre. 2026-12-15: the guard compared the left edge, so a normal click (held ~100 ms) read as "it
+ * moved" and Start building did nothing at all; only instant test-tool clicks went through.
+ */
+export function anchorOf(rect: { left: number; top: number; width: number; height: number }) {
+  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+}
+
 /** How long the page must stand still before a press counts. */
 export const SETTLE_MS = 400;
 
@@ -42,12 +52,10 @@ export function useSteadyClick(action: () => void, area: RefObject<HTMLElement |
   const props = {
     onPointerDown: (event: PointerEvent<HTMLElement>) => {
       if (event.button !== 0) return;
-      const rect = event.currentTarget.getBoundingClientRect();
-      press.current = { x: rect.left, y: rect.top, at: Date.now() };
+      press.current = { ...anchorOf(event.currentTarget.getBoundingClientRect()), at: Date.now() };
     },
     onClick: (event: MouseEvent<HTMLElement>) => {
-      const rect = event.currentTarget.getBoundingClientRect();
-      const ok = steadyClick({ keyboard: event.detail === 0, press: press.current, now: { x: rect.left, y: rect.top }, changedAt: changedAt.current });
+      const ok = steadyClick({ keyboard: event.detail === 0, press: press.current, now: anchorOf(event.currentTarget.getBoundingClientRect()), changedAt: changedAt.current });
       press.current = null;
       if (ok) action();
     },

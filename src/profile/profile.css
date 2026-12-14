@@ -1,0 +1,26 @@
+/* The Profile page (ProfilePage.tsx). Its card and rows come from the AI engine page (engine.css) and
+   Settings (settings.css); here: the big round initial, the e-mail, the plan chip, the body width. */
+.pf-card { align-items: flex-start; }
+.pf-avatar { position: relative; display: grid; flex: none; place-items: center; width: 56px; height: 56px; border: 1px solid var(--mm-line); border-radius: 50%; background: var(--mm-surface-2); color: var(--mm-text); font: 600 22px/1 var(--mm-head); }
+/* The status dot: green online, amber offline (the same colours as the AI engine card). */
+.pf-avatar i { position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; box-sizing: border-box; border: 2.5px solid var(--mm-surface); border-radius: 50%; background: var(--mm-slate); }
+.pf-card.is-ok .pf-avatar i { background: var(--mm-green); }
+.pf-card.is-paused .pf-avatar i { background: var(--mm-amber); }
+/* Any e-mail, any length: it wraps after . _ - + (breakable), never inside a word unless it must. */
+.ae-card h3.pf-email { display: block; overflow-wrap: anywhere; }
+.pf-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 8px 0 0; }
+.pf-plan { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border: 1px solid var(--mm-line); border-radius: 999px; background: var(--mm-surface-2); color: var(--mm-text); font: 600 12.5px/1 var(--mm-body); white-space: nowrap; }
+.pf-body { max-width: 1020px; margin-top: 8px; }
+
+/* The rail's round initial (DesktopRail.tsx): no name beside it. */
+.cs-rail__me .cs-rail__profile { display: flex; align-items: center; padding: 2px; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+.cs-rail__me .cs-rail__profile:focus-visible { outline: 2px solid var(--mm-text); outline-offset: 2px; }
+.cs-rail__profile .cl-avatar { position: relative; }
+.cs-rail__profile[aria-current='page'] .cl-avatar { border-color: var(--mm-text); box-shadow: 0 0 0 2px var(--mm-surface), 0 0 0 3.5px var(--mm-text); }
+.cs-rail__profile .cl-avatar i { position: absolute; right: -2px; bottom: -2px; width: 10px; height: 10px; box-sizing: border-box; border: 2px solid var(--mm-surface); border-radius: 50%; background: var(--mm-amber); }
+
+/* Narrow windows and phones: a long e-mail reads in fewer lines. */
+@container (max-width: 560px) {
+  .ae-card h3.pf-email { font-size: 17px; line-height: 1.3; }
+  .pf-avatar { width: 46px; height: 46px; font-size: 19px; }
+}

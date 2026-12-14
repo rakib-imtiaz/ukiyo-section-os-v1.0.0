@@ -111,7 +111,10 @@ describe('Desktop side rail in the web look ("this side bar also old design", ow
     expect(read('src/hosted/WorkspaceRail.tsx')).toContain('useRail(RAIL_KEY, [view, role])');
   });
   it('has the account with "Sign out of this computer", through the same step as the Help menu', () => {
-    expect(rail).toContain('onSignOut={signOut} signOutLabel="Sign out of this computer"');
+    // 2026-12-15: the rail's initial opens the Profile page, which holds Sign out (the same bridge call).
+    expect(read('src/App.tsx')).toContain("const signOut = account && desktopBridge?.signOut ? () => void desktopBridge?.signOut?.() : null;");
+    expect(read('src/App.tsx')).toContain("{view === 'profile' && <ProfilePage account={account} onSignOut={signOut} />}");
+    expect(rail).toContain("profile?.onSelect");
     expect(read('desktop/preload.ts')).toContain("signOut: (): Promise<void> => ipcRenderer.invoke('manasites:sign-out')");
     expect(read('desktop/main.ts')).toContain("ipcMain.handle('manasites:sign-out', (event) => { if (fromOurWindow(event) && account.required) void signOutHere(); });");
   });

@@ -14,14 +14,14 @@ on:
   workflow_dispatch:
     inputs:
       platforms:
-        description: Which installers to build ("mac" = the Mac beta only, saves minutes)
+        description: Which installers to build ("mac" = the Apple Silicon Mac only, saves minutes)
         type: choice
         options: [mac, all]
         default: mac
   # The "Run workflow" button only shows for workflows on the default branch (master), and this one
   # lives on desktop-electron. So a tag starts it too, from the tagged commit:
   #   git tag mac-beta-2 && git push origin mac-beta-2      → Mac installers
-  #   git tag desktop-all-2 && git push origin desktop-all-2 → all four systems
+  #   git tag desktop-all-2 && git push origin desktop-all-2 → Windows, Apple Silicon Mac, Linux
   push:
     tags: ['mac-beta-*', 'desktop-all-*']
 
@@ -30,9 +30,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # windows-latest: Setup .exe · macos-latest: Apple Silicon .dmg/.zip · macos-15-intel: Intel
-        # .dmg/.zip (macos-13 was retired by GitHub) · ubuntu-22.04: .AppImage + .deb
-        os: ${{ fromJSON((inputs.platforms == 'all' || startsWith(github.ref_name, 'desktop-all-')) && '["windows-latest","macos-latest","macos-15-intel","ubuntu-22.04"]' || '["macos-latest","macos-15-intel"]') }}
+        # windows-latest: Setup .exe · macos-latest: Apple Silicon .dmg/.zip · ubuntu-22.04: .AppImage + .deb
+        # No Intel Mac build since 2026-12-15 (owner: "just push for mac mini no need older apple
+        # versions"): Intel Macs keep 1.0.13, the last Intel build (the Mac update check asks only for its
+        # own chip: desktop/mac-updater.ts pickMacRelease). To bring it back, add "macos-15-intel".
+        os: ${{ fromJSON((inputs.platforms == 'all' || startsWith(github.ref_name, 'desktop-all-')) && '["windows-latest","macos-latest","ubuntu-22.04"]' || '["macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     env:
       MANASITES_EDITION: customer

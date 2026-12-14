@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { pictureUrl, previewBusy, previewKey, previewOpenAction, previewSourceOf } from '../src/factory/keptPreview';
 import { KEY_STEPS, KEYS_STEP, SCOPES, StoreKeysGuide, nextOpenStep, useKeysGuide, type KeysGuide } from '../src/factory/StoreKeysGuide';
 import { ReviewSummary, checkSummary, youGetText } from '../src/factory/ReviewSummary';
-import { SETTLE_MS, steadyClick } from '../src/factory/steadyClick';
+import { SETTLE_MS, anchorOf, steadyClick } from '../src/factory/steadyClick';
 import { api, errorField } from '../src/factory/api';
 import type { PreviewRun } from '../src/factory/types';
 
@@ -183,6 +183,12 @@ describe('4. "Options · Change" never shakes the page or lands a click on Start
     expect(steadyClick({ keyboard: false, press, now: { x: 100, y: 578 }, changedAt: 0 })).toBe(false);        // it moved while pressed
     expect(steadyClick({ keyboard: false, press: null, now: { x: 100, y: 500 }, changedAt: 0 })).toBe(false);  // pressed somewhere else
     expect(steadyClick({ keyboard: true, press: null, now: { x: 0, y: 0 }, changedAt: at })).toBe(true);       // Enter / Space
+    // 2026-12-15 (owner: "why can't I start the new build"): a held click shrinks the button to 98 %
+    // (active:scale-[0.98]); its left edge moves ~1.8 px, its centre does not. The guard reads the centre.
+    const rest = { left: 1549, top: 1056, width: 178, height: 44 };
+    const pressed = { left: rest.left + rest.width * 0.01, top: rest.top + rest.height * 0.01, width: rest.width * 0.98, height: rest.height * 0.98 };
+    expect(steadyClick({ keyboard: false, press: { ...anchorOf(rest), at }, now: anchorOf(pressed), changedAt: 0 })).toBe(true);
+    expect(steadyClick({ keyboard: false, press: { x: rest.left, y: rest.top, at }, now: { x: pressed.left, y: pressed.top }, changedAt: 0 })).toBe(false); // the old edge test
   });
   it('the wizard wires it to Start building, and Change marks the page as changing', () => {
     const wizard = read('src/factory/NewJobWizard.tsx');

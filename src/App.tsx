@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   CircleAlert, ExternalLink, Factory, FolderKanban, FolderOpen, Globe, LayoutGrid, Layers, LoaderCircle,
-  RefreshCw, Search, Settings, Sparkles, Store, TerminalSquare, Cpu,
+  RefreshCw, Search, Settings, Sparkles, Store, TerminalSquare, Cpu, UserRound,
 } from 'lucide-react';
 import FactoryApp from './factory/FactoryApp';
 import { applyFactoryTheme } from './factory/applyTheme';
@@ -18,6 +18,8 @@ import { applyMotionSetting } from './motion';
 import StoresPage from './StoresPage';
 import { BuildFolderCard } from './BuildFolderCard';
 import { EnginePage } from './engine/EnginePage';
+import { ProfilePage } from './profile/ProfilePage';
+import { desktopBridge } from './desktop-bridge';
 import { searchProjects } from './projectSearch';
 import { ProjectThumb } from './ProjectThumb';
 import { SortMenu } from './SortMenu';
@@ -33,7 +35,8 @@ applyMotionSetting();
 // since 2026-12-13 (owner notes): its stores are the Stores page, its other parts are in the rail and in
 // Settings. Its old address opens Stores (viewFromHash): the links to it were about stores.
 // 'engine' is the AI engine page (owner notes 2026-12-13: a page, no pop-up); '#engine/<section>' opens a part.
-type View = 'home' | 'builds' | 'new' | 'projects' | 'stores' | 'preferences' | 'engine' | 'terminal' | 'browser';
+// 'profile' is the Profile page (owner 2026-12-15): the rail's round initial opens it.
+type View = 'home' | 'builds' | 'new' | 'projects' | 'stores' | 'preferences' | 'engine' | 'profile' | 'terminal' | 'browser';
 
 interface AppSession { hosted?:boolean; demo?:boolean; cloudError?:string|null; authenticated:boolean; shop:string|null; persistent:boolean; shopify:{configured:boolean;apiVersion:string}; billing:null|{enabled:boolean;active:boolean;mode:string;subscriptions:unknown[]}; claude?:{connected:boolean;method:string|null}; workspace?:{path:string|null;name:string|null;ready:boolean;projectCount:number}; edition?:'customer'|'internal'; desktop?:boolean; cloud?:{required:boolean;signedIn:boolean;email:string|null;plan:string|null;passExpiresAt:string|null;offline:boolean}; }
 /** Clone jobs surfaced as projects by the backend (kind 'clone'); section projects are legacy rows. */
@@ -87,7 +90,7 @@ const navItems: Array<{ id: View; label: string; icon: typeof Factory }> = [
   { id: 'terminal', label: 'Terminal', icon: TerminalSquare },
   { id: 'browser', label: 'Browser', icon: Globe },
 ];
-const ALL_VIEWS: View[] = ['home', 'builds', 'new', 'projects', 'stores', 'preferences', 'engine', 'terminal', 'browser'];
+const ALL_VIEWS: View[] = ['home', 'builds', 'new', 'projects', 'stores', 'preferences', 'engine', 'profile', 'terminal', 'browser'];
 
 /** Read the current view from location.hash so reloads/HMR return to the same view. */
 const viewFromHash = (): View => {
@@ -294,6 +297,8 @@ export default function App() {
   const cloud = session?.cloud;
   const account = cloud?.required && cloud.email ? { email: cloud.email, plan: cloud.plan, offline: cloud.offline || !cloud.signedIn } : null;
   const engineEntry = { onSelect: go('engine'), active: view === 'engine' };
+  // Apps before 1.0.12 have no sign-out call: then the Profile page says to use Help → Sign out of this PC.
+  const signOut = account && desktopBridge?.signOut ? () => void desktopBridge?.signOut?.() : null;
   const statusText = cloudOffline ? 'Can’t reach Manasites — check your internet' : healthState === 'online' ? 'All systems normal' : healthState === 'offline' ? 'Could not reach Manasites' : 'Checking…';
 
   return (
@@ -313,10 +318,11 @@ export default function App() {
         newBuild={{ onSelect: go('new'), active: view === 'new' }}
         account={account}
         engine={engineEntry}
+        profile={{ onSelect: go('profile'), active: view === 'profile' }}
       />
       <MobileTabBar
         tabs={[entry('home', 'Home', LayoutGrid), entry('builds', 'Builds', Layers), entry('projects', 'Projects', FolderKanban)]}
-        more={[stores, entry('engine', 'AI engine', Cpu), preferences, ...devEntries]}
+        more={[stores, entry('engine', 'AI engine', Cpu), preferences, ...(account ? [entry('profile', 'Profile', UserRound)] : []), ...devEntries]}
         dark={dark}
         onToggleTheme={toggleTheme}
         newBuild={{ onSelect: go('new'), active: view === 'new' }}
@@ -400,6 +406,7 @@ export default function App() {
         {view === 'builds' && <FactoryApp tab="dashboard" focusJobId={focusJobId} onTabChange={(tab) => setView(tab === 'new' ? 'new' : tab === 'settings' ? 'preferences' : 'builds')} onNavigate={(target) => setView(target)} />}
         {view === 'new' && <FactoryApp tab="new" onTabChange={(tab) => setView(tab === 'new' ? 'new' : tab === 'settings' ? 'preferences' : 'builds')} onNavigate={(target) => setView(target)} />}
         {view === 'engine' && <EnginePage section={window.location.hash.split('/')[1] ?? null} />}
+        {view === 'profile' && <ProfilePage account={account} onSignOut={signOut} />}
 
         {view === 'preferences' && <FactoryApp tab="settings" onTabChange={(tab) => setView(tab === 'new' ? 'new' : tab === 'settings' ? 'preferences' : 'builds')} onNavigate={(target) => setView(target)}
           look={{ dark, onChange: (next) => { if (next !== dark) toggleTheme(); } }}

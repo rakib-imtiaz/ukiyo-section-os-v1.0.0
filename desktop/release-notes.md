@@ -1,3 +1,3 @@
-- A paused build says why it stopped and what to do, with a button that takes you to the fix.
+- Start building works with every click again, and a paused build says why it stopped and what to do.
 - Saving the store password works now: a wrong one is caught at once, and Resume uses the saved one.
-- Two computers on one account no longer build the same store at once: the second waits, then starts.
+- New Profile page: click your initial at the bottom of the side bar.

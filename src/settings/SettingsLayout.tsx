@@ -272,10 +272,10 @@ export const scrollBehavior = (): ScrollBehavior => (motionOff() ? 'auto' : 'smo
 // ── General: the same two rows in both apps ────────────────────────────────────────────────────────
 export type Look = { dark: boolean; onChange: (dark: boolean) => void };
 
-/** Look: White or Dark, at once (the same switch as the account menu's). */
+/** Look: White or Dark, at once (the web app's account menu has the same switch; the desktop app's is only here). */
 export function LookRow({ look }: { look: Look }) {
   return (
-    <Presets label="Look" help="Applies at once. The account menu has the same switch." value={look.dark ? 'dark' : 'light'}
+    <Presets label="Look" help="Applies at once." value={look.dark ? 'dark' : 'light'}
       onChange={(id) => { if ((id === 'dark') !== look.dark) look.onChange(id === 'dark'); }}
       options={[{ id: 'light', label: 'White', icon: <Sun aria-hidden />, detail: 'Ink on white.' }, { id: 'dark', label: 'Dark', icon: <Moon aria-hidden />, detail: 'Light text on onyx.' }]} />
   );

@@ -49,12 +49,20 @@ describe('one account menu', () => {
     expect(html).not.toContain('Sign out');
     expect(html).toContain('class="cl-account__row" aria-haspopup="menu"');
   });
-  it('desktop rail: the same; the lime update row is gone too', () => {
+  it('desktop rail: only the round initial, no name; it opens the Profile page (owner 2026-12-15)', () => {
     const html = desktopRail({ email: 'owner@manasites.test', plan: 'desktop_agency', offline: false });
     expect(html).not.toContain('cs-rail__row');
     expect(html).not.toContain('cs-rail__update');
     expect(html).not.toContain('Sign out');
-    expect(html).toContain('class="cl-account__row" aria-haspopup="menu"');
+    expect(html).not.toContain('cl-account');                  // no menu, no e-mail lines beside the initial
+    expect(html).not.toContain('cs-email');
+    expect(html).toContain('data-testid="rail-profile"');
+    expect(html).toContain('aria-label="Profile: owner@manasites.test"');
+    expect(html).toMatch(/<span class="cl-avatar" aria-hidden="true">O<\/span>/);
+    // Offline: an amber dot on the initial, and the label says so.
+    const offline = desktopRail({ email: 'owner@manasites.test', plan: null, offline: true });
+    expect(offline).toContain('aria-label="Profile: owner@manasites.test (offline)"');
+    expect(offline).toMatch(/<span class="cl-avatar" aria-hidden="true">O<i><\/i><\/span>/);
   });
   it('desktop copies without an account keep a single theme row (there is no menu to hold it)', () => {
     const html = desktopRail(null);
@@ -71,8 +79,9 @@ describe('one account menu', () => {
     expect(count(menu, 'onSignOut()')).toBe(1);
     expect(menu).not.toContain('onOpenSettings');
     expect(menu).not.toMatch(/<Settings\b/);
-    // Desktop: "Sign out of this computer", from the rail's chip.
-    expect(read('src/DesktopRail.tsx')).toContain('onSignOut={signOut} signOutLabel="Sign out of this computer"');
+    // Desktop (owner 2026-12-15): no menu; "Sign out of this computer" is on the Profile page.
+    expect(read('src/DesktopRail.tsx')).not.toContain('AccountMenu');
+    expect(read('src/profile/ProfilePage.tsx')).toContain('Sign out of this computer');
   });
   it('plans read as names', () => {
     expect(planName('desktop_agency')).toBe('Agency plan');

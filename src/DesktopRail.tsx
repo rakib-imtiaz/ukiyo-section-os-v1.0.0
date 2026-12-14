@@ -6,23 +6,24 @@
 // 2026-12-13 (owner notes): one account menu (the chip: e-mail, plan, theme, "Sign out of this
 // computer"; no rows under it), the Connections page's parts spread over the rail (Stores with its count,
 // the version line) and Settings, the fold button inside the rail.
+// 2026-12-15 (owner: "take out the name from this, and make a separate profile page"): the bottom shows
+// only the round initial; it opens the Profile page (profile/ProfilePage.tsx), which holds what the
+// account menu held (e-mail, plan, Online / Offline, Sign out). White / Dark: Settings → General.
 import type { ReactNode } from 'react';
 import { Moon, Plus, Sun } from 'lucide-react';
-import { desktopBridge } from './desktop-bridge';
 import { EngineRailItem } from './engine/EngineRailItem';
-import { AccountMenu } from './hosted/HostedNav';
-import { EmailLines } from './hosted/EmailLines';
 import { useRail } from './rail/useRail';
 import { RailHead } from './rail/RailHead';
 import { VersionLine } from './rail/VersionLine';
-import { planName, storeCountText, useStoreCount } from './rail/account';
+import { storeCountText, useStoreCount } from './rail/account';
+import { initialOf } from './profile/ProfilePage';
 import type { NavEntry } from './Sidebar';
 
 const RAIL_KEY = 'manasites-rail';
 
 export interface DesktopRailGroup { label: string; entries: Array<NavEntry | 'engine'> }
 
-export function DesktopRail({ groups, openPage, dark, onToggleTheme, newBuild, account, engine }: {
+export function DesktopRail({ groups, openPage, dark, onToggleTheme, newBuild, account, engine, profile }: {
   groups: DesktopRailGroup[];
   /** What changes the open page: the highlight measures again. */
   openPage: string;
@@ -33,10 +34,10 @@ export function DesktopRail({ groups, openPage, dark, onToggleTheme, newBuild, a
   account: { email: string; plan: string | null; offline: boolean } | null;
   /** The AI engine item: opens the AI engine page. */
   engine?: { onSelect: () => void; active: boolean };
+  /** The round initial at the bottom: opens the Profile page. */
+  profile?: { onSelect: () => void; active: boolean };
 }) {
   const { collapsed, toggle, tip, rail, nav, hint, showHint, hideHint, pill } = useRail(RAIL_KEY, [openPage]);
-  // Apps before 1.0.12 have no sign-out call: then the item is left out (Help → Sign out of this PC still works).
-  const signOut = account && desktopBridge?.signOut ? () => void desktopBridge?.signOut?.() : null;
   // The Stores item shows how many stores there are ("Stores 3").
   const storeCount = storeCountText(useStoreCount(openPage));
   const item = (raw: NavEntry): ReactNode => {
@@ -70,9 +71,11 @@ export function DesktopRail({ groups, openPage, dark, onToggleTheme, newBuild, a
         <VersionLine tip={tip} />
         {account ? (
           <div className="cs-rail__me">
-            <AccountMenu email={account.email} plan={planName(account.plan)} offline={account.offline} dark={dark} onToggleTheme={onToggleTheme}
-              onSignOut={signOut} signOutLabel="Sign out of this computer"
-              label={<span className="cs-rail__who"><EmailLines email={account.email} glide /></span>} />
+            {/* Only the round initial (no name): it opens the Profile page. An amber dot: offline. */}
+            <button type="button" className="cs-rail__profile" onClick={profile?.onSelect} aria-current={profile?.active ? 'page' : undefined}
+              aria-label={`Profile: ${account.email}${account.offline ? ' (offline)' : ''}`} title={account.email} data-tip={tip('Profile')} data-testid="rail-profile">
+              <span className="cl-avatar" aria-hidden>{initialOf(account.email)}{account.offline && <i />}</span>
+            </button>
           </div>
         ) : (
           // Developer copies have no account, so no account menu: the theme keeps its own row.

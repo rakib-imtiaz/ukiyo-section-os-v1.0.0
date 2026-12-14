@@ -195,7 +195,7 @@ describe('the AI engine is a page, not a pop-up', () => {
     const app = read('src/App.tsx');
     expect(app).not.toContain('manasites:open-engines');
     expect(app).toContain("{view === 'engine' && <EnginePage section={window.location.hash.split('/')[1] ?? null} />}");
-    expect(app).toContain("more={[stores, entry('engine', 'AI engine', Cpu), preferences, ...devEntries]}");
+    expect(app).toContain("more={[stores, entry('engine', 'AI engine', Cpu), preferences, ...(account ? [entry('profile', 'Profile', UserRound)] : []), ...devEntries]}");
     expect(app).toContain('engine={engineEntry}');
     // The rail itself is unchanged apart from the item (the other agent's work stays).
     expect(app).toContain("{ label: 'Settings', entries: ['engine', preferences] },");
