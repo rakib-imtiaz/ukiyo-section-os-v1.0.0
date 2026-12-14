@@ -1,3 +1,3 @@
 - New Speed on the build card: choose how many pages a build makes at the same time, also while it runs.
-- If the AI engine is busy, the build waits and tries again by itself. After an AI plan limit, it goes on by itself when the limit opens.
-- Profile is in the side bar, and Start building takes you to any field that is still missing.
+- A busy AI engine or a used-up AI plan no longer ends a build: it waits, then goes on by itself.
+- Fixed: the app no longer says your AI sign-in stopped working after Windows clears temporary files.

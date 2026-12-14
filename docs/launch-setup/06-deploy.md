@@ -699,3 +699,10 @@ Two web-app deploys (`--app`), each after a database backup. No build was runnin
 - **Release:** commit `0669cf3`, tag `desktop-all-11` → CI run #16 (Windows, Apple Silicon Mac, Linux).
 - **Web app (standing permission):** backup `/root/db-backups/vibeport-20261214-205824-before-1.0.16-speed.dump` (67,606 bytes, 12 tables, chmod 600), no migration. `deploy-app.sh --app` (the guard found no running web build) → `20261214-205831-0669cf3`, `https://app.manasites.com/` 200. Carries the Profile page, rail and Start building fix; the speed chip is hidden on the web (bundle checked; the speed routes answer 401 to a visitor and are not in `HOSTED_ROUTES`).
 - **1.0.16 published:** CI run #16 passed (Windows, Apple Silicon Mac, Linux, upload) at 21:15 UTC. `/v1/downloads` gives 1.0.16 for Windows and Apple Silicon Mac (Intel stays 1.0.13). `Manasites-Setup-1.0.16-x64.exe` (158,070,830 bytes) and `Manasites-1.0.16-arm64.dmg` (188,875,143) answer 200; `windows/latest.yml` says 1.0.16.
+
+## Update 2026-12-15 (58): desktop release `desktop-all-12` (1.0.17): no false "sign-in stopped working" after a Temp clean-up (owner: "go")
+
+- **Why:** the owner's 1.0.15 said "Your Claude CLI sign-in stopped working (expired?): spawn …claude.exe ENOENT" while AXIOM_TRIAL_2 built fine. The sign-in check runs in `%TEMP%\sectionos-probe`, which the app made once per start; a Temp clean-up removed it, and on Windows a spawn in a missing folder fails with ENOENT. A reload would have shown "Connect your AI". The folder was made again by hand; the installed app then said connected (`oauth-cli`).
+- **Change:** `server/claude-connect.ts` makes the folder again before every check (trust is still set once). `tests/claude-probe-dir.test.ts` (own Temp folder, node as the program) fails on the old code and passes now. Release notes: the 1.0.16 busy line was over the 110-character limit of the update window; it is shorter now.
+- **Tests:** `tsc` passed; full suite 1,625 passed, 1 timeout under load (`sec-ssrf`), which passed alone (70/70 with the new test).
+- **Release:** tag `desktop-all-12` → CI (Windows, Apple Silicon Mac, Linux). No web app or Cloud change.

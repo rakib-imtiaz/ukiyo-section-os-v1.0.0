@@ -67,17 +67,15 @@ export function runQuickClaude(options: { args: string[]; cwd?: string; env?: Re
 }
 
 /** A trusted scratch directory for probes (headless `claude -p` refuses untrusted folders). */
-let probeDirReady: Promise<string> | null = null;
-function probeDir(): Promise<string> {
-  if (!probeDirReady) {
-    probeDirReady = (async () => {
-      const dir = path.join(tmpdir(), 'sectionos-probe');
-      await mkdir(dir, { recursive: true });
-      await trustWorkspace(dir).catch(() => { /* probe may still work if already trusted */ });
-      return dir;
-    })();
-  }
-  return probeDirReady;
+let probeDirTrusted: Promise<void> | null = null;
+async function probeDir(): Promise<string> {
+  const dir = path.join(tmpdir(), 'sectionos-probe');
+  // 2026-12-15: made again before every check. A Temp clean-up removed it while the app ran, and on
+  // Windows a spawn in a missing folder fails with ENOENT, which read as "sign-in stopped working".
+  await mkdir(dir, { recursive: true });
+  probeDirTrusted ??= trustWorkspace(dir).catch(() => { /* probe may still work if already trusted */ });
+  await probeDirTrusted;
+  return dir;
 }
 
 /** Re-checks for Claude Code when it isn't where we last looked (e.g. installed after launch). */
@@ -105,6 +103,8 @@ let cached: { at: number; status: ClaudeStatus } | null = null;
 let loginChild: IPty | null = null;
 
 export function invalidateClaudeStatus() { cached = null; }
+/** For tests: the probe folder (made again if it is gone). */
+export const probeDirForTest = probeDir;
 
 async function storedKey(): Promise<string | null> {
   const cipher = await db.getSetting(KEY_SETTING);
