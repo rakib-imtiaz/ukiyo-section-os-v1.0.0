@@ -4,6 +4,13 @@ Newest entries at the top. No passwords or keys in this file — those live in t
 
 ---
 
+## 2026-12-15: build guards, a live build page, Rebuild fixes, store proxy (off); web app
+
+- **Owner:** "all accepted go all donmt stop": the defaults for D1–D6 stay, and the open items are worked through.
+- **Built:** G4/G5 (at most 4 pages at once on one computer, starts 20 s apart, a memory floor of 0.6 GB), G6 (uploads to one store take turns), G7 (pages that share a template or a file never run side by side). The build page no longer freezes on "Building · 3:24 so far". Rebuild asks for the store password first, says what it keeps, and counts the last run's pages apart; the card no longer shows "Stopped by you" after Rebuild.
+- **Store safety item 5:** the store proxy is built and tested, but OFF. When it is on, an AI session gets no Shopify token; the app checks each store call (only add, never the live theme) and adds the token itself. Next: one test build on a test store with it on (owner's go-ahead).
+- **Released:** the web app `20261214-230255-9edc751` (`06-deploy.md` 59). Desktop release and the Cloud wait for "deploy".
+
 ## 2026-12-15: build speed on the build card, AI-busy wait, auto-resume; desktop 1.0.16 + web app
 
 - **Owner:** asked how to make builds faster with more agents at the same time; then "dig a deep research"; then "yes build the speed chip and fixes and deploy".
