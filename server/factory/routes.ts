@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { NextFunction, Request, Response } from 'express';
 import { Router } from 'express';
 import { config } from '../config';
-import { detectEngines, resolveExtensions } from '../browser';
+import { NO_BROWSER_TEXT, detectEngines, pageCheckBrowserMissing, resolveExtensions } from '../browser';
 import { centeredWindowArgs, chromeProfileInUse, prepareFreshWindow } from '../window-placement';
 import { db, type FactoryJobRecord } from '../db';
 import { decrypt, encrypt, newSecret, normalizeShop, rateLimit, secureEqual } from '../security';
@@ -22,13 +22,13 @@ import { fetchAppSecretViaPartnerApi } from './partner-api';
 import { pageProgress, stepProgressSummary, writeAlreadyBuilt } from './progress';
 import { aiNow, registerAcceptedIssues } from './accepted-issues';
 import { checkProgressOf } from './qa';
-import { syncStatus, uploadToDraft } from './theme-sync';
+import { buildThemeIsLive, storefrontLocked, syncStatus, uploadToDraft } from './theme-sync';
 import { downloadName, exportState, savedExport, setupZipPath, startExport } from './theme-export';
 import { PENDING_STORE_URL, forgetDownloadBuild, leaseProblem } from './build-stores';
 import { ChatError, applyProposal, askForChange, cancelProposal, chatBusy, chatView, forgetChat, undoChange } from './chat';
 import { buildThumb, forgetThumb } from './thumbs';
 import { KEY_SPECS, accountStatuses, activeEngine, clearLimit, keyStatuses, linkAccount, listEngines, readUsage, recordUsage, removeProviderKey, setActiveEngine, setProviderKey, usageSummary, type AccountProvider, type EngineId, type KeyProvider } from './engines';
-import { INTAKE_ROOT, UploadTooLarge, awaitPreview, checkShopifyLogin, forgetLoginStatus, getPreview, ingestUpload, inspectProject, openShopifySignIn, previewRunningFor, publicPreview, receiveUpload, startPreview, stopPreview, stopPreviewsFor } from './intake';
+import { INTAKE_ROOT, UploadTooLarge, awaitPreview, checkShopifyLogin, forgetLoginStatus, getPreview, ingestUpload, inspectProject, openShopifySignIn, previewRunningFor, publicPreview, receiveUpload, reusablePreview, startPreview, stopPreview, stopPreviewsFor } from './intake';
 import { claimPreview, claimUpload } from '../hosted/limits';
 import { killTree, ownProcessGroup } from '../platform/proc';
 import { LOCAL_REFERENCE_PENDING_URL, REFERENCE_LABEL, chooseReactSource, isLocalReferenceUrl, markLocalReference, referenceProblem, stopLocalReference } from './local-reference';
@@ -45,7 +45,7 @@ import { forgetJob, hostedEngineCap, writeBudget } from '../hosted/holds';
 import { answerBigger, estimateView, hardLimitText, recordStartEstimate, waitsForAnswer } from '../hosted/estimate-flow';
 import { hostedCloud } from '../hosted/cloud';
 import { MAX_BUDGET_USD } from '../hosted/config';
-import { HOSTED_BUDGET_STOP, dedupeActivity, hostedActivityText, hostedDetail, needsStorePassword } from './customer-text';
+import { HOSTED_BUDGET_STOP, STORE_LOCKED_DETAIL, dedupeActivity, hostedActivityText, hostedDetail, needsStorePassword, storePasswordResume } from './customer-text';
 import { liveSnapshot } from './live-status';
 import { checkWorkspaceFile, listWorkspaceDir, readWorkspaceText, sendWorkspaceFile, tailWorkspaceText, writeWorkspaceFile } from './safe-files';
 import { jobRedactor, redactStrings, rememberJobToken } from './redact';
@@ -58,6 +58,9 @@ const handle = (handler: AsyncHandler) => (request: Request, response: Response,
  *  "Hearth and Wick (DeepSeek pages test) (Manasites draft)"). Shortens the name part and keeps a short
  *  ending in brackets, such as " (Manasites draft)". */
 export const THEME_NAME_MAX = 50;
+/** 2026-12-13 (store safety audit): Fix / Retry / Resume on a build whose theme the owner published. */
+export const LIVE_THEME_REFUSED = "This build's theme is your store's live theme now, so Manasites won't change it. To keep working on it, press Rebuild: it makes a new draft theme, and your live theme stays as it is until you publish again.";
+
 /** Another build is working on this store now. Online, never name another account's build. */
 export function storeBusyText(shop: string, other: Pick<FactoryJobRecord, 'name'>, theirs: boolean): string {
   return theirs
@@ -87,11 +90,13 @@ function publicJob(job: FactoryJobRecord, cost?: JobCost) {
   const referenceLabel = isLocalReferenceUrl(job.react_url) ? REFERENCE_LABEL : null;
   // needs_store_password: the check saw only the store's password page; the build page asks for it.
   const needs_store_password = needsStorePassword(job);
-  if (!config.hosted) return { ...rest, running: factoryScheduler.isRunning(job.id), checkProgress, referenceLabel, needs_store_password };
+  // store_password_resume: the stop came from a build step, so saving the password resumes the build.
+  const store_password_resume = needs_store_password && storePasswordResume(job);
+  if (!config.hosted) return { ...rest, running: factoryScheduler.isRunning(job.id), checkProgress, referenceLabel, needs_store_password, store_password_resume };
   // Hosted mode: no server paths or account ids in the browser.
   const { workspace_path: _workspace, account_id: _account, ...visible } = rest;
   // A download build runs on a Manasites build store: its address is never shown to the customer.
-  return { ...visible, ...(job.delivery === 'download' ? { store_url: '' } : {}), workspace_path: '', status_detail: hostedDetail(job.status_detail), error: hostedDetail(job.error), running: factoryScheduler.isRunning(job.id), checkProgress, referenceLabel, needs_store_password, ...(cost ? { cost } : {}) };
+  return { ...visible, ...(job.delivery === 'download' ? { store_url: '' } : {}), workspace_path: '', status_detail: hostedDetail(job.status_detail), error: hostedDetail(job.error), running: factoryScheduler.isRunning(job.id), checkProgress, referenceLabel, needs_store_password, store_password_resume, ...(cost ? { cost } : {}) };
 }
 
 // --- Hosted mode: who may call what -------------------------------------------------------------
@@ -229,6 +234,44 @@ export function createFactoryRouter() {
   router.use(requireFactoryEnabled, config.hosted ? hostedGuard : requireLoopback, rateLimit(300));
 
   /** The job named in the URL — 404 when it doesn't exist or (hosted mode) belongs to another account. */
+  /** 2026-12-13 (store safety audit): a run that would write to the theme refuses (409) when the build's
+   *  theme is the store's LIVE theme now. Unknown (no answer from the store) lets the run start: its
+   *  push script checks again before every upload. */
+  const liveThemeRefused = async (job: FactoryJobRecord, response: Response): Promise<boolean> => {
+    if (await buildThemeIsLive(job) !== true) return false;
+    response.status(409).json({ error: LIVE_THEME_REFUSED });
+    return true;
+  };
+  /** 2026-12-13: the store asks visitors for a password and the build has none saved: every page check
+   *  would stop at the password page (a raw BLOCKED.md). Refused before the run; a build that ran before
+   *  stops as blocked with the "Store password" field (Save and resume). Unknown (no answer) lets it run. */
+  /** Desktop: no browser for the page checks on this computer (the web server has its own). */
+  const noBrowserRefused = (response: Response): boolean => {
+    if (config.hosted || process.env.VITEST || !pageCheckBrowserMissing()) return false;
+    response.status(409).json({ error: NO_BROWSER_TEXT });
+    return true;
+  };
+  const storePasswordMissing = async (job: FactoryJobRecord, response: Response): Promise<boolean> => {
+    if (job.delivery === 'download' || job.storefront_password_cipher) return false;
+    const shop = normalizeShop(job.store_url);
+    if (!shop || await storefrontLocked(shop) !== true) return false;
+    const updated = job.status === 'draft'
+      ? job
+      : await db.updateFactoryJob(job.id, { status: 'blocked', status_detail: STORE_LOCKED_DETAIL });
+    if (updated && updated !== job) await db.syncCloneProjectFromJob(updated).catch(() => {});
+    response.status(409).json({ error: STORE_LOCKED_DETAIL.replace(' below', ' on the build page'), job: publicJob(updated ?? job) });
+    return true;
+  };
+  /** Rebuild of a build whose theme is live: forget that theme and give the next one its own name, so the
+   *  run makes a new draft theme and the live one is never written. */
+  const startNewDraftTheme = async (job: FactoryJobRecord) => {
+    await db.releaseLiveDraftTheme(job.id);
+    const name = fitThemeName(`${job.name} (Manasites draft ${new Date().toISOString().slice(0, 10)})`);
+    await db.updateFactoryJob(job.id, { dev_theme_name: name });
+    const jobFile = path.join(job.workspace_path, 'job.json');
+    try { const parsed = JSON.parse(await readFile(jobFile, 'utf8')) as Record<string, unknown>; parsed.dev_theme_name = name; await writeFile(jobFile, JSON.stringify(parsed, null, 2) + '\n'); } catch { /* no job.json: the scaffold writes it */ }
+  };
+
   /** Refuses (409) when ANOTHER build is working on this build's store now: two builds writing one
    *  store at once would mix their themes and pages. Build stores (download builds) are shared one
    *  build at a time by the scheduler instead. */
@@ -317,6 +360,11 @@ export function createFactoryRouter() {
     // Build stores are shared one build at a time by the scheduler, not by this check.
     const duplicate = delivery === 'download' ? null : await db.findActiveFactoryJobByStore(storeUrl);
     if (duplicate) return { status: 409, payload: { error: storeBusyText(shop, duplicate, Boolean(account) && duplicate.account_id !== account!.id) } };
+    if (!config.hosted && !process.env.VITEST && pageCheckBrowserMissing()) return { status: 409, payload: { error: NO_BROWSER_TEXT } };
+    // 2026-12-13: a locked store with no password: the build would stop at its first page check.
+    if (delivery !== 'download' && !storefrontPassword && await storefrontLocked(shop) === true) {
+      return { status: 422, payload: { error: `${shop} asks visitors for a password, so the build could not open its pages. Enter the store password in the Store step (Shopify: Online Store → Preferences → Password protection), then start the build.`, field: 'storefrontPassword' } };
+    }
     if (body.reactFilesPath) {
       const source = String(body.reactFilesPath);
       // Hosted: only a project this account uploaded (never a path somewhere else on the server).
@@ -399,6 +447,11 @@ export function createFactoryRouter() {
         return { status: answer.status, payload: { ...answer.payload, job: publicJob((await db.getFactoryJob(job.id))!) } };
       }
     }
+    // 2026-12-13 (lifecycle audit): Cancel or Delete pressed while the folder was being made. Without
+    // this check the build was queued over its "canceled" status and ran (and charged) anyway.
+    const current = await db.getFactoryJob(job.id);
+    if (!current) return { status: 410, payload: { error: 'This build was deleted while it was being set up.' } };
+    if (current.status !== 'scaffolding') return { status: 201, payload: { job: publicJob(current) } };
     const queued = await db.updateFactoryJob(job.id, { status: 'queued', status_detail: 'Waiting for a free slot' });
     if (queued) await db.syncCloneProjectFromJob(queued).catch(() => {});
     void factoryScheduler.tick();
@@ -546,6 +599,8 @@ export function createFactoryRouter() {
     if (chatInTheWay(target, response)) return;
     if (factoryScheduler.isRunning(target.id)) { response.status(409).json({ error: 'Job is currently running.' }); return; }
     if (await storeBusy(target, response)) return;
+    // 2026-12-13 (store safety audit): the build's theme is live now: Rebuild makes a NEW draft theme.
+    if (await buildThemeIsLive(target) === true) await startNewDraftTheme(target);
     if (!(await holdRun(target, response))) return;
     // Pages already built in an earlier run are listed for the AI so it doesn't pay to write them again.
     const skipped = await writeAlreadyBuilt(target);
@@ -563,6 +618,8 @@ export function createFactoryRouter() {
     if (chatInTheWay(job, response)) return;
     if (config.hosted && hostedConfig.demo) { response.status(409).json({ error: DEMO_STORE }); return; }
     if (await storeBusy(job, response)) return;
+    if (noBrowserRefused(response)) return;
+    if (await storePasswordMissing(job, response)) return;
     try { await factoryScheduler.runMode(job.id, { kind: 'check' }); }
     catch (error) { response.status(409).json({ error: error instanceof Error ? error.message : 'Could not start the check.' }); return; }
     response.json({ job: publicJob((await db.getFactoryJob(job.id))!) });
@@ -576,6 +633,9 @@ export function createFactoryRouter() {
     if (factoryScheduler.isRunning(job.id) || ['queued', 'scaffolding', 'cloning', 'qa_running', 'fixing'].includes(job.status)) { response.status(409).json({ error: 'This build is busy — stop it first.' }); return; }
     const rounds = Math.min(10, Math.max(1, Math.round(Number(request.body?.rounds ?? 1)) || 1));
     if (await storeBusy(job, response)) return;
+    if (await liveThemeRefused(job, response)) return;
+    if (noBrowserRefused(response)) return;
+    if (await storePasswordMissing(job, response)) return;
     if (!(await holdRun(job, response))) return;
     try { await factoryScheduler.runMode(job.id, { kind: 'fix', rounds }); }
     catch (error) { response.status(409).json({ error: error instanceof Error ? error.message : 'Could not start fixing.' }); return; }
@@ -652,6 +712,9 @@ export function createFactoryRouter() {
     // "Your website is bigger than we counted" (estimate-flow.ts, phase 3): Resume is the answer
     // "Continue": the build's budget becomes the new "at most" first.
     if (await storeBusy(job, response)) return;
+    if (await liveThemeRefused(job, response)) return;
+    if (noBrowserRefused(response)) return;
+    if (await storePasswordMissing(job, response)) return;
     if (config.hosted && waitsForAnswer(job)) { const budget = await answerBigger(job).catch(() => null); if (budget != null) await writeBudget(job.id, budget); }
     if (!(await holdRun(job, response))) return;
     try { await factoryScheduler.retry(job.id); }
@@ -667,6 +730,9 @@ export function createFactoryRouter() {
     if (chatInTheWay(job, response)) return;
     if (job.status !== 'draft' && job.status !== 'paused') { response.status(409).json({ error: 'Only draft or paused jobs can be started — use Retry for blocked/failed jobs.' }); return; }
     if (await storeBusy(job, response)) return;
+    if (await liveThemeRefused(job, response)) return;
+    if (noBrowserRefused(response)) return;
+    if (await storePasswordMissing(job, response)) return;
     if (!(await holdRun(job, response))) return;
     await db.updateFactoryJob(job.id, { status: 'queued', status_detail: null });
     void factoryScheduler.tick();
@@ -747,15 +813,18 @@ export function createFactoryRouter() {
     if (chatInTheWay(job, response)) return;
     // Hosted: charge (or free) whatever the last run still holds before the build disappears.
     if (config.hosted) await settleRun(job.id, { force: true });
+    // The stopped run and the build's own site server first: on Windows a folder they still use can't
+    // be deleted (EBUSY) and was left half-deleted (2026-12-13, lifecycle audit).
+    await factoryScheduler.windDown(job.id);
+    await stopLocalReference(job.id).catch(() => false);
     if (request.query.purgeWorkspace === '1') {
       const account = accountOf(response);
       // Real paths: a build stored before the server move has an old /var/lib/vibeport-app/… path (a
       // link to the new folder), so a text prefix check would skip it.
       const boundary = account ? accountRoot(account.id) : config.factory.workspaceRoot;
       const target = path.resolve(job.workspace_path);
-      if (await realInside(boundary, target)) await rm(await realpath(target), { recursive: true, force: true });
+      if (await realInside(boundary, target)) await rm(await realpath(target), { recursive: true, force: true, maxRetries: 5, retryDelay: 400 });
     }
-    await stopLocalReference(job.id).catch(() => false);
     await db.deleteFactoryJob(job.id);
     if (config.hosted) await forgetJob(job.id).catch(() => {});
     await forgetLedgerHigh(job.id).catch(() => {});
@@ -1284,7 +1353,7 @@ export function createFactoryRouter() {
   // Everything the clone pipeline can use — the user-verified working list (files, locales,
   // metaobjects, pages, products, content, themes, translations, plus the unauthenticated
   // Storefront scopes QA needs) + the navigation pair the wizard's Test connection checks for.
-  const AUTOPILOT_SCOPES = 'read_files,write_files,read_locales,write_locales,read_metaobject_definitions,write_metaobject_definitions,read_metaobjects,write_metaobjects,read_online_store_pages,write_online_store_pages,read_products,write_products,read_content,write_content,write_theme_code,read_themes,write_themes,read_translations,write_translations,read_online_store_navigation,write_online_store_navigation';
+  const AUTOPILOT_SCOPES = 'read_files,write_files,read_locales,read_metaobject_definitions,read_metaobjects,read_online_store_pages,write_online_store_pages,read_products,write_products,read_content,write_content,write_theme_code,read_themes,write_themes,read_translations,read_online_store_navigation,write_online_store_navigation';
 
   // Live activity feed for the wizard panel — friendly one-liners derived from the spawned
   // agent's stream-json events, ALWAYS redacted (no key material can ever appear here).
@@ -1693,26 +1762,13 @@ export function createFactoryRouter() {
     response.status(422).json({ error: 'Unknown validation kind.' });
   }));
 
-  // Opt-in end-to-end proof that theme writes work: PUT a harmless snippet on the store's
-  // main theme, then DELETE it (mirrors clone-theme preflight 0.6). Runs ONLY on explicit
-  // request — never as a side effect of a plain connection test.
-  const canaryWriteTest = async (shop: string, accessToken: string, requiredScopesGranted: boolean): Promise<{ ok: boolean; detail: string }> => {
-    if (!requiredScopesGranted) return { ok: false, detail: 'Skipped — write_themes is not granted.' };
-    const headers = { 'X-Shopify-Access-Token': accessToken, 'Content-Type': 'application/json' };
-    const apiBase = `https://${shop}/admin/api/${config.shopify.apiVersion}`;
-    const themesResponse = await fetch(`${apiBase}/themes.json`, { headers });
-    if (!themesResponse.ok) return { ok: false, detail: `Could not list themes: HTTP ${themesResponse.status}.` };
-    const themes = ((await themesResponse.json()) as { themes?: Array<{ id: number; name: string; role: string }> }).themes ?? [];
-    const main = themes.find((theme) => theme.role === 'main') ?? themes[0];
-    if (!main) return { ok: false, detail: 'No themes found on this store.' };
-    const key = 'snippets/__manasites_canary.liquid';
-    const put = await fetch(`${apiBase}/themes/${main.id}/assets.json`, { method: 'PUT', headers, body: JSON.stringify({ asset: { key, value: '{# manasites push canary — written and immediately deleted #}' } }) });
-    if (!put.ok) return { ok: false, detail: `Canary write failed: HTTP ${put.status} on theme "${main.name}".` };
-    const cleanup = await fetch(`${apiBase}/themes/${main.id}/assets.json?asset[key]=${encodeURIComponent(key)}`, { method: 'DELETE', headers });
-    return cleanup.ok
-      ? { ok: true, detail: `Write + delete verified on theme "${main.name}".` }
-      : { ok: true, detail: `Write OK on theme "${main.name}", but canary cleanup failed — delete ${key} manually (harmless).` };
-  };
+  // 2026-12-13 (store safety): the old opt-in "Test with a tiny edit" wrote a snippet on the store's LIVE
+  // theme and deleted it again (a failed delete left a file on the live theme). Manasites never writes to
+  // a store to test it any more: theme write access is read from the granted permissions instead. Older
+  // screens that still ask for it get this answer, and no store call is made.
+  const canaryWriteTest = (requiredScopesGranted: boolean): { ok: boolean; detail: string } => (requiredScopesGranted
+    ? { ok: true, detail: 'Theme editing is allowed (write_themes is granted). Manasites never writes to your live theme to test it.' }
+    : { ok: false, detail: 'Theme editing is not allowed yet: write_themes is not granted.' });
 
   // Shared by /validate-creds and /stores/:id/test: mint a short-lived token, verify the
   // shop identity + granted scopes, and (only when asked) run the canary write test.
@@ -1739,7 +1795,7 @@ export function createFactoryRouter() {
           required: REQUIRED_SCOPES.map((scope) => ({ scope, granted: has(scope) })),
           recommended: RECOMMENDED_SCOPES.map((scope) => ({ scope, granted: has(scope) })),
         },
-        ...(canary ? { push: await canaryWriteTest(shop, token.access_token, ok) } : {}),
+        ...(canary ? { push: canaryWriteTest(ok) } : {}),
       };
     } catch (error) {
       return { ok: false, detail: `Connection failed: ${error instanceof Error ? error.message : 'unknown error'}` };
@@ -2044,6 +2100,12 @@ export function createFactoryRouter() {
     if (!sourcePath && !url) { response.status(422).json({ error: 'Give a website link or upload a project first.' }); return; }
     // Hosted: a locked-down build works next to the upload (inside the account's own folder).
     const source = sourcePath && account ? { path: sourcePath, reference: true, workDir: path.join(path.dirname(sourcePath), 'reference') } : { path: sourcePath, url };
+    // Owner 2026-12-13: the same files or link again (Back / Next, a reload) get the run still going or
+    // the picture taken in the last 30 minutes: no new run, no new count. "Take a new picture" sends fresh.
+    if (request.body?.fresh !== true) {
+      const reused = reusablePreview(source, account?.id ?? null);
+      if (reused) { response.status(200).json({ preview: publicPreview(reused), reused: true }); return; }
+    }
     // SEC-16: one preview at a time and a count per day for each web account (hosted/limits.ts).
     // A new preview replaces this account's unfinished one (owner 2026-12-09), so it is never refused
     // for "already running"; the count per day still applies.

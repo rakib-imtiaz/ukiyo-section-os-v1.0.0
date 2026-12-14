@@ -68,6 +68,23 @@ export function detectEngines(): EngineInfo[] {
   ];
 }
 
+/**
+ * 2026-12-13: the page checks need a browser. They use Playwright's own Chromium, else the installed
+ * Google Chrome, else Microsoft Edge (launchChromium in templates/factory/qa/qa-shared.mjs). True only
+ * when none of them is on this computer (Playwright's headless-only Chromium counts too).
+ */
+export const NO_BROWSER_TEXT = 'This computer has no browser for the page checks. Install Google Chrome (or Microsoft Edge), then press Start again.';
+export function pageCheckBrowserMissing(): boolean {
+  if (detectEngines().some((engine) => engine.available)) return false;
+  const custom = process.env.PLAYWRIGHT_BROWSERS_PATH;
+  const home = process.env.HOME || process.env.USERPROFILE || '';
+  const root = custom && custom !== '0' ? custom
+    : process.platform === 'win32' ? path.join(process.env.LOCALAPPDATA || '', 'ms-playwright')
+    : process.platform === 'darwin' ? path.join(home, 'Library/Caches/ms-playwright')
+    : path.join(home, '.cache/ms-playwright');
+  try { return !fs.readdirSync(root).some((name) => /^chromium/i.test(name)); } catch { return true; }
+}
+
 function resolveEngine(): EngineInfo | null {
   const engines = detectEngines();
   const pref = (config.browser.engine || 'auto').toLowerCase();

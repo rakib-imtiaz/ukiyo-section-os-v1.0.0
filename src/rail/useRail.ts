@@ -1,6 +1,6 @@
 // The side rail's moving parts, shared by the web app's rail (hosted/WorkspaceRail.tsx) and the desktop
 // app's rail (DesktopRail.tsx), so both fold, show tooltips and slide the highlight the same way.
-// - Fold: the handle on the rail's edge folds it to its icons (68 px); the choice is kept on this device.
+// - Fold: the button in the logo row (RailHead.tsx) folds it to its icons (68 px); the choice is kept on this device.
 // - Tooltips: folded, the words are hidden, so an item's name fades in beside the rail (`data-tip`).
 // - Highlight: the pill slides to the open page (the item with aria-current="page") and follows the fold.
 import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type MouseEvent } from 'react';

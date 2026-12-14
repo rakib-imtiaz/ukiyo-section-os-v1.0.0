@@ -1,6 +1,7 @@
-// The web app's side rail (src/hosted/WorkspaceRail.tsx), 2026-12-08: Sign out is a visible row (owner:
-// "signout button hard to reach"), the edge handle folds the rail, and the folded credits card shows a
-// short amount that is never rounded up.
+// The web app's side rail (src/hosted/WorkspaceRail.tsx), 2026-12-08: the fold button folds the rail,
+// and the folded credits card shows a short amount that is never rounded up. Since 2026-12-13 (owner
+// notes: "account menu shows the same things twice") the theme and Sign out are only in the account
+// menu, and the fold button sits inside the rail, in the logo row (tests/owner-notes-1213-rail.test.tsx).
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -15,16 +16,17 @@ const rail = () => renderToStaticMarkup(createElement(WorkspaceRail, {
 }));
 
 describe('side rail', () => {
-  it('shows Sign out as its own row, next to the theme switch', () => {
+  it('has no rows under the account: theme and Sign out are in the account menu only', () => {
     const html = rail();
-    expect(html).toMatch(/<button type="button" class="cs-rail__row cs-rail__out"[^>]*>.*<span>Sign out<\/span><\/button>/);
-    expect(html).toContain('aria-label="Switch to the dark theme"');
+    expect(html).not.toContain('cs-rail__row');
+    expect(html).not.toContain('Sign out');
+    expect(html).toContain('class="cl-account__row" aria-haspopup="menu"');
   });
 
-  it('opens unfolded, with a handle that folds it', () => {
+  it('opens unfolded, with a button in the logo row that folds it', () => {
     const html = rail();
     expect(html).toContain('class="cs-rail"');
-    expect(html).toMatch(/class="cs-rail__toggle" aria-expanded="true" aria-label="Collapse the menu"/);
+    expect(html).toMatch(/<div class="cs-rail__head"><a class="cs-rail__brand"[^>]*>.*?<\/a><button type="button" class="cs-rail__toggle" aria-expanded="true" aria-label="Collapse the menu"/);
     // Unfolded, the links have no tooltips (their words show).
     expect(html).not.toMatch(/<a [^>]*(?:title|data-tip)="Builds"/);
   });

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../server/db';
 import { encrypt } from '../server/security';
-import { FactoryScheduler } from '../server/factory/scheduler';
+import { FactoryScheduler, STORE_WAIT_TEXT, desktopLaunchPolicy, type LaunchAnswer } from '../server/factory/scheduler';
 import { updateFactorySettings } from '../server/factory/settings';
 import type { DriveControl } from '../server/factory/convergence';
 
@@ -65,6 +65,40 @@ describe('FactoryScheduler', () => {
     await updateFactorySettings({ concurrency: 3 });
     await scheduler.tick(); await flush();
     expect(driver.started).toHaveLength(3);
+  });
+
+  // 2026-12-13 (lifecycle audit): Stop pressed while the run's credits were being held.
+  it('a build stopped while its start is checked stays stopped and never runs', async () => {
+    const driver = new FakeDriver();
+    let answer!: (value: LaunchAnswer) => void;
+    const scheduler = new FactoryScheduler(driver.drive, undefined, { ...desktopLaunchPolicy, beforeLaunch: () => new Promise<LaunchAnswer>((done) => { answer = done; }) });
+    const job = await db.createFactoryJob(jobInput(`st_${Math.random().toString(36).slice(2, 6)}`));
+    await scheduler.tick(); await flush();
+    await scheduler.stop(job.id, 'canceled');
+    answer('go'); await flush(); await flush();
+    expect((await db.getFactoryJob(job.id))!.status).toBe('canceled');
+    expect(driver.started).toEqual([]);
+  });
+
+  it('two queued builds on one store: the second waits until the first ends', async () => {
+    const driver = new FakeDriver();
+    const scheduler = new FactoryScheduler(driver.drive);
+    const suffix = Math.random().toString(36).slice(2, 6);
+    const first = await db.createFactoryJob({ ...jobInput(`s1_${suffix}`), store_url: `https://same-${suffix}.myshopify.com` });
+    const second = await db.createFactoryJob({ ...jobInput(`s2_${suffix}`), store_url: `https://same-${suffix}.myshopify.com` });
+    await scheduler.tick(); await flush();
+    expect(driver.started).toEqual([first.id]);
+    expect((await db.getFactoryJob(second.id))!.status).toBe('queued');
+    expect((await db.getFactoryJob(second.id))!.status_detail).toBe(STORE_WAIT_TEXT);
+    driver.finish(first.id); await flush(); await flush();
+    expect(driver.started).toEqual([first.id, second.id]);
+  });
+
+  it('a database blip while the queue is checked does not end the server; it tries again', async () => {
+    const scheduler = new FactoryScheduler(new FakeDriver().drive, undefined, { ...desktopLaunchPolicy, serverSlots: async () => { throw new Error('connection terminated'); } });
+    await db.createFactoryJob(jobInput(`db_${Math.random().toString(36).slice(2, 6)}`));
+    await expect(scheduler.tick()).resolves.toBeUndefined();
+    await scheduler.shutdown(0);
   });
 
   it('pause/cancel free the slot, abort the driver, and set the right status', async () => {

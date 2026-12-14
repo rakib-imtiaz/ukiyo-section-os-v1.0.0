@@ -24,6 +24,7 @@ import { StorePage } from './StorePage';
 import { HostedSettingsPage } from './SettingsPage';
 import { WelcomeCard } from './WelcomeCard';
 import { CreditsPill } from './CreditsPill';
+import { planName } from '../rail/account';
 
 // The Admin console: its own chunk, so customers never download it. The super admin's pages are a
 // second chunk inside it (admin/SuperAdminApp.tsx), and so is the Usage page.
@@ -163,7 +164,7 @@ export default function HostedApp({ demo, cloudError }: { demo: boolean; cloudEr
     // on phones. Console pages: their own rail and the top bar.
     <div className="glass-shell" data-hosted="1" data-layout={consoleView ? 'side' : 'rail'}>
       <div className="glass-window">
-        {!consoleView && <WorkspaceRail view={view} role={role} roleLabel={roleLabel} email={me.account?.email} demo={Boolean(me.demo || demo)} reconnecting={reconnecting}
+        {!consoleView && <WorkspaceRail view={view} role={role} roleLabel={roleLabel} email={me.account?.email} plan={me.account?.plan} demo={Boolean(me.demo || demo)} reconnecting={reconnecting}
           credits={credits} holds={me.holds} request={me.creditRequest} dark={dark} onToggleTheme={toggleTheme} onOpenSettings={() => go('settings')} onChanged={() => void load(true)} onSignOut={() => void signOut()} />}
         <HostedNav view={view} hash={hash} role={role} superNav={superNav?.nav ?? null} email={me.account?.email} openRequests={me.openCreditRequests ?? 0} dark={dark} onToggleTheme={toggleTheme} onSignOut={() => void signOut()} />
         <main className="glass-main" ref={mainRef}>
@@ -175,13 +176,13 @@ export default function HostedApp({ demo, cloudError }: { demo: boolean; cloudEr
             {roleLabel && <span className="glass-pill hosted-role" title="Your role in the admin console">{roleLabel}</span>}
             {!consoleView && <CreditsPill credits={credits} holds={me.holds} request={me.creditRequest} dark={dark} onOpenSettings={() => go('settings')} onChanged={() => void load(true)} />}
             {!consoleView && <button type="button" className="cl-iconbtn cl-theme" onClick={toggleTheme} aria-label={dark ? 'Switch to the white theme' : 'Switch to the dark theme'} title={dark ? 'White theme' : 'Dark theme'}>{dark ? <Sun size={18} /> : <Moon size={18} />}</button>}
-            <AccountMenu email={me.account?.email} onSignOut={() => void signOut()} />
+            <AccountMenu email={me.account?.email} plan={planName(me.account?.plan)} dark={dark} onToggleTheme={toggleTheme} onSignOut={() => void signOut()} />
           </header>
 
           {view === 'builds' && <FactoryApp tab="dashboard" focusJobId={focusJobId} onTabChange={tabChange} banner={me.account && !me.isOwner ? <WelcomeCard accountId={me.account.id} /> : null} />}
           {view === 'new' && <FactoryApp tab="new" onTabChange={(tab) => { tabChange(tab); void load(); }} />}
           {view === 'store' && <PageFrame title="Stores" description="Optional. Connect a Shopify store and Manasites builds your themes right in it. Without one, you download each theme as a zip."><StorePage onBuild={() => go('new')} /></PageFrame>}
-          {view === 'settings' && <PageFrame title="Settings" description="How builds run and what they may cost."><HostedSettingsPage onChanged={() => void load()} /></PageFrame>}
+          {view === 'settings' && <PageFrame title="Settings" description="Your credits, and how Manasites looks."><HostedSettingsPage onChanged={() => void load()} look={{ dark, onChange: (next) => { if (next !== dark) toggleTheme(); } }} /></PageFrame>}
           {view === 'admin' && role && <Suspense fallback={<div className="app-boot"><LoaderCircle className="spin" size={26} /></div>}><AdminApp dark={dark} role={role} /></Suspense>}
           {view === 'usage' && role === 'super_admin' && <PageFrame title="Usage" description="Every AI call and what it cost: per build, per customer, per model, plus internal calls."><Suspense fallback={<div className="app-boot"><LoaderCircle className="spin" size={26} /></div>}><UsagePage /></Suspense></PageFrame>}
         </main>

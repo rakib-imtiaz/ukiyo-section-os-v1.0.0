@@ -1,5 +1,9 @@
-// Preflight: mint token, verify shop identity, list themes, canary write+delete.
-// Proves end-to-end write access before any real work. Never prints secrets or tokens.
+// Preflight: mint token, check scopes, verify shop identity, list themes.
+// Never prints secrets or tokens.
+// 2026-12-13 (store safety audit): no "canary" write on the LIVE theme any more (a PUT then a DELETE
+// of a test snippet on every build; a failed DELETE left junk on the live store). The scopes are
+// checked here; the first real write goes to the build's own new draft theme (bootstrap step).
+// qa/state/token.json no longer holds the token: every script mints a fresh one through mint().
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { loginHost, mint, client, ROOT, API_VER } from './qa/lib.mjs';
 
@@ -38,7 +42,7 @@ console.log(`   myshopify_domain: ${shop.myshopify_domain}`);
 console.log(`   domain-match:     ${shop.myshopify_domain === shopHost ? 'YES' : 'NO <-- MISMATCH'}`);
 console.log(`   plan:             ${shop.plan_name}`);
 
-// --- 0.6 themes + canary (real write proves access; deleted immediately) ---
+// --- 0.6 themes (read only) ---
 const thRes = await c.rest('themes.json');
 if (!thRes.ok) { console.log(`\nFAIL themes.json: HTTP ${thRes.status}\n${(await thRes.text()).slice(0, 400)}`); process.exit(1); }
 const themes = (await thRes.json()).themes;
@@ -46,26 +50,14 @@ console.log(`\nOK themes.json: ${themes.length} theme(s)`);
 for (const t of themes) console.log(`   [${t.id}] ${t.role.padEnd(11)} ${t.name}`);
 const live = themes.find((t) => t.role === 'main');
 if (!live) { console.log('FAIL: no live (main) theme'); process.exit(1); }
-
-const KEY = 'snippets/__preflight-canary.liquid';
-const put = await c.rest(`themes/${live.id}/assets.json`, {
-  method: 'PUT',
-  body: JSON.stringify({ asset: { key: KEY, value: '{% comment %} preflight canary {% endcomment %}' } }),
-});
-console.log(`\ncanary PUT on live theme ${live.id}: HTTP ${put.status}`);
-if (!put.ok) { console.log((await put.text()).slice(0, 600)); process.exit(1); }
-
-const del = await c.rest(`themes/${live.id}/assets.json?asset[key]=${encodeURIComponent(KEY)}`, { method: 'DELETE' });
-console.log(`canary DELETE:                     HTTP ${del.status}`);
-if (!del.ok) { console.log((await del.text()).slice(0, 600)); process.exit(1); }
+console.log(`   live theme: [${live.id}] ${live.name} (read only: Manasites never writes to it)`);
 
 // --- persist state (token file lives in the workspace only) ---
 mkdirSync(`${ROOT}/qa/state`, { recursive: true });
 mkdirSync(`${ROOT}/qa/reports`, { recursive: true });
 mkdirSync(`${ROOT}/qa/screenshots`, { recursive: true });
-const expires = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
 writeFileSync(`${ROOT}/qa/state/token.json`,
-  JSON.stringify({ shop: host, access_token: token, scope, expires_at: expires, live_theme_id: live.id }, null, 2));
-console.log(`\nOK wrote qa/state/token.json (expires ${expires})`);
+  JSON.stringify({ shop: host, scope, live_theme_id: live.id, checked_at: new Date().toISOString(), note: 'No token here: scripts mint a fresh one with mint() from qa/lib.mjs.' }, null, 2));
+console.log('\nOK wrote qa/state/token.json (store details only, no token)');
 console.log(`\nAPI version: ${API_VER}`);
 console.log('\nPREFLIGHT 0.4-0.6 PASSED');

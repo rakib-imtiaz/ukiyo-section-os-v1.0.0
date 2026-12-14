@@ -147,10 +147,35 @@
   .bpage-grid { scroll-margin-top: calc(var(--bp-top, 0px) + 14px); }
 }
 @media (min-width: 1200px) and (min-height: 760px) {
-  .bpage-main > .jd-bar { position: sticky; top: calc(var(--bp-top, 0px) + 14px); z-index: 15; }
-  /* The strip between the top block and the stuck bar: page colour, so nothing shows through. */
-  .bpage-main > .jd-bar::before { content: ''; position: absolute; right: -1px; bottom: 100%; left: -1px; height: 15px; background: var(--mm-bg, var(--background, #fff)); pointer-events: none; }
+  .bpage-main > .jd-bar { position: sticky; top: calc(var(--bp-top, 0px) + 14px); z-index: 15; border-color: transparent; background: transparent; }
+  /* A page-colour mat behind the stuck bar (owner 2026-12-13: "this things overlaps"): it fills the
+     strip above the bar, the bar's round corners, and 10 px under it, so the dark build panel ends
+     cleanly before it reaches the bar. The bar's z-index makes it a stacking context, so these
+     z-index -1 layers paint over the bar's own background but under its content: first the mat, then
+     the card with its border. The gap under the bar (20 px) is wider than the mat, so nothing is covered
+     while the bar is not stuck. */
+  .bpage-main > .jd-bar::before { content: ''; position: absolute; top: -15px; right: -4px; bottom: -10px; left: -4px; z-index: -1; background: var(--mm-bg, var(--background, #fff)); pointer-events: none; }
+  .bpage-main > .jd-bar::after { content: ''; position: absolute; inset: -1px; z-index: -1; border: 1px solid var(--border, #e3e6ee); border-radius: 12px; background: var(--card, #fff); pointer-events: none; }
 }
+/* The page keeps room for the scroll bar: a tab or a part that makes the page shorter or taller never
+   moves it sideways (owner 2026-12-13: Activity / Live code and the Live activity switch "jumped"). */
+.glass-main:has(.bpage) { scrollbar-gutter: stable; }
+
+/* Live activity: the feed grows and shrinks in place (about 200 ms; none with reduced motion). */
+.jd-fold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .2s cubic-bezier(.2, .8, .2, 1), opacity .16s ease; }
+.jd-fold.is-open { grid-template-rows: 1fr; opacity: 1; }
+.jd-fold__inner { min-height: 0; overflow: hidden; visibility: hidden; transition: visibility 0s .2s; }
+.jd-fold.is-open .jd-fold__inner { visibility: visible; transition: visibility 0s; }
+.jd-fold__inner > :first-child { margin-top: 12px; }
+@media (prefers-reduced-motion: reduce) { .jd-fold, .jd-fold__inner { transition: none; } }
+:root[data-motion='off'] :is(.jd-fold, .jd-fold__inner) { transition: none; }
+
+/* The header's buttons (Storefront … Open project folder) wrap as a row (matchmark.css draws them). */
+.mm-jd-head .jd-links a.jd-link { color: inherit; text-decoration: none; }
+.mm-jd-head .jd-link b { white-space: nowrap; }
+/* No match ruler yet (a build still running): the name and the buttons use its column too, so the row
+   does not wrap early. */
+@media (min-width: 721px) { .mm-jd-head:not(:has(> .mm-jd-head__match)) > .mm-jd-head__who { grid-column: span 2; } }
 .bpage-main > .jd-bar > * { padding: 12px 16px; }
 @media (max-width: 960px) {
   .bpage-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }

@@ -7,11 +7,12 @@ import { costView, progressCounts } from './panelModel';
 import { isHosted, money } from '../hosted/mode';
 import type { Job } from './types';
 
-/** The desktop app's Settings, where "Budget per build" lives. The web app uses each build's own
- *  budget instead (src/hosted/BudgetDialog.tsx, opened through onRaiseBudget). */
+/** Where "Budget per build" lives: on the desktop app, the AI engine page's Budget part (#engine/budget,
+ *  owner notes 2026-12-13; it was in Settings). The web app uses each build's own budget instead
+ *  (src/hosted/BudgetDialog.tsx, opened through onRaiseBudget); its Settings page is #settings. */
 export function openBudgetSettings(onLeave?: () => void) {
   onLeave?.();
-  window.location.hash = '#settings';
+  window.location.hash = isHosted() ? '#settings' : '#engine/budget';
 }
 
 export function CostMeter({ job, running, budgetStopped = false, onLeave, onRaiseBudget }: { job: Job; running: boolean; /** The budget stopped it: the box above says what to do, this one shows it as used up. */ budgetStopped?: boolean; onLeave?: () => void; /** Web app: opens this build's "Cost and budget" pop-up (else Settings). */ onRaiseBudget?: () => void }) {

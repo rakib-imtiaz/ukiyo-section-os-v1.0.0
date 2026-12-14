@@ -71,7 +71,7 @@ Available tiers (pass the alias, not the full id):
 | Specialists 1, 2, 2b, 6 (Link, Content, Completeness, Editability) | 5 | `haiku` | Deterministic text/schema diff |
 | Specialists 3, 4, 5, 7 (Modal, Animation, Responsiveness, Visual) | 5 | `sonnet` | Need vision / timing judgment |
 | Fixer | 5 | `opus` | Rewrites Liquid/CSS/JS from 7 reports |
-| Final report + live swap | 6 | `haiku` | Aggregation + mechanical PUTs |
+| Final report (no live swap) | 6 | `haiku` | Aggregation |
 
 **Phase 4 routing rule (the biggest single spend):** after Phase 1 inventory, the orchestrator
 knows each page's section count and interactive features. For each page, decide the tier BEFORE
@@ -186,7 +186,7 @@ Print a per-page reachability table. STOP if any page is unreachable.
    - **HTTP 401 `Invalid API key or access token`** → credentials are revoked or belong to a different store. STOP. Ask user to verify the custom app is still installed and that the credentials in `API.txt` match `Settings → Apps → Develop apps → <App> → API credentials`.
    - **HTTP 403 / scope error** → app exists but lacks `write_themes` + `write_theme_code`. STOP. Ask user to add scopes in the Dev Dashboard, `Release` a new version, re-install, and re-run.
    - **HTTP 200 but token missing required scopes** → same handling as above.
-4. Save the token to `qa/state/token.json` with an expiry timestamp (24h from mint).
+4. `preflight.mjs` saves the store details (no token) to `qa/state/token.json`. Never write a token to a file: mint a fresh one with `mint()`.
 
 ### 0.5 Store identity match
 
@@ -199,20 +199,11 @@ If the domain matches but the shop name looks wildly different from the React pr
 
 This catches the scenario where `API.txt` was for a different store than `TARGET_SITE_INFO.txt` claims.
 
-### 0.6 Test push (proves write access end-to-end)
+### 0.6 Themes (read only)
 
-Don't trust scope claims — actually try writing.
+`GET /admin/api/2025-01/themes.json` → list themes. Confirm at least one is returned. Save the live theme ID. Write nothing (2026-12-13, store safety rule: no test file on the live theme). Write access shows at the bootstrap step, which makes the build's own draft theme; if that first write fails with 401 / 403, **STOP** and report the exact error body.
 
-1. `GET /admin/api/2025-01/themes.json` → list themes. Confirm at least one is returned. Save the live theme ID.
-2. `PUT /admin/api/2025-01/themes/<id>/assets.json` with a harmless canary asset:
-   ```json
-   { "asset": { "key": "snippets/__preflight-canary.liquid", "value": "{# preflight canary #}" } }
-   ```
-3. Confirm 200 / 201.
-4. Immediately `DELETE` the canary so the live theme isn't polluted.
-5. If either PUT or DELETE fails, **STOP** and report the exact error body. User must fix scopes / re-install the app before any real work begins.
-
-This catches "credentials revoked between sessions" — the token mint can succeed while underlying app permissions are revoked. Real write fails fast here.
+**Never write to the live theme, in any phase:** no PUT or DELETE on it, no `role: main` change, no `THEME_ID=<live id>`. `push.mjs` refuses the live theme.
 
 ### 0.7 Preflight summary
 
@@ -224,7 +215,7 @@ Once 0.1–0.6 all pass, print:
   Project root:        <abs path>
   React URL:           <url>             (N pages reachable)
   Shopify store:       <myshopify_domain>
-  Live theme:          <id>              (canary write+delete OK)
+  Live theme:          <id>              (read only)
   Dev theme:           (will be created in Phase 2)
   Token expires at:    <timestamp>
   Section prefix:      <derived>         (e.g. "ws-")
@@ -403,18 +394,14 @@ Specialists run **in parallel** within each page's verification cycle. Pages run
 
 ---
 
-## Phase 6 — Final report + live swap (sequential, ~1 min)
+## Phase 6 — Final report (sequential, ~1 min)
 
 1. Aggregate `qa/state/progress.json` across all pages.
-2. **Live swap — SKIP under the factory (job.json `factory: true`).** In factory mode this clone
-   has not yet been through the QA↔fix convergence loop, so it must NOT be published to the live
-   theme here. Leave every page on the dev theme; the factory backend performs the dev→live publish
-   itself, and only after convergence when `job.autoswap` is true. **Only when running
-   interactively (no `job.json`)** do the live swap now: pages that **passed all 7 checks** →
-   push their files to the **live theme**:
-   - `GET /admin/api/2025-01/themes.json` → find the live theme ID
-   - PUT each section file + template from the dev theme to the live theme
-3. Pages that **hit max-iter** (or, in factory mode, every page) → leave on dev theme, listed in final report.
+2. **Live swap — NEVER (2026-12-13, store safety rule).** Never write to the store's live theme, in any
+   mode: no PUT to the live theme, no `role: main` change, no `THEME_ID=<live id>`. Leave every page on
+   the dev theme. The store owner publishes the dev theme themselves (or, in factory mode, the app
+   does it after convergence when `job.autoswap` is true). `push.mjs` refuses the live theme anyway.
+3. Every page stays on the dev theme; pages that **hit max-iter** are listed in the final report.
 4. Generate `qa/reports/final.md` with:
    - Per-page pass/fail table
    - Screenshots side-by-side for any page that hit max-iter
@@ -422,7 +409,7 @@ Specialists run **in parallel** within each page's verification cycle. Pages run
    - Live theme URL + dev theme preview URL
 5. Output the report path and both URLs to the user.
 
-**No pause** for live swap — this is autonomous. Per the user's spec: pause only after inventory and on missing scope.
+There is no live swap step. Per the user's spec: pause only after inventory and on missing scope.
 
 ---
 
@@ -484,10 +471,10 @@ These are baked into the prompts of every Page Rewrite Agent and Fixer Agent:
 Run the orchestrator. When it terminates:
 
 1. Check `qa/reports/final.md`. Every page in the inventory should appear in the "Passed all 7 checks" table.
-2. Open the live store URL (`https://<shop>/pages/<handle>` for each page). Spot-check the most complex pages (modals, animations, dropdowns).
+2. Open the dev theme preview (`https://<shop>/pages/<handle>?preview_theme_id=<dev id>` for each page). Spot-check the most complex pages (modals, animations, dropdowns).
 3. Open `qa/screenshots/<page>/` and compare React-vs-Shopify side-by-side at desktop + mobile.
-4. Run the link sweep agent set one more time on the live theme to confirm nothing regressed during the live swap.
-5. Confirm Shopify Admin → Online Store → Themes shows: dev theme `unpublished`, live theme `published`. The live theme contains the latest section files.
+4. Run the link sweep agent set one more time on the dev theme preview.
+5. Confirm Shopify Admin → Online Store → Themes shows: dev theme `unpublished` with the latest files, and the live theme unchanged.
 
 If any page is in the "needs manual review" table:
 - Open dev theme preview URL for that page

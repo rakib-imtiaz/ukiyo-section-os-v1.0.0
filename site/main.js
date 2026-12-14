@@ -95,7 +95,7 @@
     const buy = (plan) => h('div', { class: 'pz__buy', 'data-buy': true },
       plan.checkout ? h('a', { class: 'btn btn--primary', href: '#pricing', hidden: true, 'data-checkout': plan.checkout, 'data-buy-label': plan.buyLabel || null, text: plan.buyLabel || 'Subscribe' }) : null,
       plan.yearly?.checkout ? h('a', { class: 'pcard__alt', href: '#pricing', hidden: true, 'data-checkout': plan.yearly.checkout, text: plan.yearly.label || 'Pay yearly' }) : null);
-    const download = () => h('a', { class: 'btn btn--primary pz__btn', href: 'download.html', 'data-download-desk': true, text: 'Download the app' });
+    const download = () => h('a', { class: 'btn btn--primary pz__btn', href: '/download', 'data-download-desk': true, text: 'Download the app' });
     const deskPlans = cfg.desktop?.plans || [];
     // One plan and no web card (the client's decision, 2026-12-08): one wide card, the price and the button on
     // the left, what the plan includes on the right (one column on phones).

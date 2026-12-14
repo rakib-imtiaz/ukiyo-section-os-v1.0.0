@@ -38,17 +38,18 @@ describe('Builds home v2', () => {
     expect(html).toContain('goal 92%');
   });
 
-  it('every build is a card with its picture; the running one shows its step, the others their match', () => {
+  // Simple cards since 2026-12-13 (owner): picture, name, "…", one status chip, one line, one thin bar.
+  it('every build is a card with its picture, one chip and one line; no steps, cells, credits or address', () => {
     const html = text(renderToString(createElement(BuildCards, { jobs, counts, filter: null, onFilter: noop, query: '', onQuery: noop, onOpen: noop, menuFor: () => [], leaving: new Set<string>() })));
     for (const job of jobs) expect(html).toContain(`src="/api/factory/jobs/${job.id}/thumb"`);
-    expect(html).toContain('Goal met');
-    expect(html).toContain('98%');
-    expect(html).toContain('87%');
-    expect(html).toContain('Not checked yet · goal 92%');
-    expect(html).toContain('Checked after the build · goal 92%');
+    expect(html).toContain('98% match · goal met');
+    expect(html).toContain('Stopped at 86.5% match.');
+    expect(html).toContain('Not started yet');
+    expect(html).toContain('Getting ready');
+    for (const chip of ['Finished', 'Needs you', 'Building']) expect(html).toContain(`>${chip}</span>`);
     expect(html).toContain('cs-pic__scan');
     expect(html).toContain('aria-label="Rows"');
-    expect(html).toContain('$3.69');
+    for (const gone of ['$3.69', 'cs-cells', 'First build', 'so far', 'steps', 'site.example.com']) expect(html).not.toContain(gone);
   });
 
   it('a filter shows only its builds, and a search with no match says so', () => {

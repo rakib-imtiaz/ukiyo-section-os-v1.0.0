@@ -126,10 +126,10 @@ Routing rules:
    3. **Connect**: **Test & connect**. Manasites tests the keys with Shopify, saves them encrypted, and shows the toast "Store connected" (36).
 6. **New build** (70). A theme-zip build has a 3-part stepper: **01 Website**, **02 Delivery**, **03 Review & start**. A store build has 4 parts: **01 Website**, **02 Store**, **03 App keys**, **04 Review & start**.
    - Website: a project name and the website link (required), plus an optional project .zip (73).
-   - Then "Is this your website?": Manasites opens the link and shows a picture of the home page. They press **Yes, that's my website** (74).
+   - Then "Is this your website?": Manasites opens the link and shows a picture of the home page. They press **Yes, that's my website** (74). Back and Next show the same picture at once (since 2026-12-13).
    - **"How do you want the theme?"**: **Download a theme zip** (default, "No store needed") or **Send it to my Shopify store**. The download path goes straight to Review.
    - Store (store path only): they pick a connected store (78). With a connected store, Permissions is skipped.
-   - Review & start (81): they tick **I own this website, or I have the owner's permission** and press **Start building** (82).
+   - Review & start (81): they tick **I own this website, or have the owner's permission** and press **Start building** (82).
 7. The app goes to Builds. The new card shows **Building** (87). The top bar shows the credits being held ("· $10.00 in use").
 8. **Watch the build.** They click the card to open the build panel (88): progress, credits used, live activity, live code (89).
 9. **Result.** The card turns **Done** (10). Store build: the panel's Overview says "Your draft theme is ready to look at." with how to preview and publish (15). Theme-zip build: "Your theme is ready to download." with **Download theme (.zip)**, the setup pack, and the Shopify import steps.
@@ -185,10 +185,10 @@ See [2.2](#22-navigation).
 **Web app (since 2026-12-08, `src/hosted/WorkspaceRail.tsx`).** A 240 px rail on customer pages wider than 900 px:
 
 - Top: "manasites." and the "Local demo" or role tag.
-- **Workspace:** Builds (also lit on New build), Stores. **Account:** Usage (super admin only), Settings. **Admin:** "Admin console" (console users only).
-- Bottom: "Reconnecting…" when needed, a **credits card** (free credits that count up, "credits", "$X held by running builds" or "free to start builds", **+ Add credits**), then the account row (avatar menu, email, role).
-- Under a line: **Dark theme** / **White theme** and **Sign out** (own rows since 2026-12-08; Sign out turns red on hover). The avatar menu still has Sign out too.
-- **Fold (2026-12-08):** a round handle on the rail's edge, level with the logo ("Collapse menu" / "Expand menu"). The rail slides from 240 px to 68 px:
+- **Workspace:** Builds (also lit on New build), Stores with the number of stores ("Stores 3"; none for 0, "99+" past 99). **Settings** (called "Account" before 2026-12-13): Usage (super admin only), Settings. **Admin:** "Admin console" (console users only).
+- Bottom: "Reconnecting…" when needed, a **credits card** (free credits that count up, "credits", "$X held by running builds" or "free to start builds", **+ Add credits**), then the account row (avatar, email).
+- **One account menu (2026-12-13, owner: "account menu shows the same things twice"):** the account row opens it: "Signed in as" + email, the plan with a dot ("Web plan"; "· Offline" in amber on the desktop), **Dark theme** / **White theme**, **Sign out** (red on hover). No rows under the account row any more, and no Settings item in the menu (Settings is in the rail). The top bar's round avatar (phones) opens the same menu.
+- **Fold (2026-12-08; moved 2026-12-13):** a small square button at the right end of the logo row, inside the rail ("Collapse menu"). Folded, the same button lies over the "m." mark: pointing at it swaps the mark for "›" ("Expand menu"), a click opens the rail. (Before 2026-12-13 it was a round handle on the rail's edge, and the desktop top bar covered half of it.) The rail slides from 240 px to 68 px:
   - the icons stay where they are; the words fade out, and each link's name shows as a tooltip;
   - the logo becomes the "m." mark; group names become short lines;
   - the credits card shows a wallet icon and a short amount ("$7.66", "$45", "$1.2k"; never rounded up).
@@ -667,7 +667,8 @@ If an action fails, a toast "Could not <action>" carries the server's message.
 
 - Card **"Is this your website?"** / "Manasites is opening the link you gave and taking a picture of the home page, so you can make sure it is the right one."
 - **While working (74):** an animated scene of a browser being built; a caption ("Waiting for your website to answer…", "Taking a picture of the home page…") with "Ns so far"; stage chips ("Wait for it to answer", "Take a picture", with timings); a **"WHAT'S HAPPENING"** log, the same component as Live activity.
-- **Done:** the home-page picture with the address underneath. (Not in the screenshots: the demo computer could not take the picture.)
+- **Done:** the card text changes to "This is the home page of the link you gave. Make sure it is the right website." (an upload that runs: "This is the home page made from the files you uploaded. …"). The home-page picture shows with the address underneath and a quiet **Take a new picture** link on the right. (Not in the old screenshots; new pictures: `_deliverables/2026-12-13_overnight-batch/wizard/after-1-*`.)
+- **The picture is kept (since 2026-12-13, owner: "No matter how many times I do Next or Back it shouldn't take time to show the screen").** The wizard keeps the run's id and its source (the files or the link) in its draft. Coming back to this screen shows the same picture at once, with no new run. A run that is still going keeps going while the user is on later screens; it stops only on Cancel or when the wizard closes. After a reload the screen asks the server for the kept run. A new run starts only for a new zip, another link, or **Take a new picture** (it sends `fresh: true`). (`src/factory/keptPreview.ts`)
 - **Failed (75b):** an error icon, "We could not show your website.", and the reason, for example "The site at https://… never answered (getaddrinfo ENOTFOUND …)." A link that doesn't answer is tried for 90 seconds first.
 - Buttons:
   - **Yes, that's my website** (enabled only when the picture is ready) → Store;
@@ -692,33 +693,52 @@ If an action fails, a toast "Could not <action>" carries the server's message.
   - **"Another store…"** swaps the dropdown for a text field, with a link **← Pick one of your connected stores instead** (78b).
   - **Without stores, or after "Another store…" (76b):** a text field, placeholder "wild-sacred.myshopify.com". It accepts the bare name, the .myshopify.com address or an admin URL. Help: "Tip: connect the store once on the Stores page and just pick it here next time." (no stores) or "Paste the address from your Shopify admin, or just the store's myshopify.com address." Errors: "Paste the store address — it looks like something.myshopify.com" and "Please paste your store address."
 - **Storefront password (optional)**, a password field. Help: "Only needed if visitors need a password to see your store (new stores usually do). Manasites uses it to check its work." When the picked store already has one: "A storefront password is already saved with this store — leave blank to reuse it."
-- Footer: **Cancel**, **← Back** and **Next →**. Back returns to the picture (which is taken again), or to the first screen.
+- **Locked store (since 2026-12-13).** When the server refuses a start with `422 { error, field: 'storefrontPassword' }` (the store shows a password page and no password was given), the wizard closes the budget pop-up, comes back to this screen, shows the server's reason in red under the field, and puts the cursor in it. The label changes to **Store password (this store needs it)**. Typing clears the reason. Desktop and web.
+- Footer: **Cancel**, **← Back** and **Next →**. Back returns to the picture (shown again at once), or to the first screen.
 
 #### 03 App keys: Store connection (79–80, 79b, 79c) — store builds only
 
 **Skipped when a connected store was picked** in 02: Next goes straight to Review.
 
 - Card **"Connect Manasites to your store"** / "Manasites needs the two keys from the app you created for this store in Shopify's Dev Dashboard (your app → Settings). Manasites stores them encrypted and never shows them again."
-- Under the card text (since 2026-12-11, desktop and web): **How to get the two keys** ("About 3 minutes, once per store"), open, with a fold arrow. Six numbered steps: open the Shopify Dev Dashboard (dev.shopify.com link) and sign in as the store owner; Create app; Versions → New version → Access scopes, with **Copy the list** (turns to "Copied") and the scope list in small mono text; Install app on the store; Settings → copy Client ID and Client Secret; press Test connection. Then an amber note "Is “Install app” greyed out? The store has no Shopify plan yet. Pick a plan (the $1 starter is enough), then try again." and "Another store you own? Install the same app on it (step 4) and use the same two keys." (`src/factory/StoreKeysGuide.tsx`)
+- Under the card text (desktop and web): **How to get the two keys**. Since 2026-12-13 it shows **one step at a time** (owner: "it shows all 6 instructions at once"; `src/factory/StoreKeysGuide.tsx`, `store-keys-guide.css`):
+  - The head says "Step N of 6 · about 3 minutes, once per store" (or "N of 6 done" when no step is open), with a quiet **I already have the keys: skip** on the right.
+  - Six numbered lines: **Open the Shopify Dev Dashboard**, **Create an app**, **Give it permissions**, **Install it on your store**, **Copy the two keys**, **Press Test connection**. Only the current step is open; it grows in about 200 ms (no motion with Calm or reduced motion). A ticked step shows a check and opens again on a click.
+  - Each open step has its text and a **Done, next step** button (the last one: **Done**), which opens the next step not ticked yet. There is an empty place for a short video per step later; there is no play button now.
+  - Step 1 keeps the **dev.shopify.com** link inside its sentence, and the store address in bold.
+  - Step 3 shows the whole permission list, wrapped after each comma (nothing cut off), in a box with its own **Copy the list** button. The button says "Copied" only after a real copy; if the browser refuses, the list is selected and the button says to press Ctrl+C (`src/copy-text.ts`).
+  - Step 4 has the amber note "Is “Install app” greyed out? The store has no Shopify plan yet. Pick a plan (the $1 starter is enough), then try again."
+  - Last line: "Another store you own? Install the same app on it (step 4) and use the same two keys."
+  - One left edge: the step text, the notes, the permission box and the last line start where the step titles start. The numbers are centred on the first line of each title.
+  - **The key boxes** (Client ID, Client Secret, Test connection) show only from step 5, after the skip, or with a saved store.
+  - **Both keys pasted:** the guide folds to one line "All steps done" with **Show the steps**, and the cursor goes to **Test connection**. After the skip the line says "You have the keys: paste them below".
+  - The ticks are kept per store in the browser (`manasites-keys-guide`, the last 20 stores). Coming back for the same store shows the one line "All steps done". A new store starts at Step 1 of 6.
 - **With connected stores**, a dropdown **Stores you connected before**: "Enter new keys…" or a store. Help: "Pick one and you do not need to paste anything." (79)
 - **Client ID**, placeholder "186c0a1b…". With a saved store picked it is disabled and shows the masked ID "••••2a90". Errors: "A Client ID is 32 letters and numbers — check what you pasted." and "Please paste the Client ID." (79c)
 - **With a saved store (79):** a box "**Client Secret already saved.** Nothing to paste." (plus "A storefront password is saved with this store too."), with a **Use different keys** button.
 - **Otherwise (79b):** a **Client Secret** password field with a show/hide eye (aria "Show secret" / "Hide secret"), placeholder "shpss_…". Errors: "The Client Secret starts with shpss_ — check what you pasted." and "Please paste the Client Secret."
-- Buttons, enabled once the keys look valid: **Test connection** and **Test with a tiny edit** (tooltip "Makes a tiny harmless edit on your store and removes it again, to prove Manasites is allowed to edit themes.").
+- Button, enabled once the keys look valid: **Test connection**. (The old **Test with a tiny edit** button is gone since 2026-12-13: it wrote to the live theme. Theme write access is read from the granted permissions.)
 - Test result box (80): "Connected to "<shop name>" — Manasites is allowed to edit themes", or the error. In the demo: "Local demo: Manasites does not contact Shopify stores here. Connect a real store on the hosted service." Permission badges (✓ granted, ✗ missing, ~ recommended), an "Edit test: …" line, and, when recommended permissions are missing, "The amber permissions are optional but recommended: without them Manasites may not be able to set up menus, pages, or blog posts. You can add them in the Dev Dashboard and reinstall the app."
 - After a successful test with typed keys: "**Remember this store.** Next time you will not have to paste the keys again." with a switch (on by default). When on, the store is saved on start.
 
 #### 04 Review & start (81–83, 81p, 86)
 
-- Three cards side by side (81):
-  - **"What we found on <host>"**: the home-page picture (when confirmed) or the link with a globe icon; the pages found in the .zip with "Pages found: N", or "The build lists the pages when it plans them, then checks each one against your website."
-  - **"How it runs"**: with checking on, a small "Goal" ruler and "It compares the two sites and fixes differences, up to **5** rounds, until they match at least **92%**." plus "The match counts sections present (50%), text (30%) and interactions (20%)."; with checking off, "Automatic checking is turned off — you review the result yourself." Then the credit line:
-    - "You choose this build's budget when you press **Start building**. You are charged only what it uses." (since 2026-12-08)
-    - when free credit is under $1 (red): "You have **$X** of free credit. A build needs at least **$1.00** to start. Ask Manasites support for more credit first." With card payments on, an **Add credits** form opens right there (since 2026-12-06).
-    - **Credit estimate** (since 2026-12-11, `server/hosted/estimate.ts`): the **Estimate** tile says "About **$9**" and "at most $13 · pay only what it uses". For an upload it comes from a scan of the zip (no AI): the **Pages** tile then counts the pages made from the site's data too, and "See the 4 designs" opens the list of page files. **How it works** adds "We read your files: 10 pages with 3D effects. Builds like this use about $9 of credits; most stay under $13. We estimate again once the pages are planned." and, with checking on, the fix-round line. Without a scan or page count: a typical site of 5 to 8 pages. When the free credit is below "about": "You have **$X** of free credit, less than the estimate." and an **Add credits** form. Route: `GET /api/hosted/quote?intake=<upload id>` (or `?pages=N`). Pictures: `_deliverables/2026-12-11_cost-estimate-plan/screens/review-*`.
-  - **Theme-zip build: "What you get"** instead of "Where it goes": "Delivery: theme zip download"; "A theme zip, "<name> (Manasites draft)", to download when the build finishes."; "A setup pack: the pages, menus and blog posts to add (and a products file, if your site shows products)."; "You import the zip in Shopify: Online Store → Themes → Import → Upload zip file. Your current theme stays live until you publish." The **Publish live when it passes** switch is not shown. The request is `POST /api/factory/jobs` with `delivery: 'download'` and no store fields.
-  - **Store build: "Where it goes"**: the store; "Builds a new draft theme, "<name> (Manasites draft)"."; "Your current theme stays live until you publish." (or, with auto-publish on, "**When it passes, the new theme is published live automatically.**"); "It also adds the pages, menus and blog posts your site needs (and its products, if it shows any)."; a small "Live → Draft" picture.
-- **Options** card: "Everything below is a sensible default. Change it only if you know why."
+Since 2026-12-13 (owner: "looks bland"; `src/factory/ReviewSummary.tsx`, `review-step.css`) this is one card: the picture on the left, one flat list on the right. Pictures: `_deliverables/2026-12-13_overnight-batch/wizard/after-3-*`.
+
+- **Left: the website picture** in a browser frame: three dots and the address (the host, or "Your website’s files" for an upload without a link). It is the picture kept from "Is this your website?". It stays in view while the list scrolls (sticky). On hover it pans slowly down the page (not with Calm or reduced motion).
+  - No picture: a clean place-holder "No picture yet" / "The build takes its own pictures as it works."
+  - Picture still being taken: "Taking a picture of your home page…" / "It shows here as soon as it is ready."
+- **Right:** a small "Ready to build" over the project name, then one row each (label with a small icon on the left, value on the right):
+  - **Website**: the host, or "Your website’s files".
+  - **Store**: the store address; theme-zip build: "None needed: you get a theme zip".
+  - **Pages**: the number, and **see them**, which opens the page names in place (at most 12, then "+N more"; they fade in one by one). From a zip scan that counts pages made from data: "see the N designs". Without pages: "counted when it plans".
+  - **Cost** (web only): "About $X" and "at most $Y · you pay only what it uses" (from `GET /api/hosted/quote`); amber when the free credit is below the estimate. Without a quote: "you set the budget next".
+  - **Goal**: "92% match" and "up to 5 fix rounds"; with checking off: "No check: you review it yourself".
+  - **You get**: store build "A draft theme in your store. Your live theme stays live until you publish."; theme-zip build "A theme zip and a setup pack. Your current theme stays live until you publish."; with auto-publish on (amber) "A new theme in your store, published live when it passes its check."
+  - **Check and fix**: "On · quiet check" (or "On · browser check", "Off", plus "· publish when it passes"), with a **Change** button. **The options open inside this row** (Change → Close). They grow in about 200 ms; nothing below jumps; no motion with Calm or reduced motion.
+- Under the list: credit alerts ("You have **$X** of free credit. A build needs at least **$1.00**." or "…less than the estimate.") with **Add credits**, and **How it works** (closed): the estimate line, the fix-round cost, "It builds each page, compares it with your website and fixes what differs, then checks again.", "The match counts sections (50%), text (30%) and buttons and links (20%).", and where the theme goes.
+- **Widths.** Two columns down to a 640 px card, one column below that (the picture first). On wide screens the review uses more room: the column is up to 1560 px (1800 px on screens 2200 px and wider).
+- **The options** (inside the Check and fix row; the old separate **Options** card is gone):
   - **Demo only:** "**Local demo:** checking the result against your website needs a real Shopify store, so it is off here — the build runs on a scripted stand-in for the AI."
   - **Production only** (not in the screenshots):
     - **Check and fix automatically**, a switch, on by default: "After the copy, compare both sites and fix differences until they match. Recommended."
@@ -728,7 +748,10 @@ If an action fails, a toast "Could not <action>" carries the server's message.
     - **Section prefix (2-3 chars)**, filled from the name. Errors: "Lowercase, 2-3 chars, starts with a letter." and "Required".
     - **Draft theme name**, default "<name> (Manasites draft)". Error: "Required".
     - Production with checking on: **What to check** ("Layout + clickable things (recommended)", "Layout only", "Clickable things only"), **Maximum fix rounds** (slider 1–10, default 5), **Good enough when the match reaches** (slider 50–100%, default 92%; "Checking stops once the sites match at least this closely.").
-- **Rights checkbox** (82): "**I own this website, or I have the owner's permission**" / "Manasites copies the site's design and content into a Shopify theme. Only build sites you have the rights to." The server refuses builds without it.
+- **Footer (since 2026-12-13).** It sticks to the bottom of the window, so it never moves away from the pointer (on a phone it stays in the page). The rights box has its own row; under it **← Back** and **Cancel** (quiet) on the left and the big **Start building** on the right.
+- **Steady click (since 2026-12-13, owner: "the button go down and when i click it, it auto clicked the start").** **Start building** reacts only to a full click that starts and ends on it while the page is still: not when the page changed less than 0.4 s before the press (Change, the page list), and not when the button moved under the pointer. Enter and Space always work. (`src/factory/steadyClick.ts`)
+- **No sideways jump.** The main scroll area keeps room for its scroll bar (`scrollbar-gutter: stable` on `.glass-main`), so no page moves sideways when it gets taller. This also covers the build page's **Overview / Activity ↔ Live code** switch and its **Show live activity** switch.
+- **Rights checkbox** (82): "**I own this website, or have the owner's permission**", with the tooltip "Manasites copies the site's design and content into a Shopify theme. Only build sites you have the rights to." The server refuses builds without it.
 - **Start building**, a large button. Disabled until the box is ticked (tooltip "Confirm you have the rights to this site first").
   - Online, it opens the **Cost and budget** pop-up first (since 2026-12-08, `src/hosted/BudgetDialog.tsx`):
     - Title "Cost and budget for this build", and "<name> · <site> → theme zip" (or the store).
@@ -749,7 +772,7 @@ If an action fails, a toast "Could not <action>" carries the server's message.
     - "That upload is not available any more — upload your project again."
     - not enough free credit.
   - If credits run short between the check and the hold, the build is created as a **Draft**.
-- Footer: **Cancel**, **← Back** and **Start building**. Cancel opens "Throw away what you entered?" / "Everything on these steps is cleared and the saved draft is removed." with **Throw it away** (84).
+- Cancel opens "Throw away what you entered?" / "Everything on these steps is cleared and the saved draft is removed." with **Throw it away** (84). It also stops a website picture that is still being taken.
 
 **Phone (73p, 81p).** The stepper shows only the current part's name. The cards stack.
 
@@ -823,14 +846,21 @@ If an action fails, a toast "Could not <action>" carries the server's message.
 
 ### 4.6 Settings
 
-**Purpose.** Credits with their history. Since 2026-12-08 the **Build engine** card (nothing to set) and the **Budget per build** card are gone: each build gets its own budget in the **Cost and budget** pop-up (section 4.4).
+**Purpose.** Credits with their history, and how the app looks. Since 2026-12-08 the **Build engine** card (nothing to set) and the **Budget per build** card are gone: each build gets its own budget in the **Cost and budget** pop-up (section 4.4).
 
 **How you get there.** Rail or tab bar **Settings**, or the credits pill.
 
-**Card: Credits (41, 62).**
+**Layout (since 2026-12-13, owner: "too many things shown at once").** The same topic layout as the desktop app's Settings (`src/settings/SettingsLayout.tsx`, styles `settings.css`): a topic list on the left (on screens under about 720 px wide, a row of chips on top), one topic on screen, a 150 ms fade between topics (none with Animations off or reduced motion). Heading: "Settings" / "Your credits, and how Manasites looks." Topics:
+
+- **Credits** (wallet icon, opens first): everything below.
+- **General** (sliders icon): **Look** with two choices, **White** ("Ink on white.") and **Dark** ("Light text on onyx."), "Applies at once. The account menu has the same switch."; and **Show animations** (a switch with an "i" tip; "Turn this off if Manasites feels slow or your computer gets hot."). The same two rows as the desktop app's General topic.
+
+No keys, engines, models or AI prices on the web Settings.
+
+**Topic: Credits (41, 62; the screenshots show the card before 2026-12-13).** A head with the wallet icon, "Credits" and one line:
 
 - With card payments on: "Credits pay for builds. Buy more below by card. You choose each build's budget when you start it, and it is charged only what it uses." With them off: "…Ask for more below and Manasites adds them. …"
-- Three tiles: **BALANCE**, **IN USE BY RUNNING BUILDS** and **FREE TO START BUILDS**.
+- Three amounts in one flat row: **BALANCE**, **IN USE BY RUNNING BUILDS** and **FREE TO START BUILDS** (on a phone, three lines with the amount on the right).
 - One line (since 2026-12-08): "Starting budget for new builds: **$10.00**. You change it when you start a build: tick "Use as my starting budget" in the budget pop-up." New accounts start at $10 (a server setting).
 - **Add credits** (since 2026-12-05; only when the Cloud has a Stripe key, `GET /api/hosted/topups`):
   - Preset buttons **$25**, **$50**, **$100**, **$250** (the chosen one is filled).
@@ -855,7 +885,7 @@ If an action fails, a toast "Could not <action>" carries the server's message.
   - Labels: "Build: <name>" for build charges. Otherwise the entry's note, or a default: "Welcome credits", "Credits bought", "Credits refunded", "Added by Manasites", "Adjusted by Manasites", "Auto-recharge".
 - The credits pill's panel has the same **Add credits** form (narrow layout), opened by its **Add credits** button. Its text adds "A run that fails because of a problem on our side costs nothing."
 
-**Phone (44).** One column; the three tiles stay side by side. In the credit history the date moves under the label, so the label has room (pilot screenshot `07`).
+**Phone (44).** One column; the topics are chips on top, and the three amounts are three lines. In the credit history the date moves under the label, so the label has room (pilot screenshot `07`). After pictures of 2026-12-13: `_deliverables/2026-12-13_overnight-batch/settings-engine/after-web-*.png`.
 
 ---
 
@@ -1015,9 +1045,28 @@ An honest list from the code and the 2026-11-28 walk-through, roughly by impact.
 These exist in the same code but are switched off when `isHosted()` is true, or are not mounted on the hosted server.
 
 - **Home** screen (fleet overview, journey animation) and **Projects** page (workspace project cards, search, sort, filters).
-- **Connections** page (AI account, workspace, developer mode toggle; since 2026-12-11 a **Manasites app** row: "Version 1.0.12", the update state ("Not checked yet", "Up to date", "1.0.13 available", "Getting 1.0.13", "Almost ready", "1.0.13 ready", "Check failed") and one button: Check for updates / Update to 1.0.13 / Downloading 42% / Preparing… / Restart to update / Open the installer / Download page / Try again. The side rail adds a lime row above the theme row while an update is found, downloading or ready. Pictures: `_deliverables/2026-12-11_update-button/`) and the factory **Settings panel** (models, concurrency, timeouts, QA weights, extra permissions, QA self-test).
+- **No Connections page since 2026-12-13** (owner: "put what is on Connections into the side rail"). Its parts moved: the stores list is the **Stores** rail item (`src/StoresPage.tsx`: one row per store, Store admin, remove; "No stores yet…" + **New build** when empty); the AI account is the rail's AI engine card; the account is the rail's account menu (e-mail, plan, theme, **Sign out of this computer**); **Build folder** (Change) and the **Developer tools** switch (internal copies) are the "This computer" rows in Settings → General (`src/BuildFolderCard.tsx`); the app version is the **version line** at the rail's bottom: "Version 1.0.12 · Up to date" (a click checks), "Checking…", "Check failed" (a click tries again), and in lime "Update to 1.0.13", "Downloading 42%", "Preparing the update", "Restart to update", "Open the installer" (`src/rail/VersionLine.tsx`; it replaces the lime rail row of 2026-12-11). The old address `#settings` opens Stores.
+- **Settings (desktop, `#preferences`; since 2026-12-13, owner: "Settings is overwhelming").** No Speed / Quality / Advanced tabs any more. A topic list on the left (chips on top under about 720 px), one topic on screen, a 150 ms fade (none with Animations off). Each topic has a head (its own icon, name, one line, **Reset this section** where it has settings; off while on the defaults), then 1–3 main choices, then the exact values under a closed **Fine-tune** (its summary shows the values, for example "2 at once · 2 pages each · 90s apart"). A hand-set value shows **Custom** instead of a choice. One line of help per option; more in a small "i" tip. Changes wait in a bottom bar "Unsaved changes · **Undo** · **Save settings**"; Look and Animations apply at once. Topics (`src/factory/SettingsPanel.tsx`):
+  - **General:** Look (White / Dark), Show animations, and "This computer" (Build folder, Developer tools on internal copies).
+  - **AI & speed:** an "AI engine" row (engine and model in use, **Open AI engine**); **How much runs at once**: Steady (1 store, 1 page), Balanced (2 and 2, Recommended), Fastest (3 and 3); Pause when my AI usage limit is reached. Fine-tune: stores at the same time 1–5, pages at once 1–4, wait between starting builds 0–600 s.
+  - **Quality:** **Match needed to finish**: Standard (92%, 5 fix rounds, Recommended), Strict (97%, 8), Quick (85%, 3); Stop early if it isn't improving. Fine-tune: the match 50–100%, fix rounds 1–10, smallest improvement 0–20%, and **What the match score looks at**: one bar in three parts that always adds up to 100% (Every section is there / Same words / Buttons and menus work; drag the two handles or use the arrow keys, 5% a step; a legend with the percentages).
+  - **Time limits:** Short (first build 2 h, frozen step 10 min), Standard (4 h, 20 min, Recommended), Big sites (8 h, 40 min). Fine-tune: the four limits. Locked values say "Locked: set by an environment variable."
+  - **Privacy & storage:** Hide store keys in logs; **Screenshots kept**: Least disk (1), Standard (3), Keep more (10). Fine-tune: 1–20.
+  - **System:** System check (Builds folder, AI engine program, Browser tools, each with **Check**; Checking browser; Match check self-test) and a closed **Developer options** (extra allowed commands).
+  - **Danger zone:** Stop all builds, Cancel waiting builds, Reset all settings (each asks first).
+  - Gone from Settings: the store bot's "Store setup (AI helper)" model (the bot is gone since 2026-12-11), and "Which AI does the work", the build engine and "Budget per build" (now on the AI engine page).
+- **AI engine page (desktop, `#engine`; since 2026-12-13, owner: "no pop-up at all … make a separate page").** The rail's **AI engine** item (and the phone's More → AI engine) opens it like any page; there is no AI engine pop-up any more. `#engine/<part>` opens a part (`#engine/budget`: the build page's "Raise Budget per build" link). Heading "AI engine" / "Which AI builds your themes, how it signs in, and what it has used." (`src/engine/EnginePage.tsx`, styles `engine.css`).
+  - **Status card:** "ENGINE IN USE", the engine's name (**Claude Code** or **Manasites Engine**) with **Connected** (green), **Not connected** (red), **Paused: limit reached** (amber) or "Status unknown"; one line with the account or key in use ("Signed in as <e-mail> · <plan> plan", "API key ••••1234", "Not signed in yet.", "No API key yet. Add one under Sign-in & keys."); one main button: **Sign in**, **Add API key** (opens the key form), **Try again** or **See usage**.
+  - A small section list that stays on screen while the page scrolls (chips on top on narrow screens) and follows the scrolling: **Engine · Sign-in & keys · Models · Budget · Usage**.
+  - **Engine:** "Which engine runs your builds": Claude Code ("Runs on your own AI plan. You sign in with your account.", Default) or Manasites Engine ("Pay per use with an API key, with a cap per build."); saves at once. A closed "Other AI providers" lists the coming engines.
+  - **Sign-in & keys:** the Claude Code sign-in row (Switch, Sign out with an inline "Sign out of Claude Code on this computer? …" confirm, or Sign in) and the Anthropic API key row (Add key / Replace / Remove; the key is checked first and never shown again in full). A closed "Other providers" holds the other sign-ins and keys.
+  - **Models:** "Which AI does the work": Best quality (Opus, Default), Balanced (Sonnet), Fastest (Haiku); saves at once.
+  - **Budget** (Manasites Engine only): "Budget per build": $10, $25 (Default), $50; Fine-tune: a slider $1–$200 with Save.
+  - **Usage:** Tokens / AI time / Est. cost, and 7 days / 30 days; **CSV**; four totals (Tokens, AI time, Est. cost, Sessions with the number of builds); a per-day column chart (one axis, a readout on hover or keyboard focus, today's label in bold, a hidden table for screen readers); **By build** and **By model** tables; a usage-limit note ("Usage limit hit 2 h ago. The AI engine said it resets 5pm. Waiting builds pause until then."); "These numbers count only Manasites' own use. Your plan's full allowance is in your AI engine account. Costs are estimates at list prices." Empty: "No usage yet" / "After your next build you'll see tokens, AI time and cost here, day by day."
+  - Wording: the page says "AI engine"; a provider's name shows only as a name (the "Claude Code" engine, the sign-in and key rows).
+  - Pictures (before and after): `_deliverables/2026-12-13_overnight-batch/settings-engine/`.
 - **Terminal** and **Browser** panes, and **developer mode** (Log and Reports tabs; "Compare side by side" and "Terminal in project" panel actions).
-- **AI-account card** in the rail (the desktop's own AI sign-in) and the **onboarding gate** (AI connection plus workspace folder picker).
+- **AI engine** item in the rail (opens the AI engine page above; a dot shows the state, and a word only for a problem: "Not connected", "Paused") and the **onboarding gate** (AI connection plus workspace folder picker).
 - **Server-health pill** in the top bar and the **intro splash**.
 - **Global queue controls** (Pause queue / Resume queue, and the queue-paused banner).
 - **No store bot since 2026-12-11** (owner: "completely remove the bot part"): the desktop New build goes Website → Store → App keys → Review & start, like the web. The "How should the Shopify store be set up?" choice, "Ready to go", the "Setting up <store>" screen, the key-fetching bots, the "Keys collected!" screen, the Manasites browser (Settings → Accounts, Connections → "Shopify sign-in") and the home feed of the setup are gone. The keys screen (desktop and web) shows **How to get the two keys**: six steps in Shopify's Dev Dashboard, a "Copy the list" button for the access scopes, and two notes ("Install app" greyed out = no plan; another store you own = the same app and keys) (`src/factory/StoreKeysGuide.tsx`). The store admin opens in the user's own browser. Pictures: `_deliverables/2026-12-11_store-bot-removed/`.
@@ -1158,7 +1207,7 @@ All files are in `docs/ui-context/`. "D" means desktop 1440×900 and "P" means p
 
 ### Not captured (documented from code only)
 
-- The website picture ("Is this your website?" done) and the picture on the review card.
+- The website picture ("Is this your website?" done) and the picture on the review card. Pictures with a mocked run (2026-12-13): `_deliverables/2026-12-13_overnight-batch/wizard/`. The shots 79–83 show the screens before the 2026-12-13 changes (keys guide, Review & start); run `scripts/ui-context/capture.mjs` again to retake them.
 - Production-only controls: auto-check, the check choice, auto-publish, the sliders, scope badges and the edit test.
 - Results after a real check: a match score, the Differences list, Compare pictures, and Fix differences rounds.
 - "Continue with Google", invite-only and closed sign-up modes, a valid invite code.

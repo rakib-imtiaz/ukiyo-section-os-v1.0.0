@@ -605,3 +605,32 @@ Two web-app deploys (`--app`), each after a database backup. No build was runnin
 - **Backup:** `/root/db-backups/vibeport-20261211-055442-before-store-bot-removal.dump` (67,607 bytes). No build running at 05:54 UTC. No migration (live release already had `009`).
 - **Deploy:** normal `deploy-app.sh --app` → web app `20261211-055509-712f4c3`, `https://app.manasites.com/` → 200, service active, no errors in its log.
 - **Checked after:** in a new tab of the owner's Chrome, the New build stepper reads "Website · Store · App keys · Review & start"; the live bundle has "How to get the two keys", "Copy the list" and the greyed-out note, and none of "Let Manasites do it", "Keys collected", "Shopify sign-in". The live server files have the store fix. The test draft was removed from the browser afterwards. I did not upload a zip to the owner's live account, so the keys screen itself was checked only in the local copy.
+
+## Update 2026-12-11 (47): desktop release `desktop-all-7`, version 1.0.12 (owner: "deploy")
+
+- **Ships:** the "Check for updates" button (Connections → Manasites app, lime rail row; Mac self-update from the download list), the store bot removal and the six-step keys guide, the store fix (a finished build no longer holds its store), and the redesign work of 2026-12-10 (rail, Connections, store setup, New build, "Is this your website?").
+- **Checks before:** `tsc` clean on the final tree; full suite earlier the same day: only the 13 known browser tests fail. Secret scan of the 186 files: only fake test values (`shpss_aaaa…` in `tests/hosted.test.ts`).
+- **Release:** commit `5cc2cfa` (186 files, promo videos left out), branch `desktop-electron` and tag `desktop-all-7` pushed by Claude on the owner's "deploy" at 13:06 UTC. CI run #12 ("Desktop installers"): Windows, Mac Apple Silicon, Mac Intel and Linux built, then the upload passed at 13:18 UTC (12 minutes).
+- **Checked after:** the Cloud's download list (`/v1/downloads`) gives 1.0.12 for all three (updated 13:18:38 UTC). `Manasites-Setup-1.0.12-x64.exe` (157,753,142 bytes), `Manasites-1.0.12-arm64.dmg` (188,802,238) and `Manasites-1.0.12-x64.dmg` (196,273,731) answer 200. `windows/latest.yml` says 1.0.12.
+- **After:** Windows apps on 1.0.11 update themselves. Mac apps on 1.0.11 have no button: Mac users download 1.0.12 by hand once. The first real test of the Mac button is 1.0.12 → 1.0.13.
+
+## Update 2026-12-13 (48): clean landing page addresses + no-cache pages (Caddy, owner: "ok do it"; site: standing permission)
+
+- **Why:** the owner saw `manasites.com/download.html` in the address bar: "is this even professional?". `/download` gave 404.
+- **Caddy (`/etc/caddy/sites/manasites.caddy`, manasites.com block only):**
+  - `redir /download.html /download{?query} permanent` and `try_files {path} {path}.html`.
+  - The waiting no-cache rule (TODO, "Caddy setting: your OK"): `@fresh not path /img/* /fonts/* /dl/*` → `Cache-Control: no-cache`. It replaces the 1-hour rule for `styles.css`, `main.js`, `motion.js`, `thanks.js`.
+  - Backup: `/root/caddy-backups/manasites.caddy.bak-20261212-202437`. `caddy validate` (caddy user, `themebot.env`): valid, exit 0; then `systemctl reload caddy` on its own: exit 0, active. The repo copy `deploy/app/manasites.caddy` matches.
+  - Undo: `cp -p /root/caddy-backups/manasites.caddy.bak-20261212-202437 /etc/caddy/sites/manasites.caddy`, validate, reload.
+- **Site `20261212-202612-5cc2cfa`:** the 5 Download links (menu, phone menu, hero, pricing button, footer) go to `/download`; canonical `https://manasites.com/download`. Before the deploy the live files matched the local ones (only the version tags differed). The desktop app's "Download page" link (`desktop/updater.ts`) is `/download` from the next desktop version; the redirect covers 1.0.12.
+- **Checked after (curl):** `/` and `/download` 200; `/download.html` → 301 to `/download` (a query is kept); `/thanks` and `/thanks.html` 200; `/nope` 404; pages, CSS and JS send `no-cache`; `/img/*` keeps `max-age=604800`; the installer link keeps `max-age=3600` and `attachment`.
+- **Checked after (Chrome tab):** the home page loaded the new release at once; all 5 Download links are `/download`; a click on the menu link opens `manasites.com/download` with the three 1.0.12 buttons and all three style files. A browser that saved `/download.html` before the change (no cache header then) can show its saved copy for a few hours; a fresh request redirects.
+
+## Update 2026-12-14 (49): overnight batch on the web app (owner: "deploy")
+
+- **Ships:** the store-safety work (no write to a live theme; the old "Test with a tiny edit" button is gone and the store test only reads the granted permissions), the build lifecycle fixes, and the redesigned shared screens: one account menu, Stores in the side bar, Settings one topic at a time, the new-build steps (picture kept on Back / Next, keys guide one step at a time, Review & start, no jump on Change, the locked-store error next to the password box), simpler build cards, build page buttons, copy buttons, the match percent cap. Budget stop messages point at the AI engine page.
+- **Checks before:** `tsc` clean. Full suite (one worker): 1,583 passed, 7 skipped, 0 failed. It failed once on a sync test: the paused extension's permission list still had the 4 removed write permissions; `extension/lib/scopes.js` now matches the server and the guide (extension tests 94/94). The 13 browser tests that failed on this PC before now pass (they use the installed Chrome). Built locally and loaded in Chrome (`vite preview`): the app draws its first screen, no console errors. Secret scan of the changed files: only fake test values.
+- **Backup:** `/root/db-backups/vibeport-20261214-160702-before-overnight-batch.dump` (67,613 bytes, 12 tables, chmod 600). No migration.
+- **Deploy:** `deploy-app.sh --app` (no running build) → web app `20261214-160710-5cc2cfa` (the uncommitted working tree), `https://app.manasites.com/` → 200, service active, no warnings in its log.
+- **Checked after:** the live bundle has "Take a new picture" and "I already have the keys: skip", and no "Test with a tiny edit". In a new tab of the owner's Chrome (555 px wide): Builds, Settings (Credits / General) and Stores load with no sideways scroll.
+- **Not deployed:** the Cloud (the recipe's store-content rule and no live swap for web builds): waits for the owner's OK.

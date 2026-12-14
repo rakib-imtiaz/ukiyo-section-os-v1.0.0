@@ -1,0 +1,3 @@
+- Builds never write to your store's live theme, and never change products or pages you made.
+- A locked store asks for its password before a build starts, with Save and resume.
+- Clearer build cards, a tidier side bar, and copy buttons that really copy.

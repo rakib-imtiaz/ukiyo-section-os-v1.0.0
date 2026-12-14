@@ -167,7 +167,18 @@ describe('a Manasites Cloud build with the fake Claude CLI', () => {
       expect(entry.stdinBytes, entry.step).toBeGreaterThan(1000);
       expect(entry.canaries.length, entry.step).toBeGreaterThan(0);
       expect(entry.noPersistence).toBe(true);
-      expect(entry.argv.every((arg: string) => arg.length < 60 && !arg.includes('tbr-canary')), entry.argv.join(' ')).toBe(true);
+      expect(entry.argv.every((arg: string) => !arg.includes('tbr-canary')), entry.argv.join(' ')).toBe(true);
+      // The one long argument is the build's permission list (--settings, 2026-12-13: newer Claude
+      // Code ignores the folder's file in an untrusted folder). It must be only that list.
+      const settingsAt = entry.argv.indexOf('--settings');
+      expect(settingsAt, entry.step).toBeGreaterThan(-1);
+      const settings = JSON.parse(entry.argv[settingsAt + 1]) as Record<string, unknown>;
+      expect(Object.keys(settings)).toEqual(['permissions']);
+      const permissions = settings.permissions as { allow: string[]; deny: string[] };
+      expect(Object.keys(permissions).sort()).toEqual(['allow', 'deny']);
+      expect(permissions.allow).toContain('Bash(node:*)');
+      expect(permissions.deny.length).toBeGreaterThan(0);
+      expect(entry.argv.filter((_arg: string, index: number) => index !== settingsAt + 1).every((arg: string) => arg.length < 60), entry.argv.join(' ')).toBe(true);
     }
     // Models: the Cloud's per-step choice, capped at the user's tier (opus here).
     const modelOf = (step: string) => starts.find((entry) => entry.step === step)?.model;

@@ -122,6 +122,26 @@ export async function draftTheme(job: FactoryJobRecord, shop: string, accessToke
   return theme;
 }
 
+/**
+ * 2026-12-13 (store safety audit): is this build's theme the store's LIVE theme now (the owner
+ * published it)? true / false, or null when it can't be told (no theme yet, no store, no answer).
+ * Fix and Rebuild ask first, so nothing from a build reaches the live theme.
+ */
+export async function buildThemeIsLive(job: FactoryJobRecord): Promise<boolean | null> {
+  if (job.delivery === 'download' || !job.store_url) return false;
+  try {
+    const { shop, accessToken } = await token(job);
+    const id = boundThemeId(job, shop) ?? await workspaceThemeId(job);
+    if (!id) return null;
+    const response = await fetch(`https://${shop}/admin/api/${config.shopify.apiVersion}/themes/${id}.json`, { headers: { 'X-Shopify-Access-Token': accessToken }, signal: AbortSignal.timeout(15_000) });
+    if (response.status === 404) return false;
+    if (!response.ok) return null;
+    return ((await response.json()) as { theme?: { role?: string } }).theme?.role === 'main';
+  } catch {
+    return null;
+  }
+}
+
 /** The theme files on disk with their MD5, and the ones the server refused to read (SEC-06). */
 async function localFiles(root: string) {
   const files: Array<{ key: string; md5: string }> = [];
@@ -262,4 +282,24 @@ export async function deleteFromDraft(job: FactoryJobRecord, keys: string[]): Pr
   }
   cache.delete(job.id);
   return { uploaded, failed };
+}
+
+/**
+ * 2026-12-13: does the store ask visitors for a password? true: its home page sends them to /password;
+ * false: it opens; null: no clear answer (offline, an error page). A build on a locked store with no
+ * password saved stopped at its first page check (a raw BLOCKED.md); now it is asked before it runs.
+ * Tests get null unless they set a checker (no real store calls in tests).
+ */
+let lockCheckForTests: ((shop: string) => Promise<boolean | null>) | null = null;
+export function setStorefrontLockCheckForTests(check: ((shop: string) => Promise<boolean | null>) | null) { lockCheckForTests = check; }
+export async function storefrontLocked(shop: string): Promise<boolean | null> {
+  if (process.env.VITEST) return lockCheckForTests ? lockCheckForTests(shop) : null;
+  try {
+    const response = await fetch(`https://${shop}/`, { redirect: 'manual', signal: AbortSignal.timeout(10_000), headers: { 'User-Agent': 'Manasites store check' } });
+    if (response.status >= 300 && response.status < 400) {
+      const target = new URL(response.headers.get('location') ?? '/', `https://${shop}/`);
+      return /^\/password\/?$/.test(target.pathname) ? true : null;
+    }
+    return response.ok ? false : null;
+  } catch { return null; }
 }

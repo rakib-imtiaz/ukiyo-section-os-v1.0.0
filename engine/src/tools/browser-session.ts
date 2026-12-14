@@ -19,6 +19,21 @@ import { NavigationPolicy } from './browser-policy';
 
 type PlaywrightModule = typeof import('playwright');
 
+/** 2026-12-13: Playwright's own Chromium is a separate download. When it is missing (a new PC, a
+ *  cleaned disk), the installed Google Chrome is used, else Microsoft Edge (same rule as the page
+ *  check's launchChromium in templates/factory/qa/qa-shared.mjs). */
+const BROWSER_MISSING = /Executable doesn't exist|download new browsers|browserType\.launch:.*(ENOENT|not found)/i;
+async function launchWithFallback(playwright: PlaywrightModule, options: Parameters<PlaywrightModule['chromium']['launch']>[0]): Promise<Browser> {
+  try { return await playwright.chromium.launch(options); }
+  catch (error) {
+    if (!BROWSER_MISSING.test(error instanceof Error ? error.message : String(error))) throw error;
+    for (const channel of ['chrome', 'msedge']) {
+      try { return await playwright.chromium.launch({ ...options, channel }); } catch { /* try the next one */ }
+    }
+    throw new Error("No browser on this computer: Playwright's own Chromium is not installed, and neither Google Chrome nor Microsoft Edge was found");
+  }
+}
+
 export const DEFAULT_VIEWPORT = { width: 1440, height: 900 };
 export const NAV_TIMEOUT_MS = 45_000;
 export const ACTION_TIMEOUT_MS = 10_000;
@@ -112,7 +127,8 @@ export class BrowserHub {
     const playwright = (await import(pathToFileURL(this.playwrightPath).href)) as PlaywrightModule;
     // Signals stay with the engine: it stops its agents, then closes the browser itself (Playwright's
     // own SIGINT handler would exit the process before the engine reports how the session ended).
-    const browser = await playwright.chromium.launch({ headless: true, args: this.options.launchArgs ?? [], handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
+    const options = { headless: true, args: this.options.launchArgs ?? [], handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false };
+    const browser = await launchWithFallback(playwright, options);
     if (this.shutDown) {
       await browser.close().catch(() => {});
       throw new Error('the browser is shut down because this session is ending');
@@ -253,6 +269,9 @@ export class BrowserSession {
     page.on('popup', (popup) => {
       void (async () => {
         await popup.waitForLoadState('domcontentloaded', { timeout: 5000 }).catch(() => {});
+        // Installed Chrome (the fallback when Playwright's Chromium is missing) reports the new tab's
+        // first, empty document before its real address: wait a moment for the address.
+        if (isInternal(popup.url())) await popup.waitForURL((next) => !isInternal(next.href), { timeout: 3000 }).catch(() => {});
         const url = popup.url();
         await popup.close().catch(() => {});
         this.record('notes', `The page opened a new tab${isInternal(url) ? '' : ` (${short(url)})`}; it was closed. Open allowed pages in this tab with BrowserNavigate.`);

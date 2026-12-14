@@ -5,7 +5,8 @@ import { buildsBlockedReason } from '../cloud-client';
 import { driveJob, finishBuildNow, type DriveControl, type RunMode } from './convergence';
 import { getFactorySettings } from './settings';
 import { ACTIVE_STATUSES, type FactorySettings } from './types';
-import { bindBuildStore, finishDownloadBuild, isDownloadJob, releaseOrphanLeases } from './build-stores';
+import { bindBuildStore, finishDownloadBuild, healBuildStores, isDownloadJob, releaseOrphanLeases } from './build-stores';
+import { stopLeftoverSessions } from './session-registry';
 import { prepareForRun, stopLocalReference } from './local-reference';
 import { endMintRun, startMintRun } from './mint-keys';
 
@@ -54,6 +55,9 @@ export const desktopLaunchPolicy: LaunchPolicy = {
   beforeLaunch: async () => 'go',
 };
 const RETRY_LATER_MS = 60_000;
+/** 2026-12-13 (lifecycle audit): a store takes one build at a time. The routes check this when a build
+ *  is made or started, but two requests at the same moment both passed; the queue now checks too. */
+export const STORE_WAIT_TEXT = 'Waiting — another build is working on this store. This build starts by itself when that one ends.';
 
 /**
  * In-process slot manager: fills free slots FIFO from queued jobs, staggers launches,
@@ -106,6 +110,9 @@ export class FactoryScheduler {
    *  keeps getting cut off (3 restarts within 30 minutes) is parked as blocked instead, so a crash
    *  loop cannot spin forever. */
   async boot() {
+    // 2026-12-13 (lifecycle audit): AI sessions an earlier (crashed) server left running stop first, so
+    // a build queued again below never shares its folder and store with its old session.
+    await stopLeftoverSessions().catch(() => []);
     // Restart history per build lives in settings, so it survives the restarts it is counting.
     const KEY = 'factory_restart_history';
     let history: Record<string, number[]> = {};
@@ -139,6 +146,8 @@ export class FactoryScheduler {
     try {
       // Build stores held by builds that ended without freeing them (at most once a minute).
       await releaseOrphanLeases((jobId) => this.running.has(jobId)).catch(() => {});
+      // Build stores taken out after a short error go back once they answer again (background, every 10 minutes per store).
+      void healBuildStores().then((healed) => { if (healed) void this.tick(); }).catch(() => {});
       if (this.queuePaused) {
         // Hosted: each waiting build says why it waits (desktop shows the pause in its own banner).
         if (this.policy.describeWaits) await this.describeWaits((await db.listFactoryJobs()).filter((job) => job.status === 'queued' && !this.running.has(job.id)).map((job) => [job, { kind: 'paused' }]));
@@ -156,6 +165,9 @@ export class FactoryScheduler {
         if (!queued.length) return;
         const perAccount = new Map<string, number>();
         for (const job of jobs) if (job.account_id && this.running.has(job.id)) perAccount.set(job.account_id, (perAccount.get(job.account_id) ?? 0) + 1);
+        // Stores a running build works on (download builds each have their own build store).
+        const busyStores = new Set(jobs.filter((job) => this.running.has(job.id) && !isDownloadJob(job)).map((job) => job.store_url));
+        const storeWaits: FactoryJobRecord[] = [];
         const stagger = this.lastLaunchAt + settings.launchStaggerSec * 1000 - Date.now();
         const staggered = stagger > 0 && this.running.size > 0;
         let canLaunch = this.running.size < serverSlots && !staggered;
@@ -166,14 +178,20 @@ export class FactoryScheduler {
         for (const candidate of queued) {
           const account = candidate.account_id ? await this.policy.accountLimit(candidate) : null;
           if (account && (perAccount.get(candidate.account_id!) ?? 0) >= account.limit) { waits.push([candidate, { kind: 'account', limit: account.limit, owner: account.owner }]); continue; }
+          if (!isDownloadJob(candidate) && busyStores.has(candidate.store_url)) { storeWaits.push(candidate); continue; }
           const notBefore = this.deferred.get(candidate.id) ?? 0;
           if (notBefore > Date.now()) { deferredWait = Math.min(deferredWait, notBefore - Date.now()); continue; }
           // Only the build that starts now leases a build store (bindBuildStore).
           if (canLaunch && !(await bindBuildStore(candidate))) { storeWait = true; waits.push([candidate, { kind: 'slot', position: 0 }]); continue; }
-          if (canLaunch) { next = candidate.id; canLaunch = false; continue; }
+          if (canLaunch) { next = candidate.id; canLaunch = false; if (!isDownloadJob(candidate)) busyStores.add(candidate.store_url); continue; }
           waits.push([candidate, { kind: 'slot', position: 0 }]);
         }
         await this.describeWaits(waits);
+        for (const job of storeWaits) {
+          if (job.status_detail === STORE_WAIT_TEXT) continue;
+          const updated = await db.updateFactoryJob(job.id, { status_detail: STORE_WAIT_TEXT }).catch(() => null);
+          if (updated) await db.syncCloneProjectFromJob(updated).catch(() => {});
+        }
         if (!next) {
           // Look again after the launch stagger, when a put-off start is due, and every minute while
           // builds wait for a build store (a freed store also ticks).
@@ -183,6 +201,11 @@ export class FactoryScheduler {
         }
         this.launch(next);
       }
+    } catch (error) {
+      // 2026-12-13 (lifecycle audit): a database blip here was an unhandled rejection, which ends the
+      // whole server (every running build with it). Log it and look again in 30 s.
+      console.warn('[scheduler] could not check the build queue; trying again in 30 s:', error instanceof Error ? error.message : error);
+      if (!this.closing) this.scheduleTick(30_000);
     } finally {
       this.ticking = false;
     }
@@ -237,12 +260,18 @@ export class FactoryScheduler {
         this.deferred.delete(jobId);
         // Refused (not enough credits): the build left the queue; give its build store back unused.
         if (answer === 'refused') { if (isDownloadJob(job)) await db.releaseBuildStore(jobId).catch(() => {}); return; }
+        // 2026-12-13 (lifecycle audit): Stop pressed while the credits were held. Without this check the
+        // build was marked "Starting" over its "stopped" status, ran on, and a restart re-queued it.
+        // (Its hold is settled when the slot frees: nothing ran, so nothing is charged.)
+        if (abort.signal.aborted) return;
         started = true;
         runKey = startMintRun(jobId);
         await db.updateFactoryJob(jobId, { status: 'scaffolding', status_detail: 'Starting' });
+        if (abort.signal.aborted) return;
         // A build without a website link: serve its own files first (local-reference.ts). On
         // failure the job is already marked failed with a plain message.
         if (!(await this.reference.prepare(jobId, abort.signal))) return;
+        if (abort.signal.aborted) return;
         await this.driver(jobId, control);
       })
       .catch(() => {})
@@ -293,6 +322,9 @@ export class FactoryScheduler {
     this.windingDown.set(jobId, done);
     void done.finally(() => { if (this.windingDown.get(jobId) === done) this.windingDown.delete(jobId); });
   }
+  /** 2026-12-13 (lifecycle audit): Delete right after Pause waits for the stopped run to finish up, so
+   *  the folder is not deleted while its programs still hold files (EBUSY on Windows, half-deleted). */
+  windDown(jobId: string, ms = 30_000) { return this.afterWindDown(jobId, ms); }
   /** Waits (at most `ms`) for a stopped run of this job to finish up. */
   private async afterWindDown(jobId: string, ms = 15_000) {
     const done = this.windingDown.get(jobId);

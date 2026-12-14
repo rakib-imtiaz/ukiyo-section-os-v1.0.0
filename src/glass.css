@@ -93,7 +93,9 @@ body {
 .gs-switch.is-on b { transform: translateX(16px); }
 
 /* ———————————————— main + top bar ———————————————— */
-.glass-main { min-width: 0; min-height: 0; height: 100%; overflow: auto; }
+/* The main scroll area always keeps room for its scroll bar (owner 2026-12-13: "Options · Change" made
+   the page taller, the bar appeared and everything moved sideways). No page moves sideways any more. */
+.glass-main { min-width: 0; min-height: 0; height: 100%; overflow: auto; scrollbar-gutter: stable; }
 .glass-topbar {
   position: sticky; top: 0; z-index: 5;
   display: flex; align-items: center; justify-content: flex-end;

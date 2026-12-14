@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { isHosted } from '../hosted/mode';
 import type { ActivityEvent, ActivityKind } from './types';
+import { copyText } from '../copy-text';
 
 type Filter = 'all' | 'calls' | 'raw';
 const FILTERS: Array<{ id: Filter; label: string; title: string }> = [
@@ -40,10 +41,9 @@ export function ActivityFeed({ events, live, title = "What's happening", emptyTe
   }, [shown.length, filter]);
 
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(events.map((entry) => `${clock(entry.at)} ${MARK[entry.kind]} ${entry.text}`).join('\n'));
+    if (await copyText(events.map((entry) => `${clock(entry.at)} ${MARK[entry.kind]} ${entry.text}`).join('\n'))) {
       setCopied(true); setTimeout(() => setCopied(false), 1500);
-    } catch { /* clipboard blocked */ }
+    }
   };
 
   return (

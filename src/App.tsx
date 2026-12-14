@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  CircleAlert, ExternalLink, Factory, FolderKanban, FolderOpen, Globe, KeyRound, LayoutGrid, Layers, LoaderCircle,
-  RefreshCw, Search, Settings, Sparkles, TerminalSquare, Cpu,
+  CircleAlert, ExternalLink, Factory, FolderKanban, FolderOpen, Globe, LayoutGrid, Layers, LoaderCircle,
+  RefreshCw, Search, Settings, Sparkles, Store, TerminalSquare, Cpu,
 } from 'lucide-react';
 import FactoryApp from './factory/FactoryApp';
 import { applyFactoryTheme } from './factory/applyTheme';
@@ -15,7 +15,9 @@ import BrowserPane from './BrowserPane';
 import OnboardingGate from './onboarding/OnboardingGate';
 import IntroSplash from './IntroSplash';
 import { applyMotionSetting } from './motion';
-import ConnectionsPage from './ConnectionsPage';
+import StoresPage from './StoresPage';
+import { BuildFolderCard } from './BuildFolderCard';
+import { EnginePage } from './engine/EnginePage';
 import { searchProjects } from './projectSearch';
 import { ProjectThumb } from './ProjectThumb';
 import { SortMenu } from './SortMenu';
@@ -27,8 +29,11 @@ import { setHostedMode } from './hosted/mode';
 document.documentElement.setAttribute('data-app-theme', localStorage.getItem('factory-theme') === 'dark' ? 'dark' : 'light');
 applyMotionSetting();
 
-// 'settings' is the Connections page (historic id); 'preferences' is the factory Settings panel.
-type View = 'home' | 'builds' | 'new' | 'projects' | 'settings' | 'preferences' | 'terminal' | 'browser';
+// 'preferences' is the factory Settings panel. The Connections page ('settings', its historic id) is gone
+// since 2026-12-13 (owner notes): its stores are the Stores page, its other parts are in the rail and in
+// Settings. Its old address opens Stores (viewFromHash): the links to it were about stores.
+// 'engine' is the AI engine page (owner notes 2026-12-13: a page, no pop-up); '#engine/<section>' opens a part.
+type View = 'home' | 'builds' | 'new' | 'projects' | 'stores' | 'preferences' | 'engine' | 'terminal' | 'browser';
 
 interface AppSession { hosted?:boolean; demo?:boolean; cloudError?:string|null; authenticated:boolean; shop:string|null; persistent:boolean; shopify:{configured:boolean;apiVersion:string}; billing:null|{enabled:boolean;active:boolean;mode:string;subscriptions:unknown[]}; claude?:{connected:boolean;method:string|null}; workspace?:{path:string|null;name:string|null;ready:boolean;projectCount:number}; edition?:'customer'|'internal'; desktop?:boolean; cloud?:{required:boolean;signedIn:boolean;email:string|null;plan:string|null;passExpiresAt:string|null;offline:boolean}; }
 /** Clone jobs surfaced as projects by the backend (kind 'clone'); section projects are legacy rows. */
@@ -78,17 +83,19 @@ const navItems: Array<{ id: View; label: string; icon: typeof Factory }> = [
   { id: 'home', label: 'Overview', icon: LayoutGrid },
   { id: 'builds', label: 'Builds', icon: Layers },
   { id: 'projects', label: 'Projects', icon: FolderKanban },
-  { id: 'settings', label: 'Connections', icon: KeyRound },
+  { id: 'stores', label: 'Stores', icon: Store },
   { id: 'terminal', label: 'Terminal', icon: TerminalSquare },
   { id: 'browser', label: 'Browser', icon: Globe },
 ];
-const ALL_VIEWS: View[] = ['home', 'builds', 'new', 'projects', 'settings', 'preferences', 'terminal', 'browser'];
+const ALL_VIEWS: View[] = ['home', 'builds', 'new', 'projects', 'stores', 'preferences', 'engine', 'terminal', 'browser'];
 
 /** Read the current view from location.hash so reloads/HMR return to the same view. */
 const viewFromHash = (): View => {
   // "#builds/<id>" is a build's own page (FactoryApp): the Builds view.
   const hash = window.location.hash.replace(/^#/, '').split('/')[0];
   if (hash === 'factory') return 'builds'; // old bookmark
+  // The old Connections page (2026-12-13): its links were about stores ("Connect a store" on Builds).
+  if (hash === 'settings' || hash === 'connections') return 'stores';
   return (ALL_VIEWS.includes(hash as View) ? hash : 'home') as View;
 };
 
@@ -186,6 +193,8 @@ export default function App() {
     const target = `#${view}`;
     // A build's page ("#builds/<id>") keeps its address and history entry (FactoryApp owns them).
     if (view === 'builds' && window.location.hash.startsWith('#builds/')) return;
+    // The AI engine page's part ("#engine/usage") stays in the address too (EnginePage.tsx keeps it current).
+    if (view === 'engine' && window.location.hash.startsWith('#engine/')) return;
     if (window.location.hash !== target) window.history.replaceState(null, '', target);
   }, [view, session]);
   // (Hosted mode listens itself: HostedApp maps its own pages to the hash, with real history entries.)
@@ -232,11 +241,6 @@ export default function App() {
   };
   useEffect(() => { if (view === 'projects') { void loadWorkspaceProjects(); void loadBuilds(); if (session?.authenticated) void loadProjects(); } }, [view, session?.authenticated]);
 
-  const logoutClaude = async () => {
-    if (!(await confirm({ title: 'Log out of the AI account?', body: 'Manasites will forget its AI connection and return to the start screen. Sign-ins on this computer itself are not affected.', confirmLabel: 'Log out', danger: true }))) return;
-    await fetch('/api/claude/disconnect', { method: 'POST' }).catch(() => undefined);
-    await loadSession();
-  };
   const switchWorkspace = async () => {
     if (!(await confirm({ title: 'Switch workspace?', body: 'You will return to the workspace picker. Indexed project summaries stay cached in each folder.', confirmLabel: 'Switch' }))) return;
     await fetch('/api/workspace/close', { method: 'POST' }).catch(() => undefined);
@@ -281,11 +285,15 @@ export default function App() {
   const railView = view === 'new' ? 'builds' : view;
   const entry = (id: View, label: string, icon: NavEntry['icon']): NavEntry => ({ id, label, icon, active: railView === id && view !== 'new', onSelect: go(id) });
   const showDevTools = developerMode && session?.edition !== 'customer';
-  const workspaceEntries = navItems.filter((item) => ['home', 'builds', 'projects'].includes(item.id)).map((item) => entry(item.id, item.label, item.icon));
+  // Owner notes 2026-12-13: Stores is a Workspace item (with its count: DesktopRail.tsx); the Settings
+  // group holds AI engine and Settings; the account and the app version are at the rail's bottom.
+  const workspaceEntries = navItems.filter((item) => ['home', 'builds', 'projects', 'stores'].includes(item.id)).map((item) => entry(item.id, item.label, item.icon));
   const devEntries = showDevTools ? navItems.filter((item) => item.id === 'terminal' || item.id === 'browser').map((item) => entry(item.id, item.label, item.icon)) : [];
-  const connections = entry('settings', 'Connections', KeyRound);
+  const stores = entry('stores', 'Stores', Store);
   const preferences = entry('preferences', 'Settings', Settings);
-  const openEngines = () => window.dispatchEvent(new Event('manasites:open-engines'));
+  const cloud = session?.cloud;
+  const account = cloud?.required && cloud.email ? { email: cloud.email, plan: cloud.plan, offline: cloud.offline || !cloud.signedIn } : null;
+  const engineEntry = { onSelect: go('engine'), active: view === 'engine' };
   const statusText = cloudOffline ? 'Can’t reach Manasites — check your internet' : healthState === 'online' ? 'All systems normal' : healthState === 'offline' ? 'Could not reach Manasites' : 'Checking…';
 
   return (
@@ -297,18 +305,18 @@ export default function App() {
         groups={[
           { label: 'Workspace', entries: workspaceEntries },
           ...(devEntries.length ? [{ label: 'Developer', entries: devEntries }] : []),
-          { label: 'Settings', entries: [connections, 'engine', preferences] },
+          { label: 'Settings', entries: ['engine', preferences] },
         ]}
         openPage={view}
         dark={dark}
         onToggleTheme={toggleTheme}
         newBuild={{ onSelect: go('new'), active: view === 'new' }}
-        email={session?.cloud?.required ? session.cloud.email ?? null : null}
-        onOpenSettings={go('preferences')}
+        account={account}
+        engine={engineEntry}
       />
       <MobileTabBar
         tabs={[entry('home', 'Home', LayoutGrid), entry('builds', 'Builds', Layers), entry('projects', 'Projects', FolderKanban)]}
-        more={[connections, { id: 'engine', label: 'AI engine', icon: Cpu, onSelect: openEngines }, preferences, ...devEntries]}
+        more={[stores, entry('engine', 'AI engine', Cpu), preferences, ...devEntries]}
         dark={dark}
         onToggleTheme={toggleTheme}
         newBuild={{ onSelect: go('new'), active: view === 'new' }}
@@ -387,21 +395,16 @@ export default function App() {
           </>}
         </section>}
 
-        {view === 'settings' && <ConnectionsPage
-          claudeConnected={session?.claude?.connected ?? true}
-          workspaceName={session?.workspace?.name ?? null}
-          developerMode={developerMode}
-          showDeveloperTools={session?.edition !== 'customer'}
-          account={session?.cloud?.required ? { email: session.cloud.email, signedIn: session.cloud.signedIn } : null}
-          onDeveloperMode={setDeveloperMode}
-          onSwitchWorkspace={() => void switchWorkspace()}
-          onLogoutClaude={() => void logoutClaude()}
-          confirm={confirm}
-        />}
+        {view === 'stores' && <StoresPage onNewBuild={go('new')} confirm={confirm} />}
 
         {view === 'builds' && <FactoryApp tab="dashboard" focusJobId={focusJobId} onTabChange={(tab) => setView(tab === 'new' ? 'new' : tab === 'settings' ? 'preferences' : 'builds')} onNavigate={(target) => setView(target)} />}
         {view === 'new' && <FactoryApp tab="new" onTabChange={(tab) => setView(tab === 'new' ? 'new' : tab === 'settings' ? 'preferences' : 'builds')} onNavigate={(target) => setView(target)} />}
-        {view === 'preferences' && <FactoryApp tab="settings" onTabChange={(tab) => setView(tab === 'new' ? 'new' : tab === 'settings' ? 'preferences' : 'builds')} onNavigate={(target) => setView(target)} />}
+        {view === 'engine' && <EnginePage section={window.location.hash.split('/')[1] ?? null} />}
+
+        {view === 'preferences' && <FactoryApp tab="settings" onTabChange={(tab) => setView(tab === 'new' ? 'new' : tab === 'settings' ? 'preferences' : 'builds')} onNavigate={(target) => setView(target)}
+          look={{ dark, onChange: (next) => { if (next !== dark) toggleTheme(); } }}
+          settingsTop={<BuildFolderCard folder={session?.workspace?.name ?? null} onChangeFolder={() => void switchWorkspace()}
+            developer={session?.edition !== 'customer' ? { on: developerMode, onChange: setDeveloperMode } : null} />} />}
 
         {view === 'terminal' && <TerminalPane onActivity={() => window.dispatchEvent(new Event('app:refresh'))} />}
 

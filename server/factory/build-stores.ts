@@ -24,6 +24,7 @@ import { applySetupData } from './setup-apply';
 import { uploadToDraft } from './theme-sync';
 import { readWorkspaceJson, writeWorkspaceFile } from './safe-files';
 import { exportTheme, setupDataPath } from './theme-export';
+import { ACTIVE_STATUSES } from './types';
 
 /** The store a download build has before it gets a build store, and again after it gives the store
  *  back (never contacted). */
@@ -50,6 +51,7 @@ export async function storeToken(store: BuildStoreRecord): Promise<string> {
   const response = await fetch(`https://${store.shop_domain}/admin/oauth/access_token`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ client_id: store.client_id, client_secret: decrypt(store.client_secret_cipher), grant_type: 'client_credentials' }),
+    signal: AbortSignal.timeout(30_000),
   });
   if (!response.ok) throw new Error(`Could not connect to the build store ${store.shop_domain} (HTTP ${response.status}).`);
   return ((await response.json()) as { access_token: string }).access_token;
@@ -165,14 +167,28 @@ const FINISHED_STATUSES = ['converged', 'exhausted', 'checked'];
  *  If the export fails, the store is still freed but keeps the data (dirty), so a retry of the export
  *  on the same store is possible until another build needs it. A build queued again meanwhile (Resume)
  *  keeps its store. */
-export async function finishDownloadBuild(job: FactoryJobRecord, exportZip: (job: FactoryJobRecord, options: { partial: boolean }) => Promise<unknown> = exportTheme): Promise<void> {
+export async function finishDownloadBuild(job: FactoryJobRecord, exportZip: (job: FactoryJobRecord, options: { partial: boolean }) => Promise<unknown> = exportTheme, stillInUse: (jobId: string) => boolean = () => false): Promise<void> {
   if (!isDownloadJob(job)) return;
   if (job.status === 'queued') return;
-  if (await hasBuiltBefore(job)) {
-    await exportZip(job, { partial: !FINISHED_STATUSES.includes(job.status) }).catch(() => {});
+  // 2026-12-13 (lifecycle audit): one finish per build at a time. The orphan sweep could start a second
+  // one during the first one's export, which then freed the store while the export still read it.
+  if (finishing.has(job.id)) return;
+  finishing.add(job.id);
+  try {
+    if (await hasBuiltBefore(job)) {
+      await exportZip(job, { partial: !FINISHED_STATUSES.includes(job.status) }).catch(() => {});
+    }
+    // The export takes minutes. Look again before freeing the store: a build resumed meanwhile (Resume
+    // during the export) still holds it, and another build's reset would delete its work.
+    const fresh = await db.getFactoryJob(job.id).catch(() => null);
+    if (fresh && (stillInUse(job.id) || fresh.status === 'queued' || (ACTIVE_STATUSES as string[]).includes(fresh.status))) return;
+    await db.releaseBuildStore(job.id);
+  } finally {
+    finishing.delete(job.id);
   }
-  await db.releaseBuildStore(job.id);
 }
+/** Builds whose finish (export, then store release) is running now. */
+const finishing = new Set<string>();
 
 /**
  * Frees build stores still held by a build that no longer runs (2026-11-29: a build stopped by its
@@ -193,11 +209,11 @@ export async function releaseOrphanLeases(isRunning: (jobId: string) => boolean,
   let freed = 0;
   for (const store of await db.listBuildStores()) {
     const jobId = store.leased_job_id;
-    if (!jobId || isRunning(jobId) || chatLeases.has(jobId)) continue;
+    if (!jobId || isRunning(jobId) || chatLeases.has(jobId) || finishing.has(jobId)) continue;
     if (store.leased_at && now - Date.parse(store.leased_at) < 120_000) continue;
     const job = await db.getFactoryJob(jobId);
     if (job?.status === 'queued') continue;
-    if (job) await finishDownloadBuild(job); else await db.releaseBuildStore(jobId);
+    if (job) await finishDownloadBuild(job, undefined, isRunning); else await db.releaseBuildStore(jobId);
     freed++;
   }
   return freed;
@@ -205,6 +221,41 @@ export async function releaseOrphanLeases(isRunning: (jobId: string) => boolean,
 
 /** Test hook: lets the next sweep run at once. */
 export function resetOrphanSweepClock() { lastOrphanSweep = 0; }
+
+/**
+ * 2026-12-13 (lifecycle audit item 7): one short Shopify error while a build store was prepared took it
+ * out of the pool for good (only the admin page put it back). Every 10 minutes, a free store marked
+ * unhealthy is tried again (a fresh token and one read of the shop). It goes back into the pool when
+ * that works; otherwise its note says when it last failed. Runs in the background from the scheduler.
+ */
+export const HEAL_AFTER_MS = 10 * 60_000;
+let healing = false;
+let lastHeal = 0;
+export async function healBuildStores(now = Date.now(), { force = false }: { force?: boolean } = {}): Promise<number> {
+  if (healing || (!force && now - lastHeal < 60_000)) return 0;
+  healing = true;
+  lastHeal = now;
+  let healed = 0;
+  try {
+    for (const store of await db.listBuildStores()) {
+      if (!store.enabled || store.healthy || store.leased_job_id) continue;
+      if (now - Date.parse(store.updated_at) < HEAL_AFTER_MS) continue;
+      try {
+        const accessToken = await storeToken(store);
+        const shop = await rest(store, accessToken, 'shop.json', { signal: AbortSignal.timeout(30_000) });
+        if (!shop.ok) throw new Error(`the store answered HTTP ${shop.status}`);
+        await db.updateBuildStore(store.id, { healthy: true, health_note: null });
+        healed += 1;
+      } catch (error) {
+        const why = (error instanceof Error ? error.message : String(error)).slice(0, 300);
+        await db.updateBuildStore(store.id, { health_note: `Checked again ${new Date(now).toISOString().slice(0, 16).replace('T', ' ')} UTC: still failing (${why})` });
+      }
+    }
+  } finally {
+    healing = false;
+  }
+  return healed;
+}
 
 /** A download build was deleted: free its store and clear the link (its data goes at the next reset). */
 export async function forgetDownloadBuild(jobId: string) {

@@ -15,6 +15,8 @@ export interface Job {
   running: boolean;
   /** The check saw only the store's password page (server: needsStorePassword): ask for the password. */
   needs_store_password?: boolean;
+  /** The password stop came from a build step: saving the password resumes the build (not a check). */
+  store_password_resume?: boolean;
   /** Web: the cost estimate (server/hosted/estimate-flow.ts estimateView): credits only. */
   estimate?: JobEstimate;
   /** The time the build really ran: its sessions added up, pauses left out (server/factory/run-time.ts).
@@ -66,7 +68,7 @@ export interface FactoryStore {
 export interface CredCheckResult {
   ok: boolean; detail?: string; shopName?: string | null;
   scopes?: { required: Array<{ scope: string; granted: boolean }>; recommended: Array<{ scope: string; granted: boolean }> };
-  /** Present only when the canary write-test was explicitly requested. */
+  /** Old screens only (canary: true): the theme write permission, read from the granted scopes. Nothing is written. */
   push?: { ok: boolean; detail: string };
 }
 

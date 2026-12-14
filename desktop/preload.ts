@@ -27,12 +27,16 @@ contextBridge.exposeInMainWorld('manasitesDesktop', {
     get: (): Promise<unknown> => ipcRenderer.invoke('manasites:update-get'),
     check: (): Promise<unknown> => ipcRenderer.invoke('manasites:update-check'),
     install: (): Promise<void> => ipcRenderer.invoke('manasites:update-install'),
+    /** The update window's "Later": no more asking in this run (since 1.0.13). */
+    later: (): Promise<void> => ipcRenderer.invoke('manasites:update-later'),
     onChange: (listener: (state: unknown) => void): (() => void) => {
       const forward = (_event: unknown, state: unknown) => listener(state);
       ipcRenderer.on('manasites:update-state', forward);
       return () => { ipcRenderer.removeListener('manasites:update-state', forward); };
     },
   },
+  /** Copy buttons (src/copy-text.ts): writes text to the clipboard. Write only: the page can never read it. */
+  copyText: (text: string): Promise<boolean> => ipcRenderer.invoke('manasites:copy-text', text),
   /** The side rail's "Sign out of this computer": asks first, then shows the sign-in screen. */
   signOut: (): Promise<void> => ipcRenderer.invoke('manasites:sign-out'),
 });

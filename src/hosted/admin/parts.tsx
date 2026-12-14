@@ -323,17 +323,9 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 
 /* ---------- Copy, CSV, running actions ---------- */
 
-export async function copyText(text: string) {
-  try { await navigator.clipboard.writeText(text); return true; } catch {
-    const area = document.createElement('textarea');
-    area.value = text; area.setAttribute('readonly', ''); area.style.position = 'fixed'; area.style.opacity = '0';
-    document.body.appendChild(area); area.select();
-    let ok = false;
-    try { ok = document.execCommand('copy'); } catch { ok = false; }
-    area.remove();
-    return ok;
-  }
-}
+// One copy helper for the whole app (desktop clipboard bridge, then the web ways): src/copy-text.ts.
+import { copyText } from '../../copy-text';
+export { copyText };
 
 export function CopyButton({ text, label = 'Copy', done = 'Copied', size = 'sm', variant = 'outline', className }: { text: string; label?: string; done?: string; size?: 'sm' | 'default'; variant?: 'outline' | 'default' | 'ghost'; className?: string }) {
   const toast = useToast();

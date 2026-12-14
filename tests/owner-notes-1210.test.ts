@@ -17,13 +17,14 @@ describe('"Is this your website?" log: npm warnings are not errors', () => {
   });
 });
 
-describe('Connections page: one list of rows ("is it looking overwhelming??", owner 2026-12-10)', () => {
-  const page = read('src/ConnectionsPage.tsx');
+// The Connections page is gone since 2026-12-13 (owner notes): its store list is the desktop Stores page,
+// with the same rows (tests/owner-notes-1213-rail.test.tsx).
+describe('Stores page (was Connections): one list of rows ("is it looking overwhelming??", owner 2026-12-10)', () => {
+  const page = read('src/StoresPage.tsx');
   const css = read('src/glass.css');
-  it('shows one row per connection with a short status, and no "Build a new store"', () => {
-    expect(page).toContain('<ul className="cx-list" aria-label="Connections">');
+  it('shows one row per store with a short status, and no "Build a new store"', () => {
+    expect(page).toContain('<ul className="cx-list" aria-label="Stores">');
     expect(page).not.toContain('Build a new store');
-    expect(page).not.toContain('onNewBuild');
     // Owner 2026-12-11: no Manasites browser, so no "Shopify sign-in" row.
     expect(page).not.toContain('Shopify sign-in');
     expect(page).not.toContain('easyProfile');
@@ -35,7 +36,7 @@ describe('Connections page: one list of rows ("is it looking overwhelming??", ow
     expect(css).not.toContain('.conn-card');
   });
   it('long values end in "…" with the full text on hover', () => {
-    expect(page).toContain('<span className="cx-row__value" title={value ?? undefined}>{value}</span>');
+    expect(page).toContain('<span className="cx-row__value" title={store.shop_domain}>{store.shop_domain}</span>');
     expect(css).toMatch(/\.cx-row__value \{[^}]*text-overflow: ellipsis; white-space: nowrap; \}/);
   });
 });
@@ -110,7 +111,7 @@ describe('Desktop side rail in the web look ("this side bar also old design", ow
     expect(read('src/hosted/WorkspaceRail.tsx')).toContain('useRail(RAIL_KEY, [view, role])');
   });
   it('has the account with "Sign out of this computer", through the same step as the Help menu', () => {
-    expect(rail).toContain("signOutLabel={signOut ? 'Sign out of this computer' : 'Account and sign-out'}");
+    expect(rail).toContain('onSignOut={signOut} signOutLabel="Sign out of this computer"');
     expect(read('desktop/preload.ts')).toContain("signOut: (): Promise<void> => ipcRenderer.invoke('manasites:sign-out')");
     expect(read('desktop/main.ts')).toContain("ipcMain.handle('manasites:sign-out', (event) => { if (fromOurWindow(event) && account.required) void signOutHere(); });");
   });

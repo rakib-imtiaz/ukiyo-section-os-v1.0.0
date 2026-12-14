@@ -119,7 +119,15 @@ export function flushFactoryState() {
 hydrateFactoryMemory();
 
 class Repository {
-  private pool = config.databaseUrl ? new Pool({ connectionString: config.databaseUrl, ssl: config.production ? { rejectUnauthorized: false } : undefined }) : null;
+  private pool = config.databaseUrl ? Repository.makePool(config.databaseUrl) : null;
+  /** 2026-12-13 (lifecycle audit): an idle connection the database drops (restart, network blip) emits
+   *  'error' on the pool. With no listener Node ends the whole server. The pool replaces the connection
+   *  on its own, so a log line is enough. */
+  private static makePool(connectionString: string) {
+    const pool = new Pool({ connectionString, ssl: config.production ? { rejectUnauthorized: false } : undefined });
+    pool.on('error', (error) => { console.warn('[db] an idle database connection failed; the pool replaces it:', error.message); });
+    return pool;
+  }
   get persistent() { return Boolean(this.pool); }
 
   async init() {
@@ -390,6 +398,14 @@ class Repository {
       [id, store.store_url, store.client_id_cipher, store.client_secret_cipher, store.storefront_password_cipher])).rows[0] ?? null;
     const current = memory.factoryJobs.get(id); if (!current || current.delivery !== 'download') return null;
     const next = { ...current, ...store, updated_at: now() }; memory.factoryJobs.set(id, next); persistFactoryMemory(); return next;
+  }
+
+  /** 2026-12-13: forgets the build's confirmed draft theme because it is the LIVE theme now (the owner
+   *  published it). Only Rebuild calls this: the next run makes and confirms a new draft theme. */
+  async releaseLiveDraftTheme(id: string) {
+    if (this.pool) return (await this.pool.query<FactoryJobRecord>(`UPDATE factory_jobs SET draft_theme_id=NULL, draft_theme_shop=NULL, updated_at=NOW() WHERE id=$1 RETURNING *`, [id])).rows[0] ?? null;
+    const current = memory.factoryJobs.get(id); if (!current) return null;
+    const next = { ...current, draft_theme_id: null, draft_theme_shop: null, updated_at: now() }; memory.factoryJobs.set(id, next); persistFactoryMemory(); return next;
   }
 
   /** SEC-07: records the draft theme the server confirmed on `shop` (theme-sync.ts draftTheme). The

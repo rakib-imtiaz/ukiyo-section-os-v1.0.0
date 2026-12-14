@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { updateView } from '../src/app-update';
+import { keepStaged } from '../desktop/mac-updater';
 
 // The real helpers: the Mac flow tests below mock some of them.
 const { bundleOf, cannotReplace, isNewer, isOurDownloadHost, leftovers, pickMacRelease, stagingPaths, SWAP_SCRIPT } =
@@ -119,13 +120,14 @@ const hoisted = vi.hoisted(() => ({
     cannotReplace: vi.fn((): string | null => null),
   },
   electron: { quit: vi.fn(), openPath: vi.fn(async () => ''), openExternal: vi.fn(async () => undefined), showMessageBox: vi.fn() },
+  dialog: { showMessageBox: vi.fn() },
 }));
 vi.mock('electron', () => ({
   app: {
     isPackaged: true, getVersion: () => '1.0.12', quit: hoisted.electron.quit,
     getPath: (name: string) => (name === 'exe' ? '/Applications/Manasites.app/Contents/MacOS/Manasites' : hoisted.temp),
   },
-  dialog: { showMessageBox: vi.fn(async () => ({ response: hoisted.box.response })) },
+  dialog: { showMessageBox: hoisted.dialog.showMessageBox.mockImplementation(async () => ({ response: hoisted.box.response })) },
   shell: { openPath: hoisted.electron.openPath, openExternal: hoisted.electron.openExternal },
 }));
 vi.mock('electron-updater', () => ({ autoUpdater: { setFeedURL: vi.fn(), on: vi.fn(), checkForUpdates: vi.fn(), quitAndInstall: vi.fn() } }));
@@ -176,7 +178,9 @@ describe('the Mac update flow', () => {
     // The app in the installer must have this app's bundle id and the version the list promised.
     expect(hoisted.mac.stageFromInstaller).toHaveBeenCalledWith(expect.stringMatching(/Manasites-1\.0\.13-(arm64|x64)\.dmg$/), { id: 'com.manasites.desktop', version: '1.0.13' }, '/Applications/.Manasites-1.0.13-update.app', expect.any(String));
     expect(updater.updateState()).toEqual({ kind: 'ready', version: '1.0.13' });
-    // "Later" in the ready box: nothing restarts. A second check does not download again.
+    // 1.0.13: the app's own window asks (src/UpdatePrompt.tsx), never a native box.
+    expect(hoisted.dialog.showMessageBox).not.toHaveBeenCalled();
+    // Not answered yet: nothing restarts. A second check does not download again.
     expect(hoisted.electron.quit).not.toHaveBeenCalled();
     expect((await updater.checkNow()).kind).toBe('ready');
     expect(hoisted.mac.downloadInstaller).toHaveBeenCalledOnce();
@@ -187,12 +191,20 @@ describe('the Mac update flow', () => {
     expect(hoisted.mac.swapOnExit).toHaveBeenCalledWith(expect.objectContaining({ bundle: '/Applications/Manasites.app', staged: '/Applications/.Manasites-1.0.13-update.app', old: '/Applications/.Manasites-old.app', reopen: true }));
   });
 
-  it('"Later" installs when the app closes, without reopening it', async () => {
+  it('"Later" (1.0.13): closing the app installs nothing; the window stays quiet until the next start', async () => {
     const updater = await load();
     hoisted.mac.findMacRelease.mockResolvedValueOnce({ version: '1.0.13', url: 'https://manasites.com/dl/x/mac/Manasites-1.0.13-arm64.dmg' });
     await updater.checkNow(); await settle();
+    updater.updateLater();
+    expect(updater.updateState()).toEqual({ kind: 'ready', version: '1.0.13', later: true });
     updater.finishUpdateOnQuit();
-    expect(hoisted.mac.swapOnExit).toHaveBeenCalledWith(expect.objectContaining({ reopen: false }));
+    expect(hoisted.mac.swapOnExit).not.toHaveBeenCalled();
+  });
+
+  it('the next start keeps the staged newer copy (asks again, no new download) and removes the rest', () => {
+    const found = ['/A/.Manasites-1.0.13-update.app', '/A/.Manasites-1.0.11-update.app', '/A/.Manasites-old.app', '/A/.Manasites-1.0.14-update.app'];
+    expect(keepStaged(found, '1.0.12')).toEqual({ keep: { path: '/A/.Manasites-1.0.14-update.app', version: '1.0.14' }, remove: found.filter((entry) => !entry.includes('1.0.14')) });
+    expect(keepStaged(['/A/.Manasites-1.0.12-update.app', '/A/.Manasites-old.app'], '1.0.12')).toEqual({ keep: null, remove: ['/A/.Manasites-1.0.12-update.app', '/A/.Manasites-old.app'] });
   });
 
   it('opens the installer in Finder when this copy cannot replace itself', async () => {
@@ -218,12 +230,14 @@ describe('the Mac update flow', () => {
     expect(hoisted.mac.swapOnExit).not.toHaveBeenCalled();
   });
 
-  it('the automatic check only finds the new version; the download waits for the click', async () => {
+  it('1.0.13 (owner 2026-12-13): the automatic check downloads and stages first, then the window asks', async () => {
     const updater = await load();
     hoisted.mac.findMacRelease.mockResolvedValueOnce({ version: '1.0.13', url: 'https://manasites.com/dl/x/mac/Manasites-1.0.13-arm64.dmg' });
     await vi.advanceTimersByTimeAsync(30_000); await settle();
-    expect(updater.updateState()).toEqual({ kind: 'available', version: '1.0.13' });
-    expect(hoisted.mac.downloadInstaller).not.toHaveBeenCalled();
+    expect(hoisted.mac.downloadInstaller).toHaveBeenCalledOnce();
+    expect(updater.updateState()).toEqual({ kind: 'ready', version: '1.0.13' });
+    expect(hoisted.dialog.showMessageBox).not.toHaveBeenCalled();
+    expect(hoisted.electron.quit).not.toHaveBeenCalled();
   });
 });
 
@@ -251,13 +265,14 @@ describe('the button words', () => {
     expect(updateView({ kind: 'ready', version: '1.0.13' }).rail).toEqual({ label: 'Restart to update', action: 'install' });
   });
 
-  it('is wired: Connections row, rail row, the bridge and the quit hook', () => {
+  it('is wired: the version line in the rail, the bridge and the quit hook', () => {
     const main = readFileSync('desktop/main.ts', 'utf8');
     expect(main).toContain("ipcMain.handle('manasites:update-check'");
     expect(main).toContain("app.on('will-quit', () => finishUpdateOnQuit());");
     expect(main).toMatch(/downloadsUrl: cloud \? `\$\{cloud\.url\}\/v1\/downloads` : null/);
     expect(readFileSync('desktop/preload.ts', 'utf8')).toContain("ipcRenderer.on('manasites:update-state'");
-    expect(readFileSync('src/ConnectionsPage.tsx', 'utf8')).toContain('title="Manasites app"');
-    expect(readFileSync('src/DesktopRail.tsx', 'utf8')).toContain('useAppUpdate()');
+    // 2026-12-13: the Connections page is gone; the version line at the rail's bottom shows the state.
+    expect(readFileSync('src/rail/VersionLine.tsx', 'utf8')).toContain('const update = useAppUpdate();');
+    expect(readFileSync('src/DesktopRail.tsx', 'utf8')).toContain('<VersionLine tip={tip} />');
   });
 });

@@ -18,6 +18,8 @@ import { SCOPES } from '../factory/StoreKeysGuide';
 import type { CredCheckResult, FactoryStore } from '../factory/types';
 import { isHostedDemo } from './mode';
 import { CONNECT_STEPS, ERROR_HINTS, ExtensionConnectError, browserCanUseExtension, connectWithExtension, detectExtension, type ConnectProgress } from './extensionConnect';
+import { copyText } from '../copy-text';
+import { announceStoreCount } from '../rail/account';
 
 /** wild-sacred, wild-sacred.myshopify.com, https://admin.shopify.com/store/wild-sacred/… → wild-sacred.myshopify.com */
 export function normalizeStoreInput(value: string) {
@@ -82,7 +84,7 @@ function GrabKeysLink() {
 function CopyButton({ text, label, done }: { text: string; label: string; done: string }) {
   const [copied, setCopied] = useState(false);
   const copy = () => {
-    void navigator.clipboard?.writeText(text).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1800); }).catch(() => {});
+    void copyText(text).then((ok) => { if (ok) { setCopied(true); window.setTimeout(() => setCopied(false), 1800); } });
   };
   return <Button type="button" size="sm" variant="outline" onClick={copy}>{copied ? <CheckCircle2 /> : <Copy />} {copied ? done : label}</Button>;
 }
@@ -190,7 +192,8 @@ export function StorePage({ onBuild }: { onBuild: () => void }) {
   const [autoBusy, setAutoBusy] = useState(false);
   useEffect(() => { if (browserCanUseExtension()) void detectExtension().then(setExtension).catch(() => setExtension({ installed: false })); }, []);
 
-  const load = () => api.listStores().then((answer) => setStores(answer.stores)).catch(() => setStores([]));
+  // The rail's "Stores 3" follows this list at once (rail/account.ts).
+  const load = () => api.listStores().then((answer) => { setStores(answer.stores); announceStoreCount(answer.stores.length); }).catch(() => setStores([]));
   useEffect(() => { void load(); }, []);
   // The detailed how-to starts folded: the video and the three steps cover it.
   const showGuide = guideOpen;

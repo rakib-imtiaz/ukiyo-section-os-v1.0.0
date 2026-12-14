@@ -102,6 +102,73 @@ export function steadyEta(previous: EtaMemory | null, rawMs: number | null, now:
 /** The plan's size, as a key: when it changes, the estimate may start again. */
 export const planKey = (counts: ProgressCounts, progress: Pick<BuildProgress, 'stepTotals'>) => `${counts.pagesTotal ?? '-'}/${counts.sectionsTotal ?? '-'}/${progress.stepTotals?.total ?? '-'}`;
 
+// One time-left memory and one last progress reading per build, shared by the Builds card and the
+// build page (owner 2026-12-13: the card said "about 7 h 17 min", the build page "About 5 h 30 min").
+// Both screens read the same smoothed value, and the build page draws the last reading at once
+// instead of popping in after its first request.
+const etaByBuild = new Map<string, EtaMemory>();
+const progressByBuild = new Map<string, BuildProgress>();
+
+/** The smoothed time left (steadyEta) for one build, the same on every screen. Null: not running, or nothing to measure yet. */
+export function buildEta(jobId: string, progress: BuildProgress | null, running: boolean, now = Date.now()): number | null {
+  if (!running) { etaByBuild.delete(jobId); return null; }
+  if (!progress) return etaByBuild.get(jobId)?.leftMs ?? null;
+  const counts = progressCounts(progress);
+  const next = steadyEta(etaByBuild.get(jobId) ?? null, estimateLeftMs(progress, counts), now, planKey(counts, progress));
+  if (next) etaByBuild.set(jobId, next); else etaByBuild.delete(jobId);
+  return next?.leftMs ?? null;
+}
+
+/** Keeps a build's newest progress reading (null passes the last one through). */
+export function rememberProgress(jobId: string, progress: BuildProgress | null): BuildProgress | null {
+  if (progress) progressByBuild.set(jobId, progress);
+  return progress ?? progressByBuild.get(jobId) ?? null;
+}
+
+/**
+ * What the build works on now, for the strip under the Builds hero (owner 2026-12-13: it showed only
+ * the first of two pages). "Building page: Home · Building page: Services (4 of 73 steps done)" →
+ * pages ["Home", "Services"]. `shown` is how many names fit in `budget` characters; the strip writes
+ * "+N more" for the rest instead of a cut word.
+ */
+export interface WorkingOn { pages: string[]; shown: number; other: string[] }
+export function workingOn(detail: string, budget = 40): WorkingOn {
+  const text = detail.replace(/\s*\(\d+ of \d+ steps? done\)\s*$/i, '').trim();
+  const parts = [...new Set(text.split(' · ').map((part) => part.trim()).filter(Boolean))];
+  const pages = [...new Set(parts.map((part) => /^Building page:\s*(.+)$/i.exec(part)?.[1]?.trim()).filter((name): name is string => Boolean(name)))];
+  const other = parts.filter((part) => !/^Building page:/i.test(part));
+  let shown = 0; let length = 0;
+  for (const name of pages) {
+    const next = length + (shown ? 2 : 0) + name.length;
+    if (shown && next > budget) break;
+    shown += 1; length = next;
+  }
+  return { pages, shown, other };
+}
+
+/**
+ * The status line, short (owner notes 2026-12-13: with 12 pages at work, the "Building now" bar and the
+ * dark panel's "Step N of M: …" line listed "Building page: X" 12 times, over about 5 lines).
+ * "Building page: Home · Building page: Services · Building page: About (4 of 73 steps done)" →
+ * "Building 3 pages: Home, Services, About (4 of 73 steps done)"; past `budget` characters of names,
+ * "+N more". One page, or text with no page in it, stays as it is.
+ */
+export function shortWorkText(text: string, budget = 40): string {
+  if (!/Building page:/i.test(text)) return text;
+  const done = /\s*\((\d+ of \d+ steps? done)\)\s*$/i.exec(text)?.[1];
+  const work = workingOn(text, budget);
+  if (work.pages.length <= 1) return text;
+  const more = work.pages.length - work.shown;
+  const list = `Building ${work.pages.length} pages: ${work.pages.slice(0, work.shown).join(', ')}${more ? ` +${more} more` : ''}`;
+  return [list, ...work.other].join(' · ') + (done ? ` (${done})` : '');
+}
+
+/** The whole of it in words, for a tooltip: "Building pages: Home, Services". */
+export function workingOnText(work: WorkingOn): string {
+  const list = work.pages.length ? `${work.pages.length === 1 ? 'Building page' : 'Building pages'}: ${work.pages.join(', ')}` : '';
+  return [list, ...work.other].filter(Boolean).join(' · ');
+}
+
 const stageWords: Record<CheckProgress['stage'], string> = {
   sections: 'Comparing sections',
   clicks: 'Testing links and buttons',

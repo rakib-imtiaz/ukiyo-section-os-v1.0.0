@@ -305,7 +305,9 @@ describe.skipIf(!FULL)('integrated build: real Cloud app + fake Claude CLI + rea
       expect(entry.stdinBytes, entry.step).toBeGreaterThan(1000);
       expect(entry.canaries.length, entry.step).toBeGreaterThan(0);
       expect(entry.noPersistence, entry.step).toBe(true);
-      expect(entry.argv.every((arg: string) => arg.length < 60 && !arg.includes('tbr-canary')), entry.argv.join(' ')).toBe(true);
+      // Short arguments only, except the build's permission list after --settings (2026-12-13).
+      const settingsAt = entry.argv.indexOf('--settings');
+      expect(entry.argv.every((arg: string, index: number) => !arg.includes('tbr-canary') && (index === settingsAt + 1 && settingsAt >= 0 ? Object.keys(JSON.parse(arg)).join() === 'permissions' : arg.length < 60)), entry.argv.join(' ')).toBe(true);
     }
     const promptFiles = await readdir(savedPrompts());
     const promptOf = async (step: string) => readFile(path.join(savedPrompts(), promptFiles.find((file) => file.startsWith(`${step}.`))!), 'utf8');

@@ -89,6 +89,19 @@ export function leftovers(bundle: string, entries: string[]): string[] {
 }
 
 /**
+ * 1.0.13 ("Later" asks again at the next start): of the leftovers next to the app, keep the newest staged
+ * copy that is newer than the running app (it is checked again before use) and remove all the rest.
+ */
+export function keepStaged(found: string[], current: string): { keep: { path: string; version: string } | null; remove: string[] } {
+  let keep: { path: string; version: string } | null = null;
+  for (const entry of found) {
+    const version = /-(\d+\.\d+\.\d+)-update\.app$/.exec(entry)?.[1];
+    if (version && isNewer(version, current) && (!keep || isNewer(version, keep.version))) keep = { path: entry, version };
+  }
+  return { keep, remove: found.filter((entry) => entry !== keep?.path) };
+}
+
+/**
  * Runs after Manasites has quit. Arguments: $1 the app's process id, $2 the app folder, $3 the new
  * copy, $4 the place for the old copy, $5 "1" to open the new app, $6 the log file. Each path is
  * checked against its expected name before anything is moved or deleted.

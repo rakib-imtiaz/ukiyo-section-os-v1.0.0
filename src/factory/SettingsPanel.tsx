@@ -1,47 +1,77 @@
+// The desktop app's Settings (owner notes 2026-12-13: "too many things shown at once … distribute it, make
+// it organized"). A topic list on the left, one topic on screen (src/settings/SettingsLayout.tsx, the same
+// parts as the web Settings). Each topic opens with 1–3 main choices; the exact values sit under a closed
+// "Fine-tune". Which AI and model does the work, the build engine and "Budget per build" moved to the AI
+// engine page (src/engine/EnginePage.tsx). The store bot's "Store setup (AI helper)" model is gone with the
+// bot (2026-12-11). Changes wait in "Unsaved changes" until Save; Look and Animations apply at once.
 import { useEffect, useState, type ReactNode } from 'react';
-import { Activity, Bot, Sparkles, Camera, CheckCircle2, ChevronDown, Columns3, Store, Clock3, Cpu, Eraser, FlaskConical, FolderCog, Gauge, Hammer, Hourglass, KeyRound, LayoutList, Layers, ListPlus, MousePointerClick, OctagonPause, PauseCircle, RefreshCw, Repeat2, Save, ScanSearch, ShieldCheck, SlidersHorizontal, Target, TimerReset, TrendingUp, TriangleAlert, Type, Wrench, XCircle } from 'lucide-react';
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, ConfirmDialog, Field, Separator, Slider, Spinner, Switch, Tabs, useToast } from './ui';
+import { CheckCircle2, ChevronDown, Cpu, FlaskConical, Gauge, RefreshCw, Settings2, ShieldCheck, Target, TimerReset, TriangleAlert, Wrench, XCircle } from 'lucide-react';
+import { ConfirmDialog, Field, Slider, Spinner, Switch, useToast } from './ui';
 import { api } from './api';
-import { animationsEnabled, setAnimationsEnabled, systemReducedMotion } from '../motion';
-import type { BotModel, FactorySettings, Job, QaSelftestResult, SettingsResponse } from './types';
+import type { FactorySettings, Job, QaSelftestResult, SettingsResponse } from './types';
 import { isManasitesEngine } from './types';
+import { AnimationsRow, FineTune, Group, LookRow, Presets, Row, SaveBar, SettingsLayout, TopicHead, WeightBar, type PresetOption, type SettingsTopic } from '../settings/SettingsLayout';
 
-const MODEL_META: Record<BotModel, { label: string; hint: string }> = {
-  opus: { label: 'Opus', hint: 'Most reliable · default' },
-  sonnet: { label: 'Sonnet', hint: '~2–3× faster' },
-  haiku: { label: 'Haiku', hint: 'Fastest · least careful' },
+export type TopicId = 'general' | 'speed' | 'quality' | 'limits' | 'privacy' | 'system' | 'danger';
+export const SETTINGS_TOPICS: Array<SettingsTopic<TopicId> & { intro: string }> = [
+  { id: 'general', label: 'General', icon: <Settings2 />, intro: 'How Manasites looks, and where your builds are saved.' },
+  { id: 'speed', label: 'AI & speed', icon: <Gauge />, intro: 'How much is built at the same time.' },
+  { id: 'quality', label: 'Quality', icon: <Target />, intro: 'How closely the store must match your website before a build is done.' },
+  { id: 'limits', label: 'Time limits', icon: <TimerReset />, intro: 'When a step that runs too long is stopped. You can press Retry to carry on.' },
+  { id: 'privacy', label: 'Privacy & storage', icon: <ShieldCheck />, intro: 'What is kept on this computer, and what is hidden.' },
+  { id: 'system', label: 'System', icon: <Wrench />, intro: 'Checks that everything Manasites needs is installed on this computer.' },
+  { id: 'danger', label: 'Danger zone', icon: <TriangleAlert />, intro: 'Actions that stop builds or reset settings. Each one asks you first.', danger: true },
+];
+export const TOPIC_KEY = 'manasites-settings-topic';
+
+/** The recommended values ("Reset this section", "Reset all settings"). */
+export const SETTINGS_DEFAULTS = {
+  cloneModel: 'opus', concurrency: 2, pageConcurrency: 2, launchStaggerSec: 90, inactivityTimeoutMin: 20, cloneTimeoutMin: 240, fixTimeoutMin: 60, qaTimeoutMin: 30,
+  defaultMaxIterations: 5, defaultScoreThreshold: 0.92, scoreWeights: { presence: 0.5, text: 0.3, interaction: 0.2 }, noProgressEpsilon: 0.01, earlyStopOnNoProgress: true,
+  pauseQueueOnUsageLimit: true, keepIterations: 3, secretScrub: true, extraAllow: [] as string[],
+} satisfies Partial<FactorySettings>;
+
+/** The settings each topic owns (what its "Reset this section" puts back). */
+export const TOPIC_FIELDS: Record<TopicId, Array<keyof typeof SETTINGS_DEFAULTS>> = {
+  general: [], danger: [],
+  speed: ['concurrency', 'pageConcurrency', 'launchStaggerSec', 'pauseQueueOnUsageLimit'],
+  quality: ['defaultScoreThreshold', 'defaultMaxIterations', 'earlyStopOnNoProgress', 'noProgressEpsilon', 'scoreWeights'],
+  limits: ['inactivityTimeoutMin', 'cloneTimeoutMin', 'fixTimeoutMin', 'qaTimeoutMin'],
+  privacy: ['secretScrub', 'keepIterations'],
+  system: ['extraAllow'],
 };
 
-function ModelPicker({ value, onChange, ariaLabel }: { value: BotModel; onChange: (model: BotModel) => void; ariaLabel: string }) {
-  return (
-    <div role="radiogroup" aria-label={ariaLabel} className="grid grid-cols-3 gap-2">
-      {(Object.keys(MODEL_META) as BotModel[]).map((model) => (
-        <button
-          key={model} type="button" role="radio" aria-checked={value === model} onClick={() => onChange(model)}
-          className={`flex flex-col items-start gap-0.5 rounded-xl border px-3.5 py-2.5 text-left transition-all ${value === model ? 'border-primary bg-primary/5 shadow-sm' : 'border-border bg-card hover:border-ring/50'}`}
-        >
-          <span className="text-[13.5px] font-bold">{MODEL_META[model].label}</span>
-          <span className="text-[11.5px] font-semibold text-muted-foreground">{MODEL_META[model].hint}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
+type Preset<T extends string> = PresetOption<T> & { values: Partial<FactorySettings> };
+export const SPEED_PRESETS: Array<Preset<'steady' | 'balanced' | 'fastest'>> = [
+  { id: 'steady', label: 'Steady', detail: '1 store and 1 page at a time. Easy on your AI plan.', values: { concurrency: 1, pageConcurrency: 1, launchStaggerSec: 120 } },
+  { id: 'balanced', label: 'Balanced', tag: 'Recommended', detail: '2 stores, 2 pages each.', values: { concurrency: 2, pageConcurrency: 2, launchStaggerSec: 90 } },
+  { id: 'fastest', label: 'Fastest', detail: '3 stores, 3 pages each. Uses your AI plan fastest.', values: { concurrency: 3, pageConcurrency: 3, launchStaggerSec: 30 } },
+];
+export const QUALITY_PRESETS: Array<Preset<'standard' | 'strict' | 'quick'>> = [
+  { id: 'standard', label: 'Standard', tag: 'Recommended', detail: '92% match, up to 5 fix rounds.', values: { defaultScoreThreshold: 0.92, defaultMaxIterations: 5 } },
+  { id: 'strict', label: 'Strict', detail: '97% match, up to 8 fix rounds. Longer builds.', values: { defaultScoreThreshold: 0.97, defaultMaxIterations: 8 } },
+  { id: 'quick', label: 'Quick', detail: '85% match, up to 3 fix rounds. Done sooner.', values: { defaultScoreThreshold: 0.85, defaultMaxIterations: 3 } },
+];
+export const LIMIT_PRESETS: Array<Preset<'short' | 'standard' | 'long'>> = [
+  { id: 'short', label: 'Short', detail: 'First build up to 2 h. Stops a frozen step after 10 min.', values: { inactivityTimeoutMin: 10, cloneTimeoutMin: 120, fixTimeoutMin: 30, qaTimeoutMin: 15 } },
+  { id: 'standard', label: 'Standard', tag: 'Recommended', detail: 'First build up to 4 h. Stops a frozen step after 20 min.', values: { inactivityTimeoutMin: 20, cloneTimeoutMin: 240, fixTimeoutMin: 60, qaTimeoutMin: 30 } },
+  { id: 'long', label: 'Big sites', detail: 'First build up to 8 h. Stops a frozen step after 40 min.', values: { inactivityTimeoutMin: 40, cloneTimeoutMin: 480, fixTimeoutMin: 120, qaTimeoutMin: 60 } },
+];
+export const STORAGE_PRESETS: Array<Preset<'least' | 'standard' | 'more'>> = [
+  { id: 'least', label: 'Least disk', detail: 'Keeps the last check’s screenshots.', values: { keepIterations: 1 } },
+  { id: 'standard', label: 'Standard', tag: 'Recommended', detail: 'Keeps the last 3 checks.', values: { keepIterations: 3 } },
+  { id: 'more', label: 'Keep more', detail: 'Keeps the last 10 checks.', values: { keepIterations: 10 } },
+];
 
-function SectionHeader({ icon, title, description, danger }: { icon: ReactNode; title: string; description?: string; danger?: boolean }) {
-  return (
-    <CardHeader className="flex-row items-start gap-4 space-y-0">
-      <div className={`flex size-10 shrink-0 items-center justify-center rounded-xl border [&_svg]:size-5 ${danger ? 'border-destructive/30 bg-destructive/10 text-destructive' : 'border-border bg-muted text-foreground'}`}>
-        {icon}
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <CardTitle className={danger ? 'text-destructive' : undefined}>{title}</CardTitle>
-        {description && <CardDescription>{description}</CardDescription>}
-      </div>
-    </CardHeader>
-  );
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** The preset whose values all match the settings; null = "Custom". */
+export function presetOf<T extends string>(settings: Partial<FactorySettings>, presets: Array<Preset<T>>): T | null {
+  return presets.find((preset) => Object.entries(preset.values).every(([key, value]) => same(settings[key as keyof FactorySettings], value)))?.id ?? null;
 }
+const minutes = (value: number) => (value >= 60 && value % 60 === 0 ? `${value / 60} h` : value >= 60 ? `${Math.floor(value / 60)} h ${value % 60} min` : `${value} min`);
+const MODEL_NAME: Record<string, string> = { opus: 'Best quality', sonnet: 'Balanced', haiku: 'Fastest' };
 
+/** One path the System check looks at, with its own Check button. */
 function PathCheck({ label, value, kind }: { label: string; value: string; kind: string }) {
   const [state, setState] = useState<{ ok: boolean; detail?: string } | null>(null);
   const [checking, setChecking] = useState(false);
@@ -50,17 +80,10 @@ function PathCheck({ label, value, kind }: { label: string; value: string; kind:
     try { setState(await api.validate(kind, value)); } catch { setState({ ok: false, detail: 'Check failed' }); } finally { setChecking(false); }
   };
   return (
-    <div className="flex items-center justify-between gap-4">
-      <div className="min-w-0">
-        <p className="text-[13.5px] font-bold">{label}</p>
-        <p className="truncate text-[13px] font-medium text-muted-foreground"><code>{value}</code></p>
-        {state && <p className={`text-[13px] font-semibold ${state.ok ? 'text-success' : 'text-destructive'}`}>{state.detail}</p>}
-      </div>
-      <Button size="sm" variant="outline" onClick={check} disabled={checking}>
-        {checking ? <Spinner /> : state == null ? <RefreshCw /> : state.ok ? <CheckCircle2 className="text-success" /> : <XCircle className="text-destructive" />}
-        Check
-      </Button>
-    </div>
+    <Row title={label} help={<span className="st-row__value" title={value}>{value || 'Not set'}</span>}
+      control={<button type="button" className="st-btn" onClick={check} disabled={checking}>{checking ? <Spinner /> : state == null ? <RefreshCw /> : state.ok ? <CheckCircle2 /> : <XCircle />} Check</button>}>
+      {state?.detail && <p className={`st-row__note ${state.ok ? 'is-ok' : 'is-bad'}`}>{state.detail}</p>}
+    </Row>
   );
 }
 
@@ -70,356 +93,263 @@ function BrowserStatus() {
   const refresh = () => api.browserStatus().then(setStatus).catch(() => setStatus(null));
   useEffect(() => { void refresh(); }, []);
   return (
-    <div className="flex items-center justify-between gap-4">
-      <div className="min-w-0">
-        <p className="text-[13.5px] font-bold">QA browser (Chromium)</p>
-        <p className={`text-[13px] font-semibold ${status?.ready ? 'text-success' : 'text-muted-foreground'}`}>{status == null ? 'checking…' : status.ready ? 'Installed — QA can run.' : 'Not installed — install to enable QA.'}</p>
-      </div>
-      {status && !status.ready
-        ? <Button size="sm" variant="outline" disabled={status.installing} onClick={async () => { await api.installBrowser(); setStatus({ ...status, installing: true }); toast.push({ title: 'Installing QA browser…', variant: 'default' }); }}>{status.installing ? <Spinner /> : <RefreshCw />} {status.installing ? 'Installing…' : 'Install'}</Button>
-        : <Button size="sm" variant="outline" onClick={refresh}><RefreshCw /> Re-check</Button>}
-    </div>
+    <Row title="Checking browser (Chromium)" info="The browser Manasites uses to compare your store with your website. Without it, the AI engine uses Chrome or Edge."
+      help={status == null ? 'Checking…' : status.ready ? 'Installed. Builds can check their pages.' : 'Not installed. Install it so builds can check their pages.'}
+      control={status && !status.ready
+        ? <button type="button" className="st-btn" disabled={status.installing} onClick={async () => { await api.installBrowser(); setStatus({ ...status, installing: true }); toast.push({ title: 'Installing the checking browser…', variant: 'default' }); }}>{status.installing ? <Spinner /> : <RefreshCw />} {status.installing ? 'Installing…' : 'Install'}</button>
+        : <button type="button" className="st-btn" onClick={refresh}><RefreshCw /> Check again</button>} />
   );
 }
 
-/** Runs the QA scoring pipeline against its known-good calibration fixture (POST /api/factory/qa-selftest). */
+/** Runs the match scoring against its known-good sample (POST /api/factory/qa-selftest). */
 function QaSelfTest() {
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<QaSelftestResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showLog, setShowLog] = useState(false);
-
   const run = async () => {
     setRunning(true); setResult(null); setError(null); setShowLog(false);
     try { setResult(await api.qaSelftest()); }
     catch (caught) { setError(caught instanceof Error ? caught.message : 'Self-test request failed.'); }
     finally { setRunning(false); }
   };
-
-  const pct = (value: number | null | undefined) => value == null ? '—' : `${Math.round(value * 100)}%`;
-
+  const pct = (value: number | null | undefined) => (value == null ? '—' : `${Math.round(value * 100)}%`);
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-4">
-        <div className="min-w-0">
-          <p className="text-[13.5px] font-bold">QA scoring self-test</p>
-          <p className="text-[13px] font-medium leading-relaxed text-muted-foreground">
-            Scores a known-good fixture through the full pipeline (Playwright, segmentation, alignment, scoring). Takes up to 5 minutes.
-          </p>
-        </div>
-        <Button size="sm" variant="outline" onClick={run} disabled={running}>
-          {running ? <Spinner /> : <FlaskConical />} {running ? 'Running…' : 'Run QA self-test'}
-        </Button>
-      </div>
-      {running && <p className="text-[13px] font-semibold text-muted-foreground">The self-test drives a real browser — leave this page open; results appear here when it finishes.</p>}
-      {error && <p className="text-[13px] font-semibold text-destructive">{error}</p>}
+    <Row title="Match check self-test" info="Scores a known-good sample through the full check: browser, page parts, alignment and scoring. Leave this page open while it runs."
+      help="Checks that match scoring works on this computer. Takes up to 5 minutes."
+      control={<button type="button" className="st-btn" onClick={run} disabled={running}>{running ? <Spinner /> : <FlaskConical />} {running ? 'Running…' : 'Run self-test'}</button>}>
+      {error && <p className="st-row__note is-bad">{error}</p>}
       {result && (
-        <div className={`rounded-xl border p-4 ${result.ok ? 'border-success/25 bg-success/5' : 'border-destructive/25 bg-destructive/5'}`}>
-          <p className={`flex items-center gap-2 text-[14px] font-bold ${result.ok ? 'text-success' : 'text-destructive'}`}>
-            {result.ok ? <CheckCircle2 className="size-4.5" /> : <XCircle className="size-4.5" />}
-            {result.ok ? 'QA pipeline is trustworthy on this machine' : 'QA self-test failed'}
-            {result.score != null && <span className="tabular-nums">· score {pct(result.score)}</span>}
+        <div className="st-row__note">
+          <p className={`st-selftest ${result.ok ? 'is-ok' : 'is-bad'}`}>
+            {result.ok ? <CheckCircle2 aria-hidden /> : <XCircle aria-hidden />}
+            {result.ok ? 'Match checks work on this computer' : 'The self-test failed'}{result.score != null && <span> · score {pct(result.score)}</span>}
           </p>
-          {!result.ok && result.error && <p className="mt-1.5 text-[13px] font-semibold leading-relaxed text-destructive">{result.error}</p>}
-          {result.subscores && (
-            <p className="mt-2 flex flex-wrap gap-1.5">
-              {(['presence', 'text', 'interaction'] as const).map((key) => (
-                <span key={key} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2 py-0.5 text-[11px] font-bold text-muted-foreground">
-                  {key} <span className="tabular-nums text-foreground">{pct(result.subscores?.[key])}</span>
-                </span>
-              ))}
-            </p>
-          )}
+          {!result.ok && result.error && <p className="st-row__note is-bad">{result.error}</p>}
+          {result.subscores && <p>{(['presence', 'text', 'interaction'] as const).map((key) => `${key} ${pct(result.subscores?.[key])}`).join(' · ')}</p>}
           {result.log && (
             <>
-              <button type="button" onClick={() => setShowLog((value) => !value)} aria-expanded={showLog}
-                className="mt-3 inline-flex items-center gap-1 text-[13px] font-bold text-foreground transition-opacity hover:opacity-70">
-                <ChevronDown className={`size-4 transition-transform ${showLog ? 'rotate-180' : ''}`} /> {showLog ? 'Hide log' : 'Show log'}
-              </button>
-              <div className={`collapse-panel${showLog ? ' is-open' : ''}`} aria-hidden={!showLog}>
-                <div className="collapse-panel__inner">
-                  <pre className="mt-2 max-h-72 overflow-auto rounded-lg bg-terminal p-3.5 font-mono text-[12px] leading-5 text-zinc-100">{result.log}</pre>
-                </div>
-              </div>
+              <button type="button" className="st-linkbtn" onClick={() => setShowLog((value) => !value)} aria-expanded={showLog}><ChevronDown className={showLog ? 'is-up' : ''} aria-hidden /> {showLog ? 'Hide log' : 'Show log'}</button>
+              {showLog && <pre className="st-log">{result.log}</pre>}
             </>
           )}
         </div>
       )}
-    </div>
+    </Row>
   );
 }
 
-/** Settings → Speed: turn every animation off (slow machines). Applies instantly, per browser. */
-function AnimationsCard() {
-  const [on, setOn] = useState(animationsEnabled);
-  const system = systemReducedMotion();
+export interface SettingsViewProps {
+  response: SettingsResponse;
+  draft: FactorySettings;
+  /** Puts values in the unsaved changes. */
+  change: (patch: Partial<FactorySettings>) => void;
+  topic: TopicId;
+  onTopic: (topic: TopicId) => void;
+  jobs: Job[];
+  general?: ReactNode;
+  look?: { dark: boolean; onChange: (dark: boolean) => void };
+  onDanger: (kind: 'killAll' | 'clearQueue' | 'reset') => void;
+}
+
+/** Everything on screen, from plain data (the server render tests use this). */
+export function SettingsView({ response, draft, change, topic, onTopic, jobs, general, look, onDanger }: SettingsViewProps) {
+  const locked = response.locked;
+  const lockNote = (field: string) => (locked[field] ? 'Locked: set by an environment variable.' : undefined);
+  const anyLocked = (preset: Preset<string>) => Object.keys(preset.values).some((key) => locked[key]);
+  const meta = SETTINGS_TOPICS.find((entry) => entry.id === topic) ?? SETTINGS_TOPICS[0];
+  const fields = TOPIC_FIELDS[meta.id];
+  const atDefaults = fields.every((key) => same(draft[key], SETTINGS_DEFAULTS[key]));
+  const reset = fields.length ? () => change(Object.fromEntries(fields.filter((key) => !locked[key]).map((key) => [key, SETTINGS_DEFAULTS[key]])) as Partial<FactorySettings>) : undefined;
+  const choose = <T extends string>(presets: Array<Preset<T>>) => (id: T) => { const preset = presets.find((entry) => entry.id === id); if (preset) change(preset.values); };
+  const activeJobs = jobs.filter((job) => ['scaffolding', 'cloning', 'qa_running', 'fixing'].includes(job.status) || job.running);
+  const queuedJobs = jobs.filter((job) => job.status === 'queued');
+  const engineName = isManasitesEngine(draft.buildEngine) ? 'Manasites Engine' : 'Claude Code';
+  const weights = draft.scoreWeights;
+
   return (
-    <Card>
-      <SectionHeader icon={<Sparkles />} title="Animations" description="Moving pictures, spinning cube, flowing lines and page transitions." />
-      <CardContent className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <p className="text-[15px] font-bold">Show animations</p>
-            <p className="mt-0.5 text-[13px] font-medium leading-relaxed text-muted-foreground">Turn this off if Manasites feels slow or your computer gets hot. Everything still works — it just stops moving.</p>
-          </div>
-          <Switch checked={on && !system} disabled={system} onCheckedChange={(value) => { setOn(value); setAnimationsEnabled(value); }} aria-label="Show animations" />
-        </div>
-        {system && <p className="text-[13px] font-semibold text-muted-foreground">Your computer is set to reduce motion, so animations are already off.</p>}
-      </CardContent>
-    </Card>
+    <SettingsLayout topics={SETTINGS_TOPICS} value={meta.id} onChange={onTopic}>
+      <TopicHead icon={meta.icon} title={meta.label} intro={meta.intro} danger={meta.danger} onReset={reset} resetDisabled={atDefaults} />
+
+      {meta.id === 'general' && (<>
+        <Group>
+          {look && <LookRow look={look} />}
+          <AnimationsRow />
+        </Group>
+        {general}
+      </>)}
+
+      {meta.id === 'speed' && (<>
+        <Group>
+          <Row title="AI engine" help={<>{engineName} · {MODEL_NAME[draft.cloneModel] ?? draft.cloneModel}. Change the engine, model and budget on the AI engine page.</>}
+            control={<button type="button" className="st-btn" onClick={() => { window.location.hash = 'engine'; }}><Cpu /> Open AI engine</button>} />
+          <Presets label="How much runs at once" help="More at once finishes sooner, but uses up your AI plan faster."
+            info="Stores built at the same time, and pages built side by side inside one store. Fine-tune also sets the wait between starting builds."
+            options={SPEED_PRESETS} value={presetOf(draft, SPEED_PRESETS)} onChange={choose(SPEED_PRESETS)} disabled={SPEED_PRESETS.some(anyLocked)}
+            note={SPEED_PRESETS.some(anyLocked) ? 'Some of these values are locked by an environment variable.' : undefined} />
+          <Row title="Pause when my AI usage limit is reached" help="Waiting builds hold instead of starting and failing one after another."
+            control={<Switch checked={draft.pauseQueueOnUsageLimit} onCheckedChange={(value) => change({ pauseQueueOnUsageLimit: value })} aria-label="Pause when my AI usage limit is reached" />} />
+          <FineTune summary={`${draft.concurrency} at once · ${draft.pageConcurrency ?? 2} pages each · ${draft.launchStaggerSec}s apart`}>
+            <Field label="Stores built at the same time" help={lockNote('concurrency') ?? '2 is a good balance. More than 3 uses up your AI plan quickly.'}>
+              <Slider value={draft.concurrency} onValueChange={(value) => change({ concurrency: value })} min={1} max={5} disabled={locked.concurrency} />
+            </Field>
+            <Field label="Pages built at once" help="Inside one store, how many pages the AI engine works on side by side.">
+              <Slider value={draft.pageConcurrency ?? 2} onValueChange={(value) => change({ pageConcurrency: value })} min={1} max={4} />
+            </Field>
+            <Field label="Wait between starting builds" help={lockNote('launchStaggerSec') ?? 'Spaces out new builds so they don’t all start at the same moment.'}>
+              <Slider value={draft.launchStaggerSec} onValueChange={(value) => change({ launchStaggerSec: value })} min={0} max={600} step={10} format={(value) => `${value}s`} disabled={locked.launchStaggerSec} />
+            </Field>
+          </FineTune>
+        </Group>
+      </>)}
+
+      {meta.id === 'quality' && (
+        <Group>
+          <Presets label="Match needed to finish" help="Manasites compares the store with your website and fixes differences until it is this close."
+            info="100% is rarely reachable: fonts and images render a little differently on every site. Fine-tune sets the exact match and the number of fix rounds."
+            options={QUALITY_PRESETS} value={presetOf(draft, QUALITY_PRESETS)} onChange={choose(QUALITY_PRESETS)} />
+          <Row title="Stop early if it isn't improving" help="Ends the fix rounds when two in a row barely improve the match."
+            info={`“Barely” means by less than ${(draft.noProgressEpsilon * 100).toFixed(1)}%. Fine-tune changes this.`}
+            control={<Switch checked={draft.earlyStopOnNoProgress} onCheckedChange={(value) => change({ earlyStopOnNoProgress: value })} aria-label="Stop early if it isn't improving" />} />
+          <FineTune summary={`${Math.round(draft.defaultScoreThreshold * 100)}% · ${draft.defaultMaxIterations} rounds`}>
+            <Field label="Match needed to finish" help="92% is recommended.">
+              <Slider value={draft.defaultScoreThreshold} onValueChange={(value) => change({ defaultScoreThreshold: value })} min={0.5} max={1} step={0.01} format={(value) => `${Math.round(value * 100)}%`} />
+            </Field>
+            <Field label="Most fix rounds per build" help="More rounds can mean a closer match, but a longer build.">
+              <Slider value={draft.defaultMaxIterations} onValueChange={(value) => change({ defaultMaxIterations: value })} min={1} max={10} />
+            </Field>
+            {draft.earlyStopOnNoProgress && (
+              <Field label="Smallest improvement that counts" help="Below this, a round counts as “not improving”.">
+                <Slider value={draft.noProgressEpsilon} onValueChange={(value) => change({ noProgressEpsilon: value })} min={0} max={0.2} step={0.005} format={(value) => `${(value * 100).toFixed(1)}%`} />
+              </Field>
+            )}
+            <WeightBar label="What the match score looks at" onChange={(values) => change({ scoreWeights: { presence: values.presence, text: values.text, interaction: values.interaction } })}
+              parts={[{ key: 'presence', label: 'Every section is there', value: weights.presence }, { key: 'text', label: 'Same words', value: weights.text }, { key: 'interaction', label: 'Buttons and menus work', value: weights.interaction }]} />
+          </FineTune>
+        </Group>
+      )}
+
+      {meta.id === 'limits' && (
+        <Group>
+          <Presets label="How long a step may run" help="A step that runs longer is stopped, and the build is marked “Needs you”."
+            options={LIMIT_PRESETS} value={presetOf(draft, LIMIT_PRESETS)} onChange={choose(LIMIT_PRESETS)} disabled={LIMIT_PRESETS.some(anyLocked)}
+            note={LIMIT_PRESETS.some(anyLocked) ? 'Some of these values are locked by an environment variable.' : undefined} />
+          <FineTune summary={`First build ${minutes(draft.cloneTimeoutMin)} · frozen after ${minutes(draft.inactivityTimeoutMin)}`}>
+            <Field label="Stop if nothing happens for" help={lockNote('inactivityTimeoutMin') ?? 'Catches a build that has frozen.'}>
+              <Slider value={draft.inactivityTimeoutMin} onValueChange={(value) => change({ inactivityTimeoutMin: value })} min={5} max={120} format={(value) => `${value}m`} disabled={locked.inactivityTimeoutMin} />
+            </Field>
+            <Field label="Longest first build" help={lockNote('cloneTimeoutMin') ?? 'The first full build of a store.'}>
+              <Slider value={draft.cloneTimeoutMin} onValueChange={(value) => change({ cloneTimeoutMin: value })} min={30} max={720} step={10} format={(value) => `${value}m`} disabled={locked.cloneTimeoutMin} />
+            </Field>
+            <Field label="Longest fix round" help={lockNote('fixTimeoutMin') ?? 'One round of fixing what doesn’t match.'}>
+              <Slider value={draft.fixTimeoutMin} onValueChange={(value) => change({ fixTimeoutMin: value })} min={10} max={240} step={5} format={(value) => `${value}m`} disabled={locked.fixTimeoutMin} />
+            </Field>
+            <Field label="Longest check" help={lockNote('qaTimeoutMin') ?? 'Comparing the store with your website.'}>
+              <Slider value={draft.qaTimeoutMin} onValueChange={(value) => change({ qaTimeoutMin: value })} min={5} max={120} step={5} format={(value) => `${value}m`} disabled={locked.qaTimeoutMin} />
+            </Field>
+          </FineTune>
+        </Group>
+      )}
+
+      {meta.id === 'privacy' && (
+        <Group>
+          <Row title="Hide store keys in logs" help="Keep this on." info="Store passwords and access keys are replaced with *** before anything is saved to a log."
+            control={<Switch checked={draft.secretScrub} onCheckedChange={(value) => change({ secretScrub: value })} aria-label="Hide store keys in logs" />} />
+          <Presets label="Screenshots kept" help="Older comparison screenshots are cleaned up to save disk space."
+            options={STORAGE_PRESETS} value={presetOf(draft, STORAGE_PRESETS)} onChange={choose(STORAGE_PRESETS)} />
+          <FineTune summary={`Last ${draft.keepIterations} check${draft.keepIterations === 1 ? '' : 's'}`}>
+            <Field label="Checks to keep screenshots of" help="From 1 to 20.">
+              <Slider value={draft.keepIterations} onValueChange={(value) => change({ keepIterations: value })} min={1} max={20} />
+            </Field>
+          </FineTune>
+        </Group>
+      )}
+
+      {meta.id === 'system' && (<>
+        <Group title="System check">
+          <PathCheck label="Builds folder" value={response.paths?.workspaceRoot ?? ''} kind="workspace" />
+          <PathCheck label="AI engine program" value={response.paths?.claudePath ?? ''} kind="claude" />
+          <PathCheck label="Browser tools" value={response.paths?.playwrightRoot ?? ''} kind="playwright" />
+          <BrowserStatus />
+          <QaSelfTest />
+        </Group>
+        <Group>
+          <FineTune label="Developer options" summary={draft.extraAllow.length ? `${draft.extraAllow.length} extra command${draft.extraAllow.length === 1 ? '' : 's'}` : 'Only change these if you know what they do'}>
+            <Field label="Extra allowed commands" help="One per line, for example Bash(python:*). Added to what each build may run. The defaults already cover node, npm and curl.">
+              <textarea value={draft.extraAllow.join('\n')} rows={3} spellCheck={false} className="st-textarea"
+                onChange={(event) => change({ extraAllow: event.target.value.split('\n').map((entry) => entry.trim()).filter(Boolean) })} />
+            </Field>
+          </FineTune>
+        </Group>
+      </>)}
+
+      {meta.id === 'danger' && (
+        <Group>
+          <Row title="Stop all builds" help="Every running build stops where it is. You can carry on later with Retry."
+            control={<button type="button" className="st-btn st-btn--danger" onClick={() => onDanger('killAll')} disabled={!activeJobs.length}>Stop all ({activeJobs.length})</button>} />
+          <Row title="Cancel waiting builds" help="Builds that haven't started yet are canceled. Their files stay on this computer."
+            control={<button type="button" className="st-btn st-btn--danger" onClick={() => onDanger('clearQueue')} disabled={!queuedJobs.length}>Cancel waiting ({queuedJobs.length})</button>} />
+          <Row title="Reset all settings" help="Every setting goes back to its recommended value. Your accounts and builds are not affected."
+            control={<button type="button" className="st-btn st-btn--danger" onClick={() => onDanger('reset')}>Reset all</button>} />
+        </Group>
+      )}
+    </SettingsLayout>
   );
 }
 
-type SettingsTab = 'building' | 'quality' | 'advanced';
-const TAB_KEY = 'manasites-settings-tab';
-const SETTINGS_TABS: { id: SettingsTab; label: string; icon: ReactNode; intro: string }[] = [
-  { id: 'building', label: 'Speed', icon: <Gauge />, intro: 'Which AI builds your themes and how many stores are built at once.' },
-  { id: 'quality', label: 'Quality', icon: <Target />, intro: 'How closely the store must match your website before a build is done.' },
-  { id: 'advanced', label: 'Advanced', icon: <SlidersHorizontal />, intro: 'Time limits, system checks and developer options. The defaults suit most people.' },
-];
+const savedTopic = (): TopicId => {
+  try { const saved = localStorage.getItem(TOPIC_KEY); return SETTINGS_TOPICS.some((entry) => entry.id === saved) ? saved as TopicId : 'general'; } catch { return 'general'; }
+};
 
-export function SettingsPanel({ jobs, refreshFleet }: { jobs: Job[]; refreshFleet: () => void }) {
+/** general: shown in the first topic (the desktop app's "This computer" card, src/BuildFolderCard.tsx).
+ *  look: the White / Dark switch (the app shell owns the theme). */
+export function SettingsPanel({ jobs, refreshFleet, general, look }: { jobs: Job[]; refreshFleet: () => void; general?: ReactNode; look?: { dark: boolean; onChange: (dark: boolean) => void } }) {
   const toast = useToast();
   const [response, setResponse] = useState<SettingsResponse | null>(null);
   const [draft, setDraft] = useState<FactorySettings | null>(null);
   const [saving, setSaving] = useState(false);
   const [danger, setDanger] = useState<'killAll' | 'clearQueue' | 'reset' | null>(null);
-  const [tab, setTab] = useState<SettingsTab>(() => { try { const saved = localStorage.getItem(TAB_KEY); return SETTINGS_TABS.some((entry) => entry.id === saved) ? saved as SettingsTab : 'building'; } catch { return 'building'; } });
-  const chooseTab = (next: SettingsTab) => { setTab(next); try { localStorage.setItem(TAB_KEY, next); } catch { /* per-viewer convenience only */ } };
+  const [topic, setTopic] = useState<TopicId>(savedTopic);
+  const chooseTopic = (next: TopicId) => { setTopic(next); try { localStorage.setItem(TOPIC_KEY, next); } catch { /* this visit only */ } };
 
   useEffect(() => { void api.settings().then((data) => { setResponse(data); setDraft(data.settings); }); }, []);
   if (!response || !draft) return <div className="flex justify-center py-20"><Spinner className="size-7" /></div>;
 
-  const locked = response.locked;
-  const set = <K extends keyof FactorySettings>(key: K, value: FactorySettings[K]) => setDraft({ ...draft, [key]: value });
-  const dirty = JSON.stringify(draft) !== JSON.stringify(response.settings);
-
+  const dirty = !same(draft, response.settings);
   const save = async () => {
     setSaving(true);
     try {
-      const saved = await api.saveSettings(draft);
-      setResponse((current) => current ? { ...current, settings: saved.settings } : current);
+      // Only what changed: the AI engine page saves its own fields (engine, model, budget).
+      const patch = Object.fromEntries(Object.entries(draft).filter(([key, value]) => !same(value, response.settings[key as keyof FactorySettings])));
+      const saved = await api.saveSettings(patch);
+      setResponse((current) => (current ? { ...current, settings: saved.settings } : current));
       setDraft(saved.settings);
       toast.push({ title: 'Settings saved', detail: 'They apply straight away.', variant: 'success' });
     } catch (error) { toast.push({ title: 'Save failed', detail: error instanceof Error ? error.message : undefined, variant: 'destructive' }); }
     finally { setSaving(false); }
   };
-
-  const lockNote = (field: string) => locked[field] ? 'Locked: set via environment variable.' : undefined;
-  const weightTotal = draft.scoreWeights.presence + draft.scoreWeights.text + draft.scoreWeights.interaction || 1;
-  const setWeight = (key: 'presence' | 'text' | 'interaction', value: number) => set('scoreWeights', { ...draft.scoreWeights, [key]: value });
-
   const activeJobs = jobs.filter((job) => ['scaffolding', 'cloning', 'qa_running', 'fixing'].includes(job.status) || job.running);
   const queuedJobs = jobs.filter((job) => job.status === 'queued');
 
-  const tabMeta = SETTINGS_TABS.find((entry) => entry.id === tab) ?? SETTINGS_TABS[0];
-
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 pb-24">
-      <div className="flex flex-col gap-3">
-        <Tabs className="settings-tabs" value={tab} onChange={(id) => chooseTab(id as SettingsTab)}
-          tabs={SETTINGS_TABS.map((entry) => ({ id: entry.id, label: <>{entry.icon}{entry.label}</> }))} />
-        <p className="text-[13.5px] font-medium leading-relaxed text-muted-foreground">{tabMeta.intro}</p>
-      </div>
-
-      <div key={tab} className="stagger flex flex-col gap-5">
-      {tab === 'building' && (<>
-      <AnimationsCard />
-      <Card>
-        <SectionHeader icon={<Bot />} title="Which AI does the work" description="Pick speed or care. Opus is slower but makes the fewest mistakes." />
-        <CardContent className="flex flex-col gap-5">
-          <Field icon={<Hammer />} label="Building your theme" help="The AI that turns your website into a Shopify theme and fixes what doesn't match.">
-            <ModelPicker value={draft.cloneModel} onChange={(model) => set('cloneModel', model)} ariaLabel="Clone and fix model" />
-          </Field>
-          <Separator />
-          <Field icon={<KeyRound />} label="Store setup (AI helper)" help="Only used when you choose “Let the AI bot try instead” during store setup. The normal setup script doesn't use AI.">
-            <ModelPicker value={draft.collectorModel} onChange={(model) => set('collectorModel', model)} ariaLabel="Key collector model" />
-          </Field>
-          {draft.collectorModel !== 'opus' && (
-            <p className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/5 px-3.5 py-2.5 text-[13px] font-semibold leading-relaxed text-warning">
-              <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-              Sonnet and Haiku usually refuse the store-setup job and stop straight away. Keep this on Opus.
-            </p>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <SectionHeader icon={<Cpu />} title="Build engine" description="What runs the builds. Claude Code uses your own Claude plan. Manasites Engine is Manasites' own AI agent on the Claude API — paid per use with an Anthropic API key, with a hard cap per build." />
-        <CardContent className="flex flex-col gap-5">
-          <div role="radiogroup" aria-label="Build engine" className="grid grid-cols-2 gap-2">
-            {([['claude-code', 'Claude Code', 'Your Claude plan · default'], ['manasites', 'Manasites Engine', 'Claude API · capped per build']] as const).map(([id, label, hint]) => (
-              <button key={id} type="button" role="radio" aria-checked={(isManasitesEngine(draft.buildEngine) ? 'manasites' : draft.buildEngine ?? 'claude-code') === id} disabled={locked.buildEngine} onClick={() => set('buildEngine', id)}
-                className={`flex flex-col items-start gap-0.5 rounded-xl border px-3.5 py-2.5 text-left transition-all disabled:cursor-not-allowed disabled:opacity-60 ${(isManasitesEngine(draft.buildEngine) ? 'manasites' : draft.buildEngine ?? 'claude-code') === id ? 'border-primary bg-primary/5 shadow-sm' : 'border-border bg-card hover:border-ring/50'}`}>
-                <span className="text-[13.5px] font-bold">{label}</span>
-                <span className="text-[11.5px] font-semibold text-muted-foreground">{hint}</span>
-              </button>
-            ))}
-          </div>
-          {locked.buildEngine && <p className="text-[12.5px] font-medium text-muted-foreground">Locked: set by MANASITES_BUILD_ENGINE.</p>}
-          <Field icon={<Gauge />} label="Budget per build" help={lockNote('engineBudgetUsd') ?? (isManasitesEngine(draft.buildEngine) ? 'The most one build may spend on the Claude API, across all its sessions. When it is reached the build stops (nothing is lost) — raise it and press Resume.' : 'Used when the engine is Manasites Engine.')}>
-            <Slider value={draft.engineBudgetUsd ?? 25} onValueChange={(value) => set('engineBudgetUsd', value)} min={1} max={200} step={1} format={(value) => `$${value}`} disabled={locked.engineBudgetUsd} />
-          </Field>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <SectionHeader icon={<Cpu />} title="How many at once" description="Building more stores together finishes sooner but uses up your AI plan faster." />
-        <CardContent className="flex flex-col gap-5">
-          <Field icon={<Layers />} label="Stores built at the same time" help={lockNote('concurrency') ?? '2 is a good balance. More than 3 uses up your AI plan quickly.'}>
-            <Slider value={draft.concurrency} onValueChange={(value) => set('concurrency', value)} min={1} max={5} disabled={locked.concurrency} />
-          </Field>
-          <Field icon={<Columns3 />} label="Pages built at once" help="Inside one store, how many pages the AI works on side by side. 2 is a good balance; more finishes a big site sooner but uses up your AI plan faster.">
-            <Slider value={draft.pageConcurrency ?? 2} onValueChange={(value) => set('pageConcurrency', value)} min={1} max={4} />
-          </Field>
-          <Field icon={<Hourglass />} label="Wait between starting builds" help={lockNote('launchStaggerSec') ?? 'Spaces out new builds so they don’t all start at the same moment.'}>
-            <Slider value={draft.launchStaggerSec} onValueChange={(value) => set('launchStaggerSec', value)} min={0} max={600} step={10} format={(value) => `${value}s`} disabled={locked.launchStaggerSec} />
-          </Field>
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <p className="flex items-center gap-2 text-[15px] font-bold [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"><PauseCircle /> Pause when my AI usage limit is reached</p>
-              <p className="mt-0.5 text-[13px] font-medium leading-relaxed text-muted-foreground">Waiting builds hold instead of starting and failing one after another.</p>
-            </div>
-            <Switch checked={draft.pauseQueueOnUsageLimit} onCheckedChange={(value) => set('pauseQueueOnUsageLimit', value)} aria-label="Pause queue on usage limit" />
-          </div>
-        </CardContent>
-      </Card>
-      </>)}
-
-      {tab === 'quality' && (<>
-      <Card>
-        <SectionHeader icon={<Target />} title="When a build counts as done" description="After building, Manasites compares the store with your website and fixes differences until it's close enough." />
-        <CardContent className="flex flex-col gap-5">
-          <Field icon={<Target />} label="Match needed to finish" help="How closely the store must match your website. 92% is recommended; 100% is rarely reachable.">
-            <Slider value={draft.defaultScoreThreshold} onValueChange={(value) => set('defaultScoreThreshold', value)} min={0.5} max={1} step={0.01} format={(value) => `${Math.round(value * 100)}%`} />
-          </Field>
-          <Field icon={<Repeat2 />} label="Most fix rounds per build" help="Each round checks the store and fixes what's off. More rounds can mean a closer match but a longer build.">
-            <Slider value={draft.defaultMaxIterations} onValueChange={(value) => set('defaultMaxIterations', value)} min={1} max={10} />
-          </Field>
-          <Separator />
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <p className="flex items-center gap-2 text-[15px] font-bold [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"><OctagonPause /> Stop early if it isn't improving</p>
-              <p className="mt-0.5 text-[13px] font-medium leading-relaxed text-muted-foreground">Ends the fix rounds when two in a row improve the match by less than {(draft.noProgressEpsilon * 100).toFixed(1)}%.</p>
-            </div>
-            <Switch checked={draft.earlyStopOnNoProgress} onCheckedChange={(value) => set('earlyStopOnNoProgress', value)} aria-label="Early-stop when stalled" />
-          </div>
-          {draft.earlyStopOnNoProgress && (
-            <Field icon={<TrendingUp />} label="Smallest improvement that counts" help="Below this, a round is treated as “not improving”.">
-              <Slider value={draft.noProgressEpsilon} onValueChange={(value) => set('noProgressEpsilon', value)} min={0} max={0.2} step={0.005} format={(value) => `${(value * 100).toFixed(1)}%`} />
-            </Field>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <SectionHeader icon={<ScanSearch />} title="What the match score looks at" description={`How much each check counts. They're balanced automatically on save (now ${Math.round((draft.scoreWeights.presence / weightTotal) * 100)}% / ${Math.round((draft.scoreWeights.text / weightTotal) * 100)}% / ${Math.round((draft.scoreWeights.interaction / weightTotal) * 100)}%).`} />
-        <CardContent className="flex flex-col gap-5">
-          <Field icon={<LayoutList />} label="Every section is there" help="Does the store have all the parts of your website?">
-            <Slider value={draft.scoreWeights.presence} onValueChange={(value) => setWeight('presence', value)} min={0} max={1} step={0.05} format={(value) => value.toFixed(2)} />
-          </Field>
-          <Field icon={<Type />} label="Same words" help="Does the text match your website word for word?">
-            <Slider value={draft.scoreWeights.text} onValueChange={(value) => setWeight('text', value)} min={0} max={1} step={0.05} format={(value) => value.toFixed(2)} />
-          </Field>
-          <Field icon={<MousePointerClick />} label="Buttons and menus work the same" help="Do links, buttons and menus behave like on your website?">
-            <Slider value={draft.scoreWeights.interaction} onValueChange={(value) => setWeight('interaction', value)} min={0} max={1} step={0.05} format={(value) => value.toFixed(2)} />
-          </Field>
-        </CardContent>
-      </Card>
-      </>)}
-
-      {tab === 'advanced' && (<>
-      <Card>
-        <SectionHeader icon={<TimerReset />} title="Time limits" description="If a step runs longer than this, Manasites stops it and marks the build “Needs you”. You can press Retry to carry on." />
-        <CardContent className="flex flex-col gap-5">
-          <Field icon={<Activity />} label="Stop if nothing happens for" help={lockNote('inactivityTimeoutMin') ?? 'Catches a build that has frozen.'}>
-            <Slider value={draft.inactivityTimeoutMin} onValueChange={(value) => set('inactivityTimeoutMin', value)} min={5} max={120} format={(value) => `${value}m`} disabled={locked.inactivityTimeoutMin} />
-          </Field>
-          <Field icon={<Clock3 />} label="Longest first build" help={lockNote('cloneTimeoutMin') ?? 'The first full build of a store.'}>
-            <Slider value={draft.cloneTimeoutMin} onValueChange={(value) => set('cloneTimeoutMin', value)} min={30} max={720} step={10} format={(value) => `${value}m`} disabled={locked.cloneTimeoutMin} />
-          </Field>
-          <Field icon={<Wrench />} label="Longest fix round" help={lockNote('fixTimeoutMin')}>
-            <Slider value={draft.fixTimeoutMin} onValueChange={(value) => set('fixTimeoutMin', value)} min={10} max={240} step={5} format={(value) => `${value}m`} disabled={locked.fixTimeoutMin} />
-          </Field>
-          <Field icon={<Gauge />} label="Longest check" help={lockNote('qaTimeoutMin') ?? 'Comparing the store with your website.'}>
-            <Slider value={draft.qaTimeoutMin} onValueChange={(value) => set('qaTimeoutMin', value)} min={5} max={120} step={5} format={(value) => `${value}m`} disabled={locked.qaTimeoutMin} />
-          </Field>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <SectionHeader icon={<ShieldCheck />} title="Privacy & storage" />
-        <CardContent className="flex flex-col gap-5">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <p className="flex items-center gap-2 text-[15px] font-bold [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"><Eraser /> Hide store keys in logs</p>
-              <p className="mt-0.5 text-[13px] font-medium leading-relaxed text-muted-foreground">Store passwords and access keys are replaced with *** before anything is saved. Keep this on.</p>
-            </div>
-            <Switch checked={draft.secretScrub} onCheckedChange={(value) => set('secretScrub', value)} aria-label="Scrub secrets from logs" />
-          </div>
-          <Field icon={<Camera />} label="Screenshot rounds to keep" help="Older comparison screenshots can be cleaned up to save disk space.">
-            <Slider value={draft.keepIterations} onValueChange={(value) => set('keepIterations', value)} min={1} max={20} />
-          </Field>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <SectionHeader icon={<FolderCog />} title="System check" description="Make sure everything Manasites needs is installed on this computer." />
-        <CardContent className="flex flex-col gap-5">
-          <PathCheck label="Builds folder" value={response.paths?.workspaceRoot ?? ''} kind="workspace" />
-          <PathCheck label="AI engine program" value={response.paths?.claudePath ?? ''} kind="claude" />
-          <PathCheck label="Browser tools" value={response.paths?.playwrightRoot ?? ''} kind="playwright" />
-          <BrowserStatus />
-          <Separator />
-          <QaSelfTest />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <SectionHeader icon={<ListPlus />} title="Developer options" description="Only change these if you know what they do." />
-        <CardContent className="flex flex-col gap-5">
-          <Field icon={<ListPlus />} label="Extra allowed commands" help="One per line, e.g. Bash(python:*). Added to what each build is allowed to run. The defaults already cover node, npm and curl.">
-            <textarea
-              value={draft.extraAllow.join('\n')}
-              onChange={(event) => set('extraAllow', event.target.value.split('\n').map((entry) => entry.trim()).filter(Boolean))}
-              rows={3} spellCheck={false}
-              className="w-full rounded-lg border border-input bg-card px-3.5 py-2.5 font-mono text-[13px] font-medium text-foreground shadow-sm transition-all focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-            />
-          </Field>
-        </CardContent>
-      </Card>
-
-      <Card className="border-destructive/30">
-        <SectionHeader danger icon={<TriangleAlert />} title="Danger zone" description="Each of these asks you to confirm first." />
-        <CardContent className="flex flex-wrap gap-2.5">
-          <Button variant="outline" className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => setDanger('killAll')} disabled={!activeJobs.length}>Stop all builds ({activeJobs.length})</Button>
-          <Button variant="outline" className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => setDanger('clearQueue')} disabled={!queuedJobs.length}>Cancel waiting builds ({queuedJobs.length})</Button>
-          <Button variant="outline" className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => setDanger('reset')}>Reset settings to defaults</Button>
-        </CardContent>
-      </Card>
-      </>)}
-      </div>
-
-      <div className="sticky bottom-5 z-10 flex justify-end">
-        <div className={`flex items-center gap-4 rounded-xl border border-border bg-card/95 py-2 pl-5 pr-2 shadow-xl backdrop-blur transition-all duration-300 ${dirty ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-3 opacity-0'}`}>
-          <span className="text-[13.5px] font-bold text-muted-foreground">Unsaved changes</span>
-          <Button onClick={save} disabled={!dirty || saving}>{saving ? <Spinner className="text-primary-foreground" /> : <Save />} Save settings</Button>
-        </div>
-      </div>
+    <div className="flex w-full flex-col pb-10">
+      <SettingsView response={response} draft={draft} change={(patch) => setDraft((current) => (current ? { ...current, ...patch } : current))}
+        topic={topic} onTopic={chooseTopic} jobs={jobs} general={general} look={look} onDanger={setDanger} />
+      <SaveBar dirty={dirty} saving={saving} onSave={() => void save()} onUndo={() => setDraft(response.settings)} />
 
       <ConfirmDialog
         open={danger === 'killAll'} destructive title={`Stop ${activeJobs.length} running build(s)?`}
         description="Every running build stops where it is. You can carry on later with Retry."
         confirmLabel="Stop all"
         onCancel={() => setDanger(null)}
-        onConfirm={async () => { setDanger(null); for (const job of activeJobs) await api.pause(job.id).catch(() => {}); toast.push({ title: 'All running jobs paused', variant: 'warning' }); refreshFleet(); }}
+        onConfirm={async () => { setDanger(null); for (const job of activeJobs) await api.pause(job.id).catch(() => {}); toast.push({ title: 'All running builds stopped', variant: 'warning' }); refreshFleet(); }}
       />
       <ConfirmDialog
         open={danger === 'clearQueue'} destructive title={`Cancel ${queuedJobs.length} waiting build(s)?`}
         description="Builds that haven't started yet are canceled. Their files stay on this computer, and running builds carry on."
         confirmLabel="Cancel them"
         onCancel={() => setDanger(null)}
-        onConfirm={async () => { setDanger(null); for (const job of queuedJobs) await api.cancel(job.id).catch(() => {}); toast.push({ title: 'Queue cleared', variant: 'warning' }); refreshFleet(); }}
+        onConfirm={async () => { setDanger(null); for (const job of queuedJobs) await api.cancel(job.id).catch(() => {}); toast.push({ title: 'Waiting builds canceled', variant: 'warning' }); refreshFleet(); }}
       />
       <ConfirmDialog
         open={danger === 'reset'} destructive title="Reset all settings?"
@@ -428,9 +358,8 @@ export function SettingsPanel({ jobs, refreshFleet }: { jobs: Job[]; refreshFlee
         onCancel={() => setDanger(null)}
         onConfirm={async () => {
           setDanger(null);
-          const defaults: Partial<FactorySettings> = { cloneModel: 'opus', collectorModel: 'opus', concurrency: 2, pageConcurrency: 2, launchStaggerSec: 90, inactivityTimeoutMin: 20, cloneTimeoutMin: 240, fixTimeoutMin: 60, qaTimeoutMin: 30, defaultMaxIterations: 5, defaultScoreThreshold: 0.92, scoreWeights: { presence: 0.5, text: 0.3, interaction: 0.2 }, noProgressEpsilon: 0.01, earlyStopOnNoProgress: true, pauseQueueOnUsageLimit: true, keepIterations: 3, secretScrub: true, extraAllow: [] };
-          const saved = await api.saveSettings(defaults);
-          setResponse((current) => current ? { ...current, settings: saved.settings } : current);
+          const saved = await api.saveSettings(SETTINGS_DEFAULTS as Partial<FactorySettings>);
+          setResponse((current) => (current ? { ...current, settings: saved.settings } : current));
           setDraft(saved.settings);
           toast.push({ title: 'Settings reset to defaults', variant: 'default' });
         }}

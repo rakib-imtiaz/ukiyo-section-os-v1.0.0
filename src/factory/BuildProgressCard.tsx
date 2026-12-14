@@ -6,11 +6,11 @@
 // Reads GET /jobs/:id/progress (every 3 s while it builds), Live code's recent files (which rows just
 // changed) and the newest check reports (which sections match and which are still different).
 // BuildProgressCard fetches; BuildProgressView only draws, so the layout lab can show it with fixtures.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Activity, AlertCircle, AlertTriangle, CheckCircle2, ChevronDown, Flag, Hourglass, MinusCircle, RotateCw } from 'lucide-react';
 import { api, usePoll } from './api';
 import { formatDuration, liveSentence, type BuildProgress, type BuildStepStatus, type InteractionsReport, type Iteration, type Job, type SectionsReport } from './types';
-import { estimateLeftMs, isNotFoundName, planKey, progressCounts, steadyEta, type EtaMemory } from './panelModel';
+import { buildEta, isNotFoundName, progressCounts, rememberProgress } from './panelModel';
 import { reportRounds } from './match';
 import { BuildMap } from './BuildMapConsole';
 import { buildMapView, CHECK_ROUNDS_READ, type CheckRound } from './buildMap';
@@ -87,16 +87,13 @@ export function BuildProgressCard({ jobId, running, actions, job, iterations = [
   job: MapJob; iterations?: MapIteration[]; reports?: string[];
 }) {
   // Every 3 s while it builds: the plan, the files and the cost move together.
-  const { data } = usePoll(() => api.progress(jobId), running ? 3000 : 30000, [jobId, running]);
+  const { data: fetched } = usePoll(() => api.progress(jobId), running ? 3000 : 30000, [jobId, running]);
+  // Until the first answer, the last reading (from this page or the Builds card): the map draws at
+  // once instead of popping in and pushing the page down (owner 2026-12-13: "no smooth transitions").
+  const data = useMemo(() => rememberProgress(jobId, fetched), [jobId, fetched]);
   const fetchedAt = useMemo(() => Date.now(), [data]);
-  // The time box only counts down (panelModel.steadyEta): the last reading is kept between polls.
-  const etaMemory = useRef<EtaMemory | null>(null);
-  const counts = useMemo(() => (data ? progressCounts(data) : null), [data]);
-  const etaShown = useMemo(() => {
-    if (!data || !counts || !running) { etaMemory.current = null; return null; }
-    etaMemory.current = steadyEta(etaMemory.current, estimateLeftMs(data, counts), Date.now(), planKey(counts, data));
-    return etaMemory.current?.leftMs ?? null;
-  }, [data, counts, running]);
+  // The time box only counts down (panelModel.steadyEta), with the same memory as the Builds card.
+  const etaShown = useMemo(() => buildEta(jobId, fetched, running), [jobId, fetched, running]);
   const recent = useRecentFiles(jobId, running);
   const { checks, accepted } = useCheckRounds(jobId, reports, job.status);
   if (!data) return null;

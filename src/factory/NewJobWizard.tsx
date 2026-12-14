@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, Eye, EyeOff, Rocket, ShieldCheck, XCircle } from 'lucide-react';
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, ConfirmDialog, Field, Input, Select, Separator, Slider, Spinner, Switch, useToast } from './ui';
-import { api } from './api';
-import { StoreKeysGuide } from './StoreKeysGuide';
+import { api, errorField } from './api';
+import { StoreKeysGuide, useKeysGuide } from './StoreKeysGuide';
+import { useSteadyClick } from './steadyClick';
 import { EasyFlow, WizardStepper, clearEasyDraft, getEasyDraft, wizardPhase, type Delivery, type ManualHandoff } from './EasyFlow';
 import { QaChoice } from './QaChoice';
 import { WatchVideoButton } from '../SetupVideo';
@@ -182,6 +183,12 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
   const [reactUrl, setReactUrl] = useState(embedded ? embedded.reactUrl : stored?.reactUrl || '');
   const [storeUrl, setStoreUrl] = useState(stored?.storeUrl ?? '');
   const [storefrontPassword, setStorefrontPassword] = useState('');
+  // 2026-12-13: a locked store with no password is refused (422, field 'storefrontPassword'): the
+  // reason shows next to this input on the Store screen, and goes away as soon as the owner types.
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  // Once refused for it, the label says this store needs the password (it no longer says "optional").
+  const [passwordNeeded, setPasswordNeeded] = useState(false);
+  const passwordBox = useRef<HTMLDivElement>(null);
   const [reactFilesPath, setReactFilesPath] = useState(embedded ? embedded.reactFilesPath : stored?.reactFilesPath ?? '');
   // Fields already answered in step 1 of the one flow are not asked again.
   const givenName = Boolean(embedded?.name);
@@ -246,6 +253,9 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
   }, [reactFilesPath]);
 
   const normalizedShop = useMemo(() => normalizeShopInput(storeUrl), [storeUrl]);
+  // The keys screen's guide, one step at a time (owner 2026-12-13); its ticks are kept per store.
+  const keysGuide = useKeysGuide(normalizedShop);
+  const testButton = useRef<HTMLButtonElement>(null);
   const savedStore = useMemo(() => (savedStoreId ? stores.find((store) => store.id === savedStoreId) ?? null : null), [savedStoreId, stores]);
   const urlValid = useMemo(() => isWebUrl(reactUrl), [reactUrl]);
   const shopValid = isShopDomain(normalizedShop);
@@ -289,9 +299,26 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
 
   // Online, a store picked from "Your store" already has its keys saved: the keys screen is skipped.
   const skipKeys = hosted && Boolean(savedStoreId);
+  // The two key boxes show from step 5 of the guide, after its skip, or for a saved store.
+  const keysShown = keysGuide.keysShown || Boolean(savedStoreId);
+  // Both keys pasted: the guide closes by itself and Test connection is next (owner 2026-12-13).
+  const bothKeys = !savedStoreId && idValid && secretValid;
+  const hadBothKeys = useRef(bothKeys);
+  useEffect(() => {
+    if (bothKeys && !hadBothKeys.current && step === 1) {
+      keysGuide.finish();
+      window.requestAnimationFrame(() => testButton.current?.focus());
+    }
+    hadBothKeys.current = bothKeys;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bothKeys]);
+  // The refused start sent the owner back to the Store screen: the password box gets the focus.
+  useEffect(() => {
+    if (step === 0 && passwordError) window.requestAnimationFrame(() => passwordBox.current?.querySelector('input')?.focus());
+  }, [step, passwordError]);
   // Next/Queue never fail silently: an invalid attempt flags empty required fields inline.
   const goNext = () => {
-    if (step === 0 ? !step1Ready : !step2Ready) { setAttempted(true); return; }
+    if (step === 0 ? !step1Ready : !step2Ready) { setAttempted(true); if (step === 1) keysGuide.showKeys(); return; }
     setAttempted(false);
     setStep((value) => (value === 0 && skipKeys ? 2 : value + 1));
   };
@@ -308,11 +335,17 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
     void submit();
   };
 
+  // The options stay open while something in them needs fixing.
+  const optionsShown = optionsOpen || (attempted && !step3Ready);
+  const reviewBox = useRef<HTMLDivElement>(null);
+  const [startClick, pageChanged] = useSteadyClick(trySubmit, reviewBox, step === 2);
+  const cancelClick = () => { if (dirty) setDiscardConfirm(true); else { resetWizard(); onCancel?.(); } };
+
   const dirty = !!(name || reactUrl || storeUrl || storefrontPassword || reactFilesPath || clientId || clientSecret || devThemeName || prefixTouched || autoswap || autoQa !== true || step > 0);
   const resetWizard = () => {
     clearWizardDraft(); // both drafts (the easy flow keeps its own), or the Builds draft card stays
     setStep(0); setAttempted(false);
-    setName(''); setReactUrl(''); setStoreUrl(''); setStorefrontPassword(''); setReactFilesPath(''); setReactFilesCheck(null);
+    setName(''); setReactUrl(''); setStoreUrl(''); setStorefrontPassword(''); setPasswordError(null); setPasswordNeeded(false); setReactFilesPath(''); setReactFilesCheck(null);
     setClientId(''); setClientSecret(''); setCredCheck(null); setSavedStoreId(null);
     setPrefix(''); setPrefixTouched(false); setDevThemeName(''); setDevThemeTouched(false); setAutoswap(false);
     setAutoQa(!demo); setQaMode('both'); setQaEngine('playwright'); setManualStore(false);
@@ -334,13 +367,23 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
     setBudgetOpen(false);
     onCreated();
   };
+  /** A refusal about the store's password (a locked store, no password): back to the Store screen, with
+   *  the reason next to the password box. True when it was that. */
+  const passwordRefusal = (error: unknown) => {
+    if (errorField(error) !== 'storefrontPassword') return false;
+    setBudgetOpen(false); setOptionsOpen(false);
+    setPasswordError(error instanceof Error ? error.message : 'This store asks visitors for a password. Enter it here.');
+    setPasswordNeeded(true);
+    setStep(0);
+    return true;
+  };
   const submit = async () => {
     setBusy(true); setStartError(null);
     try {
       await create();
     } catch (error) {
       // Shown next to Start (not a passing toast): it usually needs the user to change something.
-      setStartError(error instanceof Error ? error.message : 'Something went wrong. Try again in a moment.');
+      if (!passwordRefusal(error)) setStartError(error instanceof Error ? error.message : 'Something went wrong. Try again in a moment.');
     } finally { setBusy(false); }
   };
 
@@ -397,8 +440,8 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
                 )}
               </div>
             )}
-            <Field label="Storefront password (optional)" help={savedStore?.has_storefront_password ? 'A storefront password is already saved with this store — leave blank to reuse it.' : `Only needed if visitors need a password to see your store (new stores usually do). ${brand()} uses it to check its work.`}>
-              <Input type="password" value={storefrontPassword} onChange={(event) => setStorefrontPassword(event.target.value)} placeholder="•••••" autoComplete="off" />
+            <Field label={passwordNeeded ? 'Store password (this store needs it)' : 'Storefront password (optional)'} error={passwordError} help={savedStore?.has_storefront_password ? 'A storefront password is already saved with this store — leave blank to reuse it.' : `Only needed if visitors need a password to see your store (new stores usually do). ${brand()} uses it to check its work.`}>
+              <div ref={passwordBox}><Input type="password" value={storefrontPassword} onChange={(event) => { setStorefrontPassword(event.target.value); setPasswordError(null); }} placeholder="•••••" autoComplete="off" aria-invalid={Boolean(passwordError) || undefined} /></div>
             </Field>
             {!givenFiles && !embedded && <Field
               label="Website source folder (optional)"
@@ -421,8 +464,7 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
               : "Manasites needs the two keys from the app you created for this store in Shopify's Dev Dashboard (your app → Settings). They are stored encrypted on this computer and never leave it."}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-5">
-            {/* Owner 2026-12-11: no key-fetching bot. Six plain steps, then the two boxes below. */}
-            <StoreKeysGuide shop={normalizedShop} />
+            {/* A store connected before: nothing to paste, so it comes first. */}
             {stores.length > 0 && (
               <Field label="Stores you connected before" help="Pick one and you do not need to paste anything.">
                 <Select value={savedStoreId ?? ''} onChange={(event) => pickSavedStore(event.target.value)} aria-label="Saved stores">
@@ -431,6 +473,10 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
                 </Select>
               </Field>
             )}
+            {/* Owner 2026-12-11: no key-fetching bot. Six plain steps, one at a time (2026-12-13); the two
+                boxes show from step 5 on, or after "I already have the keys: skip". */}
+            {!savedStoreId && <StoreKeysGuide shop={normalizedShop} guide={keysGuide} />}
+            {keysShown && <div className="rise-in flex flex-col gap-5">
             {/* A saved store's Client ID can arrive masked (hosted mode: ••••last4); the server uses the saved keys, so only check what was typed. */}
             <Field label="Client ID" error={!savedStoreId && clientId && !idValid ? 'A Client ID is 32 letters and numbers — check what you pasted.' : attempted && !clientId.trim() && !savedStoreId ? 'Please paste the Client ID.' : null}>
               <Input id="wizard-client-id" value={clientId} onChange={(event) => { setClientId(event.target.value); setCredCheck(null); }} placeholder="186c0a1b…" spellCheck={false} autoComplete="off" disabled={!!savedStoreId} aria-invalid={(attempted && !clientId.trim() && !savedStoreId) || (!savedStoreId && !!clientId && !idValid) || undefined} />
@@ -458,13 +504,11 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
               </Field>
             )}
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={() => void testConnection(false)} disabled={!step2Ready || testing !== null}>
+              <Button ref={testButton} variant="outline" onClick={() => void testConnection(false)} disabled={!step2Ready || testing !== null}>
                 {testing === 'conn' ? <Spinner /> : <ShieldCheck />} Test connection
               </Button>
-              <Button variant="outline" onClick={() => void testConnection(true)} disabled={!step2Ready || testing !== null} title={`Makes a tiny harmless edit on your store and removes it again, to prove ${brand()} is allowed to edit themes.`}>
-                {testing === 'push' ? <Spinner /> : <Rocket />} Test with a tiny edit
-              </Button>
             </div>
+            </div>}
             {credCheck && (
               <div className={`rise-in rounded-xl border p-4 ${credCheck.ok ? 'border-success/30 bg-success/5' : 'border-destructive/30 bg-destructive/5'}`}>
                 <p className="flex items-center gap-2 text-[14px] font-bold">
@@ -501,91 +545,86 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
       )}
 
       {step === 2 && (
-        <div key="step-2" className="mm-review rise-in">
-          {/* Owner 2026-12-09: one short card (ReviewSummary) instead of 3 columns of paragraphs. */}
-          <ReviewSummary name={name} siteUrl={reactUrl} fromFiles={Boolean(reactFilesPath)} previewId={embedded?.previewId} pages={embedded?.pages ?? []} intakeId={hosted ? intakeIdOf(reactFilesPath) : null}
+        <div key="step-2" ref={reviewBox} className="mm-review rise-in">
+          {/* Owner 2026-12-13: the picture left, one summary list right ("bland" before). The options open
+              inside its "Check and fix" row and grow in place: no card dropped in between ("it shook the
+              whole earth"). */}
+          <ReviewSummary name={name} siteUrl={reactUrl} fromFiles={Boolean(reactFilesPath)} previewId={embedded?.previewId} previewBusy={embedded?.previewBusy} pages={embedded?.pages ?? []} intakeId={hosted ? intakeIdOf(reactFilesPath) : null}
             hosted={hosted} download={download} shop={normalizedShop} autoQa={autoQa} threshold={threshold} maxIterations={maxIterations} autoswap={autoswap}
-            qaEngine={qaEngine} settings={hostedBudget} optionsOpen={optionsOpen || (attempted && !step3Ready)} onToggleOptions={() => setOptionsOpen((value) => !value)} />
-        {(optionsOpen || (attempted && !step3Ready)) && (
-        <Card className="mm-review__options">
-          <CardHeader>
-            <CardTitle>Options</CardTitle>
-            <CardDescription>Everything below is a sensible default. Change it only if you know why.</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-5">
+            qaEngine={qaEngine} settings={hostedBudget} optionsOpen={optionsShown} onToggleOptions={() => { pageChanged(); setOptionsOpen((value) => !value); }}
+            options={<>
+            <p className="text-[12.5px] font-medium leading-relaxed text-muted-foreground">Everything here is a sensible default. Change it only if you know why.</p>
             {demo ? (
-              <p className="rounded-xl border border-border bg-muted/40 p-4 text-[13px] font-medium leading-relaxed text-muted-foreground"><b className="text-foreground">Local demo:</b> checking the result against your website needs a real Shopify store, so it is off here — the build runs on a scripted stand-in for the AI.</p>
-            ) : (
-              <div className="flex items-center justify-between gap-4">
-                <div>
-                  <p className="text-[15px] font-bold">Check and fix automatically</p>
-                  <p className="mt-0.5 text-[13px] font-medium leading-relaxed text-muted-foreground">After the copy, compare both sites and fix differences until they match. Recommended.</p>
-                </div>
-                <Switch checked={autoQa} onCheckedChange={setAutoQa} aria-label="Check and fix automatically" />
-              </div>
-            )}
-            {autoQa && browser && !browser.ready && (
-              <div className="rounded-xl border border-warning/30 bg-warning/5 p-4">
-                <p className="text-[14px] font-bold text-warning">One-time download needed</p>
-                <p className="mt-1 text-[13px] font-medium leading-relaxed text-muted-foreground">The checking step needs a small browser (about 150 MB) that is not installed yet. Install it once and you are set.</p>
-                <Button size="sm" variant="outline" className="mt-3" disabled={browser.installing} onClick={async () => { await api.installBrowser(); setBrowser({ ...browser, installing: true }); toast.push({ title: 'Installing…', detail: 'Downloading in the background — you can keep going.', variant: 'default' }); }}>
-                  {browser.installing ? <Spinner /> : <ShieldCheck />} {browser.installing ? 'Installing…' : 'Install now'}
-                </Button>
-              </div>
-            )}
-            {autoQa && browser?.ready && <p className="flex items-center gap-2 text-[13px] font-bold text-success"><CheckCircle2 className="size-4" /> Checking is ready to run</p>}
-            {autoQa && <QaChoice value={qaEngine} onChange={setQaEngine} settings={settings} onSettingsChange={setSettings} />}
-
-            {/* A theme-zip build is never published by Manasites: the customer imports and publishes it. */}
-            {!demo && !download && <div className="flex items-center justify-between gap-4">
+            <p className="rounded-xl border border-border bg-muted/40 p-4 text-[13px] font-medium leading-relaxed text-muted-foreground"><b className="text-foreground">Local demo:</b> checking the result against your website needs a real Shopify store, so it is off here — the build runs on a scripted stand-in for the AI.</p>
+          ) : (
+            <div className="flex items-center justify-between gap-4">
               <div>
-                <p className="text-[15px] font-bold">Publish live when it passes</p>
-                <p className="mt-0.5 text-[13px] font-medium leading-relaxed text-muted-foreground">Off means the result stays a draft theme for you to review first. Keep it off unless you are sure.</p>
+                <p className="text-[15px] font-bold">Check and fix automatically</p>
+                <p className="mt-0.5 text-[13px] font-medium leading-relaxed text-muted-foreground">After the copy, compare both sites and fix differences until they match. Recommended.</p>
               </div>
-              <Switch checked={autoswap} onCheckedChange={(value) => value ? setAutoswapConfirm(true) : setAutoswap(false)} aria-label="Publish live when it passes" />
-            </div>}
+              <Switch checked={autoQa} onCheckedChange={setAutoQa} aria-label="Check and fix automatically" />
+            </div>
+          )}
+          {autoQa && browser && !browser.ready && (
+            <div className="rounded-xl border border-warning/30 bg-warning/5 p-4">
+              <p className="text-[14px] font-bold text-warning">One-time download needed</p>
+              <p className="mt-1 text-[13px] font-medium leading-relaxed text-muted-foreground">The checking step needs a small browser (about 150 MB) that is not installed yet. Install it once and you are set.</p>
+              <Button size="sm" variant="outline" className="mt-3" disabled={browser.installing} onClick={async () => { await api.installBrowser(); setBrowser({ ...browser, installing: true }); toast.push({ title: 'Installing…', detail: 'Downloading in the background — you can keep going.', variant: 'default' }); }}>
+                {browser.installing ? <Spinner /> : <ShieldCheck />} {browser.installing ? 'Installing…' : 'Install now'}
+              </Button>
+            </div>
+          )}
+          {autoQa && browser?.ready && <p className="flex items-center gap-2 text-[13px] font-bold text-success"><CheckCircle2 className="size-4" /> Checking is ready to run</p>}
+          {autoQa && <QaChoice value={qaEngine} onChange={setQaEngine} settings={settings} onSettingsChange={setSettings} />}
 
-            <Separator />
-            <button type="button" onClick={() => setAdvancedOpen((value) => !value)} aria-expanded={advancedOpen} className="flex w-full items-center gap-2 text-left text-[14px] font-bold text-foreground">
-              <ChevronDown className={`size-4.5 text-muted-foreground transition-transform duration-300 ${advancedOpen ? 'rotate-180' : ''}`} />
-              Advanced settings
-              <span className="text-[12.5px] font-medium text-muted-foreground">— for developers</span>
-              {attempted && !step3Ready && <Badge variant="destructive">needs attention</Badge>}
-            </button>
-            <div className={`collapse-panel${advancedOpen ? ' is-open' : ''}`} aria-hidden={!advancedOpen}>
-              <div className="collapse-panel__inner">
-                <div className="flex flex-col gap-5 pt-1">
-                  <div className="grid gap-5 sm:grid-cols-2">
-                    <Field label="Section prefix (2-3 chars)" error={prefix && !prefixValid ? 'Lowercase, 2-3 chars, starts with a letter.' : attempted && !prefix.trim() ? 'Required' : null}>
-                      <Input value={prefix} onChange={(event) => { setPrefix(event.target.value.toLowerCase()); setPrefixTouched(true); }} maxLength={3} spellCheck={false} aria-invalid={(attempted && !prefix.trim()) || (!!prefix && !prefixValid) || undefined} />
-                    </Field>
-                    <Field label="Draft theme name" error={attempted && !devThemeName.trim() ? 'Required' : null}>
-                      <Input value={devThemeName} onChange={(event) => { setDevThemeName(event.target.value); setDevThemeTouched(true); }} maxLength={50} aria-invalid={attempted && !devThemeName.trim() || undefined} />
-                    </Field>
-                  </div>
-                  {autoQa && (
-                    <>
-                      <Field label="What to check">
-                        <Select value={qaMode} onChange={(event) => setQaMode(event.target.value)}>
-                          <option value="both">Layout + clickable things (recommended)</option>
-                          <option value="sections">Layout only</option>
-                          <option value="interactions">Clickable things only</option>
-                        </Select>
-                      </Field>
-                      <Field label="Maximum fix rounds">
-                        <Slider value={maxIterations} onValueChange={setMaxIterations} min={1} max={10} />
-                      </Field>
-                      <Field label="Good enough when the match reaches" help="Checking stops once the sites match at least this closely.">
-                        <Slider value={threshold} onValueChange={setThreshold} min={0.5} max={1} step={0.01} format={(value) => `${Math.round(value * 100)}%`} />
-                      </Field>
-                    </>
-                  )}
+          {/* A theme-zip build is never published by Manasites: the customer imports and publishes it. */}
+          {!demo && !download && <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-[15px] font-bold">Publish live when it passes</p>
+              <p className="mt-0.5 text-[13px] font-medium leading-relaxed text-muted-foreground">Off means the result stays a draft theme for you to review first. Keep it off unless you are sure.</p>
+            </div>
+            <Switch checked={autoswap} onCheckedChange={(value) => value ? setAutoswapConfirm(true) : setAutoswap(false)} aria-label="Publish live when it passes" />
+          </div>}
+
+          <Separator />
+          <button type="button" onClick={() => setAdvancedOpen((value) => !value)} aria-expanded={advancedOpen} className="flex w-full items-center gap-2 text-left text-[14px] font-bold text-foreground">
+            <ChevronDown className={`size-4.5 text-muted-foreground transition-transform duration-300 ${advancedOpen ? 'rotate-180' : ''}`} />
+            Advanced settings
+            <span className="text-[12.5px] font-medium text-muted-foreground">— for developers</span>
+            {attempted && !step3Ready && <Badge variant="destructive">needs attention</Badge>}
+          </button>
+          <div className={`collapse-panel${advancedOpen ? ' is-open' : ''}`} aria-hidden={!advancedOpen}>
+            <div className="collapse-panel__inner">
+              <div className="flex flex-col gap-5 pt-1">
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <Field label="Section prefix (2-3 chars)" error={prefix && !prefixValid ? 'Lowercase, 2-3 chars, starts with a letter.' : attempted && !prefix.trim() ? 'Required' : null}>
+                    <Input value={prefix} onChange={(event) => { setPrefix(event.target.value.toLowerCase()); setPrefixTouched(true); }} maxLength={3} spellCheck={false} aria-invalid={(attempted && !prefix.trim()) || (!!prefix && !prefixValid) || undefined} />
+                  </Field>
+                  <Field label="Draft theme name" error={attempted && !devThemeName.trim() ? 'Required' : null}>
+                    <Input value={devThemeName} onChange={(event) => { setDevThemeName(event.target.value); setDevThemeTouched(true); }} maxLength={50} aria-invalid={attempted && !devThemeName.trim() || undefined} />
+                  </Field>
                 </div>
+                {autoQa && (
+                  <>
+                    <Field label="What to check">
+                      <Select value={qaMode} onChange={(event) => setQaMode(event.target.value)}>
+                        <option value="both">Layout + clickable things (recommended)</option>
+                        <option value="sections">Layout only</option>
+                        <option value="interactions">Clickable things only</option>
+                      </Select>
+                    </Field>
+                    <Field label="Maximum fix rounds">
+                      <Slider value={maxIterations} onValueChange={setMaxIterations} min={1} max={10} />
+                    </Field>
+                    <Field label="Good enough when the match reaches" help="Checking stops once the sites match at least this closely.">
+                      <Slider value={threshold} onValueChange={setThreshold} min={0.5} max={1} step={0.01} format={(value) => `${Math.round(value * 100)}%`} />
+                    </Field>
+                  </>
+                )}
               </div>
             </div>
-          </CardContent>
-        </Card>
-        )}
+          </div>
+            </>} />
         </div>
       )}
 
@@ -605,23 +644,31 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" onClick={() => { if (dirty) setDiscardConfirm(true); else { resetWizard(); onCancel?.(); } }} disabled={busy}>Cancel</Button>
-          <Button variant="ghost" onClick={goBack} disabled={(step === 0 && !embedded) || busy}><ArrowLeft /> Back</Button>
+      {step < 2 ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" onClick={cancelClick} disabled={busy}>Cancel</Button>
+            <Button variant="ghost" onClick={goBack} disabled={(step === 0 && !embedded) || busy}><ArrowLeft /> Back</Button>
+          </div>
+          <Button onClick={goNext}>Next <ArrowRight /></Button>
         </div>
-        {step < 2
-          ? <Button onClick={goNext}>Next <ArrowRight /></Button>
-          : (
-            <div className="ml-auto flex flex-wrap items-center justify-end gap-x-5 gap-y-2.5">
-              <label className="rv-rights" title={`${brand()} copies the site's design and content into a Shopify theme. Only build sites you have the rights to.`}>
-                <input type="checkbox" checked={rightsOk} onChange={(event) => setRightsOk(event.target.checked)} />
-                <ShieldCheck aria-hidden /> I own this website, or have the owner's permission
-              </label>
-              <Button size="lg" className="bd-go" onClick={trySubmit} disabled={busy || !rightsOk} title={!rightsOk ? 'Confirm you have the rights to this site first' : undefined}>{busy ? <Spinner className="text-primary-foreground" /> : <Rocket />} Start building</Button>
+      ) : (
+        // Sticks to the bottom of the window (review-step.css rv-actions), so it never runs away from the
+        // pointer; Start building reacts only to a steady click on itself (steadyClick.ts).
+        <div className="rv-actions">
+          <label className="rv-rights" title={`${brand()} copies the site's design and content into a Shopify theme. Only build sites you have the rights to.`}>
+            <input type="checkbox" checked={rightsOk} onChange={(event) => setRightsOk(event.target.checked)} />
+            <ShieldCheck aria-hidden /> I own this website, or have the owner's permission
+          </label>
+          <div className="rv-actions__row">
+            <div className="rv-actions__left">
+              <Button variant="ghost" onClick={goBack} disabled={busy}><ArrowLeft /> Back</Button>
+              <Button variant="ghost" onClick={cancelClick} disabled={busy}>Cancel</Button>
             </div>
-          )}
-      </div>
+            <Button size="lg" className="bd-go" {...startClick} disabled={busy || !rightsOk} title={!rightsOk ? 'Confirm you have the rights to this site first' : undefined}>{busy ? <Spinner className="text-primary-foreground" /> : <Rocket />} Start building</Button>
+          </div>
+        </div>
+      )}
 
       <ConfirmDialog
         open={discardConfirm}
@@ -640,7 +687,7 @@ function ExpertFlow({ defaults, onCreated, onCancel, embedded }: { defaults: Fac
           pages={embedded?.pages?.length ?? 0}
           intakeId={intakeIdOf(reactFilesPath)}
           confirmLabel={(usd, cap) => `Start build · up to ${dollars(cap ?? usd)}`}
-          onConfirm={(usd, remember) => create({ usd, remember })}
+          onConfirm={async (usd, remember) => { try { await create({ usd, remember }); } catch (error) { if (!passwordRefusal(error)) throw error; } }}
         />
       )}
 

@@ -14,12 +14,16 @@ import { envAny } from '../../engine/src/env-names.ts';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const updateUrl = envAny('MANASITES_UPDATE_URL')?.trim();
 const release = path.join(root, 'release');
+// "What's new" in the app's update window (1.0.13+): electron-builder writes this file into latest*.yml.
+// Keep it to 3 short lines a customer understands; update it before every release.
+const releaseNotesFile = path.join(root, 'desktop', 'release-notes.md');
 
 await build({
   projectDir: root,
   publish: 'never',
   config: {
     extends: path.join(root, 'electron-builder.yml'),
+    ...(existsSync(releaseNotesFile) ? { releaseInfo: { releaseNotesFile } } : {}),
     ...(updateUrl ? { publish: [{ provider: 'generic', url: updateUrl }] } : {}),
   },
   ...(process.argv.includes('--dir') ? { targets: Platform.current().createTarget('dir') } : {}),

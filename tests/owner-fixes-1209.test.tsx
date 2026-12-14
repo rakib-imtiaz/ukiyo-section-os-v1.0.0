@@ -48,12 +48,15 @@ describe('menus, fold button, filter bar', () => {
     const ui = read('src/factory/ui.tsx');
     expect(ui).toContain('w-max min-w-52 max-w-[calc(100vw-32px)]');
     expect(ui).toContain('flex w-full items-center gap-2.5 whitespace-nowrap');
+    // Since 2026-12-13 these are buttons under the build's name, not "…" items (owner: "shift these items to here").
     const detail = read('src/factory/JobDetail.tsx');
-    for (const label of ['Open website', 'Preview draft theme', 'Download theme zip', 'Copy build link']) expect(detail).toContain(`label: '${label}'`);
+    for (const label of ['Open website', 'Preview draft theme', 'Download theme zip', 'Copy build link', 'Open project folder']) expect(detail).toContain(`<b>${label}`);
   });
-  it('shows the fold button as a white circle and the filter bar with a clear edge', () => {
+  it('shows the fold button inside the rail and the filter bar with a clear edge', () => {
     const css = read('src/hosted/clean.css');
-    expect(css).toMatch(/\.cs-rail \.cs-rail__toggle \{[^}]*width: 26px; height: 26px; border: 1px solid #d6d6d2; background: #ffffff; color: #0c0c0d;/);
+    // 2026-12-13: the white circle on the rail's edge was cut in half; the button now sits in the logo row.
+    expect(css).toMatch(/\.cs-rail \.cs-rail__toggle \{ position: absolute; top: 50%; right: 0;[^}]*width: 28px; height: 28px;/);
+    expect(css).not.toMatch(/\.cs-rail__toggle \{[^}]*right: -1\dpx/);
     expect(css).toContain(":root[data-ui='clean']:not([data-app-theme='dark']) .cs-tabs { border-color: #d6d6d2; background: #f1f1ee; }");
   });
 });
@@ -113,37 +116,38 @@ describe('review step', () => {
   });
   const props = { name: 'Hearth and Wick', siteUrl: 'https://hearth.example.com/', fromFiles: false, previewId: null, pages: ['/', '/shop', '/about'],
     hosted: true, download: true, shop: '', autoQa: true, threshold: 0.92, maxIterations: 5, autoswap: false, qaEngine: 'playwright', settings: null, optionsOpen: false, onToggleOptions: () => {} };
-  it('one card: name, link, 4 short tiles, options on one line, details behind "How it works"', () => {
+  // Redesigned 2026-12-13 ("bland"): the picture left, one flat list right (owner-notes-1213-wizard.test.tsx).
+  it('one card: name, the website picture frame, one flat list, details behind "How it works"', () => {
     const html = text(renderToString(createElement(ReviewSummary, props)));
     expect(html).toContain('<h3 class="rv-title">Hearth and Wick</h3>');
     expect(html).toContain('hearth.example.com');
-    for (const label of ['Pages', 'Estimate', 'Goal', 'You get']) expect(html).toContain(`<span class="rv-tile__label">${label}</span>`);
-    expect(html).toContain('<b class="rv-tile__value">3</b>');
+    for (const label of ['Website', 'Store', 'Pages', 'Cost', 'Goal', 'You get', 'Check and fix']) expect(html).toMatch(new RegExp(`<span class="rv-row__label"><svg[^>]*>.*?</svg>${label}</span>`));
+    expect(html).toContain('<b class="rv-num">3</b>');
     expect(html).toContain('92% match');
-    expect(html).toContain('Theme zip');
+    expect(html).toContain('A theme zip and a setup pack.');
     expect(html).toMatch(/<summary>.*How it works<\/summary>/);
-    expect(html).toContain('Check and fix on · Quiet check');
+    expect(html).toContain('On · quiet check');
     expect(html).not.toMatch(/font-mono|mm-mono|\[|\]/);
   });
-  it('a store build says "Draft theme" and warns when it publishes by itself', () => {
+  it('a store build says "draft theme" and warns when it publishes by itself', () => {
     const html = text(renderToString(createElement(ReviewSummary, { ...props, download: false, shop: 'x.myshopify.com', autoswap: true })));
-    expect(html).toContain('Draft theme');
-    expect(html).toContain('published when it passes');
+    expect(text(renderToString(createElement(ReviewSummary, { ...props, download: false, shop: 'x.myshopify.com' })))).toContain('A draft theme in your store. Your live theme stays live until you publish.');
+    expect(html).toContain('published live when it passes');
     expect(html).toContain('publish when it passes');
   });
-  it('shows at most 12 page names, then "+N more"; the tiles keep a small icon by the label', () => {
+  it('shows at most 12 page names, then "+N more"; each row keeps a small icon by the label', () => {
     const code = read('src/factory/ReviewSummary.tsx');
     expect(code).toContain('const PAGE_CHIPS = 12;');
     expect(code).toContain('+{names.length - PAGE_CHIPS} more');
     const css = read('src/factory/review-step.css');
-    expect(css).toMatch(/\.rv-tile > svg \{ grid-row: 1; width: 22px; height: 22px;/);
-    expect(css).toMatch(/@container \(max-width: 700px\)/);
+    expect(css).toMatch(/\.rv-row__label svg \{ flex: none; width: 15px; height: 15px;/);
+    expect(css).toMatch(/@container \(max-width: 640px\)/);
   });
-  it('the wizard uses it, with the rights box next to Start building', () => {
+  it('the wizard uses it: the rights box on its own row, then Back and Start building', () => {
     const wizard = read('src/factory/NewJobWizard.tsx');
     expect(wizard).toContain('<ReviewSummary ');
     expect(wizard).not.toContain('<RightsCheck');
-    expect(wizard).toMatch(/<label className="rv-rights"[\s\S]{0,400}<Button size="lg" className="bd-go"/);
+    expect(wizard).toMatch(/<label className="rv-rights"[\s\S]{0,500}<\/label>\s*<div className="rv-actions__row">[\s\S]{0,500}<Button size="lg" className="bd-go" \{\.\.\.startClick\}/);
   });
 });
 
@@ -186,8 +190,8 @@ describe('build page (web app)', () => {
     expect(detail).toMatch(/<button type="button" className="bpage-back" onClick=\{onClose\}><ArrowLeft aria-hidden \/> All builds<\/button>/);
   });
 
-  it('review tiles are always 2 × 2', () => {
-    expect(read('src/factory/review-step.css')).toMatch(/\.rv-tiles \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+  it('the review is two columns (picture | list) down to 640 px, then one', () => {
+    expect(read('src/factory/review-step.css')).toMatch(/\.rv-card \{ display: grid; grid-template-columns: minmax\(0, 1fr\) clamp\(280px, 40%, 460px\);/);
   });
 
   it('own class names (".bp" is the progress card), wider page, clear buttons, a row on narrow screens', () => {
@@ -256,9 +260,9 @@ describe('desktop app gets the web changes (owner 2026-12-09: "go and deploy")',
     expect(home).toMatch(/\{extraAction\}/);
   });
 
-  it('desktop cards have no credits line, and "Connect a store" opens Connections', () => {
-    expect(home).toMatch(/\{\(job\.cost \|\| isHosted\(\)\) && <span title=/);
-    expect(home).toMatch(/href=\{isHosted\(\) \? '#store' : '#settings'\}/);
+  it('cards have no credits line (since 2026-12-13 on both apps), and "Connect a store" opens Stores (Connections page removed 2026-12-13)', () => {
+    expect(home).not.toContain('creditsUsd');
+    expect(home).toMatch(/href=\{isHosted\(\) \? '#store' : '#stores'\}/);
   });
 
   it('the desktop rail is black on the white theme (lime New build, white open page), onyx in dark; the top bar is solid', () => {

@@ -12,6 +12,7 @@ import { BOT_MODELS, type BotModel, type BuildEngine, type RunResult } from './t
 import { DEFAULT_ENGINE_BUDGET_USD, envBuildEngine, envEngineBudget, getFactorySettings } from './settings';
 import { claudeEnv } from '../claude-connect';
 import { killTree, ownProcessGroup } from '../platform/proc';
+import { forgetSession, recordSession } from './session-registry';
 import { resourcePath } from '../runtime-paths';
 import { ledgerTotal } from '../../engine/src/cost';
 import { hostedEngineCap } from '../hosted/holds';
@@ -69,6 +70,28 @@ function limitMessage(line: string): string | null {
   }
   return candidate && [...USAGE_LIMIT_PATTERNS, ...ACCOUNT_LIMIT_PATTERNS].some((pattern) => pattern.test(candidate!)) ? candidate : null;
 }
+
+/** 2026-12-13 (lifecycle audit): the AI engine program on this computer is signed out. Before, the step
+ *  only said it "ended without writing…". Read from the program's OWN errors only (like limitMessage):
+ *  the pages and command output a build reads are full of "Invalid API key" lines from Shopify. */
+const SIGNED_OUT_PATTERNS = [/please run \/login/i, /\bnot logged in\b/i, /oauth token has expired/i, /invalid api key\s*·/i, /\bauthentication_error\b/i, /invalid x-api-key/i];
+export function signedOutMessage(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed) return false;
+  let candidate: string | null = null;
+  if (trimmed.startsWith('{')) {
+    try {
+      const message = JSON.parse(trimmed) as { type?: string; is_error?: boolean; result?: unknown; error?: unknown };
+      if (message.type === 'result' && message.is_error) candidate = String(message.result ?? '');
+      else if (typeof message.error === 'string') candidate = message.error;
+      else if (message.error && typeof message.error === 'object') candidate = JSON.stringify(message.error);
+    } catch { candidate = null; }
+  } else {
+    candidate = trimmed;
+  }
+  return Boolean(candidate && SIGNED_OUT_PATTERNS.some((pattern) => pattern.test(candidate!)));
+}
+export const SIGNED_OUT_DETAIL = 'The AI engine program on this computer is signed out, so this step could not run. Sign in to it again (AI engine → Engines), then press Resume.';
 
 // SECURITY: never spread process.env into spawned child processes. The Claude CLI is an
 // LLM-driven process running semi-trusted instructions; inheriting the app's environment
@@ -281,7 +304,7 @@ export function holdSessionSlot(jobId: string): SessionSlot {
   };
 }
 
-const budgetText = (spent: number, cap: number) => `Build budget reached: $${spent.toFixed(2)} of the $${cap.toFixed(2)} cap is spent. Raise "Budget per build" in Settings, then press Resume.`;
+const budgetText = (spent: number, cap: number) => `Build budget reached: $${spent.toFixed(2)} of the $${cap.toFixed(2)} cap is spent. Raise "Budget per build" on the AI engine page, then press Resume.`;
 
 // --- Live activity -----------------------------------------------------------------------------
 // Builds run with --output-format stream-json so (a) the build panel can show what the session is
@@ -306,6 +329,68 @@ const shortPath = (value: unknown, cwd: string) => {
 
 /** The CLI's wording when a command is not on the workspace's permission list (headless runs can't ask). */
 export const PERMISSION_REFUSAL = /requires? (explicit )?approval|Permission to use \w+ has been denied|haven't granted it yet|requested permissions to (use|edit|write|read)/i;
+
+/** How many of a stream message's tool results the AI program refused for permissions. */
+export function permissionRefusals(message: Record<string, unknown>): number {
+  if (message.type !== 'user') return 0;
+  const content = ((message.message as { content?: unknown[] } | undefined)?.content ?? []) as Array<Record<string, unknown>>;
+  let count = 0;
+  for (const block of content) {
+    if (block.type !== 'tool_result' || !block.is_error) continue;
+    const text = Array.isArray(block.content) ? (block.content as Array<{ text?: string }>).map((part) => part.text ?? '').join(' ') : String(block.content ?? '');
+    if (PERMISSION_REFUSAL.test(text)) count += 1;
+  }
+  return count;
+}
+
+/** A step that ended without its signal file after this many refused commands failed on permissions. */
+export const PERMISSION_STOP_REFUSALS = 3;
+/** An AI program too old for `--settings` (or one that can't read it) says so on its error output. */
+export const SETTINGS_FLAG_REFUSED = /unknown option[^\n]*--settings|--settings[^\n]*(unknown|invalid|not (a )?valid|could not|cannot|failed)/i;
+export const OLD_ENGINE_DETAIL = 'The AI engine program on this computer is out of date, so the build could not start safely. Update it (AI engine → Engines), then press Resume.';
+export const permissionStopDetail = (refused: number) =>
+  `The AI engine refused ${refused} of the build's commands, so this step could not finish. Update Manasites (Help → Check for updates), then press Resume. If it happens again, contact Manasites support.`;
+
+/**
+ * The build's permission list for a Claude Code session, given on the command line (`--settings`).
+ * 2026-12-13: Claude Code 2.1.3xx ignores a folder's .claude/settings.json allow list until a person
+ * has trusted the folder (or the git project around it), and a headless build can't answer that
+ * question: every command and every write was refused ("Getting ready" failed twice in 45 s). A list
+ * given by the caller is not affected by folder trust. The file stays for older Claude Code versions.
+ * Builds use the server-made list (SEC-10: a build can't widen it by editing its own file); a run
+ * with no build uses its folder's file.
+ */
+export async function claudePermissions(spec: Pick<RunSpec, 'cwd' | 'usageTag'>): Promise<{ allow: string[]; deny: string[] } | null> {
+  const job = spec.usageTag ? await db.getFactoryJob(spec.usageTag.jobId).catch(() => null) : null;
+  if (job) {
+    try {
+      const extra = job.account_id ? [] : (await getFactorySettings()).extraAllow ?? [];
+      return await serverPermissionPolicy(job, extra);
+    } catch { /* fall back to the folder's own list */ }
+  }
+  try {
+    const parsed = JSON.parse(await readFile(path.join(spec.cwd, '.claude', 'settings.json'), 'utf8')) as { permissions?: { allow?: unknown; deny?: unknown } };
+    const list = (value: unknown) => (Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : []);
+    const allow = list(parsed.permissions?.allow);
+    const deny = list(parsed.permissions?.deny);
+    return allow.length || deny.length ? { allow, deny } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Claude Code's arguments with the permission list added (nothing added when there is no list). */
+export function withPermissionArgs(args: string[], permissions: { allow: string[]; deny: string[] } | null): string[] {
+  return permissions ? [...args, '--settings', JSON.stringify({ permissions })] : args;
+}
+
+/** 2026-12-13: a build session loads no MCP servers from the computer's own AI engine setup (the user's
+ *  mail, store, browser and other connectors). They were refused when used, but they cost tokens, and
+ *  a build once tried the user's own browser tools and stopped as BLOCKED. A session that brings its
+ *  own MCP config (--mcp-config) keeps it. */
+export function withoutUserMcp(args: string[]): string[] {
+  return args.includes('--mcp-config') || args.includes('--strict-mcp-config') ? args : [...args, '--strict-mcp-config'];
+}
 
 /** Turn one stream-json object into zero or more readable events (never the raw payloads). */
 export function describeStreamEvent(message: Record<string, unknown>, cwd: string): Array<Omit<BuildEvent, 'at'>> {
@@ -388,6 +473,9 @@ function run(spec: RunSpec): RunHandle {
   let log: WriteStream;
   let killedReason: string | null = null;
   let usageLimitSeen = false;
+  let refusedCalls = 0;                  // tool calls the AI program refused for permissions
+  let settingsRefused = false;           // the AI program rejected --settings (too old)
+  let signedOut = false;                 // the AI program is signed out (its own error says so)
   let limitText: string | null = null;   // what the AI program said when it hit the limit
   let sessionId: string | null = null;
   // Manasites Engine sessions only: set from its final result message.
@@ -469,7 +557,7 @@ function run(spec: RunSpec): RunHandle {
         // TEST HOOK: a scripted fake model (engine/src/cli.ts) needs no key.
         const scripted = Boolean(envAny('MANASITES_ENGINE_FAKE_SCRIPT')) || Boolean(spec.chat?.fakeScript);
         const key = scripted ? null : await engineApiKey();
-        if (!scripted && !key) return stopBeforeStart('spawn_error', 'Manasites Engine needs an Anthropic API key: add one in Settings → AI engines (Anthropic), or set MANASITES_ENGINE_API_KEY.');
+        if (!scripted && !key) return stopBeforeStart('spawn_error', 'Manasites Engine needs an Anthropic API key: add one on the AI engine page (Sign-in & keys), or set MANASITES_ENGINE_API_KEY.');
         const tags = spec.usageTag ? { ...(spec.usageTag.tags ?? {}), job: spec.usageTag.jobId, jobName: spec.usageTag.jobName.slice(0, 120), purpose: spec.usageTag.kind } : { purpose: 'internal' };
         // OpenRouter (non-Claude models): only when a tier is routed there (MANASITES_ENGINE_ROUTE_<TIER>).
         // Hosted mode: Admin → AI engine's routes, efforts, host order and key win over the env.
@@ -505,7 +593,9 @@ function run(spec: RunSpec): RunHandle {
       } else {
         // claudeEnv(): an API key the user connected in the app (otherwise the CLI's own sign-in).
         env = buildSpawnEnv({ ...(await claudeEnv()), CLAUDE_FACTORY_JOB: '1', ...mintKeyEnv(spec.usageTag?.jobId) });
-        launch = claudeLaunch(spec.args);
+        // The permission list goes on the command line too: newer Claude Code ignores the folder's
+        // file in a folder nobody trusted by hand (claudePermissions).
+        launch = claudeLaunch(withoutUserMcp(withPermissionArgs(spec.args, await claudePermissions(spec))));
       }
       if (killedReason) {
         sessionSlot?.release();
@@ -515,6 +605,10 @@ function run(spec: RunSpec): RunHandle {
         return { outcome: 'killed', exitCode: null, detail: 'stopped before the session started' };
       }
       child = spawn(launch.command, launch.args, { cwd: spec.cwd, shell: false, windowsHide: true, detached: ownProcessGroup, env });
+      // Kept on disk while it runs, so a crashed server stops it at its next start (session-registry.ts).
+      const sessionPid = child.pid;
+      recordSession(sessionPid, spec.usageTag?.jobId ?? null);
+      child.on('close', () => forgetSession(sessionPid));
       child.on('close', () => sessionSlot?.release());
       child.on('close', () => spendWatch?.release());
     } catch (error) {
@@ -538,6 +632,8 @@ function run(spec: RunSpec): RunHandle {
       const text = chunk.toString('utf8');
       const lines = (pending[stream] + text).split('\n');
       pending[stream] = lines.pop() ?? '';
+      if (!useEngine && !settingsRefused && lines.some((line) => SETTINGS_FLAG_REFUSED.test(line))) settingsRefused = true;
+      if (!useEngine && !signedOut && lines.some(signedOutMessage)) signedOut = true;
       if (!usageLimitSeen) {
         for (const line of lines) {
           const hit = limitMessage(line);
@@ -653,6 +749,7 @@ function run(spec: RunSpec): RunHandle {
           try {
             const message = finishedResult(JSON.parse(line) as Record<string, unknown>, stoppedAfterSignal);
             live?.feed(message);
+            refusedCalls += permissionRefusals(message);
             if (typeof message.session_id === 'string' && message.session_id !== sessionId) {
               sessionId = message.session_id;
               if (spec.sessionFile) void writeFile(spec.sessionFile, JSON.stringify({ sessionId, at: new Date().toISOString() })).catch(() => {});
@@ -738,8 +835,17 @@ function run(spec: RunSpec): RunHandle {
       // Checked every minute (more often only for limits under 4 minutes — the settings allow none,
       // the tests use them).
       const watchEveryMs = Math.max(250, Math.min(60_000, Math.floor(Math.min(spec.wallClockMs, spec.inactivityMs) / 4)));
+      // 2026-12-13 (lifecycle audit): while the PC sleeps the timers stop but the clock runs on, so a
+      // step was stopped for "no activity" or its time cap the moment the PC woke. Time asleep (a gap
+      // between two checks well over the check interval) no longer counts toward either limit.
+      let lastWatch = Date.now();
+      let sleptMs = 0;
       const watchdog = setInterval(() => {
-        const elapsed = Date.now() - startedAt;
+        const now = Date.now();
+        const gap = now - lastWatch - watchEveryMs;
+        if (gap > Math.max(30_000, watchEveryMs * 2)) { sleptMs += gap; lastActivity += gap; }
+        lastWatch = now;
+        const elapsed = now - startedAt - sleptMs;
         if (elapsed > spec.wallClockMs) { kill('timeout'); settle({ outcome: 'timeout', exitCode: child.exitCode, detail: `wall-clock cap ${Math.round(spec.wallClockMs / 60000)}m exceeded` }); return; }
         if (Date.now() - lastActivity > spec.inactivityMs) { kill('inactivity'); settle({ outcome: 'inactivity', exitCode: child.exitCode, detail: `no CLI activity for ${Math.round(spec.inactivityMs / 60000)}m` }); }
       }, watchEveryMs);
@@ -757,9 +863,12 @@ function run(spec: RunSpec): RunHandle {
           }
           if (killedReason === 'budget' && budgetStop) { settle({ outcome: 'budget', exitCode: code, detail: budgetStop }); return; }
           if (killedReason) { settle({ outcome: killedReason === 'timeout' ? 'timeout' : killedReason === 'inactivity' ? 'inactivity' : 'killed', exitCode: code }); return; }
-          if (budgetStop) { settle({ outcome: 'budget', exitCode: code, detail: `${budgetStop} Raise "Budget per build" in Settings, then press Resume.` }); return; }
+          if (budgetStop) { settle({ outcome: 'budget', exitCode: code, detail: `${budgetStop} Raise "Budget per build" on the AI engine page, then press Resume.` }); return; }
           if (usageLimitSeen) { settle({ outcome: 'usage_limit', exitCode: code, detail: limitDetail(limitText, limitResetsAt) }); return; }
-          settle({ outcome: 'exit', exitCode: code, ...(engineError ? { detail: `Manasites Engine: ${engineError}` } : {}) });
+          // No signal file and the AI program refused several commands: say it was the permissions, not
+          // "ended without writing …" (which a customer can't act on).
+          const refusedDetail = settingsRefused ? OLD_ENGINE_DETAIL : signedOut ? SIGNED_OUT_DETAIL : refusedCalls >= PERMISSION_STOP_REFUSALS ? permissionStopDetail(refusedCalls) : null;
+          settle({ outcome: 'exit', exitCode: code, ...(engineError ? { detail: `Manasites Engine: ${engineError}` } : refusedDetail ? { detail: refusedDetail } : {}) });
         })();
       });
     });

@@ -411,6 +411,30 @@ export async function refreshMintWiring(root: string): Promise<{ jobJson: boolea
   return done;
 }
 
+/**
+ * 2026-12-13 (store safety audit): push.mjs, qa/bootstrap-theme.mjs and preflight.mjs are "use as-is" files, written
+ * only when missing, so builds made before the live-theme guard kept the old copies (which could push
+ * to the live theme, or take over a theme by its name). At the start of every run, a copy without the
+ * guard is replaced with the current one. Returns the files it replaced.
+ */
+export const SAFETY_SCRIPTS: Array<{ source: string; target: string; marker: string }> = [
+  { source: 'workspace/push.mjs', target: 'push.mjs', marker: "never write to the store's LIVE theme" },
+  { source: 'workspace/qa/bootstrap-theme.mjs', target: 'qa/bootstrap-theme.mjs', marker: 'no reuse by name' },
+  { source: 'workspace/preflight.mjs', target: 'preflight.mjs', marker: 'no "canary" write on the LIVE theme' },
+];
+export async function refreshSafetyScripts(root: string): Promise<string[]> {
+  const replaced: string[] = [];
+  for (const script of SAFETY_SCRIPTS) {
+    const destination = path.join(root, script.target);
+    try {
+      if ((await readFile(destination, 'utf8')).includes(script.marker)) continue;
+      await cp(path.join(TEMPLATES_ROOT, script.source), destination);
+      replaced.push(script.target);
+    } catch { /* not placed yet: the scaffold places the current one */ }
+  }
+  return replaced;
+}
+
 /** Ensure the parent workspace root exists on app boot (shopify_folder_init's Dest). */
 export async function ensureWorkspaceRoot() {
   await mkdir(config.factory.workspaceRoot, { recursive: true });

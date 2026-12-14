@@ -10,6 +10,7 @@ Every page has been built and checked by earlier steps. Now:
 4. Generate `qa/reports/final.md` with:
    - The **dev theme preview URL** prominently at the top (`preview_base` in `qa/state/theme.json`), then the live theme URL.
    - A per-page pass/fail table: passed all 7 checks / `needs_manual_review` (with the failing checks) / not built.
+   - **What this build added to your store** (from `qa/state/store-changes.json`): the products, collections, pages, blogs and files it created (with the tag `manasites-{{PREFIX}}`), any draft products and why, and every owner page/product/collection whose `template_suffix` it set (with the old value, so it can be put back). Plain words, one line each. If the file is missing, say so.
    - Screenshots side-by-side for any page that hit the iteration limit (link the PNGs under `qa/screenshots/<page>/`).
    - A punch list for manual fixes, including every `shared_issues` entry from the page results and any `qa/reports/<page>/shared-issues.md` (problems in shared files — layout, header/footer, shared snippets — that no page step was allowed to fix), merged so each appears once.
    - For pages that need manual review, how to finish them: open the dev theme preview URL for that page, read its 7 specialist reports in `qa/reports/<page>/`, fix the issue, re-push that page (`ONLY=<files> node push.mjs`), and re-run that page's 7 checks once.

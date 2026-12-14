@@ -5,9 +5,12 @@
 // and offers "Back to your build" when "Add credits" was pressed on a build or the new-build review.
 // Auto-recharge and "Manage billing" (Stripe's customer portal, which returns here) are in Credits.
 // Stripe test-mode entries carry a "Test" badge in the credit history.
+// Owner notes 2026-12-13: the same topic list as the desktop app's Settings (settings/SettingsLayout.tsx):
+// Credits (web only) and General (look and animations, as on the desktop). No keys, no AI prices here.
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Coins, Wallet } from 'lucide-react';
-import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Spinner, useToast } from '../factory/ui';
+import { ArrowLeft, Coins, Settings2, Wallet } from 'lucide-react';
+import { Badge, Button, Spinner, useToast } from '../factory/ui';
+import { AnimationsRow, Group, LookRow, SettingsLayout, TopicHead, type Look, type SettingsTopic } from '../settings/SettingsLayout';
 import { hostedApi, type CreditRequest, type HostedCredits, type HostedSettings, type LedgerEntry } from './api';
 import { AddCreditsForm, RequestCreditsForm, holdText, refreshTopupOptions, requestText, takeTopupReturn, useTopupOptions } from './CreditsPill';
 import { AutoRechargeCard, ManageBilling } from './AutoRecharge';
@@ -21,8 +24,16 @@ export function topupReturn(search: string): string | null {
   return value && (value === 'cancelled' || /^cs_(test|live)_[A-Za-z0-9_]{1,200}$/.test(value)) ? value : null;
 }
 
-export function HostedSettingsPage({ onChanged }: { onChanged: () => void }) {
+type TopicId = 'credits' | 'general';
+export const HOSTED_SETTINGS_TOPICS: Array<SettingsTopic<TopicId>> = [
+  { id: 'credits', label: 'Credits', icon: <Wallet /> },
+  { id: 'general', label: 'General', icon: <Settings2 /> },
+];
+
+/** look: the White / Dark switch (HostedApp owns the theme). */
+export function HostedSettingsPage({ onChanged, look }: { onChanged: () => void; look?: Look }) {
   const toast = useToast();
+  const [topic, setTopic] = useState<TopicId>('credits');
   const [settings, setSettings] = useState<HostedSettings | null>(null);
   const [credits, setCredits] = useState<HostedCredits | null>(null);
   const [ledger, setLedger] = useState<LedgerEntry[]>([]);
@@ -62,7 +73,7 @@ export function HostedSettingsPage({ onChanged }: { onChanged: () => void }) {
   const waiting = requests?.some((entry) => entry.status === 'open') ?? false;
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 pb-16">
+    <div className="flex w-full flex-col gap-5 pb-16">
       {backTo && (
         <div role="status" className="rise-in flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 text-[13.5px] font-semibold">
           {/* A build's page (#builds/<id>) or the new-build wizard (#new): "your build". Anywhere else: "where you were". */}
@@ -73,23 +84,28 @@ export function HostedSettingsPage({ onChanged }: { onChanged: () => void }) {
           </span>
         </div>
       )}
-      <Card className="rise-in">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2"><Wallet className="size-5" /> Credits</CardTitle>
-          <CardDescription>{topups
-            ? <>Credits pay for builds. Buy more below by card. You choose each build’s budget when you start it, and it is charged only what it uses.</>
-            : <>Credits pay for builds. Ask for more below and Manasites adds them. You choose each build’s budget when you start it, and it is charged only what it uses.</>}</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+      <SettingsLayout topics={HOSTED_SETTINGS_TOPICS} value={topic} onChange={setTopic}>
+      {topic === 'general' && (<>
+        <TopicHead icon={<Settings2 />} title="General" intro="How Manasites looks." />
+        <Group>
+          {look && <LookRow look={look} />}
+          <AnimationsRow />
+        </Group>
+      </>)}
+      {topic === 'credits' && (<>
+        <TopicHead icon={<Wallet />} title="Credits" intro={topups
+          ? 'Credits pay for builds. Buy more below by card. You choose each build’s budget when you start it, and it is charged only what it uses.'
+          : 'Credits pay for builds. Ask for more below and Manasites adds them. You choose each build’s budget when you start it, and it is charged only what it uses.'} />
+        <div className="st-credits flex flex-col gap-4">
           {credits ? (
-            <div className="grid grid-cols-3 gap-3">
+            <dl className="st-stats">
               {[['Balance', credits.balanceUsd], ['In use by running builds', credits.heldUsd], ['Free to start builds', credits.availableUsd]].map(([labelText, value]) => (
-                <div key={String(labelText)} className="rounded-xl border border-border bg-card p-3.5">
-                  <p className="text-[11.5px] font-bold uppercase tracking-[0.08em] text-muted-foreground">{labelText}</p>
-                  <p className="mt-1.5 text-2xl font-bold tabular-nums">{money(Number(value))}</p>
+                <div key={String(labelText)}>
+                  <dt>{labelText}</dt>
+                  <dd>{money(Number(value))}</dd>
                 </div>
               ))}
-            </div>
+            </dl>
           ) : <Spinner />}
           {held && <p className="text-[13.5px] font-semibold">{held}</p>}
           <p className="text-[13px] font-medium text-muted-foreground" data-testid="starting-budget">
@@ -133,8 +149,9 @@ export function HostedSettingsPage({ onChanged }: { onChanged: () => void }) {
               ))}
             </ul>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </>)}
+      </SettingsLayout>
     </div>
   );
 }

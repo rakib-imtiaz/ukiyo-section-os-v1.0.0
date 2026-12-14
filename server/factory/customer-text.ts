@@ -25,10 +25,26 @@ export const HOSTED_CHECK_STORE_PASSWORD = 'The check could not open your store:
  *  showing — check the store password". */
 const STORE_PASSWORD_STOP = /storefront password page (?:showed instead of the theme|is still showing)/i;
 
+/** 2026-12-13: the same stop from a build step (the AI's BLOCKED.md: "The storefront … is
+ *  password-protected, and no password is on disk"), and the server's own refusal to start a build
+ *  on a locked store with no password (routes.ts storePasswordMissing). */
+const RECIPE_PASSWORD_BLOCK = /^#\s*BLOCKED[\s\S]*(?:password-protected|redirects? to `?\/password|store pass:)/i;
+export const STORE_LOCKED_DETAIL = 'Waiting for the store password: your store asks visitors for a password, so the build cannot open its pages. Enter the store password below, then press Save and resume. Everything built so far is kept.';
+export const STORE_PASSWORD_RESUME_TEXT = 'The build could not open your store: it asks visitors for a password. Enter the store password below, then press Save and resume. Everything built so far is kept.';
+
 /** True when a build stopped because its check could not get past the store's password page. */
 export function needsStorePassword(job: { status_detail?: string | null; error?: string | null; delivery?: string | null }): boolean {
   if (job.delivery === 'download') return false; // a Manasites build store: its password is ours
+  if (storePasswordResume(job)) return true;
   return [job.status_detail, job.error].some((text) => Boolean(text) && /QA capture failed/i.test(text!) && STORE_PASSWORD_STOP.test(text!));
+}
+
+/** The password stop came from a build step (or the start refusal): saving the password resumes the
+ *  build. (A stop of the check alone runs the check again instead.) */
+export function storePasswordResume(job: { status_detail?: string | null; delivery?: string | null }): boolean {
+  if (job.delivery === 'download') return false;
+  const text = job.status_detail ?? '';
+  return text.startsWith('Waiting for the store password') || RECIPE_PASSWORD_BLOCK.test(text);
 }
 
 /** A check that could not open most pages of the customer's website. */
@@ -53,6 +69,8 @@ export function hostedDetail(text: string | null): string | null {
   // The capture-health guard stopped a check (qa.ts / qa-cloud.ts): no score, no fix round, no charge.
   if (/QA capture failed — the check could not read the React site/i.test(text)) return HOSTED_CHECK_FAILED_SITE;
   if (/QA capture failed/i.test(text) && STORE_PASSWORD_STOP.test(text)) return HOSTED_CHECK_STORE_PASSWORD;
+  if (text.startsWith('Waiting for the store password')) return text;
+  if (RECIPE_PASSWORD_BLOCK.test(text)) return STORE_PASSWORD_RESUME_TEXT;
   if (/QA capture failed/i.test(text)) return HOSTED_CHECK_FAILED_THEME;
   // The build has no React source (a link-only build): the AI's own BLOCKED.md text is not for customers.
   if (/React source missing|react_files\/?` (?:exists but )?is (?:completely )?empty/i.test(text)) return HOSTED_SOURCE_MISSING;

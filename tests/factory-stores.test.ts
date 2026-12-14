@@ -48,7 +48,7 @@ describe('factory stores routes + canary write-test', () => {
     await new Promise((resolve) => server.close(resolve));
   });
 
-  it('saves a store without echoing secrets, then validates + canary-tests it server-side', async () => {
+  it('saves a store without echoing secrets, then validates it server-side; the old "tiny edit" test writes nothing (2026-12-13)', async () => {
     const suffix = Math.random().toString(36).slice(2, 9);
     const domain = `route-${suffix}.myshopify.com`;
 
@@ -89,10 +89,10 @@ describe('factory stores routes + canary write-test', () => {
       expect(result.ok).toBe(true);
       expect(result.shopName).toBe('Route Store');
       expect(result.push?.ok).toBe(true);
-      expect(result.push?.detail).toContain('Dawn');
-      // Canary wrote AND deleted the snippet on the main theme.
-      expect(shopifyCalls.some((call) => call.startsWith('PUT ') && call.includes('/themes/42/assets.json'))).toBe(true);
-      expect(shopifyCalls.some((call) => call.startsWith('DELETE ') && call.includes(encodeURIComponent('snippets/__manasites_canary.liquid')))).toBe(true);
+      expect(result.push?.detail).toContain('never writes to your live theme');
+      // Store safety (2026-12-13): no write and no delete on any theme, and the themes are not even listed.
+      expect(shopifyCalls.some((call) => /^(PUT|POST|DELETE) /.test(call) && !call.includes('/admin/oauth/access_token'))).toBe(false);
+      expect(shopifyCalls.some((call) => call.includes('/assets.json'))).toBe(false);
     } finally {
       vi.unstubAllGlobals();
     }

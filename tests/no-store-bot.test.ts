@@ -3,13 +3,13 @@
 // browser that made stores and fetched keys); the keys screen shows six plain steps instead.
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { SCOPES } from '../src/factory/StoreKeysGuide';
+import { KEY_STEPS, SCOPES } from '../src/factory/StoreKeysGuide';
 
 const read = (path: string) => readFileSync(path, 'utf8');
 
 describe('no store bot in the app', () => {
   it('no screen calls the bot (easy mode, key collectors, the Manasites browser)', () => {
-    for (const file of ['src/factory/EasyFlow.tsx', 'src/factory/NewJobWizard.tsx', 'src/factory/JobDetail.tsx', 'src/factory/SettingsPanel.tsx', 'src/ConnectionsPage.tsx', 'src/HomeScreen.tsx', 'src/factory/api.ts']) {
+    for (const file of ['src/factory/EasyFlow.tsx', 'src/factory/NewJobWizard.tsx', 'src/factory/JobDetail.tsx', 'src/factory/SettingsPanel.tsx', 'src/StoresPage.tsx', 'src/BuildFolderCard.tsx', 'src/HomeScreen.tsx', 'src/factory/api.ts']) {
       const source = read(file);
       expect(source, file).not.toMatch(/api\.easy[A-Z]|easyStart|easyStatus|easySigninWindow|easyProfile|collectKeys/);
       expect(source, file).not.toContain('Let Manasites do it');
@@ -28,10 +28,11 @@ describe('no store bot in the app', () => {
 
   it('the keys screen shows the plain guide, and the store admin opens in the user’s own browser', () => {
     const wizard = read('src/factory/NewJobWizard.tsx');
-    expect(wizard).toContain('<StoreKeysGuide shop={normalizedShop} />');
+    expect(wizard).toContain('<StoreKeysGuide shop={normalizedShop} guide={keysGuide} />');
     expect(wizard).not.toContain('Keys collected!');
     const guide = read('src/factory/StoreKeysGuide.tsx');
-    expect(guide.match(/^\s*<li>/gm)?.length).toBe(6);
+    // Six steps, shown one at a time since 2026-12-13 (owner-notes-1213-wizard.test.tsx).
+    expect(KEY_STEPS).toHaveLength(6);
     expect(guide).toContain('Is “Install app” greyed out?');
     expect(guide).toContain('Another store you own? Install the same app on it (step 4) and use the same two keys.');
     expect(read('src/factory/JobDetail.tsx')).toContain("window.open(`https://admin.shopify.com/store/${handle}${adminPath}`, '_blank', 'noopener');");

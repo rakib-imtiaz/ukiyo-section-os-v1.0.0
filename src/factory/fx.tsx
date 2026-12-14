@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from
 import { cn } from '../lib/utils';
 import { motionOff } from '../motion';
 import type { Job } from './types';
+import { matchPct } from './match';
 
 export function useReducedMotion() {
   const [reduced, setReduced] = useState(() => typeof window !== 'undefined' && motionOff());
@@ -97,7 +98,7 @@ export function ScoreRing({ value, size = 52, stroke = 4.5, className }: { value
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
   return (
-    <div className={cn('relative shrink-0', className)} style={{ width: size, height: size }} role="img" aria-label={`score ${(clamped * 100).toFixed(0)}%`}>
+    <div className={cn('relative shrink-0', className)} style={{ width: size, height: size }} role="img" aria-label={`score ${matchPct(value)}%`}>
       <svg width={size} height={size} className="-rotate-90">
         <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="var(--border)" strokeWidth={stroke} />
         <circle
@@ -107,7 +108,7 @@ export function ScoreRing({ value, size = 52, stroke = 4.5, className }: { value
         />
       </svg>
       <span className="absolute inset-0 flex items-center justify-center text-[11px] font-bold tabular-nums">
-        <CountUp value={clamped * 100} decimals={0} />
+        <CountUp value={matchPct(value)} decimals={0} />
       </span>
     </div>
   );

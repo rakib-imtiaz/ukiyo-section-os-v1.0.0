@@ -8,8 +8,18 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
   });
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error((body as { error?: string }).error ?? `HTTP ${response.status}`);
+  if (!response.ok) {
+    const { error, field } = body as { error?: string; field?: string };
+    throw Object.assign(new Error(error ?? `HTTP ${response.status}`), { status: response.status, field: typeof field === 'string' ? field : undefined });
+  }
   return body as T;
+}
+
+/** The form field a refusal is about (`{ error, field }`, e.g. 422 field 'storefrontPassword' for a
+ *  locked store with no password: server/factory/routes.ts), or null. */
+export function errorField(error: unknown): string | null {
+  const field = (error as { field?: unknown } | null)?.field;
+  return typeof field === 'string' && field ? field : null;
 }
 
 export const api = {
@@ -113,7 +123,8 @@ export const api = {
     xhr.send(file);
   }),
   inspectProject: (path: string) => request<{ reactFilesPath: string; info: ProjectInfo }>('/intake/inspect', { method: 'POST', body: JSON.stringify({ path }) }),
-  startPreview: (source: { path?: string; url?: string }) => request<{ preview: PreviewRun }>('/intake/preview', { method: 'POST', body: JSON.stringify(source) }),
+  /** Same files or link again: the server gives back the run still going or the last picture (30 min). `fresh`: a new picture. */
+  startPreview: (source: { path?: string; url?: string; fresh?: boolean }) => request<{ preview: PreviewRun; reused?: boolean }>('/intake/preview', { method: 'POST', body: JSON.stringify(source) }),
   previewStatus: (id: string) => request<{ preview: PreviewRun }>(`/intake/preview/${id}`),
   previewScreenshotUrl: (id: string) => `/api/factory/intake/preview/${id}/screenshot?t=${Date.now()}`,
   stopPreview: (id: string) => request<{ stopped: boolean }>(`/intake/preview/${id}/stop`, { method: 'POST' }),

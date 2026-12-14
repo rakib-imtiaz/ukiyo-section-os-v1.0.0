@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { Readable } from 'node:stream';
-import { readFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { link, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -432,6 +432,32 @@ describe('SEC-16: limits for previews and uploads', () => {
     expect(limits.claimPreview('acc-again', intake.previewRunningFor('acc-again'))).toBeNull();
     expect(other.phase).not.toBe('stopped'); // another account's preview is left alone
     intake.stopPreview(other.id);
+  });
+
+  it('the same files or link again get the run still going or the last picture (owner 2026-12-13: Back / Next)', async () => {
+    const source = { path: path.join(tmp, 'no-such-project') };
+    const going = intake.startPreview(source, false, 'acc-reuse');
+    expect(intake.reusablePreview(source, 'acc-reuse', going.startedAt + 1000)).toBe(going);
+    expect(intake.reusablePreview(source, 'acc-someone-else', going.startedAt + 1000)).toBeUndefined();
+    expect(intake.reusablePreview({ path: path.join(tmp, 'another') }, 'acc-reuse', going.startedAt + 1000)).toBeUndefined();
+    expect(intake.reusablePreview({ url: 'https://example.com' }, 'acc-reuse', going.startedAt + 1000)).toBeUndefined();
+    // A run that failed (no such folder) is never reused.
+    await intake.awaitPreview(going.id, 5000);
+    expect(going.phase).toBe('failed');
+    expect(intake.reusablePreview(source, 'acc-reuse')).toBeUndefined();
+    // A finished picture: reused for 30 minutes while the file is there.
+    const shot = path.join(tmp, 'shot.png');
+    writeFileSync(shot, 'png');
+    Object.assign(going, { phase: 'done', screenshotPath: shot, finishedAt: Date.now() });
+    expect(intake.reusablePreview(source, 'acc-reuse')).toBe(going);
+    expect(intake.reusablePreview(source, 'acc-reuse', Date.now() + intake.PREVIEW_REUSE_MS + 1)).toBeUndefined();
+    rmSync(shot);
+    expect(intake.reusablePreview(source, 'acc-reuse')).toBeUndefined();
+  });
+
+  it('the preview route reuses first (no new count), unless the wizard asks for a fresh picture', () => {
+    const routes = readFileSync(path.join(process.cwd(), 'server/factory/routes.ts'), 'utf8');
+    expect(routes).toMatch(/if \(request\.body\?\.fresh !== true\) \{\s*const reused = reusablePreview\(source, account\?\.id \?\? null\);[\s\S]{0,200}\}\s*\/\/ SEC-16[\s\S]{0,400}stopPreviewsFor\(account\.id\)/);
   });
 
   it('the preview route replaces the old preview before it checks the one-at-a-time rule', () => {

@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  Download page for the Manasites desktop app (for agencies), served at /download.html.
+  Download page for the Manasites desktop app (for agencies), served at /download (Caddy try_files; the old /download.html address redirects there).
   download.js asks the Manasites Cloud for the installer links: GET /v1/downloads (public, no sign-in;
   data-api-url below, or the local Cloud on 127.0.0.1/localhost, or ?api=<url> on 127.0.0.1/localhost
   only, for a local stub). The Cloud fills the links after each installer build (admin console →
@@ -18,7 +18,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Download the desktop app · Manasites</title>
   <meta name="description" content="Download the Manasites desktop app for agencies: Windows, and Mac (beta). It runs builds on your own computer with your own AI engine account. Sign in with the email address your seat is on.">
-  <link rel="canonical" href="https://manasites.com/download.html">
+  <link rel="canonical" href="https://manasites.com/download">
   <meta name="theme-color" content="#0E1016">
   <meta name="color-scheme" content="light">
   <link rel="icon" href="/favicon.ico?v=dev" sizes="32x32">
@@ -60,7 +60,7 @@
         <a href="./#receive" data-nv="receive" class="nv__wide">What you get</a>
         <a href="./#pricing" data-nv="pricing">Pricing</a>
         <a href="./#faq" data-nv="faq">FAQ</a>
-        <a href="download.html" data-nv="download" aria-current="page">Download</a>
+        <a href="/download" data-nv="download" aria-current="page">Download</a>
       </nav>
       <div class="nv__end">
         <a class="nv__signin" href="./#pricing" data-app>Sign in</a>
@@ -81,7 +81,7 @@
           <li style="--i:3"><a href="./#draft" data-nv="draft"><b class="mono">04</b><span>Draft first<small class="mono">You publish</small></span></a></li>
           <li style="--i:4"><a href="./#pricing" data-nv="pricing"><b class="mono">05</b><span>Pricing<small class="mono">One plan</small></span></a></li>
           <li style="--i:5"><a href="./#faq" data-nv="faq"><b class="mono">06</b><span>FAQ<small class="mono">Good to know</small></span></a></li>
-          <li style="--i:6"><a href="download.html" data-nv="download" aria-current="page"><b class="mono">07</b><span>Download<small class="mono">Desktop app for agencies</small></span></a></li>
+          <li style="--i:6"><a href="/download" data-nv="download" aria-current="page"><b class="mono">07</b><span>Download<small class="mono">Desktop app for agencies</small></span></a></li>
         </ol>
       </nav>
       <div class="nv__menu-end" style="--i:7">
@@ -184,7 +184,7 @@
         <a href="./#verify">The check</a>
         <a href="./#pricing">Pricing</a>
         <a href="./#faq">FAQ</a>
-        <a href="download.html" aria-current="page">Download</a>
+        <a href="/download" aria-current="page">Download</a>
         <a href="./#pricing" data-app>Sign in</a>
         <a href="./#pricing" data-app="signup">Sign up</a>
       </nav>

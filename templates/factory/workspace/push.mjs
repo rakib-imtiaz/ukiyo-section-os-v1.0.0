@@ -12,6 +12,20 @@ const ONLY = (process.env.ONLY || '').split(',').map((s) => s.trim()).filter(Boo
 const { token, host } = await mint();
 const c = client(token, host);
 
+// ---- guard (2026-12-13, store safety audit): never write to the store's LIVE theme ----
+// After the owner publishes the build's theme, its id is the live theme's id. Every push asks Shopify
+// for the theme's role first and stops on the live one, whatever THEME_ID says.
+if (!THEME_ID) { console.error('REFUSED: no theme id (qa/state/theme.json has no dev_theme_id). Nothing was pushed.'); process.exit(3); }
+{
+  const r = await c.rest(`themes/${THEME_ID}.json`);
+  if (!r.ok) { console.error(`REFUSED: could not read theme ${THEME_ID} (HTTP ${r.status}). Nothing was pushed.`); process.exit(3); }
+  const theme = (await r.json()).theme;
+  if (theme?.role === 'main') {
+    console.error(`REFUSED: theme ${THEME_ID} ("${theme.name}") is the store's LIVE theme. Manasites never writes to the live theme. Nothing was pushed. Stop here and write qa/reports/BLOCKED.md: "This build's theme is live now; press Rebuild for a new draft theme."`);
+    process.exit(3);
+  }
+}
+
 function walk(dir, prefix) {
   if (!existsSync(dir)) return [];
   const out = [];

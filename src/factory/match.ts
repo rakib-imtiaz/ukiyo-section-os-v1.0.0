@@ -113,5 +113,15 @@ export function reportRounds(reports: string[]): number[] {
   return [...rounds].sort((a, b) => a - b);
 }
 
+/**
+ * A match score as a whole percent (0–100). A score under 1 never shows as 100: 0.996 is "99%", because
+ * "100% match" means the page is the same (seen 2026-12-13: 0.999 showed as "100% match").
+ */
+export const matchPct = (value: number): number => {
+  const clamped = Math.min(1, Math.max(0, value));
+  return clamped >= 1 ? 100 : Math.min(99, Math.round(clamped * 100));
+};
+
 /** "92%" — the one way a share is written in this view. */
-export const percent = (value: number | null | undefined, digits = 0) => (value == null ? '—' : `${(value * 100).toFixed(digits)}%`);
+export const percent = (value: number | null | undefined, digits = 0) => (value == null ? '—'
+  : digits === 0 ? `${matchPct(value)}%` : `${Math.min(value < 1 ? 99.9 : 100, value * 100).toFixed(digits)}%`);

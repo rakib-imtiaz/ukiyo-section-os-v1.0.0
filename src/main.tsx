@@ -3,6 +3,7 @@ import './storage-migrate';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import { UpdatePrompt } from './UpdatePrompt';
 // Inter ships with the app (works offline). Sora and IBM Plex Mono: index.html (with fallbacks).
 import '@fontsource/inter/400.css';
 import '@fontsource/inter/500.css';
@@ -42,5 +43,7 @@ window.addEventListener('vite:preloadError', () => {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
+    {/* Desktop app only: asks before a downloaded update installs (renders nothing on the web). */}
+    <UpdatePrompt />
   </StrictMode>,
 );

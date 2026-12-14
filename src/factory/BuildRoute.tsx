@@ -10,6 +10,7 @@
 import { useRef, useState, type CSSProperties } from 'react';
 import { api } from './api';
 import { STATUS_META, isBuilding, statGroup, type Job } from './types';
+import { matchPct } from './match';
 
 export const ROUTE_STEPS = ['Waiting', 'Copying', 'Checking', 'Fixing', 'Finished'] as const;
 /** Builds shown on one step; the rest are a "+N" (over 99: "99+", so it fits the circle). Three, so
@@ -57,7 +58,7 @@ function toneOf(job: Job): Tone {
 /** The words over a build: its name, where it is, and its match when it has one. */
 function tipOf(job: Job) {
   const parts = [job.name, STATUS_META[job.status]?.label ?? job.status];
-  if (job.last_score != null) parts.push(`${Math.round(job.last_score * 100)}% match`);
+  if (job.last_score != null) parts.push(`${matchPct(job.last_score)}% match`);
   return parts.join(' · ');
 }
 

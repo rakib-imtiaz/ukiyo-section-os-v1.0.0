@@ -15,8 +15,8 @@ export type FactoryTab = 'dashboard' | 'new' | 'settings';
 
 /** The factory surface is driven by the app sidebar: Builds → dashboard, "Build a new store" →
  *  new, Settings → settings. It no longer draws its own brand bar or tab strip. */
-function FactoryInner({ onNavigate, tab, onTabChange, focusJobId, banner }: {
-  onNavigate?: FactoryNavigate; tab: FactoryTab; onTabChange: (tab: FactoryTab) => void; focusJobId?: string | null; banner?: ReactNode;
+function FactoryInner({ onNavigate, tab, onTabChange, focusJobId, banner, settingsTop, look }: {
+  onNavigate?: FactoryNavigate; tab: FactoryTab; onTabChange: (tab: FactoryTab) => void; focusJobId?: string | null; banner?: ReactNode; settingsTop?: ReactNode; look?: SettingsLook;
 }) {
   const toast = useToast();
   const [openJobId, setOpenJobId] = useState<string | null>(focusJobId ?? null);
@@ -103,7 +103,7 @@ function FactoryInner({ onNavigate, tab, onTabChange, focusJobId, banner }: {
         {tab === 'settings' && (
           <>
             <div className="glass-heading"><div><h2>Settings</h2><p>How {brand()} builds, checks, and keeps things safe.</p></div></div>
-            <SettingsPanel jobs={jobs} refreshFleet={refresh} />
+            <SettingsPanel jobs={jobs} refreshFleet={refresh} general={settingsTop} look={look} />
           </>
         )}
       </div>
@@ -111,9 +111,14 @@ function FactoryInner({ onNavigate, tab, onTabChange, focusJobId, banner }: {
   );
 }
 
-/** banner: shown on the dashboard under its heading (the web app's welcome card, src/hosted/WelcomeCard.tsx). */
-export default function FactoryApp({ onNavigate, tab = 'dashboard', onTabChange, focusJobId, banner }: {
-  onNavigate?: FactoryNavigate; tab?: FactoryTab; onTabChange?: (tab: FactoryTab) => void; focusJobId?: string | null; banner?: ReactNode;
+/** The White / Dark switch in Settings → General (the app shell owns the theme). */
+export type SettingsLook = { dark: boolean; onChange: (dark: boolean) => void };
+
+/** banner: shown on the dashboard under its heading (the web app's welcome card, src/hosted/WelcomeCard.tsx).
+ *  settingsTop: shown in Settings → General (the desktop app's "This computer" rows, src/BuildFolderCard.tsx).
+ *  look: Settings → General's White / Dark switch. */
+export default function FactoryApp({ onNavigate, tab = 'dashboard', onTabChange, focusJobId, banner, settingsTop, look }: {
+  onNavigate?: FactoryNavigate; tab?: FactoryTab; onTabChange?: (tab: FactoryTab) => void; focusJobId?: string | null; banner?: ReactNode; settingsTop?: ReactNode; look?: SettingsLook;
 } = {}) {
   const initial = typeof localStorage !== 'undefined' && localStorage.getItem('factory-theme') === 'dark' ? 'dark' : 'light';
   const [localTab, setLocalTab] = useState<FactoryTab>(tab);
@@ -122,7 +127,7 @@ export default function FactoryApp({ onNavigate, tab = 'dashboard', onTabChange,
   return (
     <div className="factory-root" data-theme={initial}>
       <ToastProvider>
-        <FactoryInner onNavigate={onNavigate} tab={localTab} onTabChange={changeTab} focusJobId={focusJobId} banner={banner} />
+        <FactoryInner onNavigate={onNavigate} tab={localTab} onTabChange={changeTab} focusJobId={focusJobId} banner={banner} settingsTop={settingsTop} look={look} />
       </ToastProvider>
     </div>
   );

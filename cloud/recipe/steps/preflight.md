@@ -58,12 +58,12 @@ Add a per-page reachability table to `qa/reports/preflight.md`. **STOP** (BLOCKE
 ### 0.4 Auth token mint + scope check
 
 1. Read `API.txt`. Confirm the Client ID looks well-formed (32-char hex).
-2. Run `node preflight.mjs` — it mints a token through `mint()` (the Manasites app performs the OAuth `client_credentials` exchange), checks the scopes, verifies the shop identity (0.5), lists the themes and does the canary write (0.6). Read its whole output.
+2. Run `node preflight.mjs` — it mints a token through `mint()` (the Manasites app performs the OAuth `client_credentials` exchange), checks the scopes, verifies the shop identity (0.5), lists the themes (read only) and does no write (0.6). Read its whole output.
 3. Failure modes to catch explicitly:
    - **HTTP 401 `Invalid API key or access token`** (or a mint failure) → the credentials are revoked or belong to a different store. **STOP**: BLOCKED.md asking the user to verify the custom app is still installed and that the credentials match `Settings → Apps → Develop apps → <App> → API credentials`.
    - **HTTP 403 / scope error** → the app exists but lacks `write_themes` + `write_theme_code`. **STOP**: BLOCKED.md asking the user to add the scopes in the Dev Dashboard, `Release` a new version, re-install, and resume.
    - **HTTP 200 but the token is missing required scopes** → same handling as above.
-4. `preflight.mjs` saves the token to `qa/state/token.json` with an expiry timestamp (24h from mint).
+4. `preflight.mjs` saves the store details (no token) to `qa/state/token.json`. Never write a token to any file: every script mints a fresh one with `mint()`.
 
 ### 0.5 Store identity match
 
@@ -74,19 +74,11 @@ From `preflight.mjs`'s `shop.json` output, verify:
 
 Fill `myshopify_domain` into `qa/reports/identity.md`. If the domain matches but the shop name looks wildly different from the React project, note it prominently in `identity.md` ("The token works, but the shop name `<X>` doesn't seem related to the React app `<Y>`"); if it grossly contradicts `job.json`, abort as in 0.2. This catches the scenario where `API.txt` was for a different store than `TARGET_SITE_INFO.txt` claims.
 
-### 0.6 Test push (proves write access end-to-end)
+### 0.6 Themes (read only)
 
-Don't trust scope claims — `preflight.mjs` actually writes:
+`preflight.mjs` lists the themes and notes the live theme's ID. It writes nothing (2026-12-13, store safety rule: no test file on the live theme any more). Write access shows at the bootstrap step, where the build makes and fills its own draft theme. If that first write fails with 401 / 403, the bootstrap step stops with BLOCKED.md and the exact error body.
 
-1. `GET themes.json` → confirms at least one theme is returned and saves the live theme ID.
-2. `PUT themes/<live id>/assets.json` with a harmless canary asset `snippets/__preflight-canary.liquid`.
-3. Confirms 200 / 201.
-4. Immediately `DELETE`s the canary so the live theme isn't polluted.
-5. If either PUT or DELETE fails, **STOP**: BLOCKED.md with the exact error body. The user must fix scopes / re-install the app before any real work begins.
-
-This catches "credentials revoked between sessions" — the token mint can succeed while the underlying app permissions are revoked. A real write fails fast here.
-
-This canary (written and deleted at once by `preflight.mjs`) is the only write to the live theme the build ever makes; the never-push-to-live rule above covers everything else.
+**Never write to the live theme, in any step:** no PUT or DELETE on it, no `role: main` change, no `THEME_ID=<live id>`. `push.mjs` refuses the live theme.
 
 ### 0.7 Preflight summary
 
@@ -98,9 +90,8 @@ PREFLIGHT PASSED
   Project root:        {{ROOT}}
   React URL:           <url>             (N pages reachable)
   Shopify store:       <myshopify_domain>
-  Live theme:          <id>              (canary write+delete OK)
+  Live theme:          <id>              (read only)
   Dev theme:           (created by the bootstrap step)
-  Token expires at:    <timestamp>
   Section prefix:      {{PREFIX}}-
 ```
 

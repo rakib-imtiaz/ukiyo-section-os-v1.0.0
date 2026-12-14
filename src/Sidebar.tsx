@@ -13,8 +13,9 @@ export interface SidebarNavItem<V extends string> {
   icon: LucideIcon;
 }
 
-/** One rail or tab entry: a link (web app: every page is a history entry) or a button. */
-export interface NavEntry { id: string; label: string; icon: LucideIcon; active?: boolean; href?: string; onSelect?: () => void }
+/** One rail or tab entry: a link (web app: every page is a history entry) or a button.
+ *  count: a number shown at the end of a side-rail item ("Stores 3"; rail/account.ts storeCountText). */
+export interface NavEntry { id: string; label: string; icon: LucideIcon; active?: boolean; href?: string; onSelect?: () => void; count?: string | null }
 /** A rail group. An entry can also be a ready-made node (the desktop's AI engine card). */
 export interface NavGroup { label: string; entries: Array<NavEntry | { key: string; node: ReactNode }> }
 

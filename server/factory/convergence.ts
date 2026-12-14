@@ -14,7 +14,7 @@ import { afterPlanning, noteStepCost, pageStepCap } from '../hosted/estimate-flo
 import { guardedLedgerTotal } from './ledger-guard';
 import { QaCaptureError, runQaViaCloud } from './qa-cloud';
 import { buildSpawnEnv, clearSignalFiles, cloneBlockerSignals, effectiveModel, engineLedgerPath, forgetCloneSession, modelCapNote, noteActivity, removeWorkspaceTranscripts, resumableCloneSession, spawnClone, spawnFix, spawnFixStep, spawnStep, stepSignalPath, type CloudStep, type RunHandle } from './runner';
-import { ensureThemeConfig, refreshMintWiring, trustWorkspace } from './scaffolder';
+import { ensureThemeConfig, refreshMintWiring, refreshSafetyScripts, trustWorkspace } from './scaffolder';
 import { mintKeyEnv } from './mint-keys';
 import { DraftThemeError, draftTheme, uploadToDraft } from './theme-sync';
 import { rememberJobToken } from './redact';
@@ -65,11 +65,9 @@ async function publishDevThemeToLive(job: FactoryJobRecord): Promise<{ ok: boole
     } catch (error) {
       if (!(error instanceof DraftThemeError) || error.code !== 'none') return { ok: false, detail: error instanceof Error ? error.message : 'draft theme check failed' };
     }
-    if (!devThemeId) {
-      const list = (await (await fetch(`${api}/themes.json`, { headers })).json()) as { themes?: Array<{ id: number; name: string }> };
-      devThemeId = list.themes?.find((theme) => theme.name === job.dev_theme_name)?.id;
-    }
-    if (!devThemeId) return { ok: false, detail: 'dev theme id not found (qa/state/theme.json missing and no name match)' };
+    // 2026-12-13 (store safety audit): no lookup by name any more. A theme with the same name can be
+    // another build's theme, or the owner's live one: publishing it would be a guess.
+    if (!devThemeId) return { ok: false, detail: 'the build has no confirmed draft theme, so nothing was published' };
 
     const publish = await fetch(`${api}/themes/${devThemeId}.json`, {
       method: 'PUT', headers, body: JSON.stringify({ theme: { id: devThemeId, role: 'main' } }),
@@ -81,14 +79,31 @@ async function publishDevThemeToLive(job: FactoryJobRecord): Promise<{ ok: boole
   }
 }
 
-/** Runs the guarded live swap when autoswap is on; returns a suffix for the converged status_detail. */
-async function autoswapSuffix(job: FactoryJobRecord): Promise<string> {
+/** 2026-12-13 (store safety audit): a build never writes to the store's live theme. */
+export const LIVE_THEME_STOP = "Stopped: this build's theme is your store's live theme now, so Manasites won't change it. Nothing more was sent. To keep working on it, press Rebuild: it makes a new draft theme.";
+
+/** Marks that this build's auto-publish already happened (a file, so no database change is needed). */
+const AUTOSWAP_DONE = path.join('factory', 'autoswap.done');
+export async function autoswapAlreadyDone(job: Pick<FactoryJobRecord, 'workspace_path'>): Promise<boolean> {
+  return Boolean(job.workspace_path) && fileExists(path.join(job.workspace_path, AUTOSWAP_DONE));
+}
+
+/**
+ * Runs the guarded live swap when autoswap is on; returns a suffix for the converged status_detail.
+ * 2026-12-13 (store safety audit): only in the build's own run (never a later Check or Fix, which the
+ * owner starts after looking at the result) and only once per build. Before, a Check after the owner
+ * had gone back to the old theme published the build's theme again, with no new consent.
+ */
+async function autoswapSuffix(job: FactoryJobRecord, mode?: RunMode): Promise<string> {
   if (!job.autoswap) return '';
+  if (mode) return ' · Not published automatically: auto-publish runs only once, at the end of the first build.';
+  if (await autoswapAlreadyDone(job)) return ' · Not published automatically again: this build was already published once.';
   // HARD GUARD: never publish an unverified clone. Intake (routes POST /jobs) rejects
   // autoswap without auto-QA, but a legacy or hand-edited job row could still carry the
   // combination — refuse here too so no code path can swap an un-QA'd clone to live.
   if (!job.auto_qa) return ' · autoswap SKIPPED: auto-QA is off, so this clone is unverified and will not be published live.';
   const result = await publishDevThemeToLive(job);
+  if (result.ok) await mkdir(path.join(job.workspace_path, 'factory'), { recursive: true }).then(() => writeFile(path.join(job.workspace_path, AUTOSWAP_DONE), `${new Date().toISOString()} ${result.detail}\n`)).catch(() => {});
   return result.ok
     ? ` · Published to live (${result.detail}).`
     : ` · WARNING: autoswap to live FAILED — clone left on the dev theme (${result.detail}).`;
@@ -112,8 +127,11 @@ function killSnapshotTree(child: ReturnType<typeof spawn>) {
  * theme). Bounded, output appended to the iteration log; failure is NON-FATAL — a missed
  * snapshot must never break the convergence loop — but always logged.
  */
-async function runSnapshot(job: FactoryJobRecord, action: 'save' | 'restore', iteration: number, logPath: string): Promise<{ ok: boolean; detail: string }> {
+async function runSnapshot(job: FactoryJobRecord, action: 'save' | 'restore', iteration: number, logPath: string, signal?: AbortSignal): Promise<{ ok: boolean; detail: string }> {
   const log = (text: string) => appendFile(logPath, text).catch(() => {});
+  // 2026-12-13 (lifecycle audit): a stopped run's snapshot (a restore can take minutes) no longer
+  // carries on and writes an old theme state over a newer run's fixes.
+  if (signal?.aborted) return { ok: false, detail: 'stopped' };
   const script = path.join(job.workspace_path, 'qa', 'snapshot.mjs');
   if (!(await fileExists(script))) {
     const detail = 'qa/snapshot.mjs not found in workspace';
@@ -134,6 +152,7 @@ async function runSnapshot(job: FactoryJobRecord, action: 'save' | 'restore', it
     child.stderr?.on('data', (chunk: Buffer) => void log(chunk.toString('utf8')));
     child.on('error', (error) => once(false, error.message));
     child.on('exit', (code) => once(code === 0, `exited ${code ?? 'n/a'}`));
+    signal?.addEventListener('abort', () => { killSnapshotTree(child); once(false, 'stopped'); }, { once: true });
   });
 }
 
@@ -142,9 +161,10 @@ async function runSnapshot(job: FactoryJobRecord, action: 'save' | 'restore', it
  * than the final one, push that iteration's theme snapshot back to the dev theme so the job
  * ends on its BEST state, not its last. Returns a status_detail suffix describing what happened.
  */
-async function maybeRestoreBest(job: FactoryJobRecord, best: { iteration: number; score: number } | null, finalScore: number, finalIteration: number, logPath: string): Promise<string> {
+async function maybeRestoreBest(job: FactoryJobRecord, best: { iteration: number; score: number } | null, finalScore: number, finalIteration: number, logPath: string, signal?: AbortSignal): Promise<string> {
   if (!best || best.iteration === finalIteration || best.score - finalScore <= BEST_RESTORE_EPSILON) return '';
-  const result = await runSnapshot(job, 'restore', best.iteration, logPath);
+  const result = await runSnapshot(job, 'restore', best.iteration, logPath, signal);
+  if (result.detail === 'stopped') return '';
   return result.ok
     ? ` · restored best iteration ${best.iteration} (score ${(best.score * 100).toFixed(1)}%) over final (score ${(finalScore * 100).toFixed(1)}%)`
     : ` · WARNING: best iteration ${best.iteration} scored ${(best.score * 100).toFixed(1)}% but its snapshot could not be restored (${result.detail}) — dev theme left on the final state`;
@@ -293,6 +313,8 @@ async function driveStages(jobId: string, control: DriveControl) {
     // SEC-01: an older workspace still has the permanent mint key in job.json and a qa/lib.mjs that
     // reads it. Take the key out and give it the current lib.mjs (reads FACTORY_MINT_KEY).
     await refreshMintWiring(job.workspace_path);
+    // 2026-12-13: builds made before the live-theme guard get the guarded push and theme scripts.
+    await refreshSafetyScripts(job.workspace_path);
 
     // Hand-started check / fix rounds: straight to the loop, never the first build step.
     if (control.mode) { await runConvergenceLoop(job, settings, control); return; }
@@ -306,7 +328,7 @@ async function driveStages(jobId: string, control: DriveControl) {
 
     job = (await db.getFactoryJob(jobId))!;
     if (!job.auto_qa) {
-      const swap = await autoswapSuffix(job);
+      const swap = await autoswapSuffix(job, control.mode);
       await transition(job.id, 'converged', `Clone complete — QA skipped (auto-QA off)${swap}`, { finished_at: new Date().toISOString() });
       return;
     }
@@ -1007,19 +1029,21 @@ async function runConvergenceLoop(job: FactoryJobRecord, settings: FactorySettin
 
     // b) Exit conditions
     if (qa.score >= job.score_threshold) {
-      const swap = await autoswapSuffix(job);
+      const swap = await autoswapSuffix(job, mode);
       await transition(job.id, 'converged', `Converged at ${(qa.score * 100).toFixed(1)}% after ${iteration} iteration(s)${swap}`, { finished_at: new Date().toISOString() });
       return;
     }
     if (regressionStreak >= 2) {
-      const restoreNote = await maybeRestoreBest(job, best, qa.score, iteration, qaLogPath);
+      const restoreNote = await maybeRestoreBest(job, best, qa.score, iteration, qaLogPath, control.signal);
+      if (control.signal.aborted) return; // stopped during the restore: keep the user's status
       await transition(job.id, 'exhausted', `Stopped: two consecutive score regressions (now ${(qa.score * 100).toFixed(1)}%) — manual review needed. Report: ${qa.summaryPath}${restoreNote}`, { finished_at: new Date().toISOString() });
       return;
     }
     if (settings.earlyStopOnNoProgress && history.length >= 3) {
       const [a, b, c] = history.slice(-3).map((entry) => entry.score);
       if (Math.abs(c - b) < settings.noProgressEpsilon && Math.abs(b - a) < settings.noProgressEpsilon) {
-        const restoreNote = await maybeRestoreBest(job, best, qa.score, iteration, qaLogPath);
+        const restoreNote = await maybeRestoreBest(job, best, qa.score, iteration, qaLogPath, control.signal);
+        if (control.signal.aborted) return; // stopped during the restore: keep the user's status
         await transition(job.id, 'exhausted', `Stopped: score stalled at ${(qa.score * 100).toFixed(1)}% for two iterations. Report: ${qa.summaryPath}${restoreNote}`, { finished_at: new Date().toISOString() });
         return;
       }
@@ -1030,7 +1054,8 @@ async function runConvergenceLoop(job: FactoryJobRecord, settings: FactorySettin
       return;
     }
     if (iteration === job.max_iterations) {
-      const restoreNote = await maybeRestoreBest(job, best, qa.score, iteration, qaLogPath);
+      const restoreNote = await maybeRestoreBest(job, best, qa.score, iteration, qaLogPath, control.signal);
+      if (control.signal.aborted) return; // stopped during the restore: keep the user's status
       await transition(job.id, 'exhausted', `Iterations exhausted at ${(qa.score * 100).toFixed(1)}% (< ${(job.score_threshold * 100).toFixed(0)}%). Report: ${qa.summaryPath}${restoreNote}`, { finished_at: new Date().toISOString() });
       return;
     }
@@ -1047,7 +1072,8 @@ async function runConvergenceLoop(job: FactoryJobRecord, settings: FactorySettin
       const listed = await checkIssues(job, iteration).catch(() => null);
       const why = listed ? await roundStopReason(job, iteration, qa.score, qa.subscores, job.score_threshold, listed, settings.scoreWeights).catch(() => null) : null;
       if (why) {
-        const restoreNote = await maybeRestoreBest(job, best, qa.score, iteration, qaLogPath);
+        const restoreNote = await maybeRestoreBest(job, best, qa.score, iteration, qaLogPath, control.signal);
+        if (control.signal.aborted) return; // stopped during the restore: keep the user's status
         await transition(job.id, 'exhausted', `${why}${restoreNote}`, { finished_at: new Date().toISOString() });
         return;
       }
@@ -1061,7 +1087,7 @@ async function runFixSession(job: FactoryJobRecord, iteration: number, summaryPa
   const qaLogPath = path.join(job.workspace_path, 'factory', 'logs', `qa-${iteration}.log`);
   // Snapshot the scored dev-theme state BEFORE the fix session mutates it, so a later
   // keep-BEST restore can bring this exact state back. Non-fatal on failure (logged).
-  await runSnapshot(job, 'save', iteration, qaLogPath);
+  await runSnapshot(job, 'save', iteration, qaLogPath, control.signal);
   // The snapshot can take minutes: a pause/cancel meanwhile set the status — keep it.
   if (control.signal.aborted) return false;
   // Web builds: the round in short steps (null = this build can't, so one session as before).
@@ -1168,7 +1194,7 @@ async function runFixSteps(job: FactoryJobRecord, iteration: number, regressed: 
   const estimateUsd = Math.round(plan.length * Math.min(meanStepCost(previous), 1.5) * 100) / 100;
   if (budgetLeftUsd != null && budgetLeftUsd < estimateUsd) {
     await appendFixRecord(job, { v: 1, type: 'round', at: new Date().toISOString(), jobId: job.id, jobName: job.name, iteration, mode: 'steps', issues: issues.length, recipeVersion: recipe.version, planner: 2, fixable: round.fixable, notes: round.notes, skipped: round.skipped, estimateUsd, budgetLeftUsd, steps: [] });
-    await transition(job.id, 'blocked', `Build budget reached: the next fix round needs about $${estimateUsd.toFixed(2)} of AI and $${budgetLeftUsd.toFixed(2)} is left. Raise "Budget per build" in Settings, then press Resume.`);
+    await transition(job.id, 'blocked', `Build budget reached: the next fix round needs about $${estimateUsd.toFixed(2)} of AI and $${budgetLeftUsd.toFixed(2)} is left. Raise "Budget per build" on the AI engine page, then press Resume.`);
     return false;
   }
 
@@ -1254,6 +1280,9 @@ async function runFixSteps(job: FactoryJobRecord, iteration: number, regressed: 
       if (stopped) await noteActivity(workspace, `${stopped} (${failed[0]?.error ?? 'a theme file'})`, `fix-${iteration}`);
       else if (uploaded.length || failed.length) await noteActivity(workspace, `Pushed ${uploaded.length} file(s) the ${where} left unpushed${failed.length ? `; ${failed.length} refused by Shopify (${failed[0].key})` : ''}`, `fix-${iteration}`);
     } catch (error) {
+      // 2026-12-13 (store safety audit): the build's theme is the LIVE theme now (the owner published
+      // it). Stop the run here, before any more of it reaches the live store.
+      if (error instanceof DraftThemeError && error.code === 'live') { stop ??= { status: 'blocked', detail: LIVE_THEME_STOP }; return; }
       await noteActivity(workspace, `Could not check for unpushed files after the ${where}: ${error instanceof Error ? error.message : String(error)}`, `fix-${iteration}`);
     }
   };

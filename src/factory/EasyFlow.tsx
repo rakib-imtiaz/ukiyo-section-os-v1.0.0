@@ -7,6 +7,9 @@ import { BuildScene } from './BuildScene';
 import { WatchVideoButton } from '../SetupVideo';
 import { FRAMEWORK_LABEL, type PreviewRun, type ProjectInfo, type QaEngine } from './types';
 import { brand, isHosted } from '../hosted/mode';
+import { pictureUrl, previewBusy, previewSourceOf, useKeptPreview, type KeptPreview } from './keptPreview';
+// The picture's rules live in keptPreview.ts (tested without a browser); kept here for older imports.
+export { previewBusy, previewKey, previewOpenAction, previewSourceOf, type KeptPreview } from './keptPreview';
 
 /** The one "New build" flow. Short screens, the same on the desktop and online:
  *   1. About your website — name, optional website link, project .zip (or folder).
@@ -22,7 +25,11 @@ import { brand, isHosted } from '../hosted/mode';
 const DRAFT_KEY = 'factory-easy-draft';
 /** Online only: how the customer gets the theme. 'download' builds on a Manasites build store. */
 export type Delivery = 'download' | 'store';
-interface EasyDraft { step: number; storeName: string; siteUrl: string; intakeId: string | null; reactFilesPath: string; info: ProjectInfo | null; sourceKind: 'zip' | 'folder'; confirmed: boolean; qaEngine?: QaEngine; previewId?: string | null; delivery?: Delivery }
+interface EasyDraft { step: number; storeName: string; siteUrl: string; intakeId: string | null; reactFilesPath: string; info: ProjectInfo | null; sourceKind: 'zip' | 'folder'; confirmed: boolean; qaEngine?: QaEngine;
+  /** Old drafts: the confirmed picture's id (read, no longer written). */
+  previewId?: string | null; delivery?: Delivery;
+  /** The kept picture (owner 2026-12-13: Back / Next must not take a new one), and a run the owner said "No" to. */
+  preview?: KeptPreview | null; rejectedId?: string | null }
 const loadDraft = (): Partial<EasyDraft> | null => { try { const raw = localStorage.getItem(DRAFT_KEY); return raw ? JSON.parse(raw) as Partial<EasyDraft> : null; } catch { return null; } };
 /** The saved draft, raw: its screen (0–3), whether the store is set up by hand, and (online) whether
  *  it is a theme-zip build. NewJobWizard turns that into the stepper's "step N of M" (it knows the
@@ -224,43 +231,15 @@ const PREVIEW_PHASE_TEXT: Record<PreviewRun['phase'], string> = {
   stopped: 'Stopped.',
 };
 
-/** Step 2: run the project (or open the link), show the landing page, ask for a yes/no. */
-function PreviewConfirm({ reactFilesPath, siteUrl, canRun, onYes, onNo, onSkip }: { reactFilesPath: string; siteUrl: string; canRun: boolean; onYes: (previewId: string) => void; onNo: () => void; onSkip: () => void }) {
-  const [run, setRun] = useState<PreviewRun | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
+/** Step 2: the project running (or the link opened), the home page's picture, and a yes/no. The run
+ *  itself belongs to the wizard (useKeptPreview): this screen only shows it, so Back / Next never
+ *  start it again and leaving the screen never stops it (owner 2026-12-13). */
+function PreviewConfirm({ run, error, fromFiles, onYes, onNo, onSkip, onRetry, onNewPicture }: {
+  run: PreviewRun | null; error: string | null; fromFiles: boolean;
+  onYes: (previewId: string) => void; onNo: () => void; onSkip: () => void; onRetry: () => void; onNewPicture: () => void;
+}) {
   const [showLog, setShowLog] = useState(false);
-
-  useEffect(() => {
-    let alive = true; let timer: ReturnType<typeof setInterval> | null = null;
-    setRun(null); setError(null);
-    const source = reactFilesPath && canRun ? { path: reactFilesPath } : siteUrl ? { url: siteUrl } : null;
-    if (!source) { setError('Nothing to preview yet.'); return; }
-    // Owner 2026-12-09: leaving this step (Back, Cancel, Try again, another page) stops a preview that
-    // is still going, so it never holds the account's one preview slot. A finished one is kept: the
-    // build may use it (Yes passes its id on).
-    let current: { id: string; finished: boolean } | null = null;
-    void api.startPreview(source).then(({ preview }) => {
-      current = { id: preview.id, finished: ['done', 'failed', 'stopped'].includes(preview.phase) };
-      if (!alive) { if (!current.finished) void api.stopPreview(preview.id).catch(() => {}); return; }
-      setRun(preview);
-      timer = setInterval(() => {
-        void api.previewStatus(preview.id).then(({ preview: next }) => {
-          if (!alive) return;
-          setRun(next);
-          if (['done', 'failed', 'stopped'].includes(next.phase)) { if (current) current.finished = true; if (timer) { clearInterval(timer); timer = null; } }
-        }).catch(() => { /* transient */ });
-      }, 1500);
-    }).catch((caught) => { if (alive) setError(caught instanceof Error ? caught.message : 'Could not start the preview.'); });
-    return () => {
-      alive = false;
-      if (timer) clearInterval(timer);
-      const left = current as { id: string; finished: boolean } | null;
-      if (left && !left.finished) void api.stopPreview(left.id).catch(() => {});
-    };
-  }, [reactFilesPath, siteUrl, canRun, attempt]);
-
-  const busy = run && !['done', 'failed', 'stopped'].includes(run.phase);
+  const busy = previewBusy(run);
   // Older servers only send plain log lines — show those as simple notes.
   const events = run?.events ?? (run?.log ?? []).map((text, index) => ({ at: Date.now() - (run!.log.length - index) * 1000, kind: 'info' as const, text }));
   const packages = (() => { for (let i = events.length - 1; i >= 0; i -= 1) { const m = events[i].text.match(/^(\d+) packages (in place|installed)/) ?? events[i].text.match(/(\d+) packages installed/); if (m) return Number(m[1]); } return null; })();
@@ -269,7 +248,10 @@ function PreviewConfirm({ reactFilesPath, siteUrl, canRun, onYes, onNo, onSkip }
     <Card className="rise-in">
       <CardHeader>
         <CardTitle>Is this your website?</CardTitle>
-        <CardDescription>{reactFilesPath && canRun ? `${brand()} is getting your website ready from the files you uploaded and taking a picture of its home page, so you can make sure it is the right one.` : `${brand()} is opening the link you gave and taking a picture of the home page, so you can make sure it is the right one.`}</CardDescription>
+        {/* The picture can be ready at once now (kept by the wizard): then the text says what it shows. */}
+        <CardDescription>{run?.phase === 'done'
+          ? (fromFiles ? 'This is the home page made from the files you uploaded. Make sure it is the right website.' : 'This is the home page of the link you gave. Make sure it is the right website.')
+          : fromFiles ? `${brand()} is getting your website ready from the files you uploaded and taking a picture of its home page, so you can make sure it is the right one.` : `${brand()} is opening the link you gave and taking a picture of the home page, so you can make sure it is the right one.`}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {error && (
@@ -280,7 +262,7 @@ function PreviewConfirm({ reactFilesPath, siteUrl, canRun, onYes, onNo, onSkip }
         {run && (
           <div className="overflow-hidden rounded-xl border border-border bg-muted/30">
             {run.phase === 'done' && run.hasScreenshot ? (
-              <img src={api.previewScreenshotUrl(run.id)} alt="Home page of your website" className="block aspect-[16/10] w-full bg-white object-cover object-top" />
+              <img src={pictureUrl(run.id)} alt="Home page of your website" className="block aspect-[16/10] w-full bg-white object-cover object-top" />
             ) : busy && run.stages ? (
               <BuildScene stages={run.stages} elapsedSec={run.elapsedSec} packages={packages} />
             ) : (
@@ -291,8 +273,12 @@ function PreviewConfirm({ reactFilesPath, siteUrl, canRun, onYes, onNo, onSkip }
                 {run.phase === 'failed' && run.error && <p className="max-w-md text-[13px] font-medium leading-relaxed text-muted-foreground">{run.error}</p>}
               </div>
             )}
-            {run.phase === 'done' && run.url && (
-              <p className="truncate border-t border-border px-4 py-2.5 text-[12.5px] font-medium text-muted-foreground" title={run.url}><Globe className="mr-1.5 inline size-3.5" />{run.url}</p>
+            {/* The picture's address, and the one way to take it again on purpose (sends `fresh`). */}
+            {run.phase === 'done' && (
+              <div className="ez-shot-foot flex items-center gap-3 border-t border-border px-4 py-2.5 text-[12.5px] font-medium text-muted-foreground">
+                <span className="min-w-0 flex-1 truncate" title={run.url ?? undefined}>{run.url && <><Globe className="mr-1.5 inline size-3.5" />{run.url}</>}</span>
+                <button type="button" className="ez-link shrink-0" onClick={onNewPicture}><RefreshCw className="mr-1 inline size-3.5" aria-hidden />Take a new picture</button>
+              </div>
             )}
           </div>
         )}
@@ -307,7 +293,7 @@ function PreviewConfirm({ reactFilesPath, siteUrl, canRun, onYes, onNo, onSkip }
           {/* Never a dead end: a refused start, a failed or a replaced preview all offer both ways on. */}
           {(error || run?.phase === 'failed' || run?.phase === 'stopped') && (
             <>
-              <Button variant="outline" onClick={() => setAttempt((value) => value + 1)}><RefreshCw /> Try again</Button>
+              <Button variant="outline" onClick={onRetry}><RefreshCw /> Try again</Button>
               <Button variant="ghost" onClick={onSkip}>Skip this check</Button>
             </>
           )}
@@ -324,8 +310,9 @@ function PreviewConfirm({ reactFilesPath, siteUrl, canRun, onYes, onNo, onSkip }
 
 /** `steps`: the flow's stepper labels — the manual store screens draw the same one stepper. */
 export interface ManualHandoff { name: string; reactUrl: string; reactFilesPath: string; steps: string[]; onBack: () => void;
-  /** The confirmed picture of the website's home page, and the pages an uploaded project has (if known). */
-  previewId?: string | null; pages?: string[];
+  /** The picture of the website's home page (null: none yet, or the owner said it is the wrong one),
+   *  whether it is still being taken, and the pages an uploaded project has (if known). */
+  previewId?: string | null; previewBusy?: boolean; pages?: string[];
   /** Online: 'download' skips the store and keys screens (the build runs on a Manasites build store). */
   delivery?: Delivery }
 
@@ -358,13 +345,8 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
   const [confirmed, setConfirmed] = useState(stored?.confirmed ?? false);
   const [attempted, setAttempted] = useState(false);
   const [discardConfirm, setDiscardConfirm] = useState(false);
-  // The picture the owner confirmed ("Yes, that's my website"): the review screen shows it again.
-  const [previewId, setPreviewId] = useState<string | null>(stored?.previewId ?? null);
-
-  useEffect(() => {
-    const draft: EasyDraft = { step, storeName, siteUrl, intakeId, reactFilesPath, info, sourceKind, confirmed, previewId, ...(hosted ? { delivery } : {}) };
-    localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
-  }, [step, storeName, siteUrl, intakeId, reactFilesPath, info, sourceKind, confirmed, previewId, hosted, delivery]);
+  // A run the owner said "No, wrong one" to: never shown on the review.
+  const [rejectedId, setRejectedId] = useState<string | null>(stored?.rejectedId ?? null);
 
   // A link, or the files, or both. No live site: the build compares against the files instead.
   const source = websiteSource(siteUrl, reactFilesPath, Boolean(info?.needsLink));
@@ -374,6 +356,14 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
   // Online, the picture comes from the link when there is one; without one, from the files.
   const canRunProject = canPictureFiles(hosted, siteUrl, reactFilesPath, info);
   const canPreview = canRunProject || Boolean(siteUrl.trim());
+  // The picture is kept by the wizard (owner 2026-12-13), not by its step: see useKeptPreview.
+  const picture = useKeptPreview(canPreview ? previewSourceOf(reactFilesPath, siteUrl, canRunProject) : null, step === 1, stored?.preview ?? null);
+  const shot = picture.run?.phase === 'done' && picture.run.hasScreenshot && picture.run.id !== rejectedId ? picture.run.id : null;
+
+  useEffect(() => {
+    const draft: EasyDraft = { step, storeName, siteUrl, intakeId, reactFilesPath, info, sourceKind, confirmed, preview: picture.kept, rejectedId, ...(hosted ? { delivery } : {}) };
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+  }, [step, storeName, siteUrl, intakeId, reactFilesPath, info, sourceKind, confirmed, picture.kept, rejectedId, hosted, delivery]);
   // The screen after the website: online the delivery choice, on the desktop the store screens.
   const afterWebsite = hosted ? 2 : 3;
 
@@ -389,9 +379,11 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
   };
   const goBack = () => setStep((value) => (value >= 2 && !canPreview ? 0 : value === 3 && !hosted ? 1 : Math.max(0, value - 1)));
 
+  // Cancel: a picture still being taken stops here (and on closing the wizard), never on Back / Next.
   const reset = () => {
+    picture.clear();
     localStorage.removeItem(DRAFT_KEY);
-    setStep(0); setStoreName(''); setSiteUrl(''); setIntakeId(null); setReactFilesPath(''); setInfo(null); setSourceKind('zip'); setConfirmed(false); setAttempted(false); setPreviewId(null); setDelivery('download');
+    setStep(0); setStoreName(''); setSiteUrl(''); setIntakeId(null); setReactFilesPath(''); setInfo(null); setSourceKind('zip'); setConfirmed(false); setAttempted(false); setRejectedId(null); setDelivery('download');
   };
   const dirty = Boolean(storeName || siteUrl || reactFilesPath || step > 0);
 
@@ -399,7 +391,7 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
   const manualScreens = step === 3;
 
   return (
-    <div className="relative mx-auto flex w-full max-w-2xl flex-col gap-6">
+    <div className="ez-flow relative mx-auto flex w-full max-w-2xl flex-col gap-6">
       <div className="rise-in">
         <h2 className="text-2xl font-bold tracking-tight">Build a Shopify theme from your website</h2>
         <p className="mt-1 text-[14.5px] font-medium leading-relaxed text-muted-foreground">{hosted ? 'Give your project a name, your website’s files and its link. Then choose how you get the theme: download it as a zip, or send it to your Shopify store.' : 'Give your project a name and your website. Then connect your Shopify store with the two keys of its app, and Manasites builds the theme in it.'}</p>
@@ -444,10 +436,12 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
 
       {step === 1 && (
         <PreviewConfirm
-          reactFilesPath={reactFilesPath} siteUrl={siteUrl.trim()} canRun={canRunProject}
-          onYes={(id) => { setConfirmed(true); setPreviewId(id); setStep(afterWebsite); }}
-          onNo={() => { setConfirmed(false); setStep(0); toast.push({ title: 'No problem', detail: 'Upload the right project (or fix the link) and try again.', variant: 'default' }); }}
+          run={picture.run} error={picture.error} fromFiles={Boolean(reactFilesPath && canRunProject)}
+          onYes={() => { setConfirmed(true); setRejectedId(null); setStep(afterWebsite); }}
+          onNo={() => { setConfirmed(false); setRejectedId(picture.run?.id ?? null); setStep(0); toast.push({ title: 'No problem', detail: 'Upload the right project (or fix the link) and try again.', variant: 'default' }); }}
           onSkip={() => { setConfirmed(false); setStep(afterWebsite); }}
+          onRetry={picture.retake}
+          onNewPicture={() => { setRejectedId(null); picture.retake(); }}
         />
       )}
 
@@ -476,7 +470,7 @@ export function EasyFlow({ onCreated, onCancel, renderManual }: {
         </Card>
       )}
 
-      {manualScreens && renderManual?.({ name: storeName.trim(), reactUrl: siteUrl.trim(), reactFilesPath, steps: stepLabels, previewId: confirmed ? previewId : null, pages: info?.pages ?? [], delivery: hosted ? delivery : undefined, onBack: () => setStep(hosted ? 2 : canPreview ? 1 : 0) })}
+      {manualScreens && renderManual?.({ name: storeName.trim(), reactUrl: siteUrl.trim(), reactFilesPath, steps: stepLabels, previewId: shot, previewBusy: Boolean(picture.run && previewBusy(picture.run)), pages: info?.pages ?? [], delivery: hosted ? delivery : undefined, onBack: () => setStep(hosted ? 2 : canPreview ? 1 : 0) })}
 
       {!manualScreens && <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">

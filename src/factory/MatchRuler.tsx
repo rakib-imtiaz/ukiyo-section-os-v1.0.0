@@ -5,6 +5,7 @@
 // reduced motion: it simply shows the value.
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useReducedMotion } from './fx';
+import { matchPct } from './match';
 
 export function MatchRuler({ value, target, history, size = 'lg', label = 'Match', caption, className }: {
   /** 0–1, or null before the first check. */
@@ -19,7 +20,7 @@ export function MatchRuler({ value, target, history, size = 'lg', label = 'Match
   className?: string;
 }) {
   const reduced = useReducedMotion();
-  const pct = value == null ? null : Math.round(Math.min(1, Math.max(0, value)) * 100);
+  const pct = value == null ? null : matchPct(value);
   const goal = Math.round(target * 100);
   const [shown, setShown] = useState(() => (reduced ? pct ?? 0 : 0));
   const [first, setFirst] = useState(true);
@@ -55,7 +56,7 @@ export function MatchRuler({ value, target, history, size = 'lg', label = 'Match
     };
   }, [pct, goal, reduced]);
 
-  const ghosts = (history ?? []).slice(0, -1).map((score) => Math.round(Math.min(1, Math.max(0, score)) * 100));
+  const ghosts = (history ?? []).slice(0, -1).map((score) => matchPct(score));
   const reached = pct != null && pct >= goal;
   return (
     <div className={`mm-match mm-match--${size}${className ? ` ${className}` : ''}`}>
@@ -108,7 +109,7 @@ function Count({ to, reduced }: { to: number; reduced: boolean }) {
 
 /** Compact bar for lists (build cards, pages): the value, the target tick, no labels. */
 export function MiniRuler({ value, target, className }: { value: number | null; target: number; className?: string }) {
-  const pct = value == null ? 0 : Math.round(Math.min(1, Math.max(0, value)) * 100);
+  const pct = value == null ? 0 : matchPct(value);
   return (
     <span className={`mm-mini${value != null && value >= target ? ' is-reached' : ''}${className ? ` ${className}` : ''}`} style={{ '--v': pct, '--target': Math.round(target * 100) } as CSSProperties} aria-hidden>
       <i />

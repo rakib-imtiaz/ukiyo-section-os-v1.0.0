@@ -3,7 +3,7 @@ import { Activity, ArrowLeft, Code2, Eye, LayoutGrid, Link2, Loader2, MessagesSq
 import { Badge, ConfirmDialog, DropdownMenu, Select, Sheet, Skeleton, Tabs, useToast } from './ui';
 import { CostMeter, openBudgetSettings } from './CostMeter';
 import { WhatsDifferent } from './WhatsDifferent';
-import { friendlyError, isBudgetStop, matchMeter, startRefusal, visibleTabs, type PanelTab } from './panelModel';
+import { friendlyError, isBudgetStop, matchMeter, shortWorkText, startRefusal, visibleTabs, type PanelTab } from './panelModel';
 import './build-panel.css';
 import { api, usePoll } from './api';
 import { ActivityFeed } from './ActivityFeed';
@@ -11,18 +11,20 @@ import { LiveCode } from './LiveCode';
 import { BuildChat } from './BuildChat';
 import { BuildProgressCard } from './BuildProgressCard';
 import { CheckPanel } from './CheckPanel';
-import { StorePasswordFix } from './StorePasswordFix';
+import { STORE_PASSWORD_RESUME_TEXT, StorePasswordFix } from './StorePasswordFix';
 import { CompareView } from './CompareView';
 import { MatchRuler } from './MatchRuler';
 import {
   STATUS_META, issueKindMeta,
-  type InteractionsReport, type Iteration, type Job, type ThemeExportState, type QaIssue, type QaSubscores, type SectionsReport, blockedHint, buildActions, isBuilding, isDownloadJob, plainDetail, plainRoundStatus, rebuildText, isDeveloperMode } from './types';
+  type ActivityEvent, type InteractionsReport, type Iteration, type Job, type ThemeExportState, type QaIssue, type QaSubscores, type SectionsReport, blockedHint, buildActions, isBuilding, isDownloadJob, plainDetail, plainRoundStatus, rebuildText, isDeveloperMode } from './types';
 import { openTerminalSession } from '../TerminalPane';
 import { openBrowserCompare } from '../BrowserPane';
 import { brand, isHosted, money } from '../hosted/mode';
 import { AddCreditsPrompt } from '../hosted/CreditsPill';
 import { BudgetDialog, dollars } from '../hosted/BudgetDialog';
 import { hostedApi } from '../hosted/api';
+import { copyText } from '../copy-text';
+import { matchPct } from './match';
 
 /** Best-available Shopify preview URL for a job: prefer an explicit preview URL or dev theme id
  * if the job detail payload carries one (backend-dependent), else the store URL as-is. */
@@ -235,7 +237,7 @@ function SubscoreChips({ breakdown }: { breakdown: Record<string, unknown> | nul
       {shown.map(([label, value]) => (
         <span key={label} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-bold text-muted-foreground">
           {label}
-          <span className="tabular-nums text-foreground">{Math.round(value * 100)}%</span>
+          <span className="tabular-nums text-foreground">{matchPct(value)}%</span>
         </span>
       ))}
     </span>
@@ -370,14 +372,59 @@ function IssuesTab({ jobId, reports }: { jobId: string; reports: string[] }) {
   );
 }
 
+/**
+ * Keeps the page from getting shorter under the pointer (owner 2026-12-13: switching "Live activity"
+ * off near the end of the page pulled everything down by the feed's height). The build page's main
+ * column keeps at least the height that is on screen now, and gives it back only as the page scrolls
+ * up, so nothing on screen moves.
+ */
+const heldPages = new WeakMap<HTMLElement, () => void>();
+function holdPageHeight(from: HTMLElement | null): () => void {
+  const box = from?.closest<HTMLElement>('.bpage-main');
+  const scroller = box?.closest<HTMLElement>('.glass-main');
+  if (!box || !scroller) return () => {};
+  const onScreen = () => Math.ceil(scroller.getBoundingClientRect().bottom - box.getBoundingClientRect().top);
+  // Measure while an earlier hold still applies: without it the page gets shorter first and the
+  // scroll position jumps up.
+  let held = Math.min(box.offsetHeight, onScreen());
+  heldPages.get(box)?.();
+  box.style.minHeight = `${held}px`;
+  const lower = () => {
+    held = Math.min(held, onScreen());
+    if (held <= 0) release(); else box.style.minHeight = `${held}px`;
+  };
+  const release = () => {
+    scroller.removeEventListener('scroll', lower);
+    if (heldPages.get(box) !== release) return;
+    box.style.minHeight = '';
+    heldPages.delete(box);
+  };
+  scroller.addEventListener('scroll', lower, { passive: true });
+  heldPages.set(box, release);
+  return release;
+}
+
+/** The last feed per build: a tab switch draws it at once instead of an empty box that then grows. */
+const lastActivity = new Map<string, { events: ActivityEvent[]; streaming: boolean }>();
+
 const LIVE_KEY = 'manasites-live-activity';
-/** On/off live feed of what the build is doing (remembered per browser; on by default). */
+/** On/off live feed of what the build is doing (remembered per browser; on by default). The feed
+ *  grows and shrinks in place (about 200 ms, none with reduced motion), and the switch stays put. */
 function LiveActivity({ jobId, running }: { jobId: string; running: boolean }) {
   const [on, setOn] = useState(() => { try { return localStorage.getItem(LIVE_KEY) !== 'off'; } catch { return true; } });
-  const toggle = () => setOn((value) => { const next = !value; try { localStorage.setItem(LIVE_KEY, next ? 'on' : 'off'); } catch { /* private mode */ } return next; });
-  const { data, error } = usePoll(() => (on ? api.activity(jobId) : Promise.resolve(null)), running ? 3000 : 15000, [jobId, on]);
+  const self = useRef<HTMLDivElement>(null);
+  const release = useRef<() => void>(() => {});
+  // Another tab gets its own height (Live code sizes its box to the window).
+  useEffect(() => () => release.current(), []);
+  const toggle = () => {
+    release.current = holdPageHeight(self.current);
+    setOn((value) => { const next = !value; try { localStorage.setItem(LIVE_KEY, next ? 'on' : 'off'); } catch { /* private mode */ } return next; });
+  };
+  const { data: fetched, error } = usePoll(() => (on ? api.activity(jobId) : Promise.resolve(null)), running ? 3000 : 15000, [jobId, on]);
+  if (fetched) lastActivity.set(jobId, fetched);
+  const data = fetched ?? lastActivity.get(jobId) ?? null;
   return (
-    <div className="mb-5 flex flex-col gap-3">
+    <div ref={self} className="mb-5 flex flex-col">
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-[14px] font-bold">Live activity</p>
@@ -385,8 +432,11 @@ function LiveActivity({ jobId, running }: { jobId: string; running: boolean }) {
         </div>
         <button type="button" role="switch" aria-checked={on} aria-label="Show live activity" onClick={toggle} className={`gs-switch${on ? ' is-on' : ''}`}><b /></button>
       </div>
-      {on && <ActivityFeed events={data?.events ?? []} live={running} title="What the build is doing" emptyText={error ? (isHosted() ? 'Live activity is not available for this build right now. The build keeps working in the meantime.' : 'Live activity is not available yet — it switches on the next time Manasites restarts (restarting now would stop this build). The build keeps working in the meantime.') : running ? 'Waiting for the build to write its first files…' : 'No activity recorded for this build.'} />}
-      {on && data && !data.streaming && running && <p className="text-[12px] font-medium text-muted-foreground">This build started before step-by-step streaming was switched on, so only the files it writes are shown. New builds show every step.</p>}
+      {/* Stays in the page while off, so it can close and open smoothly (build-panel.css jd-fold). */}
+      <div className={`jd-fold${on ? ' is-open' : ''}`} aria-hidden={!on}><div className="jd-fold__inner">
+        <ActivityFeed events={data?.events ?? []} live={running && on} title="What the build is doing" emptyText={error ? (isHosted() ? 'Live activity is not available for this build right now. The build keeps working in the meantime.' : 'Live activity is not available yet — it switches on the next time Manasites restarts (restarting now would stop this build). The build keeps working in the meantime.') : running ? 'Waiting for the build to write its first files…' : 'No activity recorded for this build.'} />
+        {data && !data.streaming && running && <p className="mt-3 text-[12px] font-medium text-muted-foreground">This build started before step-by-step streaming was switched on, so only the files it writes are shown. New builds show every step.</p>}
+      </div></div>
     </div>
   );
 }
@@ -588,7 +638,7 @@ export function JobDetail({ jobId, onClose, onNavigate, page = false }: { jobId:
   }, [job]);
   const meta = job ? STATUS_META[job.status] : null;
 
-  // The theme zip, for the ⋯ menu: offered only once it exists.
+  // The theme zip, for the button under the route: offered only once it exists.
   const [zip, setZip] = useState<ThemeExportState | null>(null);
   useEffect(() => {
     if (!job?.id) return;
@@ -654,8 +704,8 @@ export function JobDetail({ jobId, onClose, onNavigate, page = false }: { jobId:
   const copyLink = async () => {
     if (!job) return;
     const link = `${window.location.origin}${window.location.pathname}#builds/${encodeURIComponent(job.id)}`;
-    try { await navigator.clipboard.writeText(link); toast.push({ title: 'Build link copied', detail: 'Anyone signed in to this account can open it.', variant: 'default' }); }
-    catch { toast.push({ title: 'Could not copy the link', detail: link, variant: 'warning' }); }
+    if (await copyText(link)) toast.push({ title: 'Build link copied', detail: 'Anyone signed in to this account can open it.', variant: 'default' });
+    else toast.push({ title: 'Could not copy the link', detail: link, variant: 'warning' });
   };
 
   // Same state rules as the Dashboard card menu (mirrors the server's checks).
@@ -686,7 +736,7 @@ export function JobDetail({ jobId, onClose, onNavigate, page = false }: { jobId:
         <div className="pb-budget__choices">
           <div className="pb-budget__choice">
             <b>Raise the budget and carry on</b>
-            <span>{raised ? `This build’s budget is now ${money(current.cost!.budgetUsd)}, so ${money(left)} is left.` : isHosted() ? 'Pick a new budget for this build. It carries on from where it stopped.' : 'Raise "Budget per build" in Settings, then come back and press Resume.'}</span>
+            <span>{raised ? `This build’s budget is now ${money(current.cost!.budgetUsd)}, so ${money(left)} is left.` : isHosted() ? 'Pick a new budget for this build. It carries on from where it stopped.' : 'Raise "Budget per build" on the AI engine page, then come back and press Resume.'}</span>
             {raised && resumable
               ? <button type="button" className="jd-btn jd-btn--primary" disabled={acting} onClick={() => { setTab('code'); void act('Build resumed', 'Could not resume the build', () => api.retry(current.id)); }}><Play /> Resume</button>
               : <button type="button" className="jd-btn jd-btn--primary" onClick={() => (isHosted() ? askBudget(current) : openBudgetSettings(onClose))}><Settings2 /> Raise budget</button>}
@@ -726,10 +776,12 @@ export function JobDetail({ jobId, onClose, onNavigate, page = false }: { jobId:
       const ownerCheck = current.estimate?.promise === true && /^We paused this build to check it/.test(current.status_detail ?? '');
       return (
         <div className={`rounded-xl border p-4 text-[13.5px] font-semibold leading-6 ${current.status === 'blocked' ? 'border-warning/40 bg-warning/10 text-warning' : 'border-destructive/40 bg-destructive/10 text-destructive'}`}>
-          <p>{friendlyError(plainDetail(current.status_detail)) || 'The build stopped.'}</p>
+          <p>{current.store_password_resume && !isHosted() ? STORE_PASSWORD_RESUME_TEXT : friendlyError(plainDetail(current.status_detail)) || 'The build stopped.'}</p>
           {/* The check saw only the store's password page: ask for the password right here. */}
           {current.needs_store_password
-            ? <StorePasswordFix busy={acting} onSave={(password) => act('Store password saved. The check is running.', 'Could not save the store password', async () => { await api.storefrontPassword(current.id, password); await api.check(current.id); })} />
+            ? (current.store_password_resume
+              ? <StorePasswordFix busy={acting} actionLabel="Save and resume" onSave={(password) => act('Store password saved. The build carries on.', 'Could not save the store password', async () => { await api.storefrontPassword(current.id, password); await api.retry(current.id); })} />
+              : <StorePasswordFix busy={acting} onSave={(password) => act('Store password saved. The check is running.', 'Could not save the store password', async () => { await api.storefrontPassword(current.id, password); await api.check(current.id); })} />)
             : ownerCheck ? <p className="mt-1 font-medium text-muted-foreground">The Manasites team has been told. You don’t need to do anything.</p>
             : <p className="mt-1 font-medium text-muted-foreground">{current.status === 'blocked' ? blockedHint(current.status_detail) : isDownloadJob(current) ? 'Press Retry to try again. Anything already built is kept.' : 'Press Retry to try again. Anything already built on the draft theme is kept.'}</p>}
           {/* Online: a run that failed on our side is not charged (server/hosted/billing.ts waiveFor). */}
@@ -767,9 +819,11 @@ export function JobDetail({ jobId, onClose, onNavigate, page = false }: { jobId:
     const previous = shownBefore.current;
     shownBefore.current = shownTab;
     if (previous == null || previous === shownTab || !panelBody.current) return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    // None with reduced motion or with Animations off (html[data-motion=off]).
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'off') return;
+    // A short fade (owner 2026-12-13: "no smooth transitions"): about 180 ms, the parts a little after each other.
     panelBody.current.querySelectorAll<HTMLElement>(page ? '.bpage-main > :not(.jd-bar)' : ':scope > .job-tabs ~ *').forEach((part, index) => {
-      part.animate?.([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 280, delay: Math.min(index, 3) * 40, easing: 'cubic-bezier(.32, .72, 0, 1)', fill: 'backwards' });
+      part.animate?.([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 180, delay: Math.min(index, 3) * 25, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' });
     });
   }, [shownTab, page]);
   const meter = job ? matchMeter(job) : null;
@@ -801,21 +855,55 @@ export function JobDetail({ jobId, onClose, onNavigate, page = false }: { jobId:
               ? <span className="mm-tag mm-tag--draft" title="When the build finishes, you download the theme as a zip and import it in Shopify. Your current theme stays live until you publish.">Theme zip</span>
               : <span className="mm-tag mm-tag--draft" title={`Builds go to the unpublished theme “${job.dev_theme_name}”. Your current theme stays live until you publish.`}>Draft theme</span>}
           </div>
-          {/* Store / Shopify admin / Themes: small links under the route (design 04 keeps the header slim). */}
-          {!download && <div className="jd-links">
-            <button type="button" className="jd-link" title="The live store, as shoppers see it" onClick={() => window.open(job.store_url, '_blank', 'noopener')}>
-              <Store className="jd-link__icon" />
-              <span><small>Store</small><b>Storefront <ExternalLink className="size-3.5" /></b></span>
-            </button>
-            <button type="button" className="jd-link" title={hosted ? "The store's Shopify admin, in a new tab" : "The store's Shopify admin — opens in the Manasites window, signed in to the account that owns it"} onClick={() => void openAdmin('')}>
-              <LayoutGrid className="jd-link__icon" />
-              <span><small>Shopify</small><b>Admin</b></span>
-            </button>
-            <button type="button" className="jd-link" title={`The store's themes — the draft theme ${brand()} builds shows up here, ready to preview and publish`} onClick={() => void openAdmin('/themes')}>
-              <Palette className="jd-link__icon" />
-              <span><small>Theme</small><b>Themes</b></span>
-            </button>
-          </div>}
+          {/* Every place to go, as small buttons under the route (owner 2026-12-13: "shift these items to
+              here"; they sat behind the "…" menu). The row wraps on a narrow window. */}
+          <div className="jd-links">
+            {!download && <>
+              <button type="button" className="jd-link" title="The live store, as shoppers see it" onClick={() => window.open(job.store_url, '_blank', 'noopener')}>
+                <Store className="jd-link__icon" />
+                <span><small>Store</small><b>Storefront <ExternalLink className="size-3.5" /></b></span>
+              </button>
+              <button type="button" className="jd-link" title="The store's Shopify admin, in your browser" onClick={() => void openAdmin('')}>
+                <LayoutGrid className="jd-link__icon" />
+                <span><small>Shopify</small><b>Admin <ExternalLink className="size-3.5" /></b></span>
+              </button>
+              <button type="button" className="jd-link" title={`The store's themes — the draft theme ${brand()} builds shows up here, ready to preview and publish`} onClick={() => void openAdmin('/themes')}>
+                <Palette className="jd-link__icon" />
+                <span><small>Theme</small><b>Themes <ExternalLink className="size-3.5" /></b></span>
+              </button>
+              {/* The draft theme on the customer's own store (never a Manasites build store). */}
+              <button type="button" className="jd-link" title={themeId ? 'The unpublished draft theme on your store' : 'Opens your store; the preview link works once the draft theme is found'} onClick={() => window.open(shopifyPreviewUrl(job, themeId), '_blank', 'noopener')}>
+                <Eye className="jd-link__icon" />
+                <span><small>Draft</small><b>Preview draft theme <ExternalLink className="size-3.5" /></b></span>
+              </button>
+            </>}
+            {/* A build from uploaded files has no live address to open (its local one is gone between runs). */}
+            {!job.referenceLabel && (
+              <button type="button" className="jd-link" title={job.react_url} onClick={() => window.open(job.react_url, '_blank', 'noopener')}>
+                <Globe className="jd-link__icon" />
+                <span><small>Source</small><b>Open website <ExternalLink className="size-3.5" /></b></span>
+              </button>
+            )}
+            {zipReady && (
+              <a className="jd-link" href={api.themeZipUrl(job.id)} download={zipReady.result.fileName} title={`${zipReady.result.files} files, made ${new Date(zipReady.result.exportedAt).toLocaleString()}`}>
+                <Download className="jd-link__icon" />
+                <span><small>Theme</small><b>Download theme zip</b></span>
+              </a>
+            )}
+            {hosted && (
+              <button type="button" className="jd-link" title="A link that opens this build" onClick={() => void copyLink()}>
+                <Link2 className="jd-link__icon" />
+                <span><small>Share</small><b>Copy build link</b></span>
+              </button>
+            )}
+            {/* Desktop only: the build's folder on this computer. */}
+            {!hosted && (
+              <button type="button" className="jd-link" title={job.workspace_path} onClick={() => void fetch('/api/workspace/open-folder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: job.workspace_path }) })}>
+                <FolderOpen className="jd-link__icon" />
+                <span><small>Files</small><b>Open project folder</b></span>
+              </button>
+            )}
+          </div>
         </div>
         {/* Hidden until there is a score; then the goal is a labelled marker, not a second number. */}
         {meter && <MatchRuler className="mm-jd-head__match pb-match" value={meter.value} target={job.score_threshold} caption={meter.caption} history={job.score_history.map((entry) => entry.score)} />}
@@ -833,24 +921,19 @@ export function JobDetail({ jobId, onClose, onNavigate, page = false }: { jobId:
           </button>
         )}
         {can?.stop && <button type="button" disabled={acting} className="jd-btn jd-btn--danger" title="Stop this build" onClick={() => setConfirmCancel(true)}><Square /> Stop</button>}
-        <DropdownMenu
-          label="More actions"
-          triggerClassName="jd-more"
-          trigger={<MoreHorizontal className="size-4" />}
-          items={[
-            // A build from uploaded files has no live address to open (its local one is gone between runs).
-            ...(job.referenceLabel ? [] : [{ label: 'Open website', icon: <Globe />, title: job.react_url, onSelect: () => window.open(job.react_url, '_blank', 'noopener') }]),
-            // A store build's draft theme, on the customer's own store (never a Manasites build store).
-            ...(!download ? [{ label: 'Preview draft theme', icon: <Eye />, title: themeId ? 'The unpublished draft theme on your store' : 'Opens your store; the preview link works once the draft theme is found', onSelect: () => window.open(shopifyPreviewUrl(job, themeId), '_blank', 'noopener') }] : []),
-            ...(zipReady ? [{ label: 'Download theme zip', icon: <Download />, title: `${zipReady.result.files} files, made ${new Date(zipReady.result.exportedAt).toLocaleString()}`, onSelect: () => { const link = document.createElement('a'); link.href = api.themeZipUrl(job.id); link.download = zipReady.result.fileName; document.body.appendChild(link); link.click(); link.remove(); } }] : []),
-            ...(hosted ? [{ label: 'Copy build link', icon: <Link2 />, title: 'A link that opens this build', onSelect: () => void copyLink() }] : []),
-            ...(isHosted() ? [] : [{ label: 'Open project folder', icon: <FolderOpen />, title: job.workspace_path, onSelect: () => void fetch('/api/workspace/open-folder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: job.workspace_path }) }) }]),
-            ...(devMode ? [
+        {/* Only the developer tools are left behind "…" (the rest are buttons under the route), so it
+            shows only in developer mode. */}
+        {devMode && (
+          <DropdownMenu
+            label="Developer tools"
+            triggerClassName="jd-more"
+            trigger={<MoreHorizontal className="size-4" />}
+            items={[
               { label: 'Compare side by side', icon: <Columns2 />, onSelect: () => { openBrowserCompare({ reactUrl: job.react_url, shopifyUrl: shopifyPreviewUrl(job) }); onNavigate?.('browser'); } },
               { label: 'Terminal in project', icon: <TerminalSquare />, onSelect: () => { openTerminalSession({ cwd: job.workspace_path, label: job.slug }); onNavigate?.('terminal'); } },
-            ] : []),
-          ]}
-        />
+            ]}
+          />
+        )}
       </div>
       </header>
   ) : null;
@@ -890,7 +973,7 @@ export function JobDetail({ jobId, onClose, onNavigate, page = false }: { jobId:
               : running && (
                 <div className="jd-bar__now" role="status">
                   <Loader2 className="jd-spin" aria-hidden />
-                  <p><b>Building now</b><span>{plainDetail(job.status_detail) || 'Getting ready…'}</span></p>
+                  <p><b>Building now</b><span>{shortWorkText(plainDetail(job.status_detail) ?? '') || 'Getting ready…'}</span></p>
                 </div>
               )}
           </div>

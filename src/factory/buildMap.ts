@@ -10,7 +10,7 @@
 // (factory/sections-N.json, factory/interactions-N.json) and Live code's recent files.
 import { ISSUE_PRIORITY, sectionOf, type InteractionsFile, type SectionsFile, type SectionsPage } from './match';
 import { issueKey, pageLabel, plainIssue } from './differences';
-import { checkStageText, isNotFoundName, progressCounts, type CheckProgress, type ProgressCounts } from './panelModel';
+import { checkStageText, isNotFoundName, progressCounts, shortWorkText, type CheckProgress, type ProgressCounts } from './panelModel';
 import type { BuildProgress, BuildStep, Iteration, Job, JobStatus, QaIssue } from './types';
 
 // ---------------------------------------------------------------------------------------------
@@ -537,7 +537,7 @@ export function buildMapView(input: BuildMapInput): BuildMapView {
   const pagesLeft = counts.pagesTotal != null ? counts.pagesTotal - counts.pagesDone : null;
   const step = progress.step;
   let line = running
-    ? (step ? (stepNumber ? `Step ${stepNumber}: ${step.label}` : `Step: ${step.label}`) : stepTotals && stepTotals.total ? `${stepTotals.done} of ${stepTotals.total} steps done` : counts.pagesTotal ? 'Building the pages' : counts.files > 0 ? 'Writing the theme' : 'Planning the pages first')
+    ? (step ? (stepNumber ? `Step ${stepNumber}: ${shortWorkText(step.label)}` : `Step: ${shortWorkText(step.label)}`) : stepTotals && stepTotals.total ? `${stepTotals.done} of ${stepTotals.total} steps done` : counts.pagesTotal ? 'Building the pages' : counts.files > 0 ? 'Writing the theme' : 'Planning the pages first')
     : allPagesBuilt && job.last_score != null ? `Every planned page is built. The latest check: ${Math.round(job.last_score * 100)}% match.`
     : allPagesBuilt ? 'Every planned page is built. Run a check to see how well it matches.'
     : pagesLeft != null && pagesLeft > 0 ? `${pagesLeft} page${pagesLeft === 1 ? '' : 's'} still to build` : progress.planned ? 'Not finished' : 'Not planned yet';

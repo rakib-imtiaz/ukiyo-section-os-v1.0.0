@@ -1,35 +1,69 @@
-/* The short new-build review (ReviewSummary.tsx). Theme colours only, so white, dark and the desktop
-   look all work. */
+/* The new-build review (ReviewSummary.tsx, redesign 2026-12-13). Theme colours only, so white, dark and
+   the desktop look all work. Left: the website's picture in a browser frame; right: one flat list. */
 .rv { display: flex; flex-direction: column; gap: 12px; container-type: inline-size; }
-.rv-card { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 24px; padding: 18px; border: 1px solid var(--mm-line, var(--border)); border-radius: 16px; background: var(--mm-surface, var(--card)); }
-@container (max-width: 700px) { .rv-card { grid-template-columns: minmax(0, 1fr); } }
-.rv-shot { position: relative; margin: 0; overflow: hidden; aspect-ratio: 16 / 11; border: 1px solid var(--mm-line, var(--border)); border-radius: 12px; background: var(--mm-surface-2, var(--muted)); }
-.rv-shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; transition: transform 6s ease; }
-.rv-card:hover .rv-shot img { transform: translateY(-6%) scale(1.02); }
-.rv-shot__none { display: grid; place-items: center; width: 100%; height: 100%; color: var(--mm-muted, var(--muted-foreground)); }
-.rv-shot__none svg { width: 28px; height: 28px; }
-.rv-main { display: flex; flex-direction: column; min-width: 0; }
+.rv-card { display: grid; grid-template-columns: minmax(0, 1fr) clamp(280px, 40%, 460px); align-items: start; gap: 28px; padding: 20px; border: 1px solid var(--mm-line, var(--border)); border-radius: 16px; background: var(--mm-surface, var(--card)); }
+/* Side by side, the picture stays in view while the list (and the options in it) scroll. */
+.rv-card > .rv-browser { position: sticky; top: 12px; }
+/* Under a sticky top bar (the desktop app, a phone): below it. */
+.glass-main:has(> .glass-topbar) .rv-card > .rv-browser { top: 80px; }
+/* Narrower than a laptop column: the picture on top, the list under it. */
+@container (max-width: 640px) { .rv-card { grid-template-columns: minmax(0, 1fr); gap: 20px; } .rv-card > .rv-browser { position: static; } }
+@container (max-width: 480px) { .rv-card { padding: 14px; gap: 16px; } }
+
+/* The browser frame: three dots, the address, the picture (16:10, top of the page). */
+.rv-browser { margin: 0; min-width: 0; overflow: hidden; border: 1px solid var(--mm-line, var(--border)); border-radius: 12px; background: var(--mm-surface-2, var(--muted)); }
+.rv-browser__bar { display: flex; align-items: center; gap: 12px; height: 38px; padding: 0 12px; border-bottom: 1px solid var(--mm-line, var(--border)); background: var(--mm-surface, var(--card)); }
+.rv-browser__dots { display: inline-flex; flex: none; gap: 6px; }
+.rv-browser__dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--mm-line, var(--border)); }
+.rv-browser__addr { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; max-width: 520px; height: 26px; margin: 0 auto; padding: 0 10px; border-radius: 7px; background: var(--mm-surface-2, var(--muted)); color: var(--mm-muted, var(--muted-foreground)); font-size: 12.5px; font-weight: 500; }
+.rv-browser__addr svg { flex: none; width: 13px; height: 13px; }
+.rv-browser__addr span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rv-browser__view { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: #fff; }
+.rv-browser__view img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0%; transition: object-position 6s ease; }
+/* On hover the picture slowly scrolls down the page a little (no gap at the bottom). */
+.rv-browser:hover .rv-browser__view img { object-position: 50% 35%; }
+.rv-browser__none { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; padding: 20px; background: var(--mm-surface-2, var(--muted)); color: var(--mm-muted, var(--muted-foreground)); text-align: center; }
+.rv-browser__none svg { width: 26px; height: 26px; margin-bottom: 4px; }
+.rv-browser__none b { color: var(--mm-text, var(--foreground)); font-size: 14px; font-weight: 600; }
+.rv-browser__none span { max-width: 320px; font-size: 12.5px; line-height: 1.5; }
+.rv-spin { animation: rv-spin 1s linear infinite; }
+@keyframes rv-spin { to { transform: rotate(360deg); } }
+
+/* The summary: an eyebrow, the name, then flat rows (label | value) with hairlines between. */
+.rv-side { display: flex; flex-direction: column; min-width: 0; container-type: inline-size; }
 .rv-eyebrow { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--mm-muted, var(--muted-foreground)); font-size: 12px; font-weight: 600; }
 .rv-eyebrow::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #d9f24a; box-shadow: 0 0 0 1.5px var(--mm-text, var(--foreground)); }
-.rv-title { margin: 6px 0 0; font: 600 22px/1.2 var(--mm-head, inherit); letter-spacing: -.02em; overflow-wrap: anywhere; }
-.rv-link { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; color: var(--mm-muted, var(--muted-foreground)); font-size: 13px; overflow-wrap: anywhere; }
-.rv-link svg { flex: none; width: 14px; height: 14px; }
-/* Always 2 × 2 (live 2026-12-09: auto-fit put 3 tiles on a row and "You get" alone below). */
-.rv-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 18px 0 0; padding: 0; list-style: none; }
-.rv-tile { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 7px; row-gap: 2px; align-items: center; align-content: start; padding: 12px 14px; border: 1px solid var(--mm-line, var(--border)); border-radius: 12px; background: var(--mm-surface-2, var(--muted)); animation: rv-in .45s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(var(--i, 0) * 70ms + 80ms); transition: border-color .18s ease, transform .18s ease; }
-.rv-tile:hover { border-color: var(--mm-line-strong, var(--border)); transform: translateY(-1px); }
-.rv-tile > svg { grid-row: 1; width: 22px; height: 22px; padding: 4px; border-radius: 6px; background: var(--mm-surface, var(--card)); box-shadow: inset 0 0 0 1px var(--mm-line, var(--border)); color: var(--mm-text, var(--foreground)); }
-.rv-tile__label { color: var(--mm-muted, var(--muted-foreground)); font-size: 11.5px; font-weight: 600; }
-.rv-tile__value, .rv-tile__note, .rv-tile__more { grid-column: 1 / -1; }
-.rv-tile__value { margin-top: 6px; font-size: 17px; font-weight: 650; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
-.rv-tile__note, .rv-tile__more { justify-self: start; color: var(--mm-muted, var(--muted-foreground)); font-size: 12px; }
-.rv-tile__more { padding: 0; border: 0; background: none; color: var(--mm-text, var(--foreground)); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
-.rv-tile.is-warn { border-color: color-mix(in srgb, #e0a100 45%, transparent); background: color-mix(in srgb, #e0a100 8%, transparent); }
-.rv-tile.is-warn > svg { color: #b07a00; }
+.rv-title { margin: 6px 0 0; font: 650 24px/1.2 var(--mm-head, inherit); letter-spacing: -.02em; overflow-wrap: anywhere; }
+.rv-list { display: flex; flex-direction: column; margin: 16px 0 0; padding: 0; border-top: 1px solid var(--mm-line, var(--border)); list-style: none; }
+.rv-row { display: grid; grid-template-columns: 118px minmax(0, 1fr); column-gap: 14px; align-items: baseline; padding: 11px 0; border-bottom: 1px solid var(--mm-line, var(--border)); font-size: 13.5px; animation: rv-in .4s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(var(--i, 0) * 45ms + 60ms); }
+/* A narrow list (a phone, a small window): the label goes above its value. */
+@container (max-width: 360px) { .rv-row { grid-template-columns: minmax(0, 1fr); row-gap: 3px; } .rv-title { font-size: 20px; } }
+.rv-row__label { display: inline-flex; align-items: center; gap: 7px; color: var(--mm-muted, var(--muted-foreground)); font-size: 12.5px; font-weight: 600; }
+.rv-row__label svg { flex: none; width: 15px; height: 15px; transform: translateY(2px); }
+.rv-row__value { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; color: var(--mm-text, var(--foreground)); font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
+.rv-num { font-weight: 650; font-variant-numeric: tabular-nums; }
+.rv-muted { color: var(--mm-muted, var(--muted-foreground)); font-size: 12.5px; }
+.rv-link-btn { padding: 0; border: 0; background: none; color: var(--mm-text, var(--foreground)); font: inherit; font-size: 12.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.rv-row.is-warn .rv-row__label, .rv-row.is-warn .rv-row__label svg { color: var(--mm-amber, #b07a00); }
+/* The pages list and the options span both columns of their row. */
+.rv-row > .rv-pages-wrap, .rv-row > .rv-options-fold { grid-column: 1 / -1; }
+
+/* Check and fix: the value, then "Change" at the row's end. */
+.rv-row--options .rv-row__value { justify-content: space-between; }
+.rv-change { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; padding: 4px 8px; border: 1px solid var(--mm-line, var(--border)); border-radius: 8px; background: var(--mm-surface, var(--card)); color: var(--mm-text, var(--foreground)); font-size: 12.5px; font-weight: 600; cursor: pointer; transition: background-color .15s ease, border-color .15s ease; }
+.rv-change:hover, .rv-change[aria-expanded='true'] { border-color: var(--mm-line-strong, var(--border)); background: var(--mm-surface-2, var(--muted)); }
+.rv-change svg { width: 14px; height: 14px; transition: transform .2s ease; }
+.rv-change[aria-expanded='true'] svg { transform: rotate(180deg); }
+/* The options grow in place (about 200 ms; none with reduced motion or Calm). */
+.rv-options-fold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .2s cubic-bezier(.2, .8, .2, 1), opacity .16s ease; }
+.rv-options-fold[data-open='true'] { grid-template-rows: 1fr; opacity: 1; }
+.rv-options-inner { min-height: 0; overflow: hidden; }
+.rv-options { display: flex; flex-direction: column; gap: 18px; margin-top: 12px; padding: 16px; border: 1px solid var(--mm-line, var(--border)); border-radius: 12px; background: var(--mm-surface-2, var(--muted)); }
+
 .rv-pages-wrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .36s cubic-bezier(.32, .72, 0, 1); }
 .rv-pages-wrap[data-open='true'] { grid-template-rows: 1fr; }
 .rv-pages-inner { min-height: 0; overflow: hidden; }
-.rv-pages { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; padding: 0 2px 2px 0; list-style: none; }
+.rv-pages { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 2px; padding: 0 2px 2px 0; list-style: none; }
 .rv-pages li { padding: 4px 10px; border: 1px solid var(--mm-line, var(--border)); border-radius: 99px; font-size: 12.5px; font-weight: 500; opacity: 0; transform: translateY(6px) scale(.96); transition: opacity .18s ease, transform .18s ease; }
 .rv-pages-wrap[data-open='true'] .rv-pages li { opacity: 1; transform: none; transition: opacity .3s ease, transform .42s cubic-bezier(.32, .72, 0, 1); transition-delay: calc(min(var(--i, 0), 12) * 24ms + 70ms); }
 /* Chips added by "+N more" (the list is already open): the same fade, as they appear. */
@@ -38,26 +72,44 @@
 .rv-pages li:has(.rv-pages__more) { padding: 0; border-style: dashed; }
 .rv-pages__more { padding: 4px 10px; border: 0; border-radius: 99px; background: none; color: var(--mm-text, var(--foreground)); font: inherit; font-weight: 600; cursor: pointer; }
 .rv-pages__more:hover { background: var(--mm-surface-2, var(--muted)); }
-.rv-alert { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, #e0a100 10%, transparent); font-size: 13px; }
-.rv-alert > svg { flex: none; width: 16px; height: 16px; color: #b07a00; }
+/* The icon keeps its own column, so it never sits alone on a line. */
+.rv-alert { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: start; gap: 6px 10px; margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, #e0a100 10%, transparent); font-size: 13px; line-height: 1.45; }
+.rv-alert > svg { width: 16px; height: 16px; margin-top: 1px; color: #b07a00; }
+.rv-alert > :not(svg) { grid-column: 2; }
 .rv-how { margin-top: 14px; font-size: 13px; }
 .rv-how summary { display: inline-flex; align-items: center; gap: 6px; color: var(--mm-muted, var(--muted-foreground)); font-weight: 600; cursor: pointer; list-style: none; }
 .rv-how summary::-webkit-details-marker { display: none; }
 .rv-how summary:hover { color: var(--mm-text, var(--foreground)); }
 .rv-how summary svg { width: 14px; height: 14px; }
 .rv-how ul { display: flex; flex-direction: column; gap: 4px; margin: 8px 0 0; padding-left: 18px; color: var(--mm-muted, var(--muted-foreground)); line-height: 1.5; }
-.rv-options { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 16px; border: 1px solid var(--mm-line, var(--border)); border-radius: 12px; background: var(--mm-surface, var(--card)); color: var(--mm-text, var(--foreground)); font-size: 13.5px; text-align: left; cursor: pointer; transition: border-color .15s ease, background-color .15s ease; }
-.rv-options:hover, .rv-options[aria-expanded='true'] { border-color: var(--mm-line-strong, var(--border)); }
-.rv-options__label { font-weight: 650; }
-.rv-options__sum { flex: 1; min-width: 0; overflow: hidden; color: var(--mm-muted, var(--muted-foreground)); text-overflow: ellipsis; white-space: nowrap; }
-.rv-options__change { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
-.rv-options__change svg { width: 15px; height: 15px; transition: transform .25s ease; }
-.rv-options[aria-expanded='true'] .rv-options__change svg { transform: rotate(180deg); }
-/* The rights line sits in the bottom row, next to Start building. */
-.rv-rights { display: inline-flex; align-items: center; gap: 8px; color: var(--mm-text, var(--foreground)); font-size: 13px; font-weight: 500; cursor: pointer; }
-.rv-rights input { width: 16px; height: 16px; accent-color: var(--mm-text, var(--foreground)); }
-.rv-rights svg { width: 14px; height: 14px; color: var(--mm-muted, var(--muted-foreground)); }
+
+/* The bottom of the review: the consent line on its own row, then Back / Cancel and Start building. It
+   sticks to the bottom of the window, so it never runs away from the pointer (owner 2026-12-13). */
+.rv-actions { position: sticky; bottom: 0; z-index: 5; display: flex; flex-direction: column; gap: 12px; margin-top: -6px; padding: 14px 0 16px; border-top: 1px solid var(--mm-line, var(--border)); background: var(--mm-bg, var(--background, #fff)); }
+.rv-actions__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+/* The quiet buttons' text lines up with the consent line above (their padding hangs outside). */
+.rv-actions__left { display: flex; align-items: center; gap: 4px; margin-left: -20px; }
+.rv-rights { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; color: var(--mm-text, var(--foreground)); font-size: 13.5px; font-weight: 500; line-height: 1.4; cursor: pointer; }
+.rv-rights input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--mm-text, var(--foreground)); }
+.rv-rights svg { flex: none; width: 15px; height: 15px; color: var(--mm-muted, var(--muted-foreground)); }
+/* A phone: the row stays in the page (pinned, its three lines would cover a quarter of the screen);
+   Start building goes full width under Back / Cancel. */
+@media (max-width: 560px) {
+  .rv-actions { position: static; }
+  .rv-actions__row > .bd-go { width: 100%; }
+}
+
+/* A wider frame for the review on big screens (owner 2026-12-13: at 2560 px it used 900 of 2,300 px). */
+.glass-page .mx-auto.max-w-2xl.ez-flow:has(.rv) { max-width: 1560px; }
+.glass-page:has(.ez-flow .rv) { max-width: 1720px; }
+:root[data-ui='clean'] .glass-shell[data-hosted] .glass-page:has(.ez-flow .rv) { max-width: 1720px; }
+@media (min-width: 2200px) {
+  .glass-page .mx-auto.max-w-2xl.ez-flow:has(.rv) { max-width: 1800px; }
+  .glass-page:has(.ez-flow .rv), :root[data-ui='clean'] .glass-shell[data-hosted] .glass-page:has(.ez-flow .rv) { max-width: 1960px; }
+}
+
 @keyframes rv-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .rv-tile, .rv-pages li { animation: none !important; } .rv-pages-wrap, .rv-pages li { transition: none !important; } .rv-shot img { transition: none; } }
-:root[data-motion='off'] .rv-tile, :root[data-motion='off'] .rv-pages li { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .rv-row, .rv-pages li { animation: none !important; } .rv-pages-wrap, .rv-pages li, .rv-options-fold { transition: none !important; } .rv-browser__view img { transition: none; } .rv-spin { animation-duration: 2s; } }
+:root[data-motion='off'] .rv-row, :root[data-motion='off'] .rv-pages li { animation: none !important; }
 :root[data-motion='off'] .rv-pages-wrap, :root[data-motion='off'] .rv-pages li { transition: none !important; }
+:root[data-motion='off'] .rv-options-fold, :root[data-motion='off'] .rv-browser__view img { transition: none !important; }

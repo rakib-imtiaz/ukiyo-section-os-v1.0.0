@@ -372,7 +372,9 @@ the website or store could not be loaded).
 1. Bump `version` in `package.json`.
 2. `MANASITES_UPDATE_URL=<feed url> npm run desktop:pack` on each OS (or run the CI workflow).
 3. Upload the new installers **and** `latest*.yml` + `.blockmap` files to the feed address.
-   Installed apps download it in the background and install on the next restart.
+   Installed apps download it in the background, then ask in their own window: Update now or Later
+   (1.0.13+; "Later" asks again at the next start; closing the app installs nothing). Before the
+   release, write 3 short customer lines in `desktop/release-notes.md`: they show as "What's new".
 
 The Windows feed is `<DL_BASE_URL>windows/` since the app id change (2026-12-06). Never put a build
 into the old `win/` folder: see "App id change" above.

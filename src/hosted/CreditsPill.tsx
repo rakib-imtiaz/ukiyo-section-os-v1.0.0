@@ -292,7 +292,8 @@ export function CreditsPill({ credits, holds, request, dark, onOpenSettings, onC
         </button>
       ) : (
         <button type="button" className="glass-pill hosted-credits" onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-haspopup="dialog" aria-label="Credits">
-          <Wallet size={15} /> <b>{money(view.bigUsd)}</b> credits{view.running ? <span className="hosted-held"> · {money(view.freeUsd)} free</span> : null}
+          {/* On a phone the word and the "free" part drop (clean.css), so the amount is never cut (2026-12-13). */}
+          <Wallet size={15} /> <b>{money(view.bigUsd)}</b><span className="hosted-credits__word"> credits</span>{view.running ? <span className="hosted-held"> · {money(view.freeUsd)} free</span> : null}
           {recent && recent.status !== 'open' && <i className="hosted-credits-dot" aria-label="New answer to your credit request" />}
         </button>
       )}

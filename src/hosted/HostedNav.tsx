@@ -6,7 +6,7 @@
 //   super admin  + Usage; the console menu comes from admin/superNav.tsx (a chunk only super
 //                admins load), passed in as `superNav`.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft, BarChart3, ChevronsUpDown, Layers, LogOut, Receipt, Settings, ShieldCheck, Store, Ticket, Warehouse } from 'lucide-react';
+import { ArrowLeft, BarChart3, ChevronsUpDown, Layers, LogOut, Moon, Receipt, Settings, ShieldCheck, Store, Sun, Ticket, Warehouse } from 'lucide-react';
 import Sidebar, { MobileTabBar, type NavEntry } from '../Sidebar';
 import type { HostedView } from './mode';
 import { usePresence } from './usePresence';
@@ -51,11 +51,17 @@ export function customerLinks(view: HostedView, role: HostedRole) {
   return { builds, stores, settings, consoleLinks };
 }
 
-/** The round account button at the right of the top bar: who is signed in, and Sign out.
- *  With `label` (the side rail), the whole row is the button: the round initial, the label, an up/down mark. */
-/** onOpenSettings: the desktop app opens its Settings page itself (the web app uses the #settings link).
- *  signOutLabel: the desktop app says "Sign out of this computer". */
-export function AccountMenu({ email, onSignOut, label, onOpenSettings, signOutLabel = 'Sign out' }: { email?: string; onSignOut: () => void; label?: ReactNode; onOpenSettings?: () => void; signOutLabel?: string }) {
+/** The one account menu (owner notes 2026-12-13: "account menu shows the same things twice"): who is
+ *  signed in and the plan, the theme switch, Sign out. Settings lives only in the rail's menu.
+ *  The round button at the right of the top bar; with `label` (the side rail) the whole row is the
+ *  button: the round initial, the label, an up/down mark.
+ *  plan: "Agency plan" (rail/account.ts planName). offline: the account can't be reached now.
+ *  onToggleTheme + dark: the "Dark theme" / "White theme" item (the menu stays open, so the change shows).
+ *  onSignOut null: no Sign out item. signOutLabel: the desktop app says "Sign out of this computer". */
+export function AccountMenu({ email, onSignOut, label, plan, offline, dark, onToggleTheme, signOutLabel = 'Sign out' }: {
+  email?: string | null; onSignOut: (() => void) | null; label?: ReactNode; plan?: string | null; offline?: boolean;
+  dark?: boolean; onToggleTheme?: () => void; signOutLabel?: string;
+}) {
   const [open, setOpen] = useState(false);
   const pop = usePresence(open);
   const box = useRef<HTMLDivElement>(null);
@@ -71,22 +77,29 @@ export function AccountMenu({ email, onSignOut, label, onOpenSettings, signOutLa
   return (
     <div className="cl-account" ref={box}>
       {label ? (
-        <button type="button" className="cl-account__row" aria-haspopup="menu" aria-expanded={open} aria-label={email ? `Account: ${email}` : 'Account'} title={email} onClick={() => setOpen((value) => !value)}
+        <button type="button" className="cl-account__row" aria-haspopup="menu" aria-expanded={open} aria-label={email ? `Account: ${email}` : 'Account'} title={email ?? undefined} onClick={() => setOpen((value) => !value)}
           onPointerEnter={(event) => measureGlide(event.currentTarget)} onFocus={(event) => measureGlide(event.currentTarget)}>
           <span className="cl-avatar" aria-hidden>{initial}</span>{label}<ChevronsUpDown className="cl-account__caret" aria-hidden strokeWidth={1.8} />
         </button>
       ) : (
-        <button type="button" className="cl-avatar" aria-haspopup="menu" aria-expanded={open} aria-label="Account" title={email} onClick={() => setOpen((value) => !value)}>
+        <button type="button" className="cl-avatar" aria-haspopup="menu" aria-expanded={open} aria-label="Account" title={email ?? undefined} onClick={() => setOpen((value) => !value)}>
           {initial}
         </button>
       )}
       {pop.mounted && (
-        <div className="cl-menu cs-pop" data-state={pop.state} role="menu">
-          {email && <div className="cl-menu__who"><small>Signed in as</small><EmailLines email={email} /></div>}
-          {onOpenSettings
-            ? <button type="button" role="menuitem" onClick={() => { setOpen(false); onOpenSettings(); }}><Settings size={16} aria-hidden /> Settings</button>
-            : <a role="menuitem" href="#settings" onClick={() => setOpen(false)}><Settings size={16} aria-hidden /> Settings</a>}
-          <button type="button" role="menuitem" onClick={() => { setOpen(false); onSignOut(); }}><LogOut size={16} aria-hidden /> {signOutLabel}</button>
+        <div className="cl-menu cs-pop" data-state={pop.state} role="menu" aria-label="Account">
+          {email && (
+            <div className="cl-menu__who">
+              <small>Signed in as</small><EmailLines email={email} />
+              {(plan || offline) && <span className={`cl-menu__plan${offline ? ' is-off' : ''}`}><i aria-hidden />{[plan, offline ? 'Offline' : null].filter(Boolean).join(' · ')}</span>}
+            </div>
+          )}
+          {onToggleTheme && (
+            <button type="button" role="menuitem" onClick={onToggleTheme} aria-label={dark ? 'Switch to the white theme' : 'Switch to the dark theme'}>
+              {dark ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />} {dark ? 'White theme' : 'Dark theme'}
+            </button>
+          )}
+          {onSignOut && <button type="button" role="menuitem" className="cl-menu__out" onClick={() => { setOpen(false); onSignOut(); }}><LogOut size={16} aria-hidden /> {signOutLabel}</button>}
         </div>
       )}
     </div>

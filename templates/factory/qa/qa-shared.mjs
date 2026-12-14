@@ -287,11 +287,33 @@ async function gotoPath(page, base, route, { password } = {}) {
   return { ok: true, status: response?.status() ?? 200 };
 }
 
-/** Starts the browser. QA_BROWSER_CHANNEL=chrome uses the installed Chrome (when Playwright's own
- *  Chromium is not downloaded, e.g. on a dev PC). */
-export async function launchBrowser(chromium) {
+/**
+ * Starts Chromium for the page check (2026-12-13). Playwright's own Chromium is a separate download;
+ * when it is missing (a new PC, a cleaned disk) the check used to fail every step. Then the installed
+ * Google Chrome is used, else Microsoft Edge. QA_BROWSER_CHANNEL still picks one by hand.
+ */
+const BROWSER_MISSING = /Executable doesn't exist|download new browsers|browserType\.launch:.*(ENOENT|not found)/i;
+export const NO_BROWSER_TEXT = "No browser for the page check: Playwright's own Chromium is not installed, and neither Google Chrome nor Microsoft Edge was found on this computer. Install Google Chrome, then press Resume.";
+export async function launchChromium(chromium, options = {}) {
   const channel = process.env.QA_BROWSER_CHANNEL?.trim();
-  return chromium.launch({ headless: process.env.QA_HEADED !== '1', ...(channel ? { channel } : {}) });
+  if (channel) return chromium.launch({ ...options, channel });
+  try { return await chromium.launch(options); }
+  catch (error) {
+    if (!BROWSER_MISSING.test(String(error?.message ?? error))) throw error;
+    for (const [fallback, name] of [['chrome', 'Google Chrome'], ['msedge', 'Microsoft Edge']]) {
+      try {
+        const browser = await chromium.launch({ ...options, channel: fallback });
+        console.warn(`[qa] Playwright's own Chromium is not installed; the page check uses ${name} instead.`);
+        return browser;
+      } catch { /* try the next one */ }
+    }
+    throw new Error(NO_BROWSER_TEXT);
+  }
+}
+
+/** Starts the browser for a check (headed with QA_HEADED=1). */
+export async function launchBrowser(chromium) {
+  return launchChromium(chromium, { headless: process.env.QA_HEADED !== '1' });
 }
 
 // ---------- Route discovery ----------

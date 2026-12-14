@@ -217,7 +217,8 @@
 :root[data-ui='clean'][data-app-theme='dark'] { --cs-side: #0e0e10; --cs-needs: #e6a23c; --cs-done: #4cc38a; --cs-bad: #f06a6a; --cs-stop: #6c6c72; --cs-wait: #45454b; }
 :root[data-ui='clean'] .glass-shell[data-layout='rail'] .glass-window { grid-template-columns: 240px minmax(0, 1fr); }
 /* overflow stays visible: the credits and account pop-ups and the edge handle reach over the page. */
-.cs-rail { position: relative; z-index: 3; display: flex; flex-direction: column; gap: 22px; min-width: 0; min-height: 0; padding: 22px 14px 16px; border-right: 1px solid var(--mm-line); background: var(--cs-side); }
+/* z-index 6: above the desktop top bar (sticky, 5), so the folded rail's name tips and its pop-ups are never drawn under it (2026-12-13). */
+.cs-rail { position: relative; z-index: 6; display: flex; flex-direction: column; gap: 22px; min-width: 0; min-height: 0; padding: 22px 14px 16px; border-right: 1px solid var(--mm-line); background: var(--cs-side); }
 .cs-rail__brand { position: relative; display: flex; align-items: center; height: 28px; padding: 0 12px; overflow: hidden; color: var(--mm-text); text-decoration: none; }
 .cs-rail__brand .mm-lockup { white-space: nowrap; transition: opacity .2s ease .14s; }
 /* .cs-rail in front: .mm-mark (matchmark.css, blue = ink here) loads later and won; the black rail
@@ -237,15 +238,28 @@
 .cs-rail__nav :is(a, .cs-rail__item):hover, .cs-rail__row:hover { background: var(--cl-hover); color: var(--mm-text); }
 .cs-rail__nav :is(a, .cs-rail__item)[aria-current='page'], .cs-rail__nav :is(a, .cs-rail__item)[aria-current='page']:hover { background: transparent; color: var(--mm-bg); transition: color .22s ease .1s; }
 :root[data-ui='clean'][data-app-theme='dark'] .cs-rail__nav :is(a, .cs-rail__item)[aria-current='page'] { color: var(--mm-text); }
-.cs-rail__out:hover { background: color-mix(in srgb, var(--cs-bad) 9%, transparent); color: var(--cs-bad); }
-/* Desktop: a new app version found, downloading or ready (owner 2026-12-11). Lime like "New build", so it is seen. */
-.cs-rail .cs-rail__update { color: #d9f24a; }
-.cs-rail .cs-rail__update:hover { background: color-mix(in srgb, #d9f24a 12%, transparent); color: #e8f78c; }
-.cs-rail .cs-rail__update.is-busy { cursor: default; }
-.cs-rail .cs-rail__update.is-busy:hover { background: transparent; color: #d9f24a; }
-.cs-rail .cs-rail__update.is-busy svg { animation: cs-update-bob 1.6s ease-in-out infinite; }
+/* A count at the end of an item ("Stores 3", owner 2026-12-13). Fades with the words when folded. */
+.cs-rail__count { margin-left: auto; min-width: 20px; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, var(--mm-text) 9%, transparent); color: var(--mm-muted); font: 600 11.5px/19px var(--mm-body); font-variant-numeric: tabular-nums; text-align: center; transition: opacity .2s ease .14s; }
+.cs-rail__nav [aria-current='page'] .cs-rail__count { background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; }
+/* Desktop: the app version at the rail's bottom (owner 2026-12-13): "Version 1.0.12 · Up to date"; a
+   click checks. Lime like "New build" when a new version is found, downloading or ready (it replaces the
+   separate lime row of 2026-12-11). The icon sits in the items' icon column, so folded only it shows. */
+.cs-rail .cs-rail__ver { display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0 6px 0 12px; overflow: hidden; border: 0; border-radius: 8px; background: transparent; color: var(--cl-ink-3); font: 500 12px/1 var(--mm-body); text-align: left; white-space: nowrap; cursor: pointer; transition: background-color .15s ease, color .15s ease; }
+.cs-rail .cs-rail__ver svg { width: 17px; height: 17px; flex: none; }
+.cs-rail .cs-rail__ver span { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; transition: opacity .2s ease .14s; }
+.cs-rail .cs-rail__ver:hover { background: var(--cl-hover); color: var(--mm-text); }
+.cs-rail .cs-rail__ver:focus-visible { outline: 2px solid #d9f24a; outline-offset: -2px; }
+.cs-rail .cs-rail__ver.is-new { color: #d9f24a; font-weight: 600; }
+.cs-rail .cs-rail__ver.is-new:hover { background: color-mix(in srgb, #d9f24a 12%, transparent); color: #e8f78c; }
+.cs-rail .cs-rail__ver.is-busy { cursor: default; }
+.cs-rail .cs-rail__ver.is-busy:hover { background: transparent; }
+.cs-rail .cs-rail__ver.is-new.is-busy:hover { color: #d9f24a; }
+.cs-rail .cs-rail__ver.is-new.is-busy svg { animation: cs-update-bob 1.6s ease-in-out infinite; }
+.cs-rail .cs-rail__ver.is-spin svg { animation: cs-ver-spin 1s linear infinite; }
 @keyframes cs-update-bob { 50% { transform: translateY(2px); } }
-@media (prefers-reduced-motion: reduce) { .cs-rail .cs-rail__update.is-busy svg { animation: none; } }
+@keyframes cs-ver-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .cs-rail .cs-rail__ver svg { animation: none !important; } }
+:root[data-motion='off'] .cs-rail .cs-rail__ver svg { animation: none !important; }
 .cs-rail__foot { display: flex; flex-direction: column; gap: 10px; margin-top: auto; }
 .cs-rail__foot .hosted-offline { align-self: flex-start; max-width: 100%; overflow: hidden; white-space: nowrap; }
 .cs-rail__me { display: flex; }
@@ -253,15 +267,21 @@
 :root[data-ui='clean'] .cs-rail__me .cl-account { flex: 1; min-width: 0; }
 .cs-rail__who { display: flex; flex: 1; flex-direction: column; min-width: 0; overflow: hidden; line-height: 1.3; white-space: nowrap; transition: opacity .2s ease .14s; }
 .cs-rail__who b { color: var(--mm-text); font-size: 13px; font-weight: 600; }
-.cs-rail__rows { display: flex; flex-direction: column; gap: 2px; margin-top: -2px; padding-top: 8px; border-top: 1px solid var(--mm-line); }
 :root[data-ui='clean'] .cs-rail .cl-avatar { width: 32px; height: 32px; }
 :root[data-ui='clean'] .cs-rail .cl-menu { top: auto; right: auto; bottom: calc(100% + 8px); left: 0; }
 
-/* The edge handle: a small round button on the rail's border, level with the logo. */
-.cs-rail__toggle { position: absolute; top: 24px; right: -12px; z-index: 4; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 1px solid var(--mm-line-strong); border-radius: 50%; background: var(--mm-surface); color: var(--cl-ink-3); box-shadow: 0 1px 3px rgba(12, 12, 13, .08); cursor: pointer; transition: color .15s ease, transform .2s var(--cs-ease), box-shadow .2s ease; }
-.cs-rail__toggle svg { width: 14px; height: 14px; transition: transform var(--cs-fold) var(--cs-ease); }
-.cs-rail__toggle:hover { color: var(--mm-text); box-shadow: var(--mm-float); transform: scale(1.12); }
-.cs-rail__toggle:active { transform: scale(.94); }
+/* ── Rail head (src/rail/RailHead.tsx, owner 2026-12-13: "the rail's fold button is cut in half"; it hung
+   13 px outside the rail and the top bar was drawn over it). The logo and the fold button share one row
+   inside the rail. Open: a small square button at the row's right end. Folded: the button lies over the
+   "m." logo (both 40 px wide, centred on the icon column); pointing at it or focusing it swaps the logo
+   for "›", a click opens the rail. Nothing hangs outside the rail, so nothing can be drawn over it. ── */
+.cs-rail__head { position: relative; display: flex; align-items: center; height: 28px; }
+.cs-rail__head .cs-rail__brand { flex: 1; min-width: 0; }
+.cs-rail .cs-rail__toggle { position: absolute; top: 50%; right: 0; z-index: 2; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid var(--mm-line); border-radius: 8px; background: transparent; color: var(--mm-muted); box-shadow: none; transform: translateY(-50%); cursor: pointer; transition: background-color .15s ease, border-color .15s ease, color .15s ease, width var(--cs-fold) var(--cs-ease), height var(--cs-fold) var(--cs-ease); }
+.cs-rail .cs-rail__toggle svg { width: 16px; height: 16px; transition: transform var(--cs-fold) var(--cs-ease), opacity .15s ease; }
+.cs-rail .cs-rail__toggle:hover { border-color: var(--mm-line-strong); background: var(--cl-hover); color: var(--mm-text); }
+.cs-rail .cs-rail__toggle:active svg { transform: scale(.9); }
+.cs-rail .cs-rail__toggle:focus-visible { outline: 2px solid #d9f24a; outline-offset: 1px; }
 
 /* The credits card (CreditsPill, variant "card"). Full and short forms cross-fade; their rows fold with grid rows. */
 .cs-wallet { position: relative; display: flex; flex-direction: column; width: 100%; padding: 14px 14px 12px; overflow: hidden; border: 1px solid var(--mm-line); border-radius: 12px; background: var(--mm-surface); color: var(--mm-text); text-align: left; cursor: pointer; transition: border-color .15s ease, box-shadow .2s ease, padding var(--cs-fold) var(--cs-ease); }
@@ -303,7 +323,12 @@
 .cs-rail.is-collapsed .cs-rail__nav p { color: transparent; transition: color .1s ease; }
 .cs-rail.is-collapsed .cs-rail__nav p::after { opacity: 1; transition: opacity .2s ease .14s; }
 .cs-rail.is-collapsed .cs-rail__mark { opacity: 1; transform: translateY(-50%); transition: opacity .2s ease .14s, transform .32s var(--cs-ease) .1s; }
-.cs-rail.is-collapsed .cs-rail__toggle svg { transform: rotate(180deg); }
+.cs-rail.is-collapsed .cs-rail__toggle { width: 40px; height: 36px; border-color: transparent; background: transparent; }
+.cs-rail.is-collapsed .cs-rail__toggle svg { opacity: 0; transform: rotate(180deg); }
+.cs-rail.is-collapsed .cs-rail__toggle:is(:hover, :focus-visible) { border-color: var(--mm-line); background: var(--cl-hover); color: var(--mm-text); }
+.cs-rail.is-collapsed .cs-rail__toggle:is(:hover, :focus-visible) svg { opacity: 1; }
+.cs-rail.is-collapsed .cs-rail__head:has(.cs-rail__toggle:is(:hover, :focus-visible)) .cs-rail__mark { opacity: 0; transform: translateY(-50%) scale(.7); transition: opacity .1s ease, transform .2s ease; }
+.cs-rail.is-collapsed :is(.cs-rail__count, .cs-rail__ver span) { opacity: 0; transition: opacity .1s ease; }
 .cs-rail.is-collapsed .cs-wallet { padding: 9px 0 8px; }
 .cs-rail.is-collapsed .cs-wallet__full { grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--cs-fold) var(--cs-ease), opacity .1s ease; }
 .cs-rail.is-collapsed .cs-wallet__mini { grid-template-rows: 1fr; opacity: 1; }
@@ -416,7 +441,8 @@
 .cs-card:hover .cs-pic img { transform: translateY(var(--pan)); }
 .cs-pic::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 1px rgba(12, 12, 13, .05); pointer-events: none; }
 .cs-pic__scan { position: absolute; top: -36%; right: 0; left: 0; z-index: 1; height: 36%; pointer-events: none; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--cl-signal) 30%, transparent) 85%, var(--cl-signal)); animation: cs-scan 2.8s cubic-bezier(.45, 0, .55, 1) infinite; }
-.cs-chips { position: absolute; top: 10px; right: 10px; left: 10px; z-index: 2; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; }
+/* The card's one status chip (owner 2026-12-13: simple cards): over the picture on a card. */
+.cs-card__chip { position: absolute; top: 10px; left: 10px; z-index: 2; max-width: calc(100% - 20px); pointer-events: none; }
 .cs-chip { display: inline-flex; align-items: center; gap: 6px; min-width: 0; height: 24px; padding: 0 9px; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, .94); color: #0c0c0d; font: 600 12px/1 var(--mm-body); white-space: nowrap; text-overflow: ellipsis; box-shadow: 0 1px 2px rgba(0, 0, 0, .14); }
 :root[data-ui='clean'][data-app-theme='dark'] .cs-chip { background: rgba(18, 18, 20, .9); color: #f3f3f1; }
 .cs-chip i { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--cs-stop); }
@@ -425,32 +451,22 @@
 .cs-chip[data-tone='bad'] i { background: var(--cs-bad); }
 .cs-chip[data-tone='ok'] i { background: var(--cs-done); }
 .cs-chip[data-tone='wait'] i { background: var(--cs-wait); }
-.cs-chip.is-goal { flex: none; background: var(--cl-signal); color: var(--cl-signal-ink); }
 
 .cs-card__body { display: flex; flex: 1; flex-direction: column; gap: 10px; min-width: 0; padding: 14px 16px; }
 .cs-title { display: flex; align-items: flex-start; gap: 8px; }
 .cs-title > div:first-child { flex: 1; min-width: 0; }
 .cs-title h3 { margin: 0; overflow: hidden; color: var(--mm-text); font: 600 15px/1.3 var(--mm-body); text-overflow: ellipsis; white-space: nowrap; }
-.cs-title p { margin: 2px 0 0; overflow: hidden; color: var(--cl-ink-3); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .cs-card__menu { margin: -4px -6px 0 0; }
-.cs-note { display: -webkit-box; min-height: 38px; margin: 0; overflow: hidden; color: var(--mm-muted); font-size: 13px; line-height: 1.45; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.cs-note b { color: var(--mm-text); font-weight: 600; }
-.cs-match { display: flex; align-items: center; gap: 10px; min-height: 20px; }
-.cs-match > b { min-width: 42px; color: var(--mm-text); font: 600 17px/1 var(--mm-head); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.cs-match.is-none span { color: var(--cl-ink-3); font-size: 12.5px; }
-.cs-meter { position: relative; flex: 1; height: 4px; border-radius: 4px; background: var(--cl-track); }
-.cs-meter i { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 4px; background: var(--cl-bar); animation: cs-fill 1.1s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(var(--i, 0) * 60ms + 500ms); }
+/* One line by status ("12 of 34 pages · about 2 h left", the reason, the match) and one thin bar. The
+   time left goes under the pages when the card is narrow; a long reason ends in "…" (the whole text is
+   its tooltip). */
+.cs-card__line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin: 0; color: var(--mm-muted); font-size: 13px; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.cs-card__line > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-card__time { color: var(--cl-ink-3); white-space: nowrap; }
+.cs-meter { position: relative; flex: none; height: 4px; border-radius: 4px; background: var(--cl-track); }
+.cs-meter i { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 4px; background: var(--cl-bar); animation: cs-fill 1.1s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(var(--i, 0) * 60ms + 500ms); transition: width .6s cubic-bezier(.2, .8, .2, 1); }
 .cs-meter.is-met i { background: var(--cs-done); }
 .cs-meter u { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--cl-ink-3); }
-.cs-cells { display: grid; flex: 1; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 3px; }
-.cs-cells i { height: 8px; border-radius: 2px; background: var(--cl-track); transition: background-color .3s ease; }
-.cs-cells i.is-done { background: var(--cl-bar); }
-.cs-cells i.is-now { background: var(--cl-signal); box-shadow: inset 0 0 0 1px var(--cl-signal-edge); animation: cs-breathe 1.2s ease-in-out infinite; }
-.cs-foot { display: flex; align-items: center; gap: 14px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--mm-line); color: var(--cl-ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
-.cs-foot span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-.cs-foot svg { width: 13px; height: 13px; flex: none; }
-.cs-foot b { color: var(--mm-text); font-weight: 600; }
-.cs-foot .cs-foot__end { display: block; min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; }
 
 /* Rows: the same cards, one per line. */
 .cs-grid.is-rows { grid-template-columns: minmax(0, 1fr); gap: 0; border-top: 1px solid var(--mm-line); }
@@ -459,15 +475,13 @@
 .cs-grid.is-rows .cs-card__pic { width: 128px; margin: 10px 0 10px 8px; }
 .cs-grid.is-rows .cs-pic { border: 1px solid var(--mm-line); border-radius: 8px; }
 .cs-grid.is-rows .cs-pic__mark { font-size: 24px; }
-.cs-grid.is-rows .cs-chips { display: none; }
 .cs-grid.is-rows .cs-card__body { flex-direction: row; align-items: center; gap: 20px; padding: 10px 10px 10px 18px; }
 .cs-grid.is-rows .cs-title { display: contents; }
-.cs-grid.is-rows .cs-title > div:first-child { flex: 0 0 240px; }
-.cs-grid.is-rows .cs-note { order: 1; flex: 1 1 0; min-height: 0; }
-.cs-grid.is-rows .cs-match { order: 2; flex: 0 0 190px; }
-.cs-grid.is-rows .cs-foot { order: 3; flex: 0 0 auto; margin: 0; padding: 0; border: 0; }
-.cs-grid.is-rows .cs-foot span:nth-child(2) { display: none; }
-.cs-grid.is-rows .cs-card__menu { order: 4; margin: 0; }
+.cs-grid.is-rows .cs-title > div:first-child { flex: 0 0 240px; min-width: 0; }
+.cs-grid.is-rows .cs-card__chip { position: static; order: 1; flex: none; min-width: 96px; max-width: 140px; justify-content: center; box-shadow: none; border: 1px solid var(--mm-line); }
+.cs-grid.is-rows .cs-card__line { order: 2; flex: 1 1 0; min-width: 0; flex-wrap: nowrap; }
+.cs-grid.is-rows .cs-meter { order: 3; flex: 0 0 160px; }
+.cs-grid.is-rows .cs-card__menu { order: 4; margin: 0 0 0 auto; }
 
 .cs-skel { border: 1px solid var(--mm-line); background: linear-gradient(90deg, var(--mm-surface-2), var(--cl-hover), var(--mm-surface-2)); background-size: 200% 100%; animation: cl-shimmer 1.4s ease infinite; }
 .cl-home > .cs-skel + .cs-grid { margin-top: 28px; }
@@ -477,7 +491,7 @@
   .cs-board { max-width: 560px; }
 }
 @media (max-width: 1100px) {
-  .cs-grid.is-rows .cs-note { display: none; }
+  .cs-grid.is-rows .cs-meter { display: none; }
 }
 @media (max-width: 900px) {
   .cs-hero { padding-top: 0; }
@@ -487,12 +501,12 @@
   .cs-search { order: 4; flex: 1; width: auto; margin-left: 0; }
   .cs-view { order: 5; }
   .cs-grid { grid-template-columns: minmax(0, 1fr); }
-  .cs-grid.is-rows .cs-match, .cs-grid.is-rows .cs-foot { display: none; }
+  .cs-grid.is-rows .cs-card__line { display: none; }
   .cs-grid.is-rows .cs-title > div:first-child { flex: 1 1 auto; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cs-rise, .cs-word, .cs-card, .cs-split i, .cs-line__dot, .cs-meter i, .cs-chip i, .cs-cells i.is-now, .cs-pic::before { animation: none !important; }
-  .cs-pic img, .cs-tabs__pill, .cs-line__dot, .cs-split i { transition: none; }
+  .cs-rise, .cs-word, .cs-card, .cs-split i, .cs-line__dot, .cs-meter i, .cs-chip i, .cs-pic::before { animation: none !important; }
+  .cs-pic img, .cs-tabs__pill, .cs-line__dot, .cs-split i, .cs-meter i { transition: none; }
   .cs-pic__scan { display: none; }
 }
 
@@ -506,7 +520,6 @@
 .cs-rail__nav :is(a, .cs-rail__item):active, .cs-rail__row:active { transform: scale(.97); }
 .cs-rail__nav :is(a, .cs-rail__item) svg, .cs-rail__row svg { transition: transform .3s var(--cs-ease); }
 .cs-rail__nav :is(a, .cs-rail__item):hover svg, .cs-rail__row:hover svg { transform: translateX(1px) scale(1.08); }
-.cs-rail__out:hover svg { transform: translateX(2px); }
 .cs-rail__tip { position: absolute; left: calc(100% + 10px); z-index: 60; padding: 7px 10px; border-radius: 8px; background: var(--mm-text); color: var(--mm-bg); font: 600 12.5px/1 var(--mm-body); white-space: nowrap; box-shadow: var(--mm-float); pointer-events: none; opacity: 0; transform: translate(-6px, -50%) scale(.96); transform-origin: left center; transition: opacity .12s ease, transform .2s var(--cs-ease); }
 .cs-rail__tip::before { content: ''; position: absolute; top: 50%; left: -4px; width: 8px; height: 8px; border-radius: 2px; background: inherit; transform: translateY(-50%) rotate(45deg); }
 .cs-rail__tip.is-on { opacity: 1; transform: translate(0, -50%); transition: opacity .16s ease .04s, transform .24s var(--cs-ease) .04s; }
@@ -565,11 +578,12 @@
 .cs-live button { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 14px; overflow: hidden; border: 1px solid var(--mm-line); border-radius: 10px; background: var(--mm-surface); color: var(--mm-muted); font: 500 13px/1.25 var(--mm-body); text-align: left; cursor: pointer; transition: border-color .18s ease, box-shadow .2s ease, transform .2s var(--cs-ease); }
 .cs-live button:hover { border-color: var(--mm-line-strong); box-shadow: var(--mm-float); transform: translateY(-1px); }
 .cs-live button:active { transform: scale(.98); transition-duration: .08s; }
-.cs-live b { flex: none; color: var(--mm-text); font-weight: 600; white-space: nowrap; }
+.cs-live b { flex: 0 1 auto; max-width: 45%; min-width: 0; overflow: hidden; color: var(--mm-text); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .cs-live__dot { position: relative; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--cl-signal); box-shadow: inset 0 0 0 1px var(--cl-signal-edge, rgba(12, 12, 13, .3)); }
 .cs-live__dot::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--cl-signal); animation: cs-ping 1.6s cubic-bezier(0, 0, .2, 1) infinite; }
 @keyframes cs-ping { 75%, 100% { opacity: 0; transform: scale(2.6); } }
 .cs-live__step { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: cs-step-in .45s var(--cs-ease) both; }
+.cs-live__more { flex: none; color: var(--cl-ink-3); white-space: nowrap; }
 @keyframes cs-step-in { from { opacity: 0; transform: translateY(6px); filter: blur(3px); } }
 .cs-live__run { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; overflow: hidden; pointer-events: none; }
 .cs-live__run::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 30%; background: linear-gradient(90deg, transparent, var(--cl-signal), transparent); animation: cs-run 1.9s cubic-bezier(.45, 0, .55, 1) infinite; }
@@ -716,15 +730,6 @@
 :root[data-ui='clean'] .tb-menu { padding: 6px; border-color: var(--mm-line); border-radius: 12px; background: var(--mm-surface); box-shadow: var(--mm-float); }
 :root[data-ui='clean'] .tb-menu [role='menuitem'] { height: 36px; padding: 0 12px 0 10px; border-radius: 8px; font-size: 13.5px; font-weight: 500; }
 :root[data-ui='clean'] .tb-menu [role='menuitem']:hover { background: var(--cl-hover); }
-/* The rail's fold button: "this rounded should be more visible". It took the black rail's dark
-   colours and almost disappeared. Now a white circle with ink, a clear edge and a soft shadow, so it
-   shows on the black rail and on the white page; in the dark theme a lighter circle with a light edge. */
-.cs-rail .cs-rail__toggle { top: 23px; right: -13px; width: 26px; height: 26px; border: 1px solid #d6d6d2; background: #ffffff; color: #0c0c0d; box-shadow: 0 2px 8px -1px rgba(12, 12, 13, .28), 0 0 0 3px rgba(255, 255, 255, .06); }
-.cs-rail .cs-rail__toggle svg { width: 15px; height: 15px; }
-.cs-rail .cs-rail__toggle:hover { color: #0c0c0d; box-shadow: 0 4px 14px -2px rgba(12, 12, 13, .38), 0 0 0 3px rgba(217, 242, 74, .35); }
-.cs-rail .cs-rail__toggle:focus-visible { outline: 2px solid #d9f24a; outline-offset: 2px; }
-:root[data-ui='clean'][data-app-theme='dark'] .cs-rail .cs-rail__toggle { border-color: #5a5a62; background: #2a2a2f; color: #f3f3f1; box-shadow: 0 2px 10px -1px rgba(0, 0, 0, .6); }
-:root[data-ui='clean'][data-app-theme='dark'] .cs-rail .cs-rail__toggle:hover { color: #ffffff; box-shadow: 0 4px 14px -2px rgba(0, 0, 0, .7), 0 0 0 3px rgba(217, 242, 74, .3); }
 /* The "All builds" filter bar: "this border can't be seen properly". A clear edge round the bar and
    round the picked filter, on white and on dark. */
 .cs-tabs { border: 1px solid var(--mm-line-strong); background: var(--mm-surface-2); }
@@ -897,3 +902,29 @@
 .qa-rec { background: var(--cl-signal, #d9f24a); color: #0c0c0d; }
 .factory-root button.ez-link { padding: 0; border: 0; background: none; color: var(--mm-muted); font: 600 13px/1.3 var(--mm-body); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .factory-root button.ez-link:hover { color: var(--mm-text); }
+
+/* ── One account menu (owner notes 2026-12-13: "account menu shows the same things twice"). The chip at
+   the rail's bottom (and the top bar's round button) opens it: who is signed in and the plan, the theme,
+   Sign out. No rows under the chip any more; Settings is only in the rail's menu. ── */
+:root[data-ui='clean'] .cl-menu__plan { display: flex; align-items: center; gap: 7px; margin-top: 8px; color: var(--mm-muted); font: 500 12.5px/1.3 var(--mm-body); }
+:root[data-ui='clean'] .cl-menu__plan i { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--mm-green); }
+:root[data-ui='clean'] .cl-menu__plan.is-off i { background: var(--mm-amber); }
+:root[data-ui='clean'] .cl-menu button.cl-menu__out:hover { background: var(--mm-red-bg); color: var(--mm-red); }
+/* The rail's foot: the credits card (web) or the version line (desktop), then the account chip. */
+.cs-rail__foot .cs-rail__ver + .cs-rail__me { padding-top: 8px; border-top: 1px solid var(--mm-line); }
+
+/* Stores (desktop, src/StoresPage.tsx): no stores yet → the note and a New build button on one line. */
+.cx-empty.cx-empty--act { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
+.glass-main .cx-empty--act .gbtn { height: 34px; padding: 0 13px; font-size: 13.5px; white-space: nowrap; }
+
+/* ── Web top bar on a phone (seen 2026-12-13 at 390 px: "manasites." dropped its dot onto a second line
+   and the credits pill was cut, "$22.00 cred…"). The logo never wraps; on a narrow phone the pill keeps
+   only the amount, and the "Local demo" and role tags step aside (they only inform). ── */
+:root[data-ui='clean'] .hosted-topbar .mm-topbar-brand { flex: none; }
+:root[data-ui='clean'] .mm-topbar-brand .mm-lockup__word { white-space: nowrap; }
+:root[data-ui='clean'] .hosted-topbar .hosted-credits-wrap { min-width: 0; }
+:root[data-ui='clean'] .hosted-topbar .hosted-credits { white-space: nowrap; }
+@media (max-width: 480px) {
+  :root[data-ui='clean'] .hosted-topbar :is(.hosted-demo, .hosted-role) { display: none; }
+  :root[data-ui='clean'] .hosted-topbar .hosted-credits :is(.hosted-credits__word, .hosted-held) { display: none; }
+}

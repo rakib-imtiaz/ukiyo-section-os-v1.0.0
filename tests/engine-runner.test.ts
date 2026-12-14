@@ -206,7 +206,7 @@ describe('a session on Manasites Engine', () => {
     const after = (await dbm.db.getFactoryJob(job.id))!;
     expect(after.status, after.status_detail ?? '').toBe('blocked');
     expect(after.status_detail).toMatch(/^Build budget reached: \$0\.90 spent of the \$1\.00 cap/);
-    expect(after.status_detail).toMatch(/Raise "Budget per build" in Settings, then press Resume\.$/);
+    expect(after.status_detail).toMatch(/Raise "Budget per build" on the AI engine page, then press Resume\.$/);
     expect(existsSync(path.join(job.workspace_path, 'qa', 'state', 'inventory.json'))).toBe(true);
     const events = await readFile(path.join(job.workspace_path, 'factory', 'logs', 'clone-0.events.jsonl'), 'utf8');
     expect(events).toContain('Session started (Manasites Engine · claude-opus-5-5)');

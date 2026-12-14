@@ -1,51 +1,73 @@
-/* "How to get the two keys" (StoreKeysGuide.tsx, owner 2026-12-11): the plain steps that replaced
-   the store bot on the keys screen. Theme colours only, so it reads in light and dark. */
-.keys-guide { border: 1px solid var(--border, #e4e4e7); border-radius: 12px; background: var(--card, #fff); overflow: hidden; }
-.keys-guide__head {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 12px; row-gap: 2px;
-  width: 100%; padding: 14px 16px; border: 0; background: transparent; color: var(--foreground, #09090b); text-align: left; cursor: pointer;
-}
-.keys-guide__head:hover { background: var(--accent, #ececee); }
-.keys-guide__title { grid-column: 1; font-size: 14.5px; font-weight: 700; letter-spacing: -0.01em; }
-.keys-guide__sub { grid-column: 1; font-size: 12.5px; font-weight: 500; color: var(--muted-foreground, #52525b); }
-.keys-guide__chev { grid-column: 2; grid-row: 1 / 3; align-self: center; width: 18px; height: 18px; color: var(--muted-foreground, #52525b); transition: transform 0.2s ease; }
-.keys-guide__chev.is-open { transform: rotate(180deg); }
-:root[data-motion='off'] .keys-guide__chev { transition: none; }
+/* "How to get the two keys" (StoreKeysGuide.tsx): one step at a time since 2026-12-13. Theme colours
+   only, so it reads in light and dark. One left edge: every step's title, its text, the amber note, the
+   permission box and the last line start at --kg-text (the number column + its gap). */
+.keys-guide { --kg-num: 24px; --kg-gap: 12px; --kg-pad: 16px; --kg-text: calc(var(--kg-num) + var(--kg-gap));
+  border: 1px solid var(--border, #e4e4e7); border-radius: 12px; background: var(--card, #fff); container-type: inline-size; }
 
-.keys-guide__body { padding: 4px 16px 16px; border-top: 1px solid var(--border, #e4e4e7); }
-.keys-guide__steps { counter-reset: keys-step; display: flex; flex-direction: column; gap: 12px; margin: 14px 0 0; padding: 0; list-style: none; }
-.keys-guide__steps > li {
-  counter-increment: keys-step; position: relative; padding-left: 34px; min-height: 24px;
-  font-size: 13.5px; font-weight: 500; line-height: 1.55; color: var(--muted-foreground, #52525b); overflow-wrap: anywhere;
-}
-.keys-guide__steps > li::before {
-  content: counter(keys-step); position: absolute; left: 0; top: 0; display: grid; place-items: center;
-  width: 24px; height: 24px; border-radius: 999px; background: var(--foreground, #09090b); color: var(--card, #fff);
-  font-size: 12px; font-weight: 700;
-}
-.keys-guide__steps b { color: var(--foreground, #09090b); font-weight: 700; }
-.keys-guide__steps a { display: inline-flex; align-items: center; gap: 4px; color: var(--foreground, #09090b); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
-.keys-guide__steps a svg { width: 13px; height: 13px; }
+.keys-guide__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 14px var(--kg-pad); border-bottom: 1px solid var(--border, #e4e4e7); }
+.keys-guide__intro { min-width: 0; }
+.keys-guide__title { margin: 0; color: var(--foreground, #09090b); font-size: 14.5px; font-weight: 700; letter-spacing: -0.01em; }
+.keys-guide__sub { margin: 2px 0 0; color: var(--muted-foreground, #52525b); font-size: 12.5px; font-weight: 500; font-variant-numeric: tabular-nums; }
+/* Quiet text buttons: "I already have the keys: skip", "Show the steps". */
+.keys-guide__ghost { flex: none; padding: 6px 10px; border: 1px solid var(--border, #e4e4e7); border-radius: 8px; background: transparent; color: var(--foreground, #09090b); font-size: 12.5px; font-weight: 600; cursor: pointer; transition: background-color .15s ease; }
+.keys-guide__ghost:hover { background: var(--accent, #ececee); }
 
-.keys-guide__copy { display: flex; align-items: center; gap: 8px; margin-top: 8px; min-width: 0; }
-.keys-guide__copy button {
-  display: inline-flex; flex: none; align-items: center; gap: 6px; height: 30px; padding: 0 11px;
-  border: 1px solid var(--border, #e4e4e7); border-radius: 8px; background: var(--card, #fff); color: var(--foreground, #09090b);
-  font-size: 12.5px; font-weight: 600; cursor: pointer;
-}
-.keys-guide__copy button:hover { background: var(--accent, #ececee); }
-.keys-guide__copy button svg { width: 14px; height: 14px; }
-.keys-guide__copy code {
-  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: 11.5px; color: var(--muted-foreground, #52525b); user-select: all;
+.keys-guide__steps { display: flex; flex-direction: column; margin: 0; padding: 6px 0; list-style: none; }
+.keys-step + .keys-step { border-top: 1px solid color-mix(in srgb, var(--border, #e4e4e7) 70%, transparent); }
+/* The closed line: the number centred on the title's first line (both 24 px high). */
+.keys-step__line { display: grid; grid-template-columns: var(--kg-num) minmax(0, 1fr); column-gap: var(--kg-gap); align-items: start; width: 100%; padding: 10px var(--kg-pad); border: 0; background: transparent; color: var(--muted-foreground, #52525b); text-align: left; cursor: pointer; }
+.keys-step__line:hover { background: color-mix(in srgb, var(--accent, #ececee) 60%, transparent); }
+.keys-step__line:focus-visible { outline: 2px solid var(--ring, #09090b); outline-offset: -2px; border-radius: 8px; }
+.keys-step__num { display: grid; place-items: center; width: var(--kg-num); height: var(--kg-num); border: 1px solid var(--border, #e4e4e7); border-radius: 999px; color: var(--muted-foreground, #52525b); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.keys-step__num svg { width: 13px; height: 13px; }
+.keys-step__title { min-width: 0; font-size: 13.5px; font-weight: 600; line-height: 24px; overflow-wrap: anywhere; }
+.keys-step.is-open .keys-step__num { border-color: var(--foreground, #09090b); background: var(--foreground, #09090b); color: var(--card, #fff); }
+.keys-step.is-open .keys-step__title { color: var(--foreground, #09090b); font-weight: 700; }
+.keys-step.is-done .keys-step__num { border-color: transparent; background: color-mix(in srgb, var(--foreground, #09090b) 10%, transparent); color: var(--foreground, #09090b); }
+.keys-step.is-done:not(.is-open) .keys-step__title { color: var(--muted-foreground, #52525b); }
+
+/* The open step's text grows in place (about 200 ms; none with reduced motion or Calm). */
+.keys-step__fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .2s cubic-bezier(.2, .8, .2, 1); }
+.keys-step__fold[data-open='true'] { grid-template-rows: 1fr; }
+.keys-step__inner { min-height: 0; overflow: hidden; }
+.keys-step__body, .keys-step__actions { margin-left: calc(var(--kg-pad) + var(--kg-text)); margin-right: var(--kg-pad); }
+.keys-step__body { display: flex; flex-direction: column; gap: 10px; padding-top: 2px; color: var(--muted-foreground, #52525b); font-size: 13.5px; font-weight: 500; line-height: 1.55; overflow-wrap: anywhere; }
+.keys-step__body p { margin: 0; }
+/* dev.shopify.com stays in the sentence: never alone on a line, never split. */
+.keys-step__body a { display: inline; color: var(--foreground, #09090b); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+.keys-step__body a svg { display: inline; width: 13px; height: 13px; margin-left: 3px; vertical-align: -2px; }
+.keys-guide__store { color: var(--foreground, #09090b); font-weight: 600; }
+.keys-step__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 0 14px; }
+.keys-step__done { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border: 0; border-radius: 8px; background: var(--cl-action, var(--foreground, #09090b)); color: var(--cl-action-ink, var(--card, #fff)); font-size: 13px; font-weight: 650; cursor: pointer; transition: background-color .15s ease; }
+.keys-step__done:hover { background: var(--cl-action-hover, color-mix(in srgb, var(--foreground, #09090b) 85%, transparent)); }
+.keys-step__done svg { width: 15px; height: 15px; }
+
+/* The permission list: whole, wrapped after each comma, in a small box with its own Copy button. */
+.keys-guide__scopes { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 10px 10px 10px 12px; border: 1px solid var(--border, #e4e4e7); border-radius: 10px; background: var(--muted, #f4f4f5); }
+.keys-guide__scopes code { min-width: 0; color: var(--foreground, #09090b); font: 500 11.5px/1.65 ui-monospace, 'JetBrains Mono', Consolas, monospace; overflow-wrap: anywhere; user-select: all; }
+.keys-guide__scopes button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border: 1px solid var(--border, #e4e4e7); border-radius: 8px; background: var(--card, #fff); color: var(--foreground, #09090b); font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.keys-guide__scopes button:hover { background: var(--accent, #ececee); }
+.keys-guide__scopes button svg { width: 14px; height: 14px; }
+@container (max-width: 520px) {
+  .keys-guide__scopes { grid-template-columns: minmax(0, 1fr); }
+  .keys-guide__scopes button { justify-self: start; }
 }
 
-.keys-guide__note { display: flex; align-items: flex-start; gap: 8px; margin: 14px 0 0; font-size: 12.5px; font-weight: 500; line-height: 1.5; color: var(--muted-foreground, #52525b); }
-.keys-guide__note + .keys-guide__note { margin-top: 6px; }
-.keys-guide__note.is-warn { color: var(--warning, #b45309); font-weight: 600; }
+/* The amber note: a small box on the text's left edge (the icon sits inside it). */
+.keys-guide__note { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 8px 10px; border-radius: 8px; font-size: 12.5px; font-weight: 500; line-height: 1.5; }
+.keys-guide__note.is-warn { background: color-mix(in srgb, var(--warning, #b45309) 9%, transparent); color: var(--warning, #b45309); font-weight: 600; }
 .keys-guide__note svg { flex: none; width: 15px; height: 15px; margin-top: 2px; }
+.keys-guide__foot { margin: 0; padding: 10px var(--kg-pad) 14px calc(var(--kg-pad) + var(--kg-text)); border-top: 1px solid color-mix(in srgb, var(--border, #e4e4e7) 70%, transparent); color: var(--muted-foreground, #52525b); font-size: 12.5px; font-weight: 500; line-height: 1.5; }
 
-@media (max-width: 560px) {
-  .keys-guide__copy { flex-direction: column; align-items: stretch; }
-  .keys-guide__copy code { white-space: normal; overflow-wrap: anywhere; max-height: 4.5em; }
+/* Folded to one line: "All steps done" (remembered per store) or after the skip. */
+.keys-guide__line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px var(--kg-pad); }
+.keys-guide__line > svg { flex: none; width: 18px; height: 18px; color: var(--success, #15803d); }
+.keys-guide__line p { flex: 1; min-width: 0; margin: 0; color: var(--foreground, #09090b); font-size: 13.5px; font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) { .keys-step__fold { transition: none; } }
+:root[data-motion='off'] .keys-step__fold { transition: none; }
+
+/* A phone: the skip goes under the title, full width. */
+@container (max-width: 440px) {
+  .keys-guide__head .keys-guide__ghost { width: 100%; }
 }

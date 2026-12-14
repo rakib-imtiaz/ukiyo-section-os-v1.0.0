@@ -5,30 +5,30 @@
 // - a "Your builds" board: a status bar, counts that count up and filter, and every checked build as a
 //   dot on a match line with the goal;
 // - every build as a card with its website's home page picture (server/factory/thumbs.ts). On hover the
-//   picture scrolls down the page. A running build shows a scan line and one cell per page;
+//   picture scrolls down the page. Since 2026-12-13 a card holds only the name, one status chip, one
+//   line and one thin bar; a running build also shows a scan line on its picture;
 // - Cards or Rows (kept in this browser).
 // Dashboard.tsx keeps the actions and the dialogs. Styles: src/hosted/clean.css ("Builds home v2").
 // All motion shows real data and stops with "reduce motion".
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { CountUp } from './countUp';
 import { BuildRoute } from './BuildRoute';
-import { Clock3, Coins, LayoutGrid, List, MoreHorizontal, Plus, Search, Store } from 'lucide-react';
-import { isHosted, money } from '../hosted/mode';
+import { LayoutGrid, List, MoreHorizontal, Plus, Search, Store } from 'lucide-react';
+import { isHosted } from '../hosted/mode';
 import { api, usePoll } from './api';
 import { HeroWaves } from './HeroWaves';
 import { DropdownMenu } from './ui';
-import { estimateLeftMs, progressCounts, startRefusal } from './panelModel';
-import { STATUS_META, formatDuration, isBuilding, isDownloadJob, plainDetail, runDurationMs, statGroup, type Job, type StatGroup } from './types';
+import { buildEta, checkStageText, friendlyError, progressCounts, rememberProgress, startRefusal, workingOn, workingOnText } from './panelModel';
+import { STATUS_META, formatDuration, isBuilding, plainDetail, statGroup, type Job, type StatGroup } from './types';
+import { matchPct } from './match';
 
 export type HomeCounts = Record<StatGroup, number>;
 type MenuItems = React.ComponentProps<typeof DropdownMenu>['items'];
 
-const pct = (value: number) => `${Math.round(value * 100)}%`;
+const pct = (value: number) => `${matchPct(value)}%`;
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 /** The website a build copies: its upload's label, or the link without "https://". */
 export const siteOf = (job: Job) => job.referenceLabel ?? job.react_url.replace(/^https?:\/\//, '').replace(/\/$/, '');
-/** Where the theme goes. A download build's store is a Manasites build store: never show it. */
-const targetOf = (job: Job) => (isDownloadJob(job) ? 'theme zip' : job.store_url.replace(/^https?:\/\//, '').replace(/\/$/, ''));
 const style = (vars: Record<string, string | number>) => vars as CSSProperties;
 
 function greeting(now = new Date()) {
@@ -106,21 +106,39 @@ function MatchLine({ jobs, onOpen }: { jobs: Job[]; onOpen: (id: string) => void
   );
 }
 
-/** Under the buttons: each running build and the step it is on now. The step text slides in when it
- *  changes; a light runs along the line while the build works. Real data only (the job list). */
+/** Under the buttons: each running build and what it works on now: every page at work, not only the
+ *  first (owner 2026-12-13). The text slides in when it changes; a light runs along the line while the
+ *  build works. Real data only (the job list). */
 function LiveStrip({ jobs, onOpen }: { jobs: Job[]; onOpen: (id: string) => void }) {
   const running = jobs.filter(isBuilding).slice(0, 3);
-  if (!running.length) return null;
+  // The strip's width sets how many page names fit (540 px on a computer, less on a phone).
+  const list = useRef<HTMLUListElement>(null);
+  const [width, setWidth] = useState(540);
+  const hasRunning = running.length > 0;
+  useEffect(() => {
+    const el = list.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(([entry]) => { if (entry) setWidth(entry.contentRect.width); });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [hasRunning]);
+  if (!hasRunning) return null;
   return (
-    <ul className="cs-live cs-rise" style={style({ '--i': 7 })} aria-label="Building now">
+    <ul ref={list} className="cs-live cs-rise" style={style({ '--i': 7 })} aria-label="Building now">
       {running.map((job) => {
-        const step = plainDetail(job.status_detail).split(' · ')[0] || 'Working';
+        // Every page at work ("Home, Services"); a long list ends in "+N more", never in a cut word.
+        // About 7 px a letter; the name takes at most 45% of the strip; 120 px for the dot, gaps and "+N more".
+        const nameRoom = Math.min(job.name.length * 7.5, width * 0.45);
+        const work = workingOn(plainDetail(job.status_detail), Math.floor((width - 120 - nameRoom) / 6.8));
+        const step = work.pages.length ? work.pages.slice(0, work.shown).join(', ') : work.other.join(' · ') || 'Working';
+        const more = work.pages.length - work.shown;
         return (
           <li key={job.id}>
-            <button type="button" onClick={() => onOpen(job.id)}>
+            <button type="button" onClick={() => onOpen(job.id)} title={`${job.name}: ${workingOnText(work) || 'Working'}`}>
               <i className="cs-live__dot" aria-hidden />
               <b>{job.name}</b>
               <span key={step} className="cs-live__step">{step}</span>
+              {more > 0 && <span className="cs-live__more">+{more} more</span>}
               <span className="cs-live__run" aria-hidden />
             </button>
           </li>
@@ -155,7 +173,7 @@ export function BuildsHero({ jobs, counts, filter, onFilter, onNew, onOpen, extr
         <div className="cs-actions cs-rise" style={style({ '--i': 6 })}>
           <button type="button" className="cl-btn cl-btn--main" onClick={onNew}><Plus aria-hidden /> New build</button>
           {/* Stores: the Store page online; Connections in the desktop app. */}
-          <a className="cl-btn cl-btn--quiet" href={isHosted() ? '#store' : '#settings'}><Store aria-hidden /> Connect a store</a>
+          <a className="cl-btn cl-btn--quiet" href={isHosted() ? '#store' : '#stores'}><Store aria-hidden /> Connect a store</a>
           {extraAction}
         </div>
         </div>
@@ -196,16 +214,50 @@ function toneOf(job: Job): Tone {
   return job.status === 'failed' || job.status === 'aborted' ? 'bad' : 'warn';
 }
 
-/** Where the build is: the same words the build cards used. */
-function roundText(job: Job) {
-  if (job.status === 'converged') return 'Finished';
-  if (['canceled', 'failed', 'aborted'].includes(job.status)) return 'Stopped';
-  if (['paused', 'blocked'].includes(job.status)) return 'Paused';
-  if (job.status === 'draft') return 'Not started';
-  return job.iteration > 0 && job.auto_qa ? `Round ${job.iteration} of ${job.max_iterations}` : 'First build';
+/** The card's one status chip: the same words as the tabs above the cards. */
+function chipText(job: Job) {
+  if (isBuilding(job)) return 'Building';
+  if (startRefusal(job)) return 'Needs you';
+  const group = statGroup(job.status);
+  if (group === 'queued') return job.status === 'paused' ? 'Paused' : 'Waiting';
+  return GROUPS.find((entry) => entry.id === group)?.label ?? 'Needs you';
 }
 
-interface Live { total: number | null; done: number; step: string; leftMs: number | null }
+/** Progress of a running build (its card polls GET /jobs/:id/progress). `waiting`: it waits on
+ *  something, so no time left is shown (the build page says "Waiting" then too). */
+export interface Live { total: number | null; done: number; leftMs: number | null; waiting: boolean }
+
+/** The card's one line and its thin bar (0–1, or null for no bar). `goal`: the goal marker on a match bar. */
+export function cardLine(job: Job, live: Live | null): { text: string; time?: string; bar: number | null; goal?: number } {
+  const meta = STATUS_META[job.status] ?? { label: job.status, tone: 'secondary' as const };
+  const score = job.last_score; const goal = job.score_threshold;
+  if (isBuilding(job)) {
+    if (job.status === 'qa_running') {
+      const check = job.checkProgress;
+      return { text: checkStageText(check) ?? 'Checking against your website', bar: check && check.total > 0 ? Math.min(1, check.done / check.total) : null };
+    }
+    if (job.status === 'fixing') return { text: `Fixing differences${job.iteration > 0 ? ` · round ${job.iteration}` : ''}`, bar: null };
+    const total = live?.total ?? null;
+    if (!total) return { text: 'Getting ready', bar: 0 };
+    const done = Math.min(live!.done, total);
+    // "12 of 34 pages", never "page 13 of 34": two or more pages are often built at once.
+    if (done >= total) return { text: total === 1 ? 'The page is built' : `All ${total} pages built`, bar: 1 };
+    const time = live!.leftMs != null && live!.leftMs > 0 && !live!.waiting ? `about ${formatDuration(Math.max(live!.leftMs, 60_000)).replace(/ h 0 min$/, ' h')} left` : undefined;
+    return { text: `${done} of ${total} ${total === 1 ? 'page' : 'pages'}`, time, bar: done / total };
+  }
+  const refused = startRefusal(job);
+  if (refused) return { text: friendlyError(refused.reason), bar: null };
+  const group = statGroup(job.status);
+  // A bar only where the line says what it shows: pages built, or the match of a finished build.
+  if (group === 'converged') return score != null ? { text: `${pct(score)} match · ${score >= goal ? 'goal met' : `goal ${pct(goal)}`}`, bar: score, goal } : { text: 'Not checked yet', bar: null };
+  if (group === 'stopped') return { text: meta.label, bar: null };
+  if (group === 'queued') return { text: job.status === 'paused' ? plainDetail(job.status_detail) || meta.label : meta.label, bar: null };
+  // Needs you: the one-line reason. Raw AI report text ("# BLOCKED …") never shows on a card
+  // (2026-12-13): a short plain line instead.
+  const detail = plainDetail(job.status_detail);
+  if (/^\s*#+\s*BLOCKED\b/i.test(detail)) return { text: job.needs_store_password ? 'Stopped: needs your store password' : 'Stopped: needs your attention', bar: null };
+  return { text: friendlyError(detail) || (job.status === 'draft' ? 'Not started yet' : meta.label), bar: null };
+}
 
 /** The website's home page. Until it loads (or when there is none), the build's first letter. */
 function Picture({ job, running }: { job: Job; running: boolean }) {
@@ -222,19 +274,14 @@ function Picture({ job, running }: { job: Job; running: boolean }) {
   );
 }
 
+/** A build's card (owner 2026-12-13: "a card should be simple with minimal info, only the important
+ *  things; a user can easily go to the card and see the details"): the picture, the name, one status
+ *  chip, one line and one thin bar. The steps, the source address, the page cells, credits and time
+ *  so far are on the build page. */
 function CardView({ job, index, onOpen, menuItems, leaving, live }: { job: Job; index: number; onOpen: () => void; menuItems: MenuItems; leaving: boolean; live: Live | null }) {
-  const meta = STATUS_META[job.status] ?? { label: job.status, tone: 'secondary' as const };
   const running = isBuilding(job);
-  const note = job.status_detail ? plainDetail(job.status_detail.replace(/^Could not start: /, '')) : `${siteOf(job)} → ${targetOf(job)}`;
-  const score = job.last_score; const goal = job.score_threshold;
-  const met = score != null && score >= goal;
-  const rounds = job.score_history.length;
-  const total = live?.total ?? null;
-  const done = live ? Math.min(live.done, total ?? Infinity) : 0;
-  const allBuilt = total != null && total > 0 && done >= total;
-  const cells = running && total && total <= 60 ? Array.from({ length: total }, (_, cell) => (cell < done ? 'is-done' : cell === done ? 'is-now' : '')) : null;
-  const refused = startRefusal(job);
-  const statusText = running && total ? (allBuilt ? `Building · all ${total} pages built` : `Building · page ${done + 1} of ${total}`) : refused ? 'Couldn’t start' : meta.label;
+  const line = cardLine(job, live);
+  const tone = toneOf(job);
   const card = useRef<HTMLElement>(null);
   // On hover the picture scrolls down the page: as far as the picture goes, at most 72% of it.
   const setPan = () => {
@@ -243,57 +290,49 @@ function CardView({ job, index, onOpen, menuItems, leaving, live }: { job: Job; 
     if (box && img && img.complete) box.style.setProperty('--pan', `${-Math.max(0, img.clientHeight - box.clientHeight) * 0.72}px`);
   };
   return (
-    <article ref={card} className={`cs-card${leaving ? ' is-leaving' : ''}`} data-job={job.id} data-tone={toneOf(job)} style={style({ '--i': Math.min(index, 12) })}
+    <article ref={card} className={`cs-card${leaving ? ' is-leaving' : ''}`} data-job={job.id} data-tone={tone} style={style({ '--i': Math.min(index, 12) })}
       role="link" tabIndex={0} aria-label={`Open ${job.name}`} onMouseEnter={setPan}
       onClick={onOpen} onKeyDown={(event) => { if (event.key === 'Enter' && event.target === event.currentTarget) { event.preventDefault(); onOpen(); } }}>
       <div className="cs-card__pic">
         <Picture job={job} running={running} />
-        <div className="cs-chips">
-          <span className="cs-chip" data-tone={toneOf(job)}><i aria-hidden />{statusText}</span>
-          {met && <span className="cs-chip is-goal">Goal met</span>}
-        </div>
       </div>
       <div className="cs-card__body">
+        {/* Over the picture on a card; in the row in the Rows view. */}
+        <span className="cs-chip cs-card__chip" data-tone={tone}><i aria-hidden />{chipText(job)}</span>
         <div className="cs-title">
-          <div><h3 title={job.name}>{job.name}</h3><p title={siteOf(job)}>{siteOf(job)}</p></div>
+          <div><h3 title={job.name}>{job.name}</h3></div>
           <div className="cs-card__menu" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
             <DropdownMenu trigger={<MoreHorizontal className="size-4.5" />} label={`Actions for ${job.name}`} items={menuItems} />
           </div>
         </div>
-        <p className="cs-note" title={note}>{running && live ? <><b>{live.step}</b> · {note}</> : note}</p>
-        {cells ? (
-          <div className="cs-match is-live" aria-label={`${done} of ${total} pages built`}>
-            <b>{done}/{total}</b>
-            <div className="cs-cells">{cells.map((state, cell) => <i key={cell} className={state} />)}</div>
+        <p className="cs-card__line" title={[line.text, line.time].filter(Boolean).join(' · ')}>
+          <span>{line.text}</span>
+          {line.time && <span className="cs-card__time">{line.time}</span>}
+        </p>
+        {line.bar != null && (
+          <div className={`cs-meter${running ? ' is-live' : line.goal != null && line.bar >= line.goal ? ' is-met' : ''}`} role="progressbar" aria-label={running ? 'Pages built' : 'Match with your website'}
+            aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(line.bar * 100)}>
+            <i style={{ width: `${Math.min(100, line.bar * 100)}%` }} />
+            {line.goal != null && <u style={{ left: `${line.goal * 100}%` }} />}
           </div>
-        ) : score != null ? (
-          <div className="cs-match" title={`Match ${pct(score)} · goal ${pct(goal)}`}>
-            <b>{pct(score)}</b>
-            <div className={`cs-meter${met ? ' is-met' : ''}`}><i style={{ width: `${Math.min(100, score * 100)}%` }} /><u style={{ left: `${goal * 100}%` }} /></div>
-          </div>
-        ) : (
-          <div className="cs-match is-none"><span>{running ? 'Checked after the build' : 'Not checked yet'} · goal {pct(goal)}</span></div>
         )}
-        <div className="cs-foot">
-          {/* Credits are the web app's: a desktop build runs on the owner's own AI engine plan. */}
-          {(job.cost || isHosted()) && <span title={job.cost ? `Credits this build has used, of its ${money(job.cost.budgetUsd)} budget` : undefined}><Coins aria-hidden /><b>{job.cost ? money(job.cost.creditsUsd) : '—'}</b></span>}
-          <span><Clock3 aria-hidden />{running ? (live?.leftMs != null ? `about ${formatDuration(live.leftMs)} left` : `${formatDuration(runDurationMs(job))} so far`) : job.started_at ? `${formatDuration(runDurationMs(job))} run` : 'not run yet'}</span>
-          <span className="cs-foot__end">{roundText(job)}{rounds ? ` · ${plural(rounds, 'check', 'checks')}` : ''}</span>
-        </div>
       </div>
     </article>
   );
 }
 
-/** A running build's card: asks for its progress every 3 s (page cells, the step, the time left). */
+/** A running build's card: asks for its progress every 3 s (pages built, the time left). The time
+ *  left is the build page's smoothed one (panelModel.buildEta), so both screens say the same. */
 function LiveCard(props: { job: Job; index: number; onOpen: () => void; menuItems: MenuItems; leaving: boolean }) {
-  const { data } = usePoll(() => api.progress(props.job.id), 3000, [props.job.id]);
+  const { data: fetched } = usePoll(() => api.progress(props.job.id), 3000, [props.job.id]);
+  const data = useMemo(() => rememberProgress(props.job.id, fetched), [props.job.id, fetched]);
   const counts = useMemo(() => (data ? progressCounts(data) : null), [data]);
+  const leftMs = useMemo(() => buildEta(props.job.id, fetched, true), [props.job.id, fetched]);
   const live: Live = {
     total: counts?.pagesTotal ?? null,
     done: counts?.pagesDone ?? 0,
-    step: data?.step?.label ?? (STATUS_META[props.job.status]?.label ?? 'Working'),
-    leftMs: data && counts ? estimateLeftMs(data, counts) : null,
+    leftMs,
+    waiting: Boolean(data?.live && data.live.state !== 'working'),
   };
   return <CardView {...props} live={live} />;
 }

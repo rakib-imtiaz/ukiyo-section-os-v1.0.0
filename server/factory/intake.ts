@@ -8,6 +8,7 @@
 //     when the user has no public link for it.
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createServer } from 'node:net';
+import { existsSync } from 'node:fs';
 import { access, mkdir, open, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -593,6 +594,28 @@ export function previewRunningFor(owner: string, now = Date.now()): boolean {
     running = true;
   }
   return running;
+}
+
+/** How long a finished picture is reused for the same files or link (owner 2026-12-13). */
+export const PREVIEW_REUSE_MS = 30 * 60_000;
+
+/**
+ * Owner 2026-12-13 ("No matter how many times I do Next or Back it shouldn't take time to show"): the
+ * wizard's "Is this your website?" step, a Back / Next or a page reload asks for the same files or link
+ * again. This gives back that caller's newest run for them: one still going, or one finished in the last
+ * PREVIEW_REUSE_MS whose picture is still on disk. A failed or stopped run is never reused. The wizard's
+ * "Take a new picture" skips this (`fresh`).
+ */
+export function reusablePreview(source: PreviewSource, owner: string | null, now = Date.now()): PreviewRun | undefined {
+  let best: PreviewRun | undefined;
+  for (const run of runs.values()) {
+    if (run.owner !== owner || run.keepAlive) continue;
+    if ((run.source.path ?? null) !== (source.path ?? null) || (run.source.url ?? null) !== (source.url ?? null)) continue;
+    const going = ['queued', 'installing', 'starting', 'capturing'].includes(run.phase) && now - run.startedAt < PREVIEW_STALE_MS;
+    const fresh = run.phase === 'done' && Boolean(run.screenshotPath && existsSync(run.screenshotPath)) && now - (run.finishedAt ?? 0) < PREVIEW_REUSE_MS;
+    if ((going || fresh) && (!best || run.startedAt > best.startedAt)) best = run;
+  }
+  return best;
 }
 
 /**

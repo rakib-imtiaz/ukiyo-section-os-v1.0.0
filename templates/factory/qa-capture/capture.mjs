@@ -16,7 +16,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   computeShopifyPath, discoverRoutes, dismissOverlays, dumpLayout, errorText, gotoRoute, gotoShopify, inventory,
-  loadHandles, loadPlaywright, pageHealth, readCapture, recordClickEffect, screenshotDir, settle, shopifyState,
+  launchChromium, loadHandles, loadPlaywright, pageHealth, readCapture, recordClickEffect, screenshotDir, settle, shopifyState,
   withPreview, writeCapture,
 } from './capture-lib.mjs';
 
@@ -36,7 +36,7 @@ function siteEnv() {
 
 async function launch() {
   const { chromium } = await loadPlaywright();
-  return chromium.launch({ headless: process.env.QA_HEADED !== '1' });
+  return launchChromium(chromium, { headless: process.env.QA_HEADED !== '1' });
 }
 
 async function routesToVisit(browser, reactBase, handles) {
@@ -237,7 +237,7 @@ async function captureCalibration() {
       modeName = 'fixture';
     }
     const { chromium } = await loadPlaywright();
-    browser = await chromium.launch({ headless: true });
+    browser = await launchChromium(chromium, { headless: true });
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const load = async (url) => {
       const page = await context.newPage();

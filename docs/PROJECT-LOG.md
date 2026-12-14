@@ -4,6 +4,48 @@ Newest entries at the top. No passwords or keys in this file — those live in t
 
 ---
 
+## 2026-12-14: overnight batch deployed on the web app
+
+- **Owner:** "deploy", then "start the remaining".
+- **Web app:** release `20261214-160710-5cc2cfa` after a database backup (`vibeport-20261214-160702-before-overnight-batch.dump`). Full suite first: 1,583 passed, 0 failed. Details: `docs/launch-setup/06-deploy.md` (49).
+- **Report for Patrick:** `_deliverables/2026-12-14_patrick-update/Manasites-Update-2026-12-14.pdf` (4 pages: what changed, why Axiom stopped, what a build may touch, decisions D1–D5, the new screens).
+- **Still waiting:** the Cloud deploy (owner's OK).
+
+---
+
+## 2026-12-13 (night): overnight batch: store safety, build lifecycle, Axiom block, browser, update window (local, not released)
+
+- **Owner:** "make all the edits … solving all the problems which I noted so far", plus a deep dive into anything mis-set that could damage a store or a build.
+- **Store safety (fixed locally):** the build's push script refuses the live theme; a build never reuses a theme by name; Fix / Retry / Resume refuse a build whose theme went live; no live swap in any recipe; no test write on the live theme; the saved store token file no longer holds the token. The build recipe now only ADDS to a store: it never changes or deletes the owner's products, pages, collections, blog posts or policies, and lists everything it added. Four write permissions the builds never use are gone from the setup guide.
+- **Build lifecycle (fixed locally):** a build store is freed only after the export; a database blip no longer stops the queue; AI sessions left over from a crash are stopped at the next start; a Stop during start-up stays a stop; two builds on one store wait for each other; an unhealthy build store is tried again every 10 minutes; Delete waits for the run to stop; PC sleep no longer counts toward step time limits; a signed-out AI engine program says so.
+- **Axiom "BLOCKED at verify-services":** the test store asks visitors for a password and none was saved, and this PC has no Playwright Chromium. Now: a locked store needs its password before a build starts; the build page shows a password field with "Save and resume"; the page checks use the installed Chrome, then Edge; build sessions no longer load this computer's own MCP connectors.
+- **Desktop app:** copy buttons really copy (the app's own clipboard bridge); the app asks before it installs an update, in its own window (Update now / Later; Later asks again at the next start; closing the app installs nothing; Mac downloads first too); "What's new" comes from `desktop/release-notes.md`.
+- **Store safety, found later the same night:** the old wizard's "Test with a tiny edit" button wrote a file on the store's LIVE theme and deleted it. The server now writes nothing for it and answers from the granted permissions; the button is gone. A sweep of every other store write in the server code found them guarded or on Manasites' own build stores.
+- **Screens (web and desktop):** one account menu; Stores in the side bar (the Connections page is gone; the build folder is in Settings); the fold button sits inside the side bar; a version line with Check for updates at the bottom of the desktop side bar; the 390 px top bar fits. Settings shows one topic at a time from a list on the left, with presets and a closed "Fine-tune". The AI engine is a page now (no pop-up): status card, engine, sign-in and keys, models, budget, and a per-day usage chart. Build cards are simpler; the build page's "…" items are buttons.
+- **Smaller:** a 0.999 match no longer shows as "100% match"; the wizard's website picture is reused for the same files or link (server half; the screen half comes with the wizard work).
+- **Needs the owner:** desktop 1.0.13 ships only on "deploy"; the recipe changes reach web builds only after a Cloud deploy (owner's OK); one build per store across installs needs a Cloud change (proposal in TODO.md).
+
+## 2026-12-13 (night): desktop builds failed at "Getting ready": Claude Code's new folder-trust rule (fixed locally)
+
+- **Seen:** the owner's build "Axiom" paused after 2 tries: "'Getting ready' did not finish … without writing factory/steps/preflight.done".
+- **Cause:** Claude Code updated itself (2.1.346, 2026-12-12). It now ignores a folder's `.claude/settings.json` allow list until a person trusts the folder or the git project around it. Builds run headless, so every command and every write was refused. The app's own trust mark (exact build folder path) no longer counts when the folder is inside a git project.
+- **Fix (local, ships with the next desktop release):** the runner gives Claude Code the same list on the command line (`--settings`); the file stays for older versions. A step that ends after 3+ refused commands now says so in plain words. Tested with the real Claude Code in an untrusted folder (before: all refused; after: works, `rm -rf` still refused).
+- **Owner's one-time workaround tonight:** trusted the project folder in Claude Code, pressed Resume; the build carried on.
+
+## 2026-12-13: clean landing page addresses (`/download`), pages no longer cached
+
+- **Owner:** "why is there a download.html … is this even professional?", then "ok do it" for the Caddy change.
+- **Live:** `manasites.com/download` is the download page; the old `/download.html` redirects there (301). All Download links use the new address.
+- **Same change:** pages, scripts and styles now send `no-cache`, so a deploy shows at once (the old pricing stayed in Chrome until a reload before).
+- **Backup and undo:** `docs/launch-setup/06-deploy.md`, Update 48.
+
+## 2026-12-11 (afternoon): desktop 1.0.12 released
+
+- **Owner:** "deploy". Claude ran the commit (`5cc2cfa`, 186 files) and the tag `desktop-all-7`, as for 1.0.11.
+- **Ships:** the "Check for updates" button, the store bot removal with the six-step keys guide, the store fix, and the 2026-12-10 redesign screens.
+- **Live:** CI run #12 passed in 12 minutes. The download list and all three installers give 1.0.12; the Windows feed says 1.0.12.
+- **Next:** Mac users on 1.0.11 install 1.0.12 by hand once. Patrick or Kahala tests the button on a Mac when 1.0.13 exists.
+
 ## 2026-12-11 (afternoon): "Check for updates" button in the desktop app
 
 - **Ask (owner):** "add a button for check updates and it will check for updates and update it if we click."

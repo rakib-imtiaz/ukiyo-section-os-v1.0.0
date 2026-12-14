@@ -19,7 +19,7 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { loadPlaywright, settle, segmentSections, alignSections, diceSimilarity } from './qa-shared.mjs';
+import { launchChromium, loadPlaywright, settle, segmentSections, alignSections, diceSimilarity } from './qa-shared.mjs';
 
 const THRESHOLD = 0.95;
 const MIN_SECTIONS = 3;
@@ -67,7 +67,7 @@ async function calibrate(urlA, urlB, mode) {
   let browser = null;
   try {
     const { chromium } = await loadPlaywright();
-    browser = await chromium.launch({ headless: true });
+    browser = await launchChromium(chromium, { headless: true });
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 
     const load = async (url) => {

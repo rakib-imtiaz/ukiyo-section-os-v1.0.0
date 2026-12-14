@@ -17,7 +17,7 @@
   as the old getvibeport.com names). Change them here and in thanks.html together. Opened from
   127.0.0.1/localhost, main.js uses the local demo app and the local Cloud (http://127.0.0.1:8800) instead.
   Sign-up links: data-app="signup" opens the web app at <app url>?signup=1 ("Create an account"); plain
-  data-app ("Sign in") opens the app's address as is. download.html is the desktop app's download page.
+  data-app ("Sign in") opens the app's address as is. download.html is the desktop app's download page (address /download).
 
   Prices and plan text: ONE place, the <script id="pricing-config"> block in the Pricing section (one plan since
   2026-12-08: the desktop app for agencies, $499 a month). main.js draws the price card from it.
@@ -99,7 +99,7 @@
         <a href="#receive" data-nv="receive" class="nv__wide">What you get</a>
         <a href="#pricing" data-nv="pricing">Pricing</a>
         <a href="#faq" data-nv="faq">FAQ</a>
-        <a href="download.html" data-nv="download">Download</a>
+        <a href="/download" data-nv="download">Download</a>
       </nav>
       <div class="nv__end">
         <a class="nv__signin" href="#pricing" data-app>Sign in</a>
@@ -121,7 +121,7 @@
           <li style="--i:3"><a href="#draft" data-nv="draft"><b class="mono">04</b><span>Draft first<small class="mono">You publish</small></span></a></li>
           <li style="--i:4"><a href="#pricing" data-nv="pricing"><b class="mono">05</b><span>Pricing<small class="mono">One plan</small></span></a></li>
           <li style="--i:5"><a href="#faq" data-nv="faq"><b class="mono">06</b><span>FAQ<small class="mono">Good to know</small></span></a></li>
-          <li style="--i:6"><a href="download.html" data-nv="download"><b class="mono">07</b><span>Download<small class="mono">Desktop app for agencies</small></span></a></li>
+          <li style="--i:6"><a href="/download" data-nv="download"><b class="mono">07</b><span>Download<small class="mono">Desktop app for agencies</small></span></a></li>
         </ol>
       </nav>
       <div class="nv__menu-end" style="--i:7">
@@ -165,7 +165,7 @@
             <a class="btn btn--line btn--lg" href="#how">See how it works</a>
           </div>
           <p class="hx__assure"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l3.5 3.5L16 5.5"/></svg>Your current theme stays live until you publish.</p>
-          <p class="hx__agency"><a href="download.html">Agency? Get the desktop app <span aria-hidden="true">→</span></a></p>
+          <p class="hx__agency"><a href="/download">Agency? Get the desktop app <span aria-hidden="true">→</span></a></p>
         </div>
       </div>
       <div class="wrap hx__foot">
@@ -609,7 +609,7 @@
         }
         </script>
         <div class="prices rv" data-prices>
-          <noscript><p class="prices__noscript">Desktop app for agencies: $499 a month, 10 users. <a href="download.html">Download the app</a>.</p></noscript>
+          <noscript><p class="prices__noscript">Desktop app for agencies: $499 a month, 10 users. <a href="/download">Download the app</a>.</p></noscript>
         </div>
         <p class="fineprint" data-price="fineprint"><span data-soon-checkout>Card checkout opens soon.</span><span data-checkout-note hidden>Card payments are handled by Stripe.</span> <span data-fineprint></span></p>
       </div>
@@ -697,7 +697,7 @@
         <a href="#verify">The check</a>
         <a href="#pricing">Pricing</a>
         <a href="#faq">FAQ</a>
-        <a href="download.html">Download</a>
+        <a href="/download">Download</a>
         <a href="#pricing" data-app>Sign in</a>
         <a href="#pricing" data-app="signup">Sign up</a>
       </nav>

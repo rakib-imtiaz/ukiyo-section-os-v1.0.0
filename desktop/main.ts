@@ -7,10 +7,10 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, screen, session, shell, type IpcMainInvokeEvent, type MenuItemConstructorOptions } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, powerMonitor, screen, session, shell, type IpcMainInvokeEvent, type MenuItemConstructorOptions } from 'electron';
 import { ServerHost } from './server-host';
 import { Account, cloudConfigFrom, friendlyMessage, isTransient, type CloudAccount, type CloudFailure, type HeartbeatResult } from './account';
-import { checkForUpdatesFromMenu, checkForUpdatesNow, checkNow, finishUpdateOnQuit, installUpdate, startAutoUpdates, updateState } from './updater';
+import { checkForUpdatesFromMenu, checkForUpdatesNow, checkNow, finishUpdateOnQuit, installUpdate, startAutoUpdates, updateLater, updateState } from './updater';
 import { prepareDataFolder } from './data-folder';
 import { deleteEnvAll, envAny } from '../engine/src/env-names';
 
@@ -369,8 +369,16 @@ ipcMain.handle('manasites:check-updates', (event) => fromOurWindow(event) && che
 ipcMain.handle('manasites:update-get', (event) => (fromOurWindow(event) ? updateState() : null));
 ipcMain.handle('manasites:update-check', (event) => (fromOurWindow(event) ? checkNow() : null));
 ipcMain.handle('manasites:update-install', (event) => { if (fromOurWindow(event)) installUpdate(); });
+ipcMain.handle('manasites:update-later', (event) => { if (fromOurWindow(event)) updateLater(); });
 // The side rail's "Sign out of this computer" (owner 2026-12-10): the same step as Help → Sign out of this PC, with its question.
 ipcMain.handle('manasites:sign-out', (event) => { if (fromOurWindow(event) && account.required) void signOutHere(); });
+// Copy buttons (2026-12-13): the page's own clipboard call is refused with every other browser permission
+// (setPermissionRequestHandler below), so copying goes through here. Write only, our window only, 1 MB at most.
+ipcMain.handle('manasites:copy-text', (event, text: unknown) => {
+  if (!fromOurWindow(event) || typeof text !== 'string' || text.length > 1_000_000) return false;
+  clipboard.writeText(text);
+  return true;
+});
 ipcMain.handle('manasites:open-path', async (_event, target: unknown) => {
   if (typeof target !== 'string' || !path.isAbsolute(target) || !existsSync(target)) return 'That folder does not exist.';
   return shell.openPath(target);

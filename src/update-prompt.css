@@ -1,0 +1,7 @@
+/* The desktop app's "new version" window (src/UpdatePrompt.tsx). The rest of its look comes from the
+   shared dialog classes (dialog-overlay, dialog-panel), so motion and Calm match every other dialog. */
+.update-prompt__icon { background: #17181a; color: #d9f24a; }
+.update-prompt[data-theme='dark'] .update-prompt__icon { background: color-mix(in srgb, #d9f24a 14%, transparent); }
+.update-prompt__notes li span { overflow-wrap: anywhere; }
+.update-prompt .update-prompt__notes { padding: 0; margin-left: 0; list-style: none; }
+.update-prompt p, .update-prompt li span { text-wrap: pretty; }
