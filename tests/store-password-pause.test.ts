@@ -38,7 +38,8 @@ describe('check stopped on the store password page', () => {
   it('the build page shows the field and saves, then runs the check', () => {
     const page = readFileSync(path.join(__dirname, '..', 'src', 'factory', 'JobDetail.tsx'), 'utf8');
     expect(page).toContain('current.needs_store_password');
-    expect(page).toContain('await api.storefrontPassword(current.id, password); await api.check(current.id);');
+    expect(page).toContain("onSave={(password) => savePassword(current, password, 'check')}");
+    expect(page).toMatch(/const savePassword = [\s\S]*?await api\.storefrontPassword\(current\.id, password\);[\s\S]*?api\.check\(current\.id\)/);
     const api = readFileSync(path.join(__dirname, '..', 'src', 'factory', 'api.ts'), 'utf8');
     expect(api).toContain('`/jobs/${id}/storefront-password`');
     const routes = readFileSync(path.join(__dirname, '..', 'server', 'factory', 'routes.ts'), 'utf8');
@@ -71,7 +72,8 @@ describe('a build step stopped on the store password page', () => {
     expect(client.STORE_PASSWORD_RESUME_TEXT).toBe(STORE_PASSWORD_RESUME_TEXT);
     const detail = readFileSync(path.join(__dirname, '..', 'src', 'factory', 'JobDetail.tsx'), 'utf8');
     expect(detail).toContain('actionLabel="Save and resume"');
-    expect(detail).toContain('await api.storefrontPassword(current.id, password); await api.retry(current.id);');
+    expect(detail).toContain("onSave={(password) => savePassword(current, password, 'resume')}");
+    expect(detail).toMatch(/const savePassword = [\s\S]*?await api\.storefrontPassword\(current\.id, password\);[\s\S]*?api\.retry\(current\.id\)/);
   });
 
   it('Start, Resume, Fix and Check ask for the password first on a locked store; a new build too', () => {

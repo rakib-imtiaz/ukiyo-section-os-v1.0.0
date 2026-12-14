@@ -357,4 +357,86 @@ describe('the step engine', () => {
     expect(seen[0]).toMatchObject({ accountId: owner.accountId, buildId, stepId: 'preflight', kind: 'preflight', attempt: 1, recipeVersion: recipe.version });
     expect(typeof seen[0].deviceId).toBe('string');
   });
+
+  describe('one running build per store (decision D2)', () => {
+    /** The same account signed in on a second computer. */
+    const secondComputer = () => t.signIn('owner@example.com', FP_B, 'MacBook');
+    const createAs = (token: string, overrides: Record<string, unknown> = {}) => t.builds(token, 'POST', '', buildRequest(overrides));
+    /** Passes last 15 minutes: tests that move the clock further sign in again. */
+    const fresh = async (who: { refreshToken: string; fingerprint: string }) => t.pass(who.refreshToken, who.fingerprint);
+
+    it('refuses a second computer while the first one builds the store, and lets it in once that build goes quiet', async () => {
+      const first = await create({ heartbeat: true });
+      expect((await next(first, { heartbeat: true })).body.step.id).toBe('preflight');
+      const mac = await secondComputer();
+
+      const refused = await createAs(mac.pass, { heartbeat: true });
+      expect(refused.status).toBe(409);
+      expect(refused.body).toMatchObject({ code: 'STORE_BUSY', device: 'PC', since: new Date(t.now()).toISOString(), retryAfterSec: 60 });
+      expect(refused.body.message).toContain('Another computer (PC) is building this store');
+      expect(refused.body.buildId).toBeUndefined();
+      // Another store from the second computer, the same store from the same computer (a Rebuild)
+      // and the same store on another account are all fine.
+      expect((await createAs(mac.pass, { storeHost: 'other-shop.myshopify.com', heartbeat: true })).status).toBe(201);
+      const other = await t.account('other@example.com', 'c'.repeat(64));
+      expect((await createAs(other.pass)).status).toBe(201);
+      // The other account can't touch this build's heartbeat.
+      expect((await t.builds(other.pass, 'POST', `/${first}/alive`, {})).status).toBe(404);
+
+      // The first computer beats every 2 minutes: 9 minutes after its last beat the store is still held…
+      t.advance(9 * MINUTE);
+      expect((await t.builds(pass, 'POST', `/${first}/alive`, {})).body).toEqual({ ok: true });
+      t.advance(9 * MINUTE);
+      const macPass = await fresh(mac);
+      pass = await fresh(owner);
+      expect((await createAs(macPass, { heartbeat: true })).body.code).toBe('STORE_BUSY');
+      // …and 11 minutes without a beat (app closed, PC asleep, Pause) frees it.
+      t.advance(2 * MINUTE);
+      const macBuild = await createAs(macPass, { heartbeat: true });
+      expect(macBuild.status).toBe(201);
+
+      // The first computer comes back and resumes: it waits for the Mac's build now.
+      const resumed = await next(first, { heartbeat: true });
+      expect(resumed.status).toBe(409);
+      expect(resumed.body).toMatchObject({ code: 'STORE_BUSY', device: 'MacBook' });
+      expect(resumed.body.step).toBeUndefined();
+      // The Mac's build stops (its app releases the store): the first computer carries on.
+      expect((await t.builds(macPass, 'POST', `/${macBuild.body.buildId}/alive`, { release: true })).status).toBe(200);
+      const carriedOn = await next(first, { heartbeat: true });
+      expect(carriedOn.status).toBe(200);
+      // Its /next counted as a beat: the Mac waits again, and a Rebuild on the first computer is fine.
+      expect((await createAs(macPass, { heartbeat: true })).body.code).toBe('STORE_BUSY');
+      expect((await create({ heartbeat: true }))).toMatch(/^bld_/);
+    });
+
+    it('holds the store for 90 quiet minutes for older apps that send no heartbeat', async () => {
+      const first = await create();
+      expect((await next(first)).body.step.id).toBe('preflight');
+      const mac = await secondComputer();
+      t.advance(60 * MINUTE);
+      pass = await fresh(owner);
+      let macPass = await fresh(mac);
+      expect((await createAs(macPass)).body.code).toBe('STORE_BUSY');
+      // A step result is news too: the 90 minutes start again.
+      expect((await done(first, 'preflight')).status).toBe(200);
+      t.advance(89 * MINUTE);
+      macPass = await fresh(mac);
+      expect((await createAs(macPass)).body.code).toBe('STORE_BUSY');
+      t.advance(2 * MINUTE);
+      macPass = await fresh(mac);
+      expect((await createAs(macPass)).status).toBe(201);
+    });
+
+    it('lets a blocked or finished build give the store up at once', async () => {
+      const first = await create({ heartbeat: true });
+      expect((await next(first, { heartbeat: true })).body.step.id).toBe('preflight');
+      const blocked = await next(first, { heartbeat: true, facts: { blocked: 'The storefront is password protected.' } });
+      expect(blocked.body.code).toBe('BLOCKED');
+      const mac = await secondComputer();
+      expect((await createAs(mac.pass, { heartbeat: true })).status).toBe(201);
+      // Now the first computer waits. Its app asks every minute: the refusals create nothing and
+      // don't use up the 60 new builds an hour.
+      for (let i = 0; i < 61; i += 1) expect((await createAs(pass, { heartbeat: true })).body.code).toBe('STORE_BUSY');
+    });
+  });
 });

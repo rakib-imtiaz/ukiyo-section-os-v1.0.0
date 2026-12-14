@@ -22,7 +22,7 @@ import { fetchAppSecretViaPartnerApi } from './partner-api';
 import { pageProgress, stepProgressSummary, writeAlreadyBuilt } from './progress';
 import { aiNow, registerAcceptedIssues } from './accepted-issues';
 import { checkProgressOf } from './qa';
-import { buildThemeIsLive, storefrontLocked, syncStatus, uploadToDraft } from './theme-sync';
+import { buildThemeIsLive, storefrontLocked, storePasswordWorks, syncStatus, uploadToDraft } from './theme-sync';
 import { downloadName, exportState, savedExport, setupZipPath, startExport } from './theme-export';
 import { PENDING_STORE_URL, forgetDownloadBuild, leaseProblem } from './build-stores';
 import { ChatError, applyProposal, askForChange, cancelProposal, chatBusy, chatView, forgetChat, undoChange } from './chat';
@@ -254,12 +254,18 @@ export function createFactoryRouter() {
   const storePasswordMissing = async (job: FactoryJobRecord, response: Response): Promise<boolean> => {
     if (job.delivery === 'download' || job.storefront_password_cipher) return false;
     const shop = normalizeShop(job.store_url);
+    // The saved store has the password (typed on another build of this store, or saved while the job
+    // update dropped it — fixed 2026-12-15): the build takes it, nothing to type again.
+    const saved = shop ? (await db.listFactoryStores(storeScope(response))).find((store) => store.shop_domain === shop && store.storefront_password_cipher) : null;
+    if (saved) { await db.setFactoryJobCredentials(job.id, { storefront_password_cipher: saved.storefront_password_cipher }); return false; }
     if (!shop || await storefrontLocked(shop) !== true) return false;
     const updated = job.status === 'draft'
       ? job
       : await db.updateFactoryJob(job.id, { status: 'blocked', status_detail: STORE_LOCKED_DETAIL });
     if (updated && updated !== job) await db.syncCloneProjectFromJob(updated).catch(() => {});
-    response.status(409).json({ error: STORE_LOCKED_DETAIL.replace(' below', ' on the build page'), job: publicJob(updated ?? job) });
+    // Where to type it, in words the customer can follow from any screen (owner 2026-12-15: "i dont
+    // know where the build page is"). On the build page itself the app also jumps to the box.
+    response.status(409).json({ error: `Your store asks visitors for a password, and this build has none saved. Open the build “${job.name}” from All builds, type the store password in the Store password box at the top of its page, then press Save and resume.`, code: 'STORE_PASSWORD_MISSING', job: publicJob(updated ?? job) });
     return true;
   };
   /** Rebuild of a build whose theme is live: forget that theme and give the next one its own name, so the
@@ -748,8 +754,13 @@ export function createFactoryRouter() {
     // SEC-11: the password goes on one line of TARGET_SITE_INFO.txt, and the browser policy reads
     // addresses from every line of that file. A line break could add an address: refused.
     if ([...password].some((char) => { const code = char.charCodeAt(0); return code < 0x20 || code === 0x7f || code === 0x85 || code === 0x2028 || code === 0x2029; })) { response.status(422).json({ error: 'The storefront password cannot contain line breaks or other control characters.' }); return; }
-    await db.updateFactoryJob(job.id, { storefront_password_cipher: encrypt(password) });
     const shop = normalizeShop(job.store_url);
+    // Ask the store first: a wrong password is said here, next to the field, not later as a stopped build.
+    if (shop && job.delivery !== 'download' && await storePasswordWorks(shop, password) === false) {
+      response.status(422).json({ error: 'Shopify did not accept this password. Use the password visitors type to open your store (in Shopify: Online Store → Preferences → Password protection), not your Shopify login password.', code: 'STORE_PASSWORD_WRONG' });
+      return;
+    }
+    await db.setFactoryJobCredentials(job.id, { storefront_password_cipher: encrypt(password) });
     const saved = shop ? (await db.listFactoryStores(storeScope(response))).find((store) => store.shop_domain === shop) : null;
     if (saved) await db.upsertFactoryStore({ label: saved.label, shop_domain: saved.shop_domain, client_id: saved.client_id, client_secret_cipher: saved.client_secret_cipher, storefront_password_cipher: encrypt(password), account_id: saved.account_id });
     // SEC-06: read and write the workspace file without following links. (A function as the
@@ -1695,7 +1706,7 @@ export function createFactoryRouter() {
     for (const job of await db.listFactoryJobs()) {
       if (normalizeShop(job.store_url) !== shop) continue;
       // Empty ciphers: decrypt fails on any later mint attempt, which is exactly the point.
-      await db.updateFactoryJob(job.id, { client_id_cipher: '', client_secret_cipher: '', storefront_password_cipher: undefined });
+      await db.setFactoryJobCredentials(job.id, { client_id_cipher: '', client_secret_cipher: '', storefront_password_cipher: null });
       removed.jobs += 1;
       const apiTxt = path.join(job.workspace_path, 'API.txt');
       if (await fileExists(apiTxt)) {

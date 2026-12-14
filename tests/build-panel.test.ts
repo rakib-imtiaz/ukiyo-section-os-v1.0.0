@@ -6,9 +6,9 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { checkStageText, costView, estimateLeftMs, friendlyError, isBudgetStop, matchMeter, progressCounts, steadyEta, visibleTabs, type EtaMemory } from '../src/factory/panelModel';
+import { checkStageText, costView, estimateLeftMs, friendlyError, isBudgetStop, matchMeter, progressCounts, steadyEta, stopRow, storeWaitLine, visibleTabs, type EtaMemory } from '../src/factory/panelModel';
 import { groupDifferences, issueKey, pageLabel, plainIssue } from '../src/factory/differences';
-import { plainDetail, type BuildProgress, type Job } from '../src/factory/types';
+import { plainDetail, stoppedAtStep, type BuildProgress, type Job } from '../src/factory/types';
 import { pageProgress } from '../server/factory/progress';
 import { aiNow, issueKey as serverIssueKey, modelTier } from '../server/factory/accepted-issues';
 
@@ -183,5 +183,53 @@ describe('server: page counters and AI spend', () => {
     expect(await aiNow(file)).toEqual({ usd: 0.75, tier: 'strongest', lastAt: 2 });
     expect(modelTier('claude-haiku-5-5')).toBe('light');
     expect(await aiNow(path.join(tmp, 'none.jsonl'))).toBeNull();
+  });
+});
+
+describe('a stopped build says why and what to do (owner 2026-12-15)', () => {
+  // Axiom's real stop text (2026-12-14 test build).
+  const axiom = '# BLOCKED: Services page check (verify-services) | **Blocker:** the storefront is password protected, and no password is on file. | - `https://v7qtng-ms.myshopify.com/pages/services?preview_theme_id=195947397412` redirects to `/password` (HTTP 200 on the password form).';
+  const stopped = (over: Partial<Job>) => ({ status: 'blocked', status_detail: axiom, error: null, needs_store_password: false, store_password_resume: false, ...over }) as Job;
+
+  it('turns the AI stop note into plain words: no markdown, ids or links', () => {
+    expect(stoppedAtStep(axiom)).toBe('Services page check');
+    expect(plainDetail(axiom)).toBe('Stopped at “Services page check”. The storefront is password protected, and no password is on file.');
+    expect(plainDetail('# BLOCKED: Home page build | The theme upload was refused')).toBe('Stopped at “Home page build”. The theme upload was refused.');
+    expect(plainDetail('# BLOCKED')).toBe('The build stopped.');
+    expect(stoppedAtStep('Paused by you')).toBe('');
+  });
+
+  it('a password stop: paused, the reason, the step, and the button to the password field', () => {
+    const row = stopRow(stopped({ needs_store_password: true, store_password_resume: true }), false)!;
+    expect(row.label).toBe('Paused, needs you');
+    expect(row.tone).toBe('warning');
+    expect(row.action).toBe('password');
+    expect(row.why).toBe('Stopped at “Services page check”. Your store asks visitors for a password, so the build can’t open its pages to check them.');
+    expect(row.todo).toMatch(/^Enter the store password, then press Save and resume\./);
+    expect(stopRow(stopped({ needs_store_password: true, store_password_resume: false, status_detail: 'QA capture failed — the storefront password page showed instead of the theme' }), false)!.todo).toMatch(/Save and run check/);
+  });
+
+  it('other stops: plain reason and the next step; nothing while it runs or after the customer stopped it', () => {
+    const paused = stopRow(stopped({ status_detail: 'Paused by user — press Retry to resume' }), false)!;
+    expect(paused.why).toBe('Paused by you');
+    expect(paused.todo).toMatch(/Press Resume/);
+    expect(paused.action).toBeNull();
+    const failed = stopRow(stopped({ status: 'failed', status_detail: null, error: 'connect ECONNREFUSED 127.0.0.1:443' }), false)!;
+    expect(failed.label).toBe('Stopped by an error');
+    expect(failed.why).toBe('The store didn’t answer. Try again in a minute.');
+    expect(failed.todo).toMatch(/Press Retry/);
+    expect(stopRow(stopped({}), true)).toBeNull();
+    expect(stopRow(stopped({ status: 'aborted' }), false)).toBeNull();
+    expect(stopRow(stopped({ status: 'converged' }), false)).toBeNull();
+  });
+});
+
+describe('waiting for another computer on the same store (D2)', () => {
+  it('the card says it waits, without the computer name or "with your account"', () => {
+    expect(storeWaitLine('Waiting — another computer (Rafi’s PC v2.1) is building this store with your account. This build starts by itself when that one ends.')).toBe('Waiting: another computer is building this store');
+    expect(storeWaitLine('Waiting — another build is working on this store. This build starts by itself when that one ends.')).toBe('Waiting: another build is working on this store');
+    expect(storeWaitLine('Building page: Home')).toBeNull();
+    expect(storeWaitLine('Waiting for a free build slot')).toBeNull();
+    expect(storeWaitLine(null)).toBeNull();
   });
 });

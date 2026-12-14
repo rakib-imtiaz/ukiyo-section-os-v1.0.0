@@ -109,6 +109,7 @@
     else if (os === 'mac') mark(arch ? [arch] : []);
     else mark([]);
     const help = $('[data-mac-help]');
+    if (os === 'phone' || os === 'other') help.classList.add('is-wide');
     if (os === 'phone') help.textContent = 'On a phone or tablet? Open this page on your Windows PC or Mac to download the app.';
     else if (os === 'other') help.textContent = 'The desktop app runs on Windows and Mac. On a Mac, Apple menu → About This Mac shows your chip: "Apple M…" is Apple Silicon.';
     else if (os === 'mac' && arch) help.hidden = true;

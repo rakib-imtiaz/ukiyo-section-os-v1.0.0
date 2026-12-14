@@ -37,6 +37,8 @@ export interface StepsCloud {
   account(email: string, fingerprint?: string): Promise<{ accountId: string; pass: string; refreshToken: string; fingerprint: string }>;
   /** A fresh pass for an already signed-in device. */
   pass(refreshToken: string, fingerprint: string): Promise<string>;
+  /** Signs an existing account in on another device (e.g. a second computer) and returns its pass. */
+  signIn(email: string, fingerprint: string, name?: string): Promise<{ pass: string; refreshToken: string; fingerprint: string }>;
   /** Calls a /v1/builds route with a pass. */
   builds(pass: string, method: string, route: string, body?: unknown): Promise<Reply>;
   close(): Promise<void>;
@@ -96,6 +98,13 @@ export async function startStepsCloud(options: { clock?: 'fixed' | 'real'; decor
       if (verified.status !== 200) throw new Error(`sign-in failed: ${JSON.stringify(verified.body)}`);
       const refreshToken = verified.body.refreshToken as string;
       return { accountId: created.body.account.id as string, refreshToken, fingerprint, pass: await pass(refreshToken, fingerprint) };
+    },
+    async signIn(email, fingerprint, name = 'PC') {
+      await call('POST', '/v1/auth/start', { email });
+      const verified = await call('POST', '/v1/auth/verify', { email, code: lastCode(email), device: { fingerprint, name, platform: 'darwin', appVersion: '1.0.0' } });
+      if (verified.status !== 200) throw new Error(`sign-in failed: ${JSON.stringify(verified.body)}`);
+      const refreshToken = verified.body.refreshToken as string;
+      return { refreshToken, fingerprint, pass: await pass(refreshToken, fingerprint) };
     },
     builds: (token, method, route, body) => call(method, `/v1/builds${route}`, body, { Authorization: `Pass ${token}` }),
     async close() {

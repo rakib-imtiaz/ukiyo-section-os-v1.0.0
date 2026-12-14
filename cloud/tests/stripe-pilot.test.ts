@@ -385,7 +385,7 @@ describe('migration 10', () => {
       old.close();
 
       const db = new CloudDb(file);
-      expect(Number((db.sql.prepare('PRAGMA user_version').get() as { user_version: number }).user_version)).toBe(10);
+      expect(Number((db.sql.prepare('PRAGMA user_version').get() as { user_version: number }).user_version)).toBe(11); // 11 (build heartbeats, D2) on top
       const marks = db.sql.prepare('SELECT ref, test FROM credit_ledger ORDER BY id').all() as Obj[];
       expect(marks.map((row) => [row.ref, row.test])).toEqual([
         ['stripe-session:cs_test_a', 1], ['stripe-reversal:cs_test_a:refund:500', 1], ['stripe-session:cs_live_b', 0], ['admin:welcome', 0],

@@ -290,6 +290,32 @@ export async function deleteFromDraft(job: FactoryJobRecord, keys: string[]): Pr
  * password saved stopped at its first page check (a raw BLOCKED.md); now it is asked before it runs.
  * Tests get null unless they set a checker (no real store calls in tests).
  */
+let passwordCheckForTests: ((shop: string, password: string) => Promise<boolean | null>) | null = null;
+export function setStorePasswordCheckForTests(check: ((shop: string, password: string) => Promise<boolean | null>) | null) { passwordCheckForTests = check; }
+
+/** Does the store accept this password on its password page? true: Shopify lets the visitor in (a
+ *  redirect into the store, or its storefront_digest cookie). false: the page answers again with its
+ *  error box ("Password incorrect, please try again." — seen live on the test store 2026-12-15).
+ *  null: no clear answer (no network, a captcha, a theme without the usual error box): the caller saves
+ *  the password anyway and the build's own checks tell. */
+export async function storePasswordWorks(shop: string, password: string): Promise<boolean | null> {
+  if (process.env.VITEST) return passwordCheckForTests ? passwordCheckForTests(shop, password) : null;
+  try {
+    const body = new URLSearchParams({ form_type: 'storefront_password', utf8: '✓', password });
+    const response = await fetch(`https://${shop}/password`, { method: 'POST', body, redirect: 'manual', signal: AbortSignal.timeout(10_000), headers: { 'User-Agent': 'Manasites store check', 'Content-Type': 'application/x-www-form-urlencoded' } });
+    const cookies = typeof response.headers.getSetCookie === 'function' ? response.headers.getSetCookie().join('\n') : response.headers.get('set-cookie') ?? '';
+    if (/\bstorefront_digest=/.test(cookies)) return true;
+    if (response.status >= 300 && response.status < 400) {
+      const target = new URL(response.headers.get('location') ?? '/', `https://${shop}/`);
+      return /^\/password\/?$/.test(target.pathname) ? null : true;
+    }
+    if (response.status !== 200) return null;
+    // The password form again, now with its error box: the password is wrong.
+    const html = await response.text();
+    return /value="storefront_password"/.test(html) && /<div class="errors">/.test(html) ? false : null;
+  } catch { return null; }
+}
+
 let lockCheckForTests: ((shop: string) => Promise<boolean | null>) | null = null;
 export function setStorefrontLockCheckForTests(check: ((shop: string) => Promise<boolean | null>) | null) { lockCheckForTests = check; }
 export async function storefrontLocked(shop: string): Promise<boolean | null> {

@@ -4,7 +4,7 @@
 // SEC-17 (the origin check). Local only: memory database, temp folders, Shopify answered by a stubbed
 // fetch. No AI call. Windows without developer mode cannot make file links, so most link fixtures are
 // folder links (junctions) and hard links; the file-link cases skip there and say so.
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { Readable } from 'node:stream';
@@ -284,6 +284,86 @@ describe('SEC-06 + SEC-07 + SEC-11: the build panel routes and the push', () => 
     expect(await readFile(path.join(workspace, 'TARGET_SITE_INFO.txt'), 'utf8')).not.toContain('evil');
     expect((await post('pa$&ss')).status).toBe(200);
     expect(await readFile(path.join(workspace, 'TARGET_SITE_INFO.txt'), 'utf8')).toContain('store pass:\n\npa$&ss');
+  });
+});
+
+// =================================================================================================
+// 2026-12-15 (owner's Axiom test): "Save and resume" said the password was missing. The job update
+// dropped storefront_password_cipher, so Resume refused it again. Now: the password reaches the build,
+// a wrong one is refused at Save, a password saved on the store is used, and "Remove keys" clears the build.
+describe('the store password reaches the build', () => {
+  const decryptCipher = async (cipher: string | null) => (cipher ? (await import('../server/security')).decrypt(cipher) : null);
+  let server: Server;
+  let base = '';
+  beforeAll(async () => {
+    stubShopify();
+    const app = express();
+    app.use(express.json());
+    app.use('/api/factory', createFactoryRouter());
+    await new Promise<void>((resolve) => { server = app.listen(0, '127.0.0.1', () => resolve()); });
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/factory`;
+  });
+  afterAll(async () => { vi.unstubAllGlobals(); await new Promise((resolve) => server.close(resolve)); });
+  // Resume must not really queue a build here: only the password rule is under test.
+  beforeEach(async () => { const { factoryScheduler } = await import('../server/factory/scheduler'); vi.spyOn(factoryScheduler, 'retry').mockResolvedValue(undefined as never); });
+  afterEach(() => { sync.setStorePasswordCheckForTests(null); sync.setStorefrontLockCheckForTests(null); });
+
+  it('Save stores it on the build; Resume is no longer refused for it', async () => {
+    const { workspace } = await fixture('pw-reach');
+    const job = await newJob(workspace);
+    await db.updateFactoryJob(job.id, { status: 'blocked', status_detail: 'Waiting for the store password: …' });
+    sync.setStorefrontLockCheckForTests(async () => true);
+    const saved = await fetch(`${base}/jobs/${job.id}/storefront-password`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'Sunny-Garden-42' }) });
+    expect(saved.status).toBe(200);
+    expect(await decryptCipher((await db.getFactoryJob(job.id))!.storefront_password_cipher)).toBe('Sunny-Garden-42');
+    const resumed = await fetch(`${base}/jobs/${job.id}/retry`, { method: 'POST' });
+    expect((await resumed.json().catch(() => ({}))).code).not.toBe('STORE_PASSWORD_MISSING');
+  });
+
+  it('a password the store refuses is not saved, and the answer says which password to use', async () => {
+    const { workspace } = await fixture('pw-wrong');
+    const job = await newJob(workspace);
+    sync.setStorePasswordCheckForTests(async (_shop, password) => password === 'right-one');
+    const post = (password: string) => fetch(`${base}/jobs/${job.id}/storefront-password`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }) });
+    const wrong = await post('my-shopify-login');
+    expect(wrong.status).toBe(422);
+    const body = await wrong.json();
+    expect(body.code).toBe('STORE_PASSWORD_WRONG');
+    expect(body.error).toMatch(/not your Shopify login password/);
+    expect((await db.getFactoryJob(job.id))!.storefront_password_cipher).toBeNull();
+    expect((await post('right-one')).status).toBe(200);
+    expect(await decryptCipher((await db.getFactoryJob(job.id))!.storefront_password_cipher)).toBe('right-one');
+  });
+
+  it('a build with no password takes the one saved on its store; with none anywhere, the refusal names the build and the box', async () => {
+    const shopA = `pwsaved-${Math.random().toString(36).slice(2, 8)}.myshopify.com`;
+    const { workspace } = await fixture('pw-saved');
+    const job = await newJob(workspace, { store: shopA });
+    sync.setStorefrontLockCheckForTests(async () => true);
+    await db.updateFactoryJob(job.id, { status: 'blocked', status_detail: 'x' });
+    const refused = await fetch(`${base}/jobs/${job.id}/retry`, { method: 'POST' });
+    expect(refused.status).toBe(409);
+    const body = await refused.json();
+    expect(body.code).toBe('STORE_PASSWORD_MISSING');
+    expect(body.error).toContain('Open the build “Group B test” from All builds');
+    expect(body.error).toContain('Store password box at the top of its page');
+    await db.upsertFactoryStore({ label: 'Saved', shop_domain: shopA, client_id: 'c'.repeat(32), client_secret_cipher: encrypt('shpss_x'), storefront_password_cipher: encrypt('from-the-store') });
+    await db.updateFactoryJob(job.id, { status: 'blocked', status_detail: 'x' });
+    const again = await fetch(`${base}/jobs/${job.id}/retry`, { method: 'POST' });
+    expect((await again.json().catch(() => ({}))).code).not.toBe('STORE_PASSWORD_MISSING');
+    expect(await decryptCipher((await db.getFactoryJob(job.id))!.storefront_password_cipher)).toBe('from-the-store');
+  });
+
+  it('"Remove keys" really clears the build\'s keys and password', async () => {
+    const shopB = `pwpurge-${Math.random().toString(36).slice(2, 8)}.myshopify.com`;
+    const { workspace } = await fixture('pw-purge');
+    const job = await newJob(workspace, { store: shopB, password: 'to-be-removed' });
+    const purged = await fetch(`${base}/keys/purge`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ storeUrl: shopB }) });
+    expect(purged.status).toBe(200);
+    const after = (await db.getFactoryJob(job.id))!;
+    expect(after.client_id_cipher).toBe('');
+    expect(after.client_secret_cipher).toBe('');
+    expect(after.storefront_password_cipher ?? null).toBeNull();
   });
 });
 

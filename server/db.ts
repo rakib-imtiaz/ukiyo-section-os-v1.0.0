@@ -61,6 +61,9 @@ const memory = {
 };
 
 const FACTORY_JOB_COLUMNS = new Set(['status','status_detail','iteration','max_iterations','score_threshold','last_score','score_history','error','started_at','finished_at','autoswap','auto_qa','qa_mode','qa_engine','dev_theme_name','prefix','workspace_path','best_iteration','best_score']);
+// The build's store keys and password (encrypted) never go through updateFactoryJob (a general patch
+// must not write credentials: tests/factory-repository.test.ts). setFactoryJobCredentials writes them.
+const FACTORY_JOB_CREDENTIAL_COLUMNS = new Set(['client_id_cipher','client_secret_cipher','storefront_password_cipher']);
 
 // Factory state survives dev-server restarts even without Postgres: memory-mode factory
 // tables are mirrored to a JSON file (long-running clone jobs must not vanish on reload).
@@ -375,6 +378,21 @@ class Repository {
       const sets = entries.map(([key], index) => `${key}=$${index + 2}`).join(', ');
       const values = entries.map(([key, value]) => key === 'score_history' ? JSON.stringify(value) : value);
       return (await this.pool.query<FactoryJobRecord>(`UPDATE factory_jobs SET ${sets}, updated_at=NOW() WHERE id=$1 RETURNING *`, [id, ...values])).rows[0] ?? null;
+    }
+    const current = memory.factoryJobs.get(id); if (!current) return null;
+    const next = { ...current, ...Object.fromEntries(entries), updated_at: now() } as FactoryJobRecord; memory.factoryJobs.set(id, next); persistFactoryMemory(); return next;
+  }
+
+  /** The build's store keys and password (encrypted), and nothing else. For the Store password box, a
+   *  build taking its saved store's password, and "Remove keys". Before 2026-12-15 these callers used
+   *  updateFactoryJob, which drops these columns without a word: the password never reached the build
+   *  (owner's Axiom test: Resume asked for it again) and "Remove keys" left the build's keys in place. */
+  async setFactoryJobCredentials(id: string, patch: { client_id_cipher?: string; client_secret_cipher?: string; storefront_password_cipher?: string | null }) {
+    const entries = Object.entries(patch).filter(([key, value]) => FACTORY_JOB_CREDENTIAL_COLUMNS.has(key) && value !== undefined);
+    if (!entries.length) return this.getFactoryJob(id);
+    if (this.pool) {
+      const sets = entries.map(([key], index) => `${key}=$${index + 2}`).join(', ');
+      return (await this.pool.query<FactoryJobRecord>(`UPDATE factory_jobs SET ${sets}, updated_at=NOW() WHERE id=$1 RETURNING *`, [id, ...entries.map(([, value]) => value)])).rows[0] ?? null;
     }
     const current = memory.factoryJobs.get(id); if (!current) return null;
     const next = { ...current, ...Object.fromEntries(entries), updated_at: now() } as FactoryJobRecord; memory.factoryJobs.set(id, next); persistFactoryMemory(); return next;

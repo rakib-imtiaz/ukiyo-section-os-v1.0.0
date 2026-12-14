@@ -8,15 +8,25 @@ import { KeyRound, Loader2 } from 'lucide-react';
  *  web version gets the same words from the server (customer-text.ts STORE_PASSWORD_RESUME_TEXT). */
 export const STORE_PASSWORD_RESUME_TEXT = 'The build could not open your store: it asks visitors for a password. Enter the store password below, then press Save and resume. Everything built so far is kept.';
 
-export function StorePasswordFix({ busy, onSave, actionLabel = 'Save and run check' }: { busy: boolean; onSave: (password: string) => Promise<void>; actionLabel?: string }) {
+/** onSave answers with a problem to show under the field (the password stays typed), or nothing. */
+export function StorePasswordFix({ busy, onSave, actionLabel = 'Save and run check' }: { busy: boolean; onSave: (password: string) => Promise<string | null | void>; actionLabel?: string }) {
   const [password, setPassword] = useState('');
   const [saving, setSaving] = useState(false);
+  // What went wrong, right here next to the field (owner 2026-12-15: a toast in the corner said
+  // "Enter the store password on the build page" while he was on it).
+  const [problem, setProblem] = useState<string | null>(null);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const value = password.trim();
     if (!value || saving) return;
     setSaving(true);
-    try { await onSave(value); setPassword(''); } finally { setSaving(false); }
+    setProblem(null);
+    try {
+      const answer = await onSave(value);
+      if (answer) setProblem(answer); else setPassword('');
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : 'The password was not saved. Try again.');
+    } finally { setSaving(false); }
   };
   return (
     <form className="mt-3 flex flex-col gap-2" onSubmit={(event) => void submit(event)}>
@@ -36,6 +46,7 @@ export function StorePasswordFix({ busy, onSave, actionLabel = 'Save and run che
           {saving ? <Loader2 className="animate-spin" /> : <KeyRound />} {actionLabel}
         </button>
       </div>
+      {problem && <p role="alert" data-testid="store-password-problem" className="text-[13px] font-semibold leading-5 text-destructive">{problem}</p>}
       <p className="text-[12.5px] font-medium leading-5 text-muted-foreground">
         Find it in Shopify: Online Store → Preferences → Password protection. It is used only to open the store’s pages for the build and its checks.
       </p>

@@ -95,6 +95,9 @@
 .jd-bar__now b { display: block; color: var(--foreground, #0f1b3d); font-size: 14px; font-weight: 700; }
 .jd-bar__now span { display: block; overflow: hidden; color: var(--muted-foreground, #5a6b88); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .jd-bar__now .jd-spin { width: 16px; height: 16px; flex: none; color: var(--muted-foreground, #5a6b88); }
+/* Waiting for another computer's build of the same store (D2): the whole sentence, no spinner. */
+.jd-bar__now .jd-wait { width: 16px; height: 16px; flex: none; color: var(--warning, #b45309); }
+.jd-bar__now.is-wait span { white-space: normal; }
 @media (max-width: 760px) {
   .jd-bar { flex-direction: column; }
   .mm-jd .jd-bar > .cm { flex-basis: auto; }

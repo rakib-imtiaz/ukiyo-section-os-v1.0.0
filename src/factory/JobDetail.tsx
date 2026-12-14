@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Activity, ArrowLeft, Code2, Eye, LayoutGrid, Link2, Loader2, MessagesSquare, MoreHorizontal, Square, Store, Bug, CheckCircle2, CircleDashed, Columns2, Download, ExternalLink, FileText, Flag, FolderOpen, Globe, Hammer, LayoutDashboard, Palette, Pause, Play, RotateCcw, ScanSearch, ScrollText, Settings2, TerminalSquare, XCircle } from 'lucide-react';
+import { Activity, ArrowLeft, Code2, Eye, LayoutGrid, Link2, Loader2, MessagesSquare, MoreHorizontal, Square, Store, Bug, CheckCircle2, CircleDashed, Columns2, Download, ExternalLink, FileText, Flag, FolderOpen, Globe, Hammer, Hourglass, KeyRound, LayoutDashboard, Palette, Pause, Play, RotateCcw, ScanSearch, ScrollText, Settings2, TerminalSquare, XCircle } from 'lucide-react';
 import { Badge, ConfirmDialog, DropdownMenu, Select, Sheet, Skeleton, Tabs, useToast } from './ui';
 import { CostMeter, openBudgetSettings } from './CostMeter';
 import { WhatsDifferent } from './WhatsDifferent';
-import { friendlyError, isBudgetStop, matchMeter, shortWorkText, startRefusal, visibleTabs, type PanelTab } from './panelModel';
+import { friendlyError, isBudgetStop, matchMeter, shortWorkText, startRefusal, stopRow, storeWaitLine, visibleTabs, type PanelTab } from './panelModel';
 import './build-panel.css';
-import { api, usePoll } from './api';
+import { api, errorCode, usePoll } from './api';
 import { ActivityFeed } from './ActivityFeed';
 import { LiveCode } from './LiveCode';
 import { BuildChat } from './BuildChat';
@@ -636,7 +636,9 @@ export function JobDetail({ jobId, onClose, onNavigate, page = false }: { jobId:
     openedOn.current = job.id;
     if (job.last_score != null && !isBuilding(job)) setTab('compare');
   }, [job]);
-  const meta = job ? STATUS_META[job.status] : null;
+  // A build waiting for another computer's build of the same store (D2) says Waiting, not Building.
+  const storeWaiting = Boolean(job && isBuilding(job) && storeWaitLine(job.status_detail));
+  const meta = job ? (storeWaiting ? { label: 'Waiting', tone: 'secondary' as const } : STATUS_META[job.status]) : null;
 
   // The theme zip, for the button under the route: offered only once it exists.
   const [zip, setZip] = useState<ThemeExportState | null>(null);
@@ -690,8 +692,37 @@ export function JobDetail({ jobId, onClose, onNavigate, page = false }: { jobId:
     if (acting) return;
     setActing(true);
     try { await action(); if (done) toast.push({ title: done, variant: 'default' }); await refresh(); }
-    catch (error) { toast.push({ title: failed, detail: error instanceof Error ? friendlyError(error.message) : undefined, variant: 'destructive' }); }
+    catch (error) {
+      // The store asks for a password and the build has none: the box is on this page, so go to it.
+      if (errorCode(error) === 'STORE_PASSWORD_MISSING') {
+        toast.push({ title: 'Type the store password first', detail: 'Your store asks visitors for a password. Type it in the Store password box (now in view), then press Save and resume.', variant: 'warning' });
+        setTab('timeline');
+        await refresh();
+        window.setTimeout(() => revealStop(true), 120);
+      } else toast.push({ title: failed, detail: error instanceof Error ? friendlyError(error.message) : undefined, variant: 'destructive' });
+    }
     finally { setActing(false); }
+  };
+
+  // Save the store password, then carry on: two steps, two answers under the field (owner 2026-12-15:
+  // "Could not save the store password" showed when the save had worked and only the resume was refused).
+  const savePassword = async (current: Job, password: string, next: 'resume' | 'check'): Promise<string | null> => {
+    if (acting) return null;
+    setActing(true);
+    try {
+      try { await api.storefrontPassword(current.id, password); }
+      catch (error) { return error instanceof Error ? friendlyError(error.message) : 'The password was not saved. Try again.'; }
+      try {
+        await (next === 'resume' ? api.retry(current.id) : api.check(current.id));
+        toast.push({ title: next === 'resume' ? 'Store password saved. The build carries on.' : 'Store password saved. The check is running.', variant: 'default' });
+        return null;
+      } catch (error) {
+        const why = error instanceof Error ? friendlyError(error.message) : '';
+        // The reason may already say when to try again; then the button is named without saying it twice.
+        const button = next === 'resume' ? 'Resume' : 'Run check';
+        return `The password is saved, but the ${next === 'resume' ? 'build' : 'check'} did not start again.${why ? ` ${why}` : ''} ${/try again/i.test(why) ? `Then press ${button} at the top of this page.` : `Press ${button} at the top of this page to try again.`}`;
+      }
+    } finally { setActing(false); await refresh(); }
   };
 
   // The store admin opens in the user's own browser (owner 2026-12-11: Manasites opens no browser window of its own).
@@ -761,7 +792,7 @@ export function JobDetail({ jobId, onClose, onNavigate, page = false }: { jobId:
     // "Your website is bigger than we counted" (server/hosted/estimate-flow.ts): one question, two answers.
     if (current.status === 'blocked' && current.estimate?.question) {
       return (
-        <div className="rounded-xl border border-warning/40 bg-warning/10 p-4 text-[13.5px] font-semibold leading-6 text-warning" data-testid="estimate-question">
+        <div className="rounded-xl border border-warning/40 bg-warning/10 p-4 text-[13.5px] font-semibold leading-6 text-warning" data-testid="estimate-question" data-stop-box>
           <p>{plainDetail(current.status_detail)}</p>
           {/* jd-ask__actions (build-panel.css): one line per button; full width each on a phone. */}
           <div className="jd-ask__actions mt-3">
@@ -775,13 +806,13 @@ export function JobDetail({ jobId, onClose, onNavigate, page = false }: { jobId:
       // "At most" as a promise: the build paused at the owner's limit; the customer has nothing to do.
       const ownerCheck = current.estimate?.promise === true && /^We paused this build to check it/.test(current.status_detail ?? '');
       return (
-        <div className={`rounded-xl border p-4 text-[13.5px] font-semibold leading-6 ${current.status === 'blocked' ? 'border-warning/40 bg-warning/10 text-warning' : 'border-destructive/40 bg-destructive/10 text-destructive'}`}>
+        <div data-stop-box className={`rounded-xl border p-4 text-[13.5px] font-semibold leading-6 ${current.status === 'blocked' ? 'border-warning/40 bg-warning/10 text-warning' : 'border-destructive/40 bg-destructive/10 text-destructive'}`}>
           <p>{current.store_password_resume && !isHosted() ? STORE_PASSWORD_RESUME_TEXT : friendlyError(plainDetail(current.status_detail)) || 'The build stopped.'}</p>
           {/* The check saw only the store's password page: ask for the password right here. */}
           {current.needs_store_password
             ? (current.store_password_resume
-              ? <StorePasswordFix busy={acting} actionLabel="Save and resume" onSave={(password) => act('Store password saved. The build carries on.', 'Could not save the store password', async () => { await api.storefrontPassword(current.id, password); await api.retry(current.id); })} />
-              : <StorePasswordFix busy={acting} onSave={(password) => act('Store password saved. The check is running.', 'Could not save the store password', async () => { await api.storefrontPassword(current.id, password); await api.check(current.id); })} />)
+              ? <StorePasswordFix busy={acting} actionLabel="Save and resume" onSave={(password) => savePassword(current, password, 'resume')} />
+              : <StorePasswordFix busy={acting} onSave={(password) => savePassword(current, password, 'check')} />)
             : ownerCheck ? <p className="mt-1 font-medium text-muted-foreground">The Manasites team has been told. You don’t need to do anything.</p>
             : <p className="mt-1 font-medium text-muted-foreground">{current.status === 'blocked' ? blockedHint(current.status_detail) : isDownloadJob(current) ? 'Press Retry to try again. Anything already built is kept.' : 'Press Retry to try again. Anything already built on the draft theme is kept.'}</p>}
           {/* Online: a run that failed on our side is not charged (server/hosted/billing.ts waiveFor). */}
@@ -826,6 +857,34 @@ export function JobDetail({ jobId, onClose, onNavigate, page = false }: { jobId:
       part.animate?.([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 180, delay: Math.min(index, 3) * 25, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' });
     });
   }, [shownTab, page]);
+
+  // The stop box (why the build stopped, what to do, the store password field) sits right under the
+  // sticky bars, so a scrolled page hides it (owner 2026-12-15: only "First build — Failed" showed).
+  // revealStop brings it into view; a build that stops while the box is covered gets it shown once.
+  const coveredTo = (body: HTMLElement) => {
+    const stuck = [body.closest('.bpage')?.querySelector<HTMLElement>('.bpage-top'), body.querySelector<HTMLElement>('.bpage-main > .jd-bar')]
+      .filter((part): part is HTMLElement => Boolean(part) && getComputedStyle(part!).position === 'sticky');
+    return { bottom: Math.max(0, ...stuck.map((part) => part.getBoundingClientRect().bottom)), height: Math.max(0, ...stuck.map((part) => part.offsetHeight + (parseFloat(getComputedStyle(part).top) || 0))) };
+  };
+  const revealStop = (focusPassword: boolean) => {
+    const body = panelBody.current;
+    const box = body?.querySelector<HTMLElement>('[data-stop-box]');
+    if (!body || !box) return;
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'off';
+    box.style.scrollMarginTop = `${coveredTo(body).height + 12}px`;
+    box.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' });
+    if (focusPassword) box.querySelector<HTMLInputElement>('#store-password-fix')?.focus({ preventScroll: true });
+  };
+  const stopKey = job && !running && ['blocked', 'failed'].includes(job.status) ? `${job.id}:${job.status}:${job.status_detail ?? ''}` : null;
+  const stopShown = useRef<string | null>(null);
+  useEffect(() => {
+    const body = panelBody.current;
+    const box = body?.querySelector<HTMLElement>('[data-stop-box]');
+    if (!stopKey || stopShown.current === stopKey || !body || !box) return;
+    stopShown.current = stopKey;
+    const top = box.getBoundingClientRect().top;
+    if (top < coveredTo(body).bottom || top > window.innerHeight - 80) revealStop(false);
+  });
   const meter = job ? matchMeter(job) : null;
   // The check / fix card: only once checking means something (not while the first copy runs).
   const showCheck = job ? !(['draft', 'queued', 'scaffolding', 'cloning'].includes(job.status) && job.last_score == null) : false;
@@ -850,7 +909,7 @@ export function JobDetail({ jobId, onClose, onNavigate, page = false }: { jobId:
           {/* A download build's store_url is a Manasites build store: never shown or linked. */}
           <p className="pb-route"><span>{job.referenceLabel ?? host(job.react_url)}</span><span aria-label="to"> → </span><span>{download ? 'theme zip' : host(job.store_url)}</span></p>
           <div className="mm-jd-tags">
-            {meta && <span className={`jd-pill jd-pill--${meta.tone}`}>{job.status === 'paused' ? <Pause /> : job.running ? <CircleDashed className="animate-spin" /> : job.status === 'converged' ? <CheckCircle2 /> : null}{meta.label}{(job.status === 'qa_running' || job.status === 'fixing') && job.iteration > 0 ? ` · round ${job.iteration}` : ''}</span>}
+            {meta && <span className={`jd-pill jd-pill--${meta.tone}`}>{job.status === 'paused' ? <Pause /> : storeWaiting ? <Hourglass /> : job.running ? <CircleDashed className="animate-spin" /> : job.status === 'converged' ? <CheckCircle2 /> : null}{meta.label}{(job.status === 'qa_running' || job.status === 'fixing') && job.iteration > 0 ? ` · round ${job.iteration}` : ''}</span>}
             {download
               ? <span className="mm-tag mm-tag--draft" title="When the build finishes, you download the theme as a zip and import it in Shopify. Your current theme stays live until you publish.">Theme zip</span>
               : <span className="mm-tag mm-tag--draft" title={`Builds go to the unpublished theme “${job.dev_theme_name}”. Your current theme stays live until you publish.`}>Draft theme</span>}
@@ -971,10 +1030,19 @@ export function JobDetail({ jobId, onClose, onNavigate, page = false }: { jobId:
             {showCheck
               ? <CheckPanel job={job} running={running} busy={acting} onChanged={() => { setTab('timeline'); void refresh(); }} onDraftTheme={setThemeId} />
               : running && (
-                <div className="jd-bar__now" role="status">
-                  <Loader2 className="jd-spin" aria-hidden />
-                  <p><b>Building now</b><span>{shortWorkText(plainDetail(job.status_detail) ?? '') || 'Getting ready…'}</span></p>
-                </div>
+                !storeWaitLine(job.status_detail)
+                  ? (
+                    <div className="jd-bar__now" role="status">
+                      <Loader2 className="jd-spin" aria-hidden />
+                      <p><b>Building now</b><span>{shortWorkText(plainDetail(job.status_detail) ?? '') || 'Getting ready…'}</span></p>
+                    </div>
+                  ) : (
+                    // Another computer builds this store with the same account (D2): this one waits and starts by itself.
+                    <div className="jd-bar__now is-wait" role="status">
+                      <Hourglass className="jd-wait" aria-hidden />
+                      <p><b>Waiting to start</b><span>{(() => { const text = plainDetail(job.status_detail).replace(/^Waiting\s+—\s+/, ''); return text.charAt(0).toUpperCase() + text.slice(1); })()}</span></p>
+                    </div>
+                  )
               )}
           </div>
 
@@ -1004,11 +1072,13 @@ export function JobDetail({ jobId, onClose, onNavigate, page = false }: { jobId:
                 // Only the newest round of a running build can still be in progress; older "running"
                 // rows were cut off by a restart or a pause.
                 const iteration = raw.status === 'running' && !(running && index === data!.iterations.length - 1) ? { ...raw, status: 'interrupted' } as Iteration : raw;
+                // The newest round of a stopped build says why it stopped and what to do, not just "Failed".
+                const stop = index === data!.iterations.length - 1 && !['succeeded', 'regressed'].includes(iteration.status) ? stopRow(job, running) : null;
                 return (
-                <div key={iteration.id} className={`jd-row jd-row--${iteration.status}`}>
+                <div key={iteration.id} className={`jd-row jd-row--${stop ? (stop.tone === 'warning' ? 'paused' : 'failed') : iteration.status}`}>
                   <span className="jd-row__time">{new Date(iteration.started_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>
                   <div className="flex flex-col items-center">
-                    <span className="flex size-8 items-center justify-center rounded-full border border-border bg-card shadow-sm">{iterationIcon(iteration)}</span>
+                    <span className="flex size-8 items-center justify-center rounded-full border border-border bg-card shadow-sm">{stop?.tone === 'warning' ? <Pause className="size-4 text-warning" /> : iterationIcon(iteration)}</span>
                     {index < data!.iterations.length - 1 && <div className="my-1 w-px flex-1 bg-border" />}
                   </div>
                   <div className="flex-1 pb-6">
@@ -1018,10 +1088,17 @@ export function JobDetail({ jobId, onClose, onNavigate, page = false }: { jobId:
                       {iteration.score != null && <Badge variant={iteration.status === 'regressed' ? 'warning' : 'info'}>Match {(iteration.score * 100).toFixed(1)}%{iteration.status === 'regressed' ? ' ↓' : ''}</Badge>}
                     </p>
                     <p className="mt-0.5 text-[13px] font-medium text-muted-foreground">
-                      {(() => { const text = plainRoundStatus(iteration.status); return text.charAt(0).toUpperCase() + text.slice(1); })()}
+                      {stop ? <span className={`font-semibold ${stop.tone === 'warning' ? 'text-warning' : 'text-destructive'}`}>{stop.label}</span> : (() => { const text = plainRoundStatus(iteration.status); return text.charAt(0).toUpperCase() + text.slice(1); })()}
                       {iteration.breakdown ? ` · ${String((iteration.breakdown as { issues?: number }).issues ?? '—')} differences` : ''}
                     </p>
                     {iteration.kind === 'qa' && <SubscoreChips breakdown={iteration.breakdown} />}
+                    {stop && (
+                      <div className="jd-row__stop" data-testid="timeline-stop">
+                        <p className="jd-row__why">{stop.why}</p>
+                        <p className="jd-row__todo">{stop.todo}</p>
+                        {stop.action === 'password' && <button type="button" className="jd-btn jd-btn--primary jd-row__act" onClick={() => revealStop(true)}><KeyRound /> Enter store password</button>}
+                      </div>
+                    )}
                   </div>
                 </div>
                 );

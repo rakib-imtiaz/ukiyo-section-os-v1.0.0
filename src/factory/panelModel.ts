@@ -1,7 +1,7 @@
 // The build panel's numbers and words, as pure functions (tested in tests/build-panel.test.ts):
 // progress counters, time left, the check's stage line, the match meter, the cost meter, which tabs
 // show, and plain words for raw server errors. The panel components only render what these return.
-import type { BuildProgress, Job } from './types';
+import { blockedHint, plainDetail, stoppedAtStep, type BuildProgress, type Job } from './types';
 
 /** What a running check is doing (the server adds it to the job while a check runs). */
 export interface CheckProgress {
@@ -268,6 +268,39 @@ export function visibleTabs(input: { status: Job['status']; lastScore: number | 
   tabs.push('code');
   if (input.developer) tabs.push('log', 'reports');
   return tabs;
+}
+
+/** A running build that waits for its store because another computer builds it with the same account
+ *  (D2, 2026-12-15: convergence.ts storeWaitText, "Waiting — another computer (NAME) is building this
+ *  store with your account. …"): the short line for the card, else null. */
+export function storeWaitLine(detail: string | null | undefined): string | null {
+  const match = /^Waiting\s+—\s+(.*?)(?:\.\s|\.?$)/s.exec((detail ?? '').replace(/\s*\([^)]*\)/g, ''));
+  if (!match) return null;
+  return `Waiting: ${match[1].replace(/\s+with your account$/i, '').trim()}`;
+}
+
+/** The newest timeline row of a build that stopped: the status word, why it stopped and what the customer
+ *  does now (owner 2026-12-15: "just saying first build failed doesn't do much to the user"). Null while
+ *  it runs, and for a build the customer stopped. action "password": the row shows an Enter store
+ *  password button that jumps to the box with the field. */
+export interface StopRow { label: string; tone: 'warning' | 'destructive'; why: string; todo: string; action: 'password' | null }
+export function stopRow(job: Pick<Job, 'status' | 'status_detail' | 'error' | 'needs_store_password' | 'store_password_resume'>, running: boolean): StopRow | null {
+  if (running || !['blocked', 'failed'].includes(job.status)) return null;
+  const label = job.status === 'blocked' ? 'Paused, needs you' : 'Stopped by an error';
+  const tone = job.status === 'blocked' ? 'warning' : 'destructive';
+  if (job.needs_store_password) {
+    const step = stoppedAtStep(job.status_detail);
+    return {
+      label, tone, action: 'password',
+      why: `${step ? `Stopped at “${step}”. ` : ''}Your store asks visitors for a password, so the build can’t open its pages to check them.`,
+      todo: job.store_password_resume
+        ? 'Enter the store password, then press Save and resume. Everything built so far is kept.'
+        : 'Enter the store password, then press Save and run check. Everything built so far is kept.',
+    };
+  }
+  const why = friendlyError(plainDetail(job.status === 'failed' ? job.error || job.status_detail : job.status_detail)) || (job.status === 'blocked' ? 'The build paused.' : 'The build stopped because of an error.');
+  const todo = job.status === 'blocked' ? blockedHint(job.status_detail) : 'Press Retry to try again. Everything built so far is kept.';
+  return { label, tone, action: null, why, todo };
 }
 
 /** Raw server errors ("ENOENT: no such file … theme.zip") in plain words. Plain text passes through. */

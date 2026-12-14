@@ -4,12 +4,25 @@ Newest entries at the top. No passwords or keys in this file — those live in t
 
 ---
 
-## 2026-12-14: overnight batch deployed on the web app
+## 2026-12-15: decisions D1–D4 agreed; stop messages and one build per store (local, not released)
+
+- **Owner:** "agree all" (D1–D4 of the 14 December report), then "make the edits". Recorded in `TODO.md` ("Decisions agreed 2026-12-14"); the report's decisions page now says Agreed.
+- **Stop messages (owner: "just saying first build failed doesn't do much to the user"):** the newest timeline row of a stopped build says why it stopped, what to do, and (store password) has a button to the field; a build that stops while the stop box is under the sticky bars scrolls it into view; the AI's raw stop note shows as plain sentences.
+- **D2 one running build per store across computers:** Cloud refusal `409 STORE_BUSY` + heartbeat route + migration 11 (`builds.alive_at`); the desktop app waits ("Waiting to start", chip "Waiting") and starts by itself. Web builds are not covered yet.
+- **D3:** nothing to build. **D4:** already built behind Admin → Settings → Cost estimate ("Budget from the estimate", off); turning it on waits for the owner. **D1** (videos): needs the screen; waits for a free PC.
+- **Store password BUG (owner's Axiom test):** "Save and resume" never saved the password on the build (the job update drops credential columns), so Resume refused again; "Remove keys" also left the build's keys. Fixed locally with a credentials-only update, a check with Shopify at Save (wrong password said under the field), the saved store's password as a fallback, and messages that say where to go.
+- **Tests:** full suite 1,591 passed, 7 skipped, 0 failed (before the last waiting-chip change; the affected files passed again after it, 103 tests). Pictures: `_deliverables/2026-12-14_user-test-build/shots/06-…09-`.
+- **Needs the owner:** a Cloud deploy (with migration 11) and a desktop release for D2; a desktop release for the stop messages (the web app part can go with the next web deploy).
+
+## 2026-12-14: overnight batch deployed (web app, desktop 1.0.13, Cloud)
 
 - **Owner:** "deploy", then "start the remaining".
 - **Web app:** release `20261214-160710-5cc2cfa` after a database backup (`vibeport-20261214-160702-before-overnight-batch.dump`). Full suite first: 1,583 passed, 0 failed. Details: `docs/launch-setup/06-deploy.md` (49).
 - **Report for Patrick:** `_deliverables/2026-12-14_patrick-update/Manasites-Update-2026-12-14.pdf` (4 pages: what changed, why Axiom stopped, what a build may touch, decisions D1–D5, the new screens).
-- **Still waiting:** the Cloud deploy (owner's OK).
+- **Desktop 1.0.13:** commit `efb4022`, tag `desktop-all-8`, CI run #13 passed on all four systems; the download list and the Windows update feed give 1.0.13 (`06-deploy.md` 50).
+- **Also:** a real mouse click on the live Copy button put the full permission list on the clipboard; 178 unused pop-up style rules removed from `src/glass.css` (ships with the next deploy).
+- **Download page:** the Mac hint now sits under the two Mac cards; the "Your computer" tag no longer covers "Windows" on mid-size screens (site `20261214-171417-efb4022`, `06-deploy.md` 51).
+- **Cloud updated (owner's OK):** release `20261214-171933-efb4022daabb` after a database backup; database step 10 (additive: test-payment mark, auto-recharge tables). Card payments stay off (no Stripe key on the server). The Cloud, the web app and desktop 1.0.13 now run the same code and rules (`06-deploy.md` 52).
 
 ---
 

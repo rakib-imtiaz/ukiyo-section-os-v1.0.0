@@ -9,8 +9,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const { error, field } = body as { error?: string; field?: string };
-    throw Object.assign(new Error(error ?? `HTTP ${response.status}`), { status: response.status, field: typeof field === 'string' ? field : undefined });
+    const { error, field, code } = body as { error?: string; field?: string; code?: string };
+    throw Object.assign(new Error(error ?? `HTTP ${response.status}`), { status: response.status, field: typeof field === 'string' ? field : undefined, code: typeof code === 'string' ? code : undefined });
   }
   return body as T;
 }
@@ -20,6 +20,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export function errorField(error: unknown): string | null {
   const field = (error as { field?: unknown } | null)?.field;
   return typeof field === 'string' && field ? field : null;
+}
+
+/** The refusal's code (`{ error, code }`, e.g. 'STORE_PASSWORD_MISSING' or 'STORE_PASSWORD_WRONG'), or null. */
+export function errorCode(error: unknown): string | null {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === 'string' && code ? code : null;
 }
 
 export const api = {

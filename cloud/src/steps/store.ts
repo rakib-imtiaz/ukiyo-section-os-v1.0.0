@@ -19,16 +19,48 @@ export interface BuildRow {
   meta: string | null;
   pages: string | null;
   steps_issued: number;
+  /** Last heartbeat of a newer app (migration 11); NULL for older apps that send none. */
+  alive_at: number | null;
 }
 
 export interface LoadedBuild { row: BuildRow; meta: BuildMeta; pages: BuildPage[] }
 
-export function createBuild(ctx: CloudContext, accountId: string, deviceId: string, meta: BuildMeta, recipeVersion: string): BuildRow {
+/** heartbeat: the app sends POST /:id/alive while the build runs (newer apps), so alive_at starts now. */
+export function createBuild(ctx: CloudContext, accountId: string, deviceId: string, meta: BuildMeta, recipeVersion: string, heartbeat = false): BuildRow {
   const now = ctx.now();
   const id = newId('bld');
-  ctx.db.sql.prepare('INSERT INTO builds (id, account_id, device_id, status, detail, created_at, updated_at, recipe_version, meta, pages, steps_issued) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, NULL, 0)')
-    .run(id, accountId, deviceId, 'running', now, now, recipeVersion, JSON.stringify(meta));
+  ctx.db.sql.prepare('INSERT INTO builds (id, account_id, device_id, status, detail, created_at, updated_at, recipe_version, meta, pages, steps_issued, alive_at) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, NULL, 0, ?)')
+    .run(id, accountId, deviceId, 'running', now, now, recipeVersion, JSON.stringify(meta), heartbeat ? now : null);
   return getBuildRow(ctx, id)!;
+}
+
+/** A build whose app sends a heartbeat holds its store while a heartbeat came in this time. The app
+ *  beats every 2 minutes, so a closed app, a sleeping PC or a Pause frees the store within 10 minutes. */
+export const STORE_ALIVE_MS = 10 * 60_000;
+/** Older apps send no heartbeat: their build holds the store while it had news (a step handed out or
+ *  reported) in this time. Long enough for one slow page step. */
+export const STORE_QUIET_MS = 90 * 60_000;
+
+export interface StoreHolder { buildId: string; deviceName: string | null; createdAt: number }
+
+/**
+ * Decision D2 (2026-12-14), one running build per store: another device's build of the same store
+ * on this account that is still running, or null. The same device is never refused (its own queue
+ * already runs one build per store), and other accounts are not looked at.
+ */
+export function storeHolder(ctx: CloudContext, accountId: string, deviceId: string, storeHost: string, exceptBuildId: string | null = null): StoreHolder | null {
+  const now = ctx.now();
+  const row = ctx.db.sql.prepare(`SELECT b.id, b.created_at, d.name AS device_name FROM builds b LEFT JOIN devices d ON d.id = b.device_id
+    WHERE b.account_id = ? AND b.status = 'running' AND b.device_id IS NOT ? AND b.id IS NOT ?
+      AND (CASE WHEN json_valid(b.meta) THEN lower(json_extract(b.meta, '$.storeHost')) END) = ?
+      AND ((b.alive_at IS NULL AND b.updated_at >= ?) OR b.alive_at >= ?)
+    ORDER BY b.created_at LIMIT 1`).get(accountId, deviceId, exceptBuildId, storeHost.toLowerCase(), now - STORE_QUIET_MS, now - STORE_ALIVE_MS) as { id: string; created_at: number; device_name: string | null } | undefined;
+  return row ? { buildId: row.id, deviceName: row.device_name, createdAt: row.created_at } : null;
+}
+
+/** A heartbeat (at = now), or a release (at = 0: the build no longer holds its store). */
+export function markAlive(ctx: CloudContext, buildId: string, at: number) {
+  ctx.db.sql.prepare('UPDATE builds SET alive_at = ? WHERE id = ?').run(at, buildId);
 }
 
 export function getBuildRow(ctx: CloudContext, id: string): BuildRow | null {

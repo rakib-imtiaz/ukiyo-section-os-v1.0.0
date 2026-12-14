@@ -1,3 +1,3 @@
-- Builds never write to your store's live theme, and never change products or pages you made.
-- A locked store asks for its password before a build starts, with Save and resume.
-- Clearer build cards, a tidier side bar, and copy buttons that really copy.
+- A paused build says why it stopped and what to do, with a button that takes you to the fix.
+- Saving the store password works now: a wrong one is caught at once, and Resume uses the saved one.
+- Two computers on one account no longer build the same store at once: the second waits, then starts.

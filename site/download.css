@@ -2,7 +2,7 @@
    Mobile first. */
 
 .dlp main { overflow-x: clip; }
-.dl { border-top: 0; padding-block: clamp(40px, 7vw, 96px) clamp(48px, 7vw, 96px); }
+.dl { border-top: 0; padding-block: clamp(40px, 7vw, 96px) clamp(40px, 5vw, 72px); }
 .dl__head { max-width: 760px; margin-bottom: clamp(28px, 4vw, 44px); }
 .dl h1 { font-size: clamp(36px, 5.4vw, 68px); line-height: 1.02; letter-spacing: -.045em; color: #F7F6F2; }
 
@@ -46,6 +46,8 @@
 }
 .dl__pick { position: absolute; top: 18px; right: 18px; padding: 4px 7px 3px; border-radius: 4px; background: var(--yellow); color: var(--ink); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; }
 .dl__pick[hidden] { display: none; }
+/* Three narrow cards (760-1099 px): the tag would cover "Windows", so it sits on the card's top border. */
+@media (min-width: 760px) and (max-width: 1099px) { .dl__pick { top: -10px; right: 16px; } }
 
 /* No link (yet), or still loading */
 .dl__opt.is-off { cursor: default; }
@@ -56,7 +58,11 @@
 .dl__status { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 22px; font-size: 15px; color: var(--on-dark-2); }
 .dl__status.is-empty { display: none; }
 .dl__status [hidden] { display: none; }
-.dl__mac { margin-top: 18px; max-width: 62ch; font-size: 14px; line-height: 1.5; color: var(--on-dark-3); }
+/* The Mac hint is the grid's last item: under the two Mac cards on wide screens, after them on phones
+   (owner 2026-12-14: it sat under the Windows card, with a gap below). Phone / other systems: full width. */
+.dl__mac { margin: 2px 0 0; max-width: 62ch; font-size: 14px; line-height: 1.5; color: var(--on-dark-3); text-wrap: balance; }
+.dl__mac .nw { white-space: nowrap; }
+@media (min-width: 760px) { .dl__mac { grid-column: 2 / -1; max-width: none; } .dl__mac.is-wide { grid-column: 1 / -1; } }
 .dl__mac[hidden] { display: none; }
 
 /* Steps and the two notes */

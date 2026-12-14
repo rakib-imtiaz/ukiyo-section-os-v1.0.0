@@ -1,11 +1,14 @@
 // Manasites Cloud step engine — the build recipe, one step at a time, to a signed-in app.
 //
-//   POST /v1/builds               { name, prefix, storeHost|storeUrl, reactUrl, root, devThemeName?, qaEngine?, pages?, rebuiltRoutes?, appVersion? }
+//   POST /v1/builds               { name, prefix, storeHost|storeUrl, reactUrl, root, devThemeName?, qaEngine?, pages?, rebuiltRoutes?, appVersion?, heartbeat? }
 //                                 → 201 { buildId, recipeVersion, plan }
+//                                 → 409 STORE_BUSY { device, since, retryAfterSec } while another device of the account builds the store
 //   GET  /v1/builds/:id           → { build, plan, history }            (status only — never prompts)
 //   POST /v1/builds/:id/pages     { pages: [...], replace?: true }      → { pages, plan }   (from qa/state/inventory.json)
 //   POST /v1/builds/:id/next      { session, running?, finished?, facts?: { blocked?, aborted?, files?: { inventory, theme, bootstrap, handles, final, … } } }
 //                                 → { step } | { wait: true } | { done: true } | { blocked: reason }   (+ plan, recipeVersion)
+//                                 → 409 STORE_BUSY, as above (a resumed build waits for the other device's build)
+//   POST /v1/builds/:id/alive     { release?: true } → { ok }   (newer apps: every 2 minutes while the build runs; release on stop)
 //   POST /v1/builds/:id/result    { stepId, outcome, detail?, session?, usage? } → { ok, plan }
 //                                 usage: { session, model?, input, output, cacheRead, cacheWrite, costUsd?, estimated? } — the AI
 //                                 tokens the step used on the customer's own AI account (admin Builds & usage; also on /next `finished`)
@@ -16,6 +19,11 @@
 // and the build must belong to the pass's account — anyone else gets 404, as if it didn't exist.
 // Prompts are rendered here (placeholders filled server-side), passed through `decoratePrompt`
 // (identity by default; the watermark plugs in there) and never stored.
+//
+// One running build per store (decision D2, 2026-12-14): two computers on one account must not
+// build the same store at once (they would both write its pages, menus and content). A build holds
+// its store while it runs and its app is alive (store.ts storeHolder); a second device gets 409
+// STORE_BUSY on create and on /next, and its app waits and asks again every minute.
 import { Router, type Express } from 'express';
 import { CloudError, bodyOf, handle, iso, type CloudContext } from '../context';
 import { recordStepUsage } from '../admin-insights';
@@ -24,7 +32,7 @@ import { limitByIp } from '../rate-limit';
 import { StepInputError, answerNext, answerResult, buildValues, pagesFromRequest, parseMeta, planOf, text, underRoot, SESSION, type StepLedger, type StepPromptInfo } from './protocol';
 import { normalizePages } from './plan';
 import { loadRecipe, type Recipe } from './recipe';
-import { countFixIssues, createBuild, getBuildRow, loadBuild, recordIssue, recordResult, rejectDone, savePages, setBuildStatus, stepHistory, stepRecords, type LoadedBuild } from './store';
+import { countFixIssues, createBuild, getBuildRow, loadBuild, markAlive, recordIssue, recordResult, rejectDone, savePages, setBuildStatus, stepHistory, stepRecords, storeHolder, type LoadedBuild } from './store';
 
 /** What a prompt decorator learns about the prompt it is decorating. */
 export interface PromptContext {
@@ -82,6 +90,14 @@ export function stepsRouter(ctx: CloudContext, options: StepRouteOptions = {}) {
     return loadBuild(row);
   };
   const throttle = (accountId: string) => ctx.limiter.enforce(`acc:steps:${accountId}`, 900, 5 * 60_000);
+  /** D2: refuses while another device of the account is building this store. Newer apps wait and ask
+   *  again; older ones show the message as a stop (so it never promises a wait). */
+  const refuseBusyStore = (accountId: string, deviceId: string, storeHost: string, buildId: string | null) => {
+    const holder = storeHolder(ctx, accountId, deviceId, storeHost, buildId);
+    if (!holder) return;
+    throw new CloudError(409, 'STORE_BUSY', `Another computer${holder.deviceName ? ` (${holder.deviceName})` : ''} is building this store with your account. Try again when that build has finished.`,
+      { device: holder.deviceName, since: iso(holder.createdAt), retryAfterSec: 60 });
+  };
 
   /** The SQLite step history of one build, as the shared protocol code sees it. */
   const ledgerFor = (build: LoadedBuild, deviceId: string): StepLedger => ({
@@ -100,10 +116,12 @@ export function stepsRouter(ctx: CloudContext, options: StepRouteOptions = {}) {
 
   router.post('/', handle((request, response) => {
     const { account, device } = locals(response);
-    ctx.limiter.enforce(`acc:build-create:${account.id}`, BUILDS_PER_HOUR, 60 * 60_000);
     const body = bodyOf(request);
     const meta = checked(() => parseMeta(body));
-    const row = createBuild(ctx, account.id, device.id, meta, recipe.version);
+    // Before the create limit: a waiting app asks every minute, and a refusal creates nothing.
+    refuseBusyStore(account.id, device.id, meta.storeHost, null);
+    ctx.limiter.enforce(`acc:build-create:${account.id}`, BUILDS_PER_HOUR, 60 * 60_000);
+    const row = createBuild(ctx, account.id, device.id, meta, recipe.version, body.heartbeat === true);
     const pages = normalizePages(body.pages);
     if (pages.length) savePages(ctx, row.id, pages);
     ctx.db.audit(ctx.now(), 'device', 'build.created', account.id, { build: row.id, device: device.id, recipe: recipe.version, store: meta.storeHost });
@@ -135,11 +153,23 @@ export function stepsRouter(ctx: CloudContext, options: StepRouteOptions = {}) {
     throttle(account.id);
     const build = ownBuild(String(request.params.id), account.id);
     const body = bodyOf(request);
-    response.json(checked(() => answerNext(recipe, build, ledgerFor(build, device.id), body, {
+    // A resumed build (or one whose app was away) waits while another device builds the store.
+    refuseBusyStore(account.id, device.id, build.meta.storeHost, build.row.id);
+    const answer = checked(() => answerNext(recipe, build, ledgerFor(build, device.id), body, {
       decorate: decorateFor(build, account.id, device.id),
       // AI tokens on the customer's own account (newer apps)
       onUsage: (stepId, usage) => recordStepUsage(ctx, build.row.id, account.id, stepId, usage),
-    })));
+    }));
+    if (body.heartbeat === true) markAlive(ctx, build.row.id, ctx.now());
+    response.json(answer);
+  }));
+
+  router.post('/:id/alive', handle((request, response) => {
+    const { account } = locals(response);
+    throttle(account.id);
+    const build = ownBuild(String(request.params.id), account.id);
+    markAlive(ctx, build.row.id, bodyOf(request).release === true ? 0 : ctx.now());
+    response.json({ ok: true });
   }));
 
   router.post('/:id/result', handle((request, response) => {

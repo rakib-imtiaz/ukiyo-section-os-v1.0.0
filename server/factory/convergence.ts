@@ -541,6 +541,7 @@ function cloudProblem(error: unknown): string {
       case 'SIGNED_OUT': case 'PASS_REQUIRED': case 'PASS_INVALID': return 'Sign in to Manasites again, then press Resume — the build carries on where it stopped.';
       case 'PASS_EXPIRED': case 'OFFLINE': return "Manasites can't reach its servers, so the build paused before its next step. Check your internet connection, then press Resume.";
       case 'RATE_LIMITED': return 'Manasites Cloud asked the app to slow down. Press Resume in a few minutes.';
+      case 'STORE_BUSY': return `${error.message.replace(/\s*Try again when that build has finished\.?$/, '').trim()} Press Resume when that build has finished.`;
       case 'NOT_CONFIGURED': return 'Manasites Cloud is not configured for this copy of Manasites.';
       default: return `Manasites Cloud: ${error.message}`;
     }
@@ -584,6 +585,8 @@ async function createCloudBuild(job: FactoryJobRecord, startedAt: string, keepSt
   const created = await call<{ buildId: string; recipeVersion?: string; plan?: PlanEntry[] }>('/v1/builds', {
     name: job.name, prefix: job.prefix, storeHost: new URL(job.store_url).host, reactUrl: job.react_url,
     root: job.workspace_path, devThemeName: job.dev_theme_name, qaEngine: job.qa_engine, rebuiltRoutes,
+    // This app beats while its build runs (POST /alive): the build holds its store only while it beats (D2).
+    heartbeat: true,
     // Web builds: no AI check step after each page (cost plan C5); the free check runs after the build.
     ...(config.hosted ? { verifySteps: false } : {}),
   });
@@ -656,6 +659,30 @@ const STEP_OUTCOME: Record<RunResult['outcome'], string> = {
   budget: 'blocked',
 };
 
+/**
+ * One running build per store (decision D2, 2026-12-14). While another computer on this account
+ * builds the same store, the Cloud answers 409 STORE_BUSY: the build waits (no steps, no heartbeat)
+ * and asks again every `retryMs`. While it builds, it tells the Cloud it is alive every
+ * `heartbeatMs`; the Cloud frees the store 10 minutes after the last beat (app closed, PC asleep).
+ * Tests shorten the times.
+ */
+export const STORE_WAIT = { retryMs: 60_000, heartbeatMs: 2 * 60_000 };
+const storeBusy = (error: unknown): error is CloudRequestError => error instanceof CloudRequestError && error.code === 'STORE_BUSY';
+/** The Cloud's first sentence: "Another computer (NAME) is building this store with your account." */
+const storeHolderText = (error: CloudRequestError) => error.message.replace(/\s*Try again when that build has finished\.?$/, '').trim();
+/** Like the local queue's STORE_WAIT_TEXT (scheduler.ts), with the other computer's name from the Cloud. */
+export const storeWaitText = (error: CloudRequestError) => {
+  const who = storeHolderText(error);
+  return `Waiting — ${who.charAt(0).toLowerCase()}${who.slice(1)} This build starts by itself when that one ends.`;
+};
+/** Resolves after ms, or at once when the signal aborts (Pause, Stop, quit). */
+const pauseFor = (ms: number, signal: AbortSignal) => new Promise<void>((resolve) => {
+  if (signal.aborted) { resolve(); return; }
+  const finish = () => { clearTimeout(timer); signal.removeEventListener('abort', finish); resolve(); };
+  const timer = setTimeout(finish, ms);
+  signal.addEventListener('abort', finish, { once: true });
+});
+
 /** Stage 1 in steps (Manasites Cloud, or the local step service of a web build). True when the step
  *  source says every step is finished. */
 async function runStepBuild(job: FactoryJobRecord, settings: FactorySettings, control: DriveControl, source: StepSource): Promise<boolean> {
@@ -674,15 +701,25 @@ async function runStepBuild(job: FactoryJobRecord, settings: FactorySettings, co
 
   // Same run (Resume, a restart) → the same Cloud build, continuing at its first unfinished step.
   // A Rebuild resets started_at → a new build.
-  let build: LocalBuild;
-  try {
-    const existing = await readLocalBuild(workspace);
-    build = existing && sameInstant(existing.jobStartedAt, startedAt) ? existing : await createCloudBuild(job, startedAt, false, call);
-  } catch (error) {
-    if (control.signal.aborted) return false; // stopped meanwhile: the stop set the status
-    await transition(job.id, 'blocked', problem(error), { started_at: startedAt });
-    return false;
+  let found: LocalBuild | null = null;
+  while (!found) {
+    try {
+      const existing = await readLocalBuild(workspace);
+      found = existing && sameInstant(existing.jobStartedAt, startedAt) ? existing : await createCloudBuild(job, startedAt, false, call);
+    } catch (error) {
+      if (control.signal.aborted) return false; // stopped meanwhile: the stop set the status
+      // Another computer builds this store (D2): wait, then ask again. Pause or Stop ends the wait.
+      if (storeBusy(error)) {
+        await transition(job.id, 'cloning', storeWaitText(error), { started_at: startedAt });
+        await pauseFor(STORE_WAIT.retryMs, control.signal);
+        if (control.signal.aborted) return false;
+        continue;
+      }
+      await transition(job.id, 'blocked', problem(error), { started_at: startedAt });
+      return false;
+    }
   }
+  let build: LocalBuild = found;
   // Stopped while the Cloud build was being looked up / created: keep the status the stop set, but
   // remember the run's start so Resume continues this Cloud build instead of creating another.
   if (control.signal.aborted) { if (!job.started_at) await db.updateFactoryJob(job.id, { started_at: startedAt }); return false; }
@@ -699,6 +736,13 @@ async function runStepBuild(job: FactoryJobRecord, settings: FactorySettings, co
   const limit = Math.min(source.local ? 3 : 4, Math.max(1, settings.pageConcurrency ?? 2));
   let ranSteps = 0;
   let recreated = false;
+  // D2: the Cloud said another computer builds this store (set by /next; the loop then waits).
+  let busy: CloudRequestError | null = null;
+  // D2: this build holds its store (a /next went through): beat every heartbeatMs until it ends.
+  let holdsStore = false;
+  const beat = (release = false) => call(`/v1/builds/${build.buildId}/alive`, release ? { release: true } : {}).then(() => {}, () => {});
+  const beater = source.local ? null : setInterval(() => { if (holdsStore && !control.signal.aborted) void beat(); }, STORE_WAIT.heartbeatMs);
+  beater?.unref?.();
 
   const save = async (plan?: PlanEntry[]) => {
     // The times (build map) live only here: the Cloud's plan has none, so they carry over by step id.
@@ -781,10 +825,14 @@ async function runStepBuild(job: FactoryJobRecord, settings: FactorySettings, co
         try {
           build = await syncPages(job, build, call);
           const finished = unackedBatch(progress.unacked);
-          answer = await call<NextAnswer>(`/v1/builds/${build.buildId}/next`, { session, running: [...running.keys()], finished, facts: await facts() });
+          answer = await call<NextAnswer>(`/v1/builds/${build.buildId}/next`, { session, running: [...running.keys()], finished, facts: await facts(), heartbeat: true });
           progress.unacked = progress.unacked.slice(finished.length);
+          holdsStore = true;
         } catch (error) {
           if (control.signal.aborted) break; // stopped meanwhile: not a Cloud problem
+          // Another computer builds this store now (e.g. it started while this app was closed): no
+          // new steps; the loop waits once the steps still running here have ended (D2).
+          if (storeBusy(error)) { busy = error; holdsStore = false; break; }
           // The Cloud lost this build (e.g. its data was reset): start a new one once, carrying over
           // what is already done here (delivered or not) so those steps don't run again.
           if (error instanceof CloudRequestError && error.status === 404 && !recreated && running.size === 0) {
@@ -810,6 +858,19 @@ async function runStepBuild(job: FactoryJobRecord, settings: FactorySettings, co
         }
         if (answer.blocked && running.size === 0) stop = { status: answer.code === 'ABORTED' ? 'aborted' : 'blocked', detail: answer.blocked, iteration: 'failed' };
         break; // wait / done / blocked
+      }
+
+      if (busy) {
+        const waiting = busy;
+        busy = null;
+        // Nothing runs here: wait, then ask again (Pause or Stop ends the wait). Steps still running
+        // here end first; the next /next asks again.
+        if (running.size === 0 && !stop) {
+          await save();
+          await transition(job.id, 'cloning', storeWaitText(waiting));
+          await pauseFor(STORE_WAIT.retryMs, control.signal);
+          continue;
+        }
       }
 
       if (running.size === 0) {
@@ -871,6 +932,10 @@ async function runStepBuild(job: FactoryJobRecord, settings: FactorySettings, co
     stop = { status: 'failed', detail: error instanceof Error ? error.message : 'Unexpected error while building', iteration: 'failed' };
   } finally {
     control.signal.removeEventListener('abort', onAbort);
+    if (beater) clearInterval(beater);
+    // Stopped, paused or blocked: free the store for the account's other computers now, not 10
+    // minutes later. Not awaited: a quitting app must not wait for the network.
+    if (beater && holdsStore && !done) void beat(true);
     // Never leave a step running behind an unexpected error.
     if (running.size) {
       await killAll('killed');

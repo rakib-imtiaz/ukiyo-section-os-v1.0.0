@@ -18,7 +18,7 @@ import { isHosted } from '../hosted/mode';
 import { api, usePoll } from './api';
 import { HeroWaves } from './HeroWaves';
 import { DropdownMenu } from './ui';
-import { buildEta, checkStageText, friendlyError, progressCounts, rememberProgress, startRefusal, workingOn, workingOnText } from './panelModel';
+import { buildEta, checkStageText, friendlyError, progressCounts, rememberProgress, startRefusal, storeWaitLine, workingOn, workingOnText } from './panelModel';
 import { STATUS_META, formatDuration, isBuilding, plainDetail, statGroup, type Job, type StatGroup } from './types';
 import { matchPct } from './match';
 
@@ -216,7 +216,8 @@ function toneOf(job: Job): Tone {
 
 /** The card's one status chip: the same words as the tabs above the cards. */
 function chipText(job: Job) {
-  if (isBuilding(job)) return 'Building';
+  // Waiting for another computer's build of the same store (D2): it has not started yet.
+  if (isBuilding(job)) return storeWaitLine(job.status_detail) ? 'Waiting' : 'Building';
   if (startRefusal(job)) return 'Needs you';
   const group = statGroup(job.status);
   if (group === 'queued') return job.status === 'paused' ? 'Paused' : 'Waiting';
@@ -237,6 +238,9 @@ export function cardLine(job: Job, live: Live | null): { text: string; time?: st
       return { text: checkStageText(check) ?? 'Checking against your website', bar: check && check.total > 0 ? Math.min(1, check.done / check.total) : null };
     }
     if (job.status === 'fixing') return { text: `Fixing differences${job.iteration > 0 ? ` · round ${job.iteration}` : ''}`, bar: null };
+    // Another computer builds this store with the same account (D2): it starts by itself after that one.
+    const wait = storeWaitLine(job.status_detail);
+    if (wait) return { text: wait, bar: null };
     const total = live?.total ?? null;
     if (!total) return { text: 'Getting ready', bar: 0 };
     const done = Math.min(live!.done, total);
@@ -255,7 +259,7 @@ export function cardLine(job: Job, live: Live | null): { text: string; time?: st
   // Needs you: the one-line reason. Raw AI report text ("# BLOCKED …") never shows on a card
   // (2026-12-13): a short plain line instead.
   const detail = plainDetail(job.status_detail);
-  if (/^\s*#+\s*BLOCKED\b/i.test(detail)) return { text: job.needs_store_password ? 'Stopped: needs your store password' : 'Stopped: needs your attention', bar: null };
+  if (/^\s*#+\s*BLOCKED\b/i.test(job.status_detail ?? '')) return { text: job.needs_store_password ? 'Stopped: needs your store password' : 'Stopped: needs your attention', bar: null };
   return { text: friendlyError(detail) || (job.status === 'draft' ? 'Not started yet' : meta.label), bar: null };
 }
 

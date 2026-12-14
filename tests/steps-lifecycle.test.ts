@@ -6,7 +6,9 @@
 //   - a kill that lands before a session has started: the session never starts;
 //   - a page step that runs out of time is one failed try (retried, the build carries on), while a
 //     core step that runs out of time still stops the build;
-//   - the activity says once when the user's model setting lowers a step's model.
+//   - the activity says once when the user's model setting lowers a step's model;
+//   - one running build per store across computers (decision D2): the build waits while another
+//     computer of the account builds the store, beats while it builds, and frees the store on Pause.
 // Everything lives in this test's temp folder (workspace root, Claude config, fake CLI state).
 import { existsSync, realpathSync } from 'node:fs';
 // macOS: the temp folder /var/… is a link to /private/var/…, and a child process reports the long name.
@@ -17,7 +19,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { startStepsCloud, type StepsCloud } from '../cloud/tests/steps-harness';
+import { buildRequest, startStepsCloud, type StepsCloud } from '../cloud/tests/steps-harness';
 import type { RunTimeouts } from '../server/factory/runner';
 
 type CloudClient = typeof import('../server/cloud-client');
@@ -255,6 +257,70 @@ describe('the model setting', () => {
       expect(await readFile(path.join(job.workspace_path, 'factory', 'logs', 'clone-0.log'), 'utf8')).toContain(note);
     } finally {
       await settings.updateFactorySettings({ cloneModel: 'opus' });
+    }
+  }, 120_000);
+});
+
+// Last in the file: the heartbeat test moves the Cloud's clock 11 minutes on.
+describe('one running build per store across computers (decision D2)', () => {
+  /** The same account, signed in on a second computer. */
+  const macBook = () => t.signIn('lifecycle@example.com', 'd'.repeat(64), 'MacBook');
+
+  it('waits while another computer builds the store, then starts by itself and finishes', async () => {
+    freshFakeState('store-busy');
+    convergence.STORE_WAIT.retryMs = 200;
+    try {
+      const job = await newJob('Busy Store Shop');
+      const storeHost = new URL(job.store_url).host;
+      const mac = await macBook();
+      const macBuild = await t.builds(mac.pass, 'POST', '', buildRequest({ storeHost, heartbeat: true }));
+      expect(macBuild.status).toBe(201);
+
+      const run = convergence.driveJob(job.id, control().value);
+      const text = 'Waiting — another computer (MacBook) is building this store with your account. This build starts by itself when that one ends.';
+      await waitFor(async () => (await dbm.db.getFactoryJob(job.id))!.status_detail === text);
+      expect((await dbm.db.getFactoryJob(job.id))!.status).toBe('cloning');
+      await new Promise((resolve) => setTimeout(resolve, 800)); // a few more tries
+      expect(await startsIn(job.workspace_path)).toEqual([]);
+      expect(await progress.readLocalBuild(job.workspace_path)).toBeNull(); // no Cloud build was made
+
+      // The Mac's build stops (its app frees the store): this build starts by itself and finishes.
+      expect((await t.builds(mac.pass, 'POST', `/${macBuild.body.buildId}/alive`, { release: true })).status).toBe(200);
+      await run;
+      const after = (await dbm.db.getFactoryJob(job.id))!;
+      expect(after.status, after.status_detail ?? '').toBe('converged');
+      expect((await startsIn(job.workspace_path)).at(-1)).toBe('final');
+      // A finished build no longer holds the store.
+      expect((await t.builds(mac.pass, 'POST', '', buildRequest({ storeHost, heartbeat: true }))).status).toBe(201);
+    } finally {
+      convergence.STORE_WAIT.retryMs = 60_000;
+    }
+  }, 120_000);
+
+  it('beats while a step runs, and a Pause frees the store at once', async () => {
+    freshFakeState('store-beat');
+    process.env.CLAUDE_FAKE_HANG = 'inventory'; // runs until it is stopped
+    convergence.STORE_WAIT.heartbeatMs = 100;
+    const stopper = control();
+    try {
+      const job = await newJob('Beating Store Shop');
+      const storeHost = new URL(job.store_url).host;
+      const mac = await macBook();
+      const ask = () => t.builds(mac.pass, 'POST', '', buildRequest({ storeHost, heartbeat: true }));
+      const run = convergence.driveJob(job.id, stopper.value);
+      await waitFor(async () => (await startsIn(job.workspace_path)).includes('inventory'));
+      expect((await ask()).body).toMatchObject({ code: 'STORE_BUSY', device: 'PC' });
+      // 11 minutes on the Cloud's clock with no new step: only the heartbeat still holds the store.
+      t.advance(11 * 60_000);
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      expect((await ask()).body.code).toBe('STORE_BUSY');
+      // Pause: the app frees the store at once, not 10 minutes later.
+      stopper.stop();
+      await run;
+      await waitFor(async () => (await ask()).status === 201, 5_000);
+    } finally {
+      delete process.env.CLAUDE_FAKE_HANG;
+      convergence.STORE_WAIT.heartbeatMs = 2 * 60_000;
     }
   }, 120_000);
 });

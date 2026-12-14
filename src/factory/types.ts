@@ -251,8 +251,28 @@ export function runDurationMs(job: Pick<Job, 'status' | 'running' | 'started_at'
 }
 
 /** Turn scheduler/runner wording into a sentence a store owner understands. */
+/** The step a build stopped at, from the AI's stop note ("# BLOCKED: Services page check (verify-services) | …"):
+ *  "Services page check". Empty when the text is not a stop note. */
+export function stoppedAtStep(detail: string | null | undefined): string {
+  const match = /^\s*#+\s*BLOCKED\b:?\s*([^|\n]*)/i.exec(detail ?? '');
+  return match ? match[1].replace(/\s*\([a-z0-9:_-]+\)\s*$/i, '').replace(/[*`#]/g, '').trim() : '';
+}
+
+/** The AI's stop note in one or two plain sentences: no markdown, no step ids, no URLs or file lists
+ *  (owner 2026-12-15: the raw note told the customer nothing). */
+function plainStopNote(detail: string): string {
+  const step = stoppedAtStep(detail);
+  const parts = detail.split(/\s*\|\s*/).slice(1).map((part) => part.trim()).filter((part) => part && !/^[-*]\s/.test(part) && !/https?:\/\//.test(part));
+  let why = (parts.find((part) => /^\**\s*(?:Blocker|Reason|Why)\b/i.test(part)) ?? parts[0] ?? '')
+    .replace(/^\**\s*(?:Blocker|Reason|Why)\s*:?\s*\**\s*:?\s*/i, '').replace(/[*`#]/g, '').trim();
+  if (why) why = `${why.charAt(0).toUpperCase()}${why.slice(1)}${/[.!?]$/.test(why) ? '' : '.'}`;
+  if (step && why) return `Stopped at “${step}”. ${why}`;
+  return step ? `Stopped at “${step}”.` : why || 'The build stopped.';
+}
+
 export function plainDetail(detail: string | null | undefined): string {
   if (!detail) return '';
+  if (/^\s*#+\s*BLOCKED\b/i.test(detail)) return plainStopNote(detail);
   const pct = (value: string) => `${value.replace(/\.0$/, '')}%`;
   const rounds = (count: string) => `${count} round${count === '1' ? '' : 's'}`;
   return detail

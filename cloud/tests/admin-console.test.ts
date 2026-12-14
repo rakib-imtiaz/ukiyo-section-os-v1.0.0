@@ -76,7 +76,7 @@ describe('migration 7', () => {
 
       const db = new CloudDb(file);
       // 7, then 8 (welcome credits once per person, src/signup.ts) on top.
-      expect(Number((db.sql.prepare('PRAGMA user_version').get() as { user_version: number }).user_version)).toBe(10); // 9: remembered web sessions; 10: test credits, auto-recharge
+      expect(Number((db.sql.prepare('PRAGMA user_version').get() as { user_version: number }).user_version)).toBe(11); // 9: remembered web sessions; 10: test credits, auto-recharge; 11: build heartbeats (D2)
       const columns = (db.sql.prepare('PRAGMA table_info(accounts)').all() as Array<{ name: string }>).map((column) => column.name);
       expect(columns).toEqual(expect.arrayContaining(['name', 'company', 'tags']));
       const rows = db.sql.prepare('SELECT * FROM purchases ORDER BY at').all() as Obj[];

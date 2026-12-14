@@ -500,6 +500,14 @@ const MIGRATIONS: Migration[] = [
       CREATE INDEX IF NOT EXISTS auto_recharge_attempts_intent ON auto_recharge_attempts (payment_intent_id);
     `);
   },
+  // 11 — one running build per store (decision D2, 2026-12-14; cloud/src/steps/store.ts storeHolder):
+  // newer apps stamp alive_at while their build runs (a heartbeat every 2 minutes). NULL = an older
+  // app that sends no heartbeat. Idempotent, like migrations 3, 5 and 6.
+  (sql) => {
+    const columns = new Set((sql.prepare('PRAGMA table_info(builds)').all() as Array<{ name: string }>).map((column) => column.name));
+    if (!columns.has('alive_at')) sql.exec('ALTER TABLE builds ADD COLUMN alive_at INTEGER');
+    sql.exec('CREATE INDEX IF NOT EXISTS builds_account_status ON builds (account_id, status)');
+  },
 ];
 
 /** Columns an account update may touch (everything else is fixed or managed here). */
