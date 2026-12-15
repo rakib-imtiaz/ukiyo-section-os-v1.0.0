@@ -258,18 +258,23 @@ export function startRefusal(job: Pick<Job, 'status' | 'status_detail'>): { reas
   return { reason, fix };
 }
 
-export type PanelTab = 'timeline' | 'chat' | 'compare' | 'issues' | 'code' | 'log' | 'reports';
+export type PanelTab = 'timeline' | 'compare' | 'issues' | 'code' | 'log' | 'reports';
+
+/** The build chat can take requests: the theme is built (not running) and has been checked once. */
+export function chatReady(input: { lastScore: number | null; reports: string[]; running: boolean }): boolean {
+  return !input.running && (input.lastScore != null || input.reports.some((name) => /^factory\/(sections|interactions)-\d+\.json$/.test(name)));
+}
 
 /**
  * Tabs show only when they have something: while it copies, the main view and Live code; Compare once
- * a check has taken its first pictures; What's still different after the first check result. Changes
- * (the build chat, web app only) once the theme has been checked: it points at the check's pictures.
+ * a check has taken its first pictures; What's still different after the first check result. The build
+ * chat has no tab of its own since 2026-12-16: it is the left half of the Live code workspace, on the
+ * web and on the desktop (chatReady says when it can take requests).
  */
-export function visibleTabs(input: { status: Job['status']; lastScore: number | null; reports: string[]; developer: boolean; chat?: boolean }): PanelTab[] {
+export function visibleTabs(input: { status: Job['status']; lastScore: number | null; reports: string[]; developer: boolean }): PanelTab[] {
   const checked = input.reports.some((name) => /^factory\/(sections|interactions)-\d+\.json$/.test(name));
   const checking = input.status === 'qa_running' || input.status === 'fixing';
   const tabs: PanelTab[] = ['timeline'];
-  if (input.chat && (checked || input.lastScore != null)) tabs.push('chat');
   if (checked || checking || input.lastScore != null) tabs.push('compare');
   if (checked) tabs.push('issues');
   tabs.push('code');

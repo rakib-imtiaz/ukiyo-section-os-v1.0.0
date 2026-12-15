@@ -1,3 +1,3 @@
-- Fixed: the match check no longer compares a page with your website's home page (a falsely low score).
-- Websites made of separate .html pages, or pages reached only from the menu, are now checked page by page.
-- If most pages can't be compared, the check gives no score and no fix round runs, so no AI time is spent.
+- New: Live code opens a full-screen workspace. Ask the AI engine for a change, see the plan, then Apply.
+- Every change becomes a version (V2, V3…). Roll back to an earlier version for free, and undo a rollback.
+- The chat uses your own AI engine plan. Undo and roll back make no AI call.

@@ -222,7 +222,8 @@ interface RunSpec {
   /** 'page': a web build's page step; it runs on the build's test route if the owner set one
    *  (hosted/ai-engine.ts testPageRoute). */
   routeKind?: 'page';
-  /** A build chat run (chat.ts, 2026-12-07): always Manasites Engine, with the chat's own permission
+  /** A build chat run (chat.ts, 2026-12-07): Manasites Engine (desktop: the engine setting decides, see
+   *  chatEngineSelection), with the chat's own permission
    *  policy (read-only for a plan; only the planned files for an apply), its own spend record
    *  (`ledgerKey`, never the build's ledger, so a build's charge never counts chat spend) and its own
    *  cap in engine dollars. `fakeScript`: a scripted model for tests and the local demo (no AI call). */
@@ -247,6 +248,41 @@ function claudeLaunch(args: string[]): { command: string; args: string[] } {
 // It takes the same arguments, prints the same stream-json and ends on the same signal files, so
 // everything below treats both engines alike. On top: the build's budget cap (--max-budget-usd, shared
 // by every session of the build through its ledger) and the 'budget' outcome when it is reached.
+
+/**
+ * The engine of a build chat run. Web app, and a scripted test model: always Manasites Engine. Desktop
+ * app (2026-12-16): the owner's own AI engine, as the build setting says: Manasites Engine with their
+ * key, or Claude Code on their own plan with the chat's permission list (chatClaudePermissions).
+ */
+async function chatEngineSelection(chat: NonNullable<RunSpec['chat']>): Promise<{ engine: BuildEngine; budgetUsd: number }> {
+  if (config.hosted || chat.fakeScript) return { engine: 'manasites', budgetUsd: chat.capUsd };
+  const engine = await getFactorySettings().then((settings) => settings.buildEngine).catch(() => envBuildEngine() ?? 'claude-code');
+  return { engine, budgetUsd: chat.capUsd };
+}
+
+/** Build folders a chat run may never write to (Claude Code merges the folder's own broad list on
+ *  older versions; a deny rule wins over any allow rule). */
+const CHAT_NO_WRITE = ['.claude', 'qa', 'factory', 'react_files', 'references', 'seed'];
+
+/**
+ * The chat's permission policy as a Claude Code permission list: the read tools, Edit and Write for the
+ * planned files only (`./sections/hero.liquid`), and no shell, sub-agents, web or notebooks. A plan
+ * run (no write paths) denies Edit and Write. chat.ts also puts back any theme file outside the plan.
+ */
+export function chatClaudePermissions(policy: NonNullable<RunSpec['chat']>['policy']): { allow: string[]; deny: string[] } {
+  // Plain file names only: a name with brackets, spaces or wildcards could widen the rule, so it gets no write rule.
+  const writes = (policy.writePaths ?? []).map((file) => file.replace(/\\/g, '/').replace(/^\.?\/+/, ''))
+    .filter((file) => /^[A-Za-z0-9_-]+\/[A-Za-z0-9._-]+$/.test(file) && !file.includes('..')).map((file) => `./${file}`);
+  const allow: string[] = [];
+  for (const tool of policy.allow) {
+    if (tool === 'Edit' || tool === 'Write') allow.push(...writes.map((file) => `${tool}(${file})`));
+    else allow.push(tool);
+  }
+  const deny = new Set([...policy.deny, 'Bash', 'Agent', 'Task', 'WebFetch', 'WebSearch', 'NotebookEdit']);
+  if (!writes.length) { deny.add('Edit'); deny.add('Write'); }
+  else for (const dir of CHAT_NO_WRITE) { deny.add(`Edit(./${dir}/**)`); deny.add(`Write(./${dir}/**)`); }
+  return { allow: [...new Set(allow)], deny: [...deny] };
+}
 
 /** Which engine runs sessions now, and the per-build cap. Any failure reading settings → Claude Code.
  *  Hosted mode: always Manasites Engine, capped by the build run's credit hold (server/hosted/holds.ts). */
@@ -405,7 +441,9 @@ export const permissionStopDetail = (refused: number) =>
  * Builds use the server-made list (SEC-10: a build can't widen it by editing its own file); a run
  * with no build uses its folder's file.
  */
-export async function claudePermissions(spec: Pick<RunSpec, 'cwd' | 'usageTag'>): Promise<{ allow: string[]; deny: string[] } | null> {
+export async function claudePermissions(spec: Pick<RunSpec, 'cwd' | 'usageTag'> & Pick<Partial<RunSpec>, 'chat'>): Promise<{ allow: string[]; deny: string[] } | null> {
+  // A desktop build chat run gets the chat's own narrow list, never the build's.
+  if (spec.chat) return chatClaudePermissions(spec.chat.policy);
   const job = spec.usageTag ? await db.getFactoryJob(spec.usageTag.jobId).catch(() => null) : null;
   if (job) {
     try {
@@ -560,7 +598,7 @@ function run(spec: RunSpec): RunHandle {
     log.on('error', () => {});
     const writeLog = (text: string) => { if (!logClosed) { try { log.write(text); } catch { /* stream ended */ } } };
     // Which engine runs this session: Claude Code unless the factory settings opted into Manasites Engine.
-    const selection = spec.chat ? { engine: 'manasites' as const, budgetUsd: spec.chat.capUsd } : await buildEngineSelection(spec.usageTag?.jobId);
+    const selection = spec.chat ? await chatEngineSelection(spec.chat) : await buildEngineSelection(spec.usageTag?.jobId);
     useEngine = selection.engine === 'manasites';
     // The spend record this run writes and checks: the build's ledger, or the chat's own (spec.chat).
     const ledgerId = spec.chat?.ledgerKey ?? spec.usageTag?.jobId ?? null;
@@ -638,7 +676,7 @@ function run(spec: RunSpec): RunHandle {
         launch = engineLaunch([...args, '--max-budget-usd', String(sessionCap), '--spent-usd', String(Math.ceil(spent * 1_000_000) / 1_000_000), ...(policy ? ['--permissions', policy] : [])]);
       } else {
         // claudeEnv(): an API key the user connected in the app (otherwise the CLI's own sign-in).
-        env = buildSpawnEnv({ ...(await claudeEnv()), CLAUDE_FACTORY_JOB: '1', ...mintKeyEnv(spec.usageTag?.jobId) });
+        env = buildSpawnEnv({ ...(await claudeEnv()), CLAUDE_FACTORY_JOB: '1', ...(spec.chat ? {} : mintKeyEnv(spec.usageTag?.jobId)) });
         // The permission list goes on the command line too: newer Claude Code ignores the folder's
         // file in a folder nobody trusted by hand (claudePermissions).
         launch = claudeLaunch(withoutUserMcp(withPermissionArgs(spec.args, await claudePermissions(spec))));
@@ -904,8 +942,9 @@ function run(spec: RunSpec): RunHandle {
         void (async () => {
           // Grace window: the CLI may have written the signal file just before exiting. (A run we
           // killed gets one look — it won't write anything more. So does a Manasites Engine session that
-          // printed its result: its tool calls, signal files included, finished before that.)
-          const looks = killedReason || engineResultSeen ? 1 : 4;
+          // printed its result: its tool calls, signal files included, finished before that. A run with
+          // no signal files, like a build chat run, has nothing to wait for.)
+          const looks = killedReason || engineResultSeen || !signalPaths.length ? 1 : 4;
           for (let attempt = 0; attempt < looks; attempt++) {
             const found = await findSignal();
             if (found) { settle({ outcome: spec.signals[found], exitCode: code, signalFile: found }); return; }

@@ -27,7 +27,7 @@ import { boundThemeId, buildThemeIsLive, storefrontLocked, storePasswordWorks, s
 import { PROXY_TOKEN_TEXT, STORE_PROXY_CONTENT_TYPE, judgeStoreCall, liveThemeId, madeFromGraphql, madeFromRest, madeItems, readOperations, rememberMade, storeProxyOn } from './store-proxy';
 import { downloadName, exportState, savedExport, setupZipPath, startExport } from './theme-export';
 import { PENDING_STORE_URL, forgetDownloadBuild, leaseProblem } from './build-stores';
-import { ChatError, applyProposal, askForChange, cancelProposal, chatBusy, chatView, forgetChat, undoChange } from './chat';
+import { ChatError, applyProposal, askForChange, cancelProposal, chatBusy, chatView, forgetChat, rollbackTo, undoChange, undoRollback } from './chat';
 import { buildThumb, forgetThumb } from './thumbs';
 import { KEY_SPECS, accountStatuses, activeEngine, clearLimit, keyStatuses, linkAccount, listEngines, readUsage, recordUsage, removeProviderKey, setActiveEngine, setProviderKey, usageSummary, type AccountProvider, type EngineId, type KeyProvider } from './engines';
 import { INTAKE_ROOT, UploadTooLarge, awaitPreview, checkShopifyLogin, forgetLoginStatus, getPreview, ingestUpload, inspectProject, openShopifySignIn, previewRunningFor, publicPreview, receiveUpload, reusablePreview, startPreview, stopPreview, stopPreviewsFor } from './intake';
@@ -117,6 +117,7 @@ const HOSTED_ROUTES: Array<[string, RegExp]> = [
   // Build chat (chat.ts).
   ['GET', /^\/jobs\/[^/]+\/chat$/], ['POST', /^\/jobs\/[^/]+\/chat\/messages$/],
   ['POST', /^\/jobs\/[^/]+\/chat\/proposals\/[^/]+\/(apply|cancel)$/], ['POST', /^\/jobs\/[^/]+\/chat\/changes\/[^/]+\/undo$/],
+  ['POST', /^\/jobs\/[^/]+\/chat\/versions\/[^/]+\/rollback$/], ['POST', /^\/jobs\/[^/]+\/chat\/rollbacks\/[^/]+\/undo$/],
   ['GET', /^\/jobs\/[^/]+\/(reports|screenshots)\/.+$/],
   ['GET', /^\/settings$/],
   ['GET', /^\/stores$/], ['POST', /^\/stores$/], ['DELETE', /^\/stores\/[^/]+$/], ['POST', /^\/stores\/[^/]+\/test$/],
@@ -1235,7 +1236,7 @@ export function createFactoryRouter() {
     response.type('image/jpeg').sendFile(file, { dotfiles: 'allow' });
   }));
 
-  // --- Build chat (chat.ts): ask for a change, see the plan and its cost, Apply, Undo ---
+  // --- Build chat (chat.ts): ask for a change, see the plan and its cost, Apply, Undo, Roll back ---
   const chatError = (response: Response, error: unknown) => {
     if (error instanceof ChatError) { response.status(error.status).json({ error: error.message, code: error.code }); return; }
     const answer = billingAnswer(error);
@@ -1252,7 +1253,7 @@ export function createFactoryRouter() {
     if (!job) return;
     try {
       const body = (request.body ?? {}) as Record<string, unknown>;
-      await askForChange(job, { text: body.text, page: body.page, pageName: body.pageName, part: body.part });
+      await askForChange(job, { text: body.text, page: body.page, pageName: body.pageName, part: body.part, screen: body.screen });
       response.status(202).json(await chatView(job));
     } catch (error) { chatError(response, error); }
   }));
@@ -1273,6 +1274,20 @@ export function createFactoryRouter() {
     const job = await jobFor(request, response);
     if (!job) return;
     try { await undoChange(job, String(request.params.changeId)); response.json(await chatView(job)); }
+    catch (error) { chatError(response, error); }
+  }));
+  // Roll back to a version (a change id, or 'base' = V1 as built), and undo the newest rollback. Free:
+  // no AI call, no credit hold. Both answer with the chat view, as Undo does.
+  router.post('/jobs/:id/chat/versions/:versionId/rollback', handle(async (request, response) => {
+    const job = await jobFor(request, response);
+    if (!job) return;
+    try { await rollbackTo(job, String(request.params.versionId)); response.json(await chatView(job)); }
+    catch (error) { chatError(response, error); }
+  }));
+  router.post('/jobs/:id/chat/rollbacks/:rollbackId/undo', handle(async (request, response) => {
+    const job = await jobFor(request, response);
+    if (!job) return;
+    try { await undoRollback(job, String(request.params.rollbackId)); response.json(await chatView(job)); }
     catch (error) { chatError(response, error); }
   }));
 

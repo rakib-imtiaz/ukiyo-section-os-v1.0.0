@@ -79,7 +79,9 @@ function friendlySteps(texts: string[]): string[] {
   return out.slice(-4);
 }
 
-export function LiveCode({ jobId, running }: { jobId: string; running: boolean }) {
+/** `embedded`: inside the Live code workspace (BuildChat.tsx): no heading, and the window fills its pane
+ *  instead of reaching to the bottom of the page. `open`: a file to show (pinned), e.g. "See the code". */
+export function LiveCode({ jobId, running, embedded = false, open = null }: { jobId: string; running: boolean; embedded?: boolean; open?: string | null }) {
   const known = useRef(new Map<string, { content: string; mtime: number }>());
   const queue = useRef<Replay[]>([]);
   const since = useRef(0);
@@ -96,6 +98,7 @@ export function LiveCode({ jobId, running }: { jobId: string; running: boolean }
   const body = useRef<HTMLDivElement>(null);
   // On a build's page the box reaches the bottom of the window (no empty space, no page scrollbar).
   const mainBox = useRef<HTMLDivElement>(null);
+  // Embedded: the workspace is outside the build page (.bpage), so useFillHeight leaves the height to the pane.
   useFillHeight(mainBox, { min: 440 });
   const instant = motionOff() || !running;
 
@@ -229,22 +232,26 @@ export function LiveCode({ jobId, running }: { jobId: string; running: boolean }
     }
     setPinned(file);
   };
+  // A file asked for from outside (a version's "See the code"): show it. Null: back to live.
+  useEffect(() => { if (open) void openFile(open.replace(/^\//, '')); else setPinned(null); }, [open, jobId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pauseButton = running && (
+    <button type="button" className="lc-toggle" onClick={() => setPaused((value) => !value)}>
+      {paused ? <><Play className="size-3.5" /> Resume replay</> : <><Pause className="size-3.5" /> Pause replay</>}
+    </button>
+  );
 
   return (
-    <div className="lc">
-      <div className="lc-head">
+    <div className={`lc${embedded ? ' lc--embedded' : ''}`}>
+      {!embedded && <div className="lc-head">
         <div>
           <p className="text-[14px] font-bold">Live code</p>
           <p className="text-[12.5px] font-medium text-muted-foreground">
             {running ? 'Every theme file the AI writes, typed out as it happens.' : 'The theme files this build wrote. Start the build to watch it write live.'}
           </p>
         </div>
-        {running && (
-          <button type="button" className="lc-toggle" onClick={() => setPaused((value) => !value)}>
-            {paused ? <><Play className="size-3.5" /> Resume replay</> : <><Pause className="size-3.5" /> Pause replay</>}
-          </button>
-        )}
-      </div>
+        {pauseButton}
+      </div>}
 
       <div className="lc-window">
         <div className="lc-bar">
@@ -255,6 +262,7 @@ export function LiveCode({ jobId, running }: { jobId: string; running: boolean }
             {view?.writing && <em className="lc-writing">writing</em>}
           </span>
           <span className="lc-stats">{written.files} new · {written.lines.toLocaleString()} lines</span>
+          {embedded && pauseButton}
         </div>
         <div className="lc-main" ref={mainBox}>
           <aside className="lc-files" aria-label="Theme files">

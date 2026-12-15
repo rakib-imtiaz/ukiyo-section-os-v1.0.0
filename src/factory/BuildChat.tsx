@@ -1,19 +1,28 @@
-// "Chat" tab: the build chat (server/factory/chat.ts). Chat on the left, the draft theme's page on
-// the right. Click a part of the page to point at it, say what to change, see the plan and its cost,
-// then Apply. Each change is uploaded to the draft theme, the page is checked again (free), and Undo
-// puts the files back. On narrow screens a switch shows the chat or the page.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, ArrowUp, Check, CircleDashed, Code2, Crosshair, Monitor, Smartphone, Undo2, X } from 'lucide-react';
+// "Live code": the build's full-screen workspace (owner 2026-12-16: "when I click the live code it
+// takes the full screen space … so that users do full fledged work on it", web and desktop). It covers
+// the whole app window. Top: Back (or Esc), the build's name, the match, the version list, the right
+// pane's switch (Desktop / Phone / Code) and the links out. Left: the build chat (server/factory/chat.ts):
+// point at a part, ask for a change, see the plan and its cost, Apply; every change is a version (V2,
+// V3…) that can be undone or rolled back for free. Right: the draft theme's page picture with clickable
+// parts, or the theme code as the AI engine writes it. Before the theme is checked, the code shows and
+// the message box waits. On narrow screens one pane shows at a time.
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { createPortal } from 'react-dom';
+import { ArrowLeft, Code2, Download, ExternalLink, MessagesSquare, Monitor, PanelRight, Smartphone } from 'lucide-react';
 import { api } from './api';
 import { groupDifferences, type PlainDifference } from './differences';
-import { Skeleton, useToast } from './ui';
-import type { ChatChange, ChatMessage, ChatPageView, ChatPart, ChatProposal, ChatView, PageMatch, RunCost } from './chatTypes';
+import { ConfirmDialog, Skeleton, useToast } from './ui';
+import { matchPct } from './match';
+import { copyText } from '../copy-text';
+import { isHosted } from '../hosted/mode';
+import type { ChatChange, ChatPageView, ChatPart, ChatProposal, ChatView, RunCost } from './chatTypes';
 import type { SectionsReport } from './types';
+import { Thread, money } from './chat/Thread';
+import { Composer } from './chat/Composer';
+import { History } from './chat/History';
+import { PreviewPane, type PaneMode } from './chat/PreviewPane';
+import { chatTotal, undoneBy, versionList, versionsOf, type ChatVersion } from './chat/versions';
 import './build-chat.css';
-import { ReplyText } from './chatText';
-
-type Screen = 'desktop' | 'mobile';
-const money = (usd: number) => `$${usd.toFixed(2)}`;
 
 function latestSectionsRound(reports: string[]): number | null {
   let latest: number | null = null;
@@ -24,28 +33,55 @@ function latestSectionsRound(reports: string[]): number | null {
   return latest;
 }
 
-export function BuildChat({ jobId, host, reports, onSeeCode, initial }: {
+/** Typed text survives closing and opening the workspace (per build, this visit only). */
+const drafts = new Map<string, string>();
+const WIDTH_KEY = 'manasites-chat-width';
+const readWidth = () => { try { const value = Number(localStorage.getItem(WIDTH_KEY)); return Number.isFinite(value) && value >= 320 ? value : null; } catch { return null; } };
+
+export const NOT_READY_HINT = 'You can ask for changes once the theme is built and checked.';
+
+export function BuildChat({ jobId, name, host, reports, running, ready, match, previewUrl, zip, onClose, initial, initialMode }: {
   jobId: string;
-  /** The store host for the picture's frame ("my-store.myshopify.com"); null for a theme zip build. */
+  /** The build's name, in the top bar. */
+  name: string;
+  /** The store host for the picture's caption ("my-store.myshopify.com"); null for a theme zip build. */
   host: string | null;
   reports: string[];
-  onSeeCode: () => void;
+  /** The build runs now: the code is being written and the chat waits. */
+  running: boolean;
+  /** The theme is built and checked: the chat can take requests. */
+  ready: boolean;
+  /** The build's match, 0–1, or null before the first check. */
+  match: number | null;
+  /** "Open draft theme" (store builds, once the draft theme's id is known). */
+  previewUrl: string | null;
+  zip: { url: string; name: string } | null;
+  onClose: () => void;
   /** Tests only: the first view, before the first load. */
   initial?: ChatView;
+  initialMode?: PaneMode;
 }) {
   const toast = useToast();
   const [view, setView] = useState<ChatView | null>(initial ?? null);
   const [pages, setPages] = useState<ChatPageView[]>(initial?.pages ?? []);
   const [route, setRoute] = useState<string | null>(initial?.pages?.[0]?.route ?? null);
-  const [screen, setScreen] = useState<Screen>('desktop');
+  // While the build runs (or before its first check) the code leads; afterwards the page picture.
+  const [mode, setMode] = useState<PaneMode>(initialMode ?? (ready ? 'desktop' : 'code'));
+  const [codeFile, setCodeFile] = useState<string | null>(null);
   const [part, setPart] = useState<ChatPart | null>(null);
-  const [text, setText] = useState('');
+  const [text, setTextState] = useState(() => drafts.get(jobId) ?? '');
+  const setText = (value: string) => { setTextState(value); drafts.set(jobId, value); };
   const [sending, setSending] = useState(false);
   const [acting, setActing] = useState<string | null>(null);
   const [pane, setPane] = useState<'chat' | 'page'>('chat');
+  const [shown, setShown] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<ChatVersion | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [width, setWidth] = useState<number | null>(readWidth);
   const composer = useRef<HTMLTextAreaElement>(null);
   const thread = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
 
   const load = useCallback(async (withPages: boolean) => {
     try {
@@ -56,27 +92,31 @@ export function BuildChat({ jobId, host, reports, onSeeCode, initial }: {
     } catch (error) { setLoadError(error instanceof Error ? error.message : 'Could not load the chat.'); }
   }, [jobId]);
 
-  useEffect(() => { setView(null); setPages([]); setRoute(null); setPart(null); setText(''); void load(true); }, [jobId, load]);
+  useEffect(() => { if (!initial) void load(true); }, [jobId, load]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // While a request runs: every 2 s. When it ends: once more with the new page pictures.
-  const running = Boolean(view?.running);
+  // While a request runs: every 2 s. When it ends: once more with the new page pictures. When the build
+  // stops running (it may now be checked), once more too.
+  const chatRunning = Boolean(view?.running);
   useEffect(() => {
-    if (!running) return;
+    if (!chatRunning) return;
     const timer = window.setInterval(() => void load(false), 2000);
     return () => window.clearInterval(timer);
-  }, [running, load]);
-  const wasRunning = useRef(false);
+  }, [chatRunning, load]);
+  const wasRunning = useRef({ chat: chatRunning, build: running });
   useEffect(() => {
-    if (wasRunning.current && !running) void load(true);
-    wasRunning.current = running;
-  }, [running, load]);
+    if ((wasRunning.current.chat && !chatRunning) || (wasRunning.current.build && !running)) void load(true);
+    wasRunning.current = { chat: chatRunning, build: running };
+  }, [chatRunning, running, load]);
+  // The theme became ready while the workspace is open: show the page.
+  const wasReady = useRef(ready);
+  useEffect(() => { if (!wasReady.current && ready && mode === 'code' && !codeFile) setMode('desktop'); wasReady.current = ready; }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const page = pages.find((entry) => entry.route === route) ?? pages[0] ?? null;
   useEffect(() => { if (!route && pages[0]) setRoute(pages[0].route); }, [pages, route]);
 
   // Newest message in view.
   const messageCount = view?.messages.length ?? 0;
-  useEffect(() => { thread.current?.scrollTo({ top: thread.current.scrollHeight }); }, [messageCount, view?.running?.kind]);
+  useEffect(() => { const box = thread.current; if (box) box.scrollTop = box.scrollHeight; }, [messageCount, view?.running?.kind, view?.running?.activity.length]);
 
   // "From the last check": up to 3 open differences on this page.
   const round = useMemo(() => latestSectionsRound(reports), [reports]);
@@ -95,17 +135,40 @@ export function BuildChat({ jobId, host, reports, onSeeCode, initial }: {
     return () => { alive = false; };
   }, [jobId, round, page?.route]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Esc goes back (pop-ups inside close first: they stop the key in the capture phase).
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => { if (event.key === 'Escape' && !event.defaultPrevented) onCloseRef.current(); };
+    window.addEventListener('keydown', key);
+    document.documentElement.classList.add('cw-open');
+    return () => { window.removeEventListener('keydown', key); document.documentElement.classList.remove('cw-open'); };
+  }, []);
+  // The workspace is drawn into the app's .factory-root (its colours), outside the build page: a parent
+  // with a transform (the page's own fade-in) would otherwise hold a fixed box inside it (seen 2026-12-16
+  // at 1920 px: the workspace sat inside the page instead of over the window).
+  const anchor = useRef<HTMLSpanElement>(null);
+  const [mount, setMount] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => { setMount(anchor.current?.closest<HTMLElement>('.factory-root') ?? document.body); }, []);
+  useLayoutEffect(() => {
+    if (!mount) return;
+    (ready && composer.current && !composer.current.disabled ? composer.current : back.current)?.focus({ preventScroll: true });
+  }, [mount]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const pricing = view?.pricing;
-  const cost = (aiUsd: number) => (pricing?.credits && !pricing.owner ? aiUsd * pricing.markup : aiUsd);
+  const credits = Boolean(pricing?.credits && !pricing.owner);
+  const cost = (aiUsd: number) => (credits ? aiUsd * (pricing?.markup ?? 1) : aiUsd);
   const costWord = pricing?.credits ? 'Cost' : 'AI cost';
-  /** What a finished run cost the user: the credits charged (web app), or the AI cost (owner, desktop). */
+  /** What a finished run cost the person: the credits charged (web app), or the AI cost (owner, desktop). */
   const spentOf = (run: RunCost) => (pricing?.credits && !run.owner ? run.chargedUsd : run.aiUsd);
 
-  const pick = (box: ChatPart | null) => {
-    setPart(box);
-    setPane('chat');
-    requestAnimationFrame(() => composer.current?.focus());
-  };
+  const versions = useMemo(() => (view ? versionsOf(view) : []), [view]);
+  const current = versions.find((version) => version.current) ?? null;
+  const shownVersion = shown ? versions.find((version) => version.id === shown && !version.current) ?? null : null;
+  const total = view ? chatTotal(view, spentOf) : 0;
+
+  const focusBox = () => requestAnimationFrame(() => composer.current?.focus());
+  const pick = (box: ChatPart | null) => { setPart(box); setPane('chat'); focusBox(); };
 
   const act = async (key: string, failTitle: string, call: () => Promise<ChatView>) => {
     setActing(key);
@@ -114,12 +177,22 @@ export function BuildChat({ jobId, host, reports, onSeeCode, initial }: {
     finally { setActing(null); }
   };
 
+  const busy = Boolean(view?.running) || sending;
+  const notice = !ready ? NOT_READY_HINT : view?.blocked ?? null;
+  const locked = !ready || !view || Boolean(view.blocked);
+  const canSend = !locked && !busy && Boolean(text.trim());
+  const openPlan = view ? Object.values(view.proposals).some((proposal) => proposal.status === 'proposed') : false;
+  const hint = !view ? '' : pricing?.owner && isHosted() ? 'Owner account: no credits are used.'
+    : openPlan && text.trim() ? 'A new request replaces the open plan.'
+    : pricing?.credits ? `A plan costs at most ${money(cost(view.limits.planAiUsd))}.`
+    : `A plan’s AI cost is at most ${money(view.limits.planAiUsd)}.`;
+
   const send = async () => {
     const value = text.trim();
-    if (!value || sending) return;
+    if (!value || sending || locked) return;
     setSending(true);
     try {
-      setView(await api.chatAsk(jobId, { text: value, page: page?.route ?? null, pageName: page?.name ?? null, part }));
+      setView(await api.chatAsk(jobId, { text: value, page: page?.route ?? null, pageName: page?.name ?? null, part, screen: mode === 'mobile' ? 'mobile' : 'desktop' }));
       setText('');
       setPart(null);
     } catch (error) {
@@ -127,288 +200,157 @@ export function BuildChat({ jobId, host, reports, onSeeCode, initial }: {
     } finally { setSending(false); }
   };
 
-  // The box ends at the bottom of the screen wherever the panel's header leaves its top (owner
-  // 2026-12-08: the message box and "Plan it" sat below the screen). --bc-top is where the box
-  // starts when the panel is scrolled to the top; build-panel.css turns it into the height.
-  const boxRef = useRef<HTMLDivElement>(null);
-  const loaded = Boolean(view);
-  useLayoutEffect(() => {
-    const box = boxRef.current;
-    if (!box) return;
-    const place = () => {
-      const scroller = box.closest<HTMLElement>('.overflow-y-auto');
-      box.style.setProperty('--bc-top', `${Math.round(box.getBoundingClientRect().top + (scroller?.scrollTop ?? 0))}px`);
-    };
-    place();
-    window.addEventListener('resize', place);
-    return () => window.removeEventListener('resize', place);
-  }, [loaded]);
-
-  if (!view) {
-    return loadError ? <p className="bc-empty">{loadError}</p> : <Skeleton className="h-64 w-full" />;
-  }
-
-  const busy = Boolean(view.running) || sending;
-  const newestApplied = Object.values(view.changes).filter((change) => change.status === 'applied' && !change.undoOf).sort((a, b) => b.at.localeCompare(a.at))[0] ?? null;
-  const applyingFiles = view.running?.kind === 'apply' ? new Set(view.proposals[view.running.id]?.files.map((file) => file.path)) : new Set<string>();
-  const firstAiFor = new Map<string, string>();
-  for (const message of view.messages) if (message.role === 'ai' && message.proposalId && !message.changeId && !firstAiFor.has(message.proposalId)) firstAiFor.set(message.proposalId, message.id);
-  const planning = view.running?.kind === 'plan' ? view.proposals[view.running.id] : null;
-
-  const card = (message: ChatMessage) => {
-    if (message.role === 'user') {
-      const request = message.request;
-      return (
-        <div key={message.id} className="bc-msg">
-          {request?.part && <span className="bc-part"><Crosshair />{[request.pageName, request.part.label].filter(Boolean).join(' · ')}</span>}
-          <p>{message.text}</p>
-        </div>
-      );
-    }
-    const change = message.changeId ? view.changes[message.changeId] : null;
-    const proposal = message.proposalId ? view.proposals[message.proposalId] : null;
-    return (
-      <div key={message.id} className="bc-ai">
-        <div className="bc-who"><span className="bc-who__mark">m</span>AI engine</div>
-        {change
-          ? <ChangeCard change={change} text={message.text} canUndo={!busy && newestApplied?.id === change.id} acting={acting === change.id} costWord={costWord} spentOf={spentOf}
-              onUndo={() => act(change.id, 'Could not undo', () => api.chatUndo(jobId, change.id))} onSeeCode={onSeeCode} />
-          : proposal && firstAiFor.get(proposal.id) === message.id
-            ? <PlanCard proposal={proposal} text={message.text} activity={view.running?.id === proposal.id ? view.running.activity : []} busy={busy} acting={acting === proposal.id} costWord={costWord} cost={cost} spentOf={spentOf}
-                onApply={() => act(proposal.id, 'Could not apply the change', () => api.chatApply(jobId, proposal.id))}
-                onCancel={() => act(proposal.id, 'Could not cancel', () => api.chatCancel(jobId, proposal.id))}
-                onRevise={() => { setText(`${proposal.request.text}\n`); pick(proposal.request.part); }} />
-            : <ReplyText className="bc-ai__text" text={message.text} />}
-      </div>
-    );
+  const showCode = (file?: string) => { setCodeFile(file ?? null); setMode('code'); setPane('page'); };
+  const viewVersion = (version: ChatVersion) => { setShown(version.id); if (mode === 'code') setMode('desktop'); setPane('page'); };
+  const rollBack = (version: ChatVersion) => setConfirm(version);
+  const doRollBack = (version: ChatVersion) => {
+    setConfirm(null);
+    setShown(null);
+    void act(version.id, 'Could not roll back', () => api.chatRollback(jobId, version.id));
   };
 
-  return (
-    <div className="bc-wrap"><div ref={boxRef} className="bc" data-pane={pane}>
-      <div className="bc-switch" role="group" aria-label="Show">
-        <button type="button" aria-pressed={pane === 'chat'} onClick={() => setPane('chat')}>Chat</button>
-        <button type="button" aria-pressed={pane === 'page'} onClick={() => setPane('page')}>Page</button>
-      </div>
+  const actions = {
+    onApply: (proposal: ChatProposal) => void act(proposal.id, 'Could not apply the change', () => api.chatApply(jobId, proposal.id)),
+    onCancel: (proposal: ChatProposal) => void act(proposal.id, 'Could not cancel', () => api.chatCancel(jobId, proposal.id)),
+    onRevise: (proposal: ChatProposal) => { setText(`${proposal.request.text}\n`); pick(proposal.request.part); },
+    onUndo: (change: ChatChange) => void act(change.id, 'Could not undo', () => api.chatUndo(jobId, change.id)),
+    onRollBack: rollBack,
+    onUndoRollback: (change: ChatChange) => void act(change.id, 'Could not undo the rollback', () => api.chatUndoRollback(jobId, change.id)),
+    onView: viewVersion,
+    onCode: showCode,
+    onCopy: (value: string) => void copyText(value).then((ok) => toast.push(ok ? { title: 'Reply copied', variant: 'default' } : { title: 'Could not copy the reply', variant: 'warning' })),
+    onAskAgain: (value: string, again: ChatPart | null) => { setText(value); pick(again); },
+  };
 
-      <aside className="bc-chat" aria-label="Chat">
-        <div className="bc-chat__head">
-          <h3>Ask for a change</h3>
-          <p>Point at a part of the page and say what to change. You see the plan and the cost before anything changes.</p>
-          {view.demo && <p className="bc-note">Demo: changes stay in the build’s files. The draft theme is not updated and the page is not checked again.</p>}
+  // The divider between the chat and the right pane: drag it, or use the arrow keys.
+  const clampWidth = (value: number) => {
+    const total = body.current?.clientWidth ?? 1440;
+    return Math.round(Math.min(Math.max(320, value), Math.max(320, Math.min(760, total - 360))));
+  };
+  const saveWidth = (value: number) => { setWidth(value); try { localStorage.setItem(WIDTH_KEY, String(value)); } catch { /* this visit only */ } };
+  const drag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const box = body.current;
+    if (!box || event.button !== 0) return;
+    event.preventDefault();
+    const left = box.getBoundingClientRect().left;
+    const handle = event.currentTarget;
+    handle.setPointerCapture(event.pointerId);
+    box.classList.add('is-dragging');
+    const move = (next: PointerEvent) => setWidth(clampWidth(next.clientX - left));
+    const up = (next: PointerEvent) => {
+      handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', up); handle.removeEventListener('pointercancel', up);
+      box.classList.remove('is-dragging');
+      saveWidth(clampWidth(next.clientX - left));
+    };
+    handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', up); handle.addEventListener('pointercancel', up);
+  };
+  const chatWidth = width ?? null;
+
+  const changing = view?.running?.kind === 'apply' ? new Set(view.proposals[view.running.id]?.files.map((file) => file.path)) : new Set<string>();
+  const totalText = total > 0 ? `${pricing?.credits ? 'Chat' : 'AI cost'} ${money(total)}` : null;
+  const switchMode = (next: PaneMode) => { setMode(next); if (next !== 'code') setCodeFile(null); setPane('page'); };
+
+  const intro = (
+    <div className="bc-intro">
+      <p className="bc-intro__title">Ask for a change to this theme.</p>
+      <ol>
+        <li>Click a part of the page, or pick a difference from the last check.</li>
+        <li>Say what to change. You see the plan and its cost first.</li>
+        <li>Press Apply. Undo and roll back are free.</li>
+      </ol>
+      {differences.length > 0 && (
+        <div className="bc-sugg" aria-label="From the last check">
+          <h4>From the last check</h4>
+          {differences.map((item) => (
+            <button key={item.id} type="button" disabled={locked} title={item.text} onClick={() => { setText(`Fix this: ${item.text}`); pick(part); }}>{item.text}</button>
+          ))}
         </div>
+      )}
+    </div>
+  );
 
-        <div className="bc-thread" ref={thread}>
-          {!view.messages.length && <p className="bc-empty">No changes yet. Click a part of the page, then say what you want different.</p>}
-          {view.messages.map(card)}
-          {planning && !firstAiFor.has(planning.id) && (
-            <div className="bc-ai">
-              <div className="bc-who"><span className="bc-who__mark">m</span>AI engine</div>
-              <div className="bc-card">
-                <div className="bc-card__head"><span className="bc-tag bc-tag--now"><CircleDashed className="animate-spin" />Planning · nothing changes yet</span></div>
-                <div className="bc-card__body"><Activity lines={view.running?.activity ?? []} fallback="Reading the theme files for this part." /></div>
-              </div>
-            </div>
-          )}
+  const workspace = (
+    <div className="cw" role="dialog" aria-modal="true" aria-label={`Live code: ${name}`} data-pane={pane} data-mode={mode}>
+      <header className="cw-top">
+        <button ref={back} type="button" className="cw-back" onClick={onClose} title="Back to the build (Esc)"><ArrowLeft aria-hidden /><span>Back</span></button>
+        <div className="cw-title">
+          <h2 title={name}>{name}</h2>
+          {match != null && <span className="cw-match" title="How close the draft theme is to your website, from the last check">Match <b>{matchPct(match)}%</b></span>}
+          {running && <span className="cw-live" role="status"><i aria-hidden />Building</span>}
         </div>
-
-        {differences.length > 0 && (
-          <div className="bc-sugg" aria-label="From the last check">
-            <h4>From the last check</h4>
-            {differences.map((item) => (
-              <button key={item.id} type="button" disabled={busy} onClick={() => { setText(`Fix this: ${item.text}`); pick(part); }}><Crosshair />{item.text}</button>
-            ))}
+        {view && versions.length > 0 && <History versions={versions} busy={busy || Boolean(acting)} total={totalText} onRollBack={rollBack} onView={viewVersion} />}
+        <div className="cw-tools">
+          <div className="cw-seg" role="group" aria-label="Right pane">
+            <button type="button" aria-pressed={mode === 'desktop'} onClick={() => switchMode('desktop')}><Monitor aria-hidden />Desktop</button>
+            <button type="button" aria-pressed={mode === 'mobile'} onClick={() => switchMode('mobile')}><Smartphone aria-hidden />Phone</button>
+            <button type="button" aria-pressed={mode === 'code'} onClick={() => switchMode('code')}><Code2 aria-hidden />Code</button>
           </div>
-        )}
+          {previewUrl && <a className="cw-out" href={previewUrl} target="_blank" rel="noopener noreferrer" title="The unpublished draft theme on your store"><ExternalLink aria-hidden /><span>Open draft theme</span></a>}
+          {zip && <a className="cw-out" href={zip.url} download={zip.name} title="The theme as a zip, for Shopify’s theme import"><Download aria-hidden /><span>Download theme zip</span></a>}
+        </div>
+        <div className="cw-switch" role="group" aria-label="Show">
+          <button type="button" aria-pressed={pane === 'chat'} onClick={() => setPane('chat')}><MessagesSquare aria-hidden />Chat</button>
+          <button type="button" aria-pressed={pane === 'page'} onClick={() => setPane('page')}><PanelRight aria-hidden />{mode === 'code' ? 'Code' : 'Page'}</button>
+        </div>
+      </header>
 
-        <form className="bc-composer" onSubmit={(event) => { event.preventDefault(); void send(); }}>
-          {view.blocked && <p className="bc-blocked"><AlertTriangle />{view.blocked}</p>}
-          {part && (
-            <div className="bc-composer__part">
-              <span className="bc-part"><Crosshair />{[page?.name, part.label].filter(Boolean).join(' · ')}{screen === 'mobile' ? ' · phone' : ''}</span>
-              <button type="button" className="bc-x" aria-label="Clear the part" onClick={() => setPart(null)}><X /></button>
-            </div>
-          )}
-          <textarea
-            ref={composer} rows={2} value={text} maxLength={2000} disabled={Boolean(view.blocked)}
-            placeholder="Say what to change. For example: make the heading smaller on phones."
-            onChange={(event) => setText(event.target.value)}
-            onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void send(); } }}
+      <div className="cw-body" ref={body} style={chatWidth ? { ['--cw-chat' as string]: `${chatWidth}px` } : undefined}>
+        <aside className="cw-chat" aria-label="Chat">
+          <div className="bc-thread" ref={thread} role="log" aria-label="Chat messages">
+            {!view
+              ? (loadError
+                ? <div className="bc-empty"><p>The chat could not load. {loadError}</p><button type="button" className="bc-btn" onClick={() => void load(true)}>Try again</button></div>
+                : <Skeleton className="h-40 w-full" />)
+              : <Thread view={view} versions={versions} busy={busy} acting={acting} shown={shownVersion?.id ?? null} costWord={costWord} cost={cost} spentOf={spentOf} credits={credits} zip={zip} intro={intro} {...actions} />}
+          </div>
+          <Composer
+            text={text} onText={setText} part={part} pageName={page?.name ?? null} phone={mode === 'mobile'} onClearPart={() => setPart(null)}
+            notice={notice} locked={locked} canSend={canSend} sending={sending} hint={locked ? '' : hint} onSend={() => void send()}
+            differences={differences} onPickDifference={(item) => { setText(`Fix this: ${item.text}`); focusBox(); }}
+            onPoint={() => { if (mode === 'code') setMode('desktop'); setShown(null); setPane('page'); }}
+            box={composer}
           />
-          <div className="bc-composer__row">
-            <span className="bc-hint">{pricing?.owner ? 'Owner account: no credits are used.' : `A plan costs at most ${money(cost(view.limits.planAiUsd))}.`}</span>
-            <button type="submit" className="jd-btn jd-btn--primary" disabled={busy || Boolean(view.blocked) || !text.trim()}><ArrowUp />{sending ? 'Sending…' : 'Plan it'}</button>
-          </div>
-        </form>
-      </aside>
+        </aside>
+        <div className="cw-divider" role="separator" aria-orientation="vertical" aria-label="Resize the chat" tabIndex={0}
+          aria-valuenow={chatWidth ?? undefined} aria-valuemin={320} aria-valuemax={760}
+          onPointerDown={drag}
+          onDoubleClick={() => { setWidth(null); try { localStorage.removeItem(WIDTH_KEY); } catch { /* fine */ } }}
+          onKeyDown={(event) => {
+            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+            event.preventDefault();
+            const now = body.current?.querySelector<HTMLElement>('.cw-chat')?.offsetWidth ?? 420;
+            saveWidth(clampWidth(now + (event.key === 'ArrowLeft' ? -24 : 24)));
+          }} />
+        <section className="cw-right" aria-label={mode === 'code' ? 'Theme code' : 'Draft theme'}>
+          <PreviewPane
+            jobId={jobId} running={running} host={host} pages={pages} page={page}
+            onRoute={(next) => { setRoute(next); setPart(null); setShown(null); }}
+            mode={mode} picked={part?.sectionId ?? null} changing={changing} onPick={pick}
+            version={shownVersion} currentN={current?.n ?? 1} busy={busy || Boolean(acting)}
+            onBack={() => setShown(null)} onRollBack={rollBack}
+            codeFile={codeFile} onShowCode={() => showCode()}
+          />
+        </section>
+      </div>
 
-      <section className="bc-page" aria-label="Draft theme">
-        {!page ? (
-          <p className="bc-empty">No page pictures yet. They appear after the first check of the draft theme. You can still ask for a change.</p>
-        ) : (
-          <>
-            <div className="bc-page__bar">
-              <label className="bc-select">
-                <span className="sr-only">Page</span>
-                <select value={page.route} onChange={(event) => { setRoute(event.target.value); setPart(null); }}>
-                  {pages.map((entry) => <option key={entry.route} value={entry.route}>{entry.name}</option>)}
-                </select>
-              </label>
-              <div className="bc-seg" role="group" aria-label="Screen">
-                <button type="button" aria-pressed={screen === 'desktop'} onClick={() => setScreen('desktop')}><Monitor />Desktop</button>
-                <button type="button" aria-pressed={screen === 'mobile'} onClick={() => setScreen('mobile')}><Smartphone />Phone</button>
-              </div>
-              <span className="bc-hint"><Crosshair />Click a part to point at it</span>
-            </div>
-            <PageShot jobId={jobId} page={page} screen={screen} host={host} picked={part?.sectionId ?? null} changing={applyingFiles} onPick={pick} />
-          </>
-        )}
-      </section>
-    </div></div>
-  );
-}
-
-function Activity({ lines, fallback }: { lines: string[]; fallback: string }) {
-  const shown = lines.slice(-3);
-  return (
-    <div className="bc-working">
-      <i className="bc-live" />
-      <div>{shown.length ? shown.map((line, index) => <p key={index}>{line}</p>) : <p>{fallback}</p>}</div>
+      <ConfirmDialog
+        open={confirm != null}
+        title={confirm ? `Roll back to V${confirm.n}?` : ''}
+        description={confirm ? rollbackText(confirm, versions, credits) : ''}
+        confirmLabel={confirm ? `Roll back to V${confirm.n}` : 'Roll back'}
+        onCancel={() => setConfirm(null)}
+        onConfirm={() => { if (confirm) doRollBack(confirm); }}
+      />
     </div>
   );
+  // Server render (tests): in place. In the browser: an empty marker here, the workspace in the app root.
+  if (typeof document === 'undefined') return workspace;
+  return <><span ref={anchor} hidden />{mount && createPortal(workspace, mount)}</>;
 }
 
-const STATUS_WORD: Partial<Record<ChatProposal['status'], string>> = {
-  cancelled: 'Cancelled', superseded: 'Replaced by a newer request', expired: 'Old plan: the files changed or 24 hours passed. Ask again.', applied: 'Applied',
-};
-
-function PlanCard({ proposal, text, activity, busy, acting, costWord, cost, spentOf, onApply, onCancel, onRevise }: {
-  proposal: ChatProposal; text: string; activity: string[]; busy: boolean; acting: boolean; costWord: string; cost: (usd: number) => number; spentOf: (run: RunCost) => number;
-  onApply: () => void; onCancel: () => void; onRevise: () => void;
-}) {
-  if (proposal.status === 'question') {
-    return <div className="bc-card"><div className="bc-card__head"><span className="bc-tag">Question</span></div><div className="bc-card__body"><p>{text}</p><p className="bc-sub">Answer in the box below.</p></div></div>;
-  }
-  if (proposal.status === 'failed' && !proposal.files.length) {
-    return <div className="bc-card"><div className="bc-card__head"><span className="bc-tag bc-tag--bad">No plan</span></div><div className="bc-card__body"><p>{text}</p></div></div>;
-  }
-  const open = proposal.status === 'proposed';
-  const applying = proposal.status === 'applying';
-  return (
-    <div className={`bc-card${open ? '' : ' bc-card--quiet'}`}>
-      <div className="bc-card__head">
-        {applying
-          ? <span className="bc-tag bc-tag--now"><CircleDashed className="animate-spin" />Applying</span>
-          : <span className={`bc-tag${proposal.status === 'failed' ? ' bc-tag--bad' : ''}`}>{open ? 'Plan · nothing changed yet' : proposal.status === 'failed' ? 'Not applied' : STATUS_WORD[proposal.status] ?? proposal.status}</span>}
-        {proposal.planCost && <span className="bc-meta">Plan {money(spentOf(proposal.planCost))}</span>}
-      </div>
-      <div className="bc-card__body">
-        {text && <p>{text}</p>}
-        {proposal.steps.length > 0 && <ol className="bc-steps">{proposal.steps.map((step, index) => <li key={index}>{step}</li>)}</ol>}
-        {proposal.files.length > 0 && (
-          <div className="bc-files">{proposal.files.map((file) => <code key={file.path} title={file.why}>{file.path}{file.action === 'create' ? ' (new)' : ''}</code>)}</div>
-        )}
-        {proposal.warnings.map((warning, index) => <p key={index} className="bc-warn"><AlertTriangle />{warning}</p>)}
-        {open && (
-          <div className="bc-cost"><span>{costWord}</span><span>about <b>{money(cost(proposal.estimate.aiUsd))}</b> · at most <b>{money(cost(proposal.estimate.maxAiUsd))}</b></span></div>
-        )}
-        {applying && <Activity lines={activity} fallback="Changing the planned files." />}
-        {open && (
-          <div className="bc-actions">
-            <button type="button" className="jd-btn jd-btn--primary" disabled={busy || acting} onClick={onApply}><Check />{acting ? 'Starting…' : 'Apply change'}</button>
-            <button type="button" className="bc-link" disabled={busy || acting} onClick={onRevise}>Change the plan</button>
-            <button type="button" className="bc-link" disabled={acting} onClick={onCancel}>Cancel</button>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-const matchText = (match: PageMatch | null) => (match ? `${match.matched} of ${match.total} parts${match.textScore != null ? `, words ${Math.round(match.textScore * 100)}%` : ''}` : '—');
-
-function ChangeCard({ change, text, canUndo, acting, costWord, spentOf, onUndo, onSeeCode }: {
-  change: ChatChange; text: string; canUndo: boolean; acting: boolean; costWord: string; spentOf: (run: RunCost) => number; onUndo: () => void; onSeeCode: () => void;
-}) {
-  const check = change.check;
-  const head = change.status === 'reverted' ? <span className="bc-tag">Undone</span>
-    : check?.status === 'running' ? <span className="bc-tag bc-tag--now"><CircleDashed className="animate-spin" />Checking the page</span>
-      : change.status === 'undo' ? <span className="bc-tag bc-tag--ok"><Undo2 />Undone</span>
-        : check?.status === 'done' ? <span className="bc-tag bc-tag--ok"><Check />Changed and checked</span>
-          : <span className="bc-tag bc-tag--ok"><Check />Changed</span>;
-  const spent = change.cost ? spentOf(change.cost) : null;
-  return (
-    <div className={`bc-card${change.status === 'reverted' ? ' bc-card--quiet' : ''}`}>
-      <div className="bc-card__head">
-        {head}
-        <span className="bc-meta">{change.files.length} file{change.files.length === 1 ? '' : 's'}{spent != null ? ` · ${costWord.toLowerCase()} ${money(spent)}` : ''}</span>
-      </div>
-      <div className="bc-card__body">
-        <ReplyText text={text} />
-        {check?.status === 'done' && (
-          <p className="bc-result">Page match: <b>{matchText(check.before)}</b> → <b>{matchText(check.after)}</b></p>
-        )}
-        {check && check.status !== 'done' && check.note && <p className="bc-sub">{check.note}</p>}
-        {change.upload.note && <p className="bc-sub">{change.upload.note}</p>}
-        {change.upload.failed.length > 0 && <p className="bc-warn"><AlertTriangle />{change.upload.failed.length} file{change.upload.failed.length === 1 ? '' : 's'} did not reach the draft theme. Run a check, then try again.</p>}
-        <div className="bc-files">{change.files.map((file) => <code key={file.path}>{file.path}{file.action === 'created' ? ' (new)' : ''}</code>)}</div>
-        {change.status !== 'undo' && (
-          <div className="bc-actions">
-            {canUndo && <button type="button" className="jd-btn" disabled={acting} onClick={onUndo}><Undo2 />{acting ? 'Undoing…' : 'Undo'}</button>}
-            <button type="button" className="bc-link" onClick={onSeeCode}><Code2 />See the code</button>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function PageShot({ jobId, page, screen, host, picked, changing, onPick }: {
-  jobId: string; page: ChatPageView; screen: Screen; host: string | null; picked: string | null; changing: Set<string>; onPick: (part: ChatPart) => void;
-}) {
-  const shot = page.shots[screen];
-  const layout = page.layout[screen];
-  const image = useRef<HTMLImageElement>(null);
-  const [scale, setScale] = useState(0);
-  useEffect(() => {
-    const element = image.current;
-    if (!element || !layout) return;
-    const measure = () => setScale(element.clientWidth / layout.width);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [layout, shot]);
-  const when = page.source.kind === 'change'
-    ? `After your change${page.source.at ? `, ${new Date(page.source.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}`
-    : page.source.round != null ? `From check round ${page.source.round}` : 'From the last check';
-  return (
-    <div className="bc-stage">
-      <div className={`bc-frame bc-frame--${screen}`}>
-        <div className="bc-frame__bar">
-          <span className="bc-dots"><i /><i /><i /></span>
-          <span className="bc-frame__url">{host ? `${host} · draft theme` : 'draft theme'}</span>
-          <span className="bc-tag">{when}</span>
-        </div>
-        {!shot ? (
-          <p className="bc-empty">No {screen === 'mobile' ? 'phone' : 'desktop'} picture of this page yet.</p>
-        ) : (
-          <div className="bc-shot">
-            <img ref={image} src={api.screenshotUrl(jobId, shot)} alt={`The draft theme: ${page.name} (${screen === 'mobile' ? 'phone' : 'desktop'})`} onLoad={() => layout && image.current && setScale(image.current.clientWidth / layout.width)} />
-            {scale > 0 && layout?.sections.map((box) => (
-              <button
-                key={box.id} type="button"
-                className={`bc-sec${picked === box.id ? ' is-picked' : ''}${box.file && changing.has(box.file) ? ' is-now' : ''}`}
-                style={{ top: box.top * scale, height: Math.max(box.height * scale, 14) }}
-                onClick={() => onPick({ label: box.label, sectionId: box.id, file: box.file })}
-                aria-label={`Point at ${box.label}`}
-              >
-                <span className="bc-sec__tag">{box.label}{box.file && changing.has(box.file) ? ' · changing now' : ''}</span>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-      {!layout && shot && <p className="bc-sub">This picture is from before the page parts were saved. Run a check to point at parts.</p>}
-    </div>
-  );
+/** The rollback confirm: what is undone, that it is free, and that it restores theme files only. */
+export function rollbackText(target: ChatVersion, versions: ChatVersion[], credits: boolean): string {
+  const undone = undoneBy(versions, target).map((version) => version.n);
+  const what = undone.length ? `${versionList(undone)} will be undone${credits ? ` and stay${undone.length === 1 ? 's' : ''} charged` : ''}. ` : '';
+  return `${what}Free: no AI is used. This puts back the theme files the chat changed. It does not restore store data or edits made in Shopify’s theme editor.`;
 }

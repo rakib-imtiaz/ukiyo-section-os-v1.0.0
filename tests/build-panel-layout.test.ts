@@ -37,9 +37,12 @@ describe('build panel layout', () => {
     expect(clean).toMatch(/\[role='tablist'\] > span\[aria-hidden\] \{[^}]*background: var\(--mm-text\);/);
   });
 
-  it('fits the chat on screen', () => {
-    expect(panelCss).toContain('.mm-jd .bc { height: clamp(460px, calc(100dvh - var(--bc-top, 440px) - 24px), 920px); min-height: 460px; }');
-    expect(read('src/factory/BuildChat.tsx')).toMatch(/box\.style\.setProperty\('--bc-top'/);
+  it('fits the chat on screen: Live code is a full-window workspace (2026-12-16)', () => {
+    // The workspace covers the whole window, so the message box is always on screen.
+    expect(read('src/factory/build-chat.css')).toMatch(/\.cw \{[^}]*position: fixed; inset: 0;/);
+    expect(read('src/factory/build-chat.css')).toMatch(/\.cw-chat \{ display: flex; flex-direction: column;/);
+    expect(panel).toContain("{shownTab === 'code' && (");
+    expect(panel).toContain('<BuildChat');
   });
 });
 

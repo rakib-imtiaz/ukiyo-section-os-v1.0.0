@@ -104,11 +104,6 @@
   .mm-jd .jd-bar > * + * { border-left: 0; border-top: 1px solid var(--border, #e3e6ee); }
 }
 
-/* Chat: the whole box fits on screen under the header and the bar, so the message box is visible
-   without scrolling the panel. BuildChat sets --bc-top (where the box starts with the panel at the
-   top); the 24 px is the panel's bottom padding. */
-.mm-jd .bc { height: clamp(460px, calc(100dvh - var(--bc-top, 440px) - 24px), 920px); min-height: 460px; }
-
 /* ---------- The build as its own page (web app, owner 2026-12-09) ----------
    "← All builds" on top, the header full width, then a sticky vertical menu on the left (with the
    cost under it) and the chosen section on the right. Narrow screens: the menu becomes a row. */

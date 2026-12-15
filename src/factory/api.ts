@@ -79,11 +79,14 @@ export const api = {
   listScreenshots: (id: string) => request<{ screenshots: string[] }>(`/jobs/${id}/screenshots`),
   /** Build chat (server/factory/chat.ts): the thread, plans, changes and the page pictures. */
   chat: (id: string, pages = false) => request<import('./chatTypes').ChatView>(`/jobs/${id}/chat${pages ? '?pages=1' : ''}`),
-  chatAsk: (id: string, body: { text: string; page: string | null; pageName: string | null; part: import('./chatTypes').ChatPart | null }) =>
+  chatAsk: (id: string, body: { text: string; page: string | null; pageName: string | null; part: import('./chatTypes').ChatPart | null; screen?: 'desktop' | 'mobile' }) =>
     request<import('./chatTypes').ChatView>(`/jobs/${id}/chat/messages`, { method: 'POST', body: JSON.stringify(body) }),
   chatApply: (id: string, proposalId: string) => request<import('./chatTypes').ChatView>(`/jobs/${id}/chat/proposals/${encodeURIComponent(proposalId)}/apply`, { method: 'POST' }),
   chatCancel: (id: string, proposalId: string) => request<import('./chatTypes').ChatView>(`/jobs/${id}/chat/proposals/${encodeURIComponent(proposalId)}/cancel`, { method: 'POST' }),
   chatUndo: (id: string, changeId: string) => request<import('./chatTypes').ChatView>(`/jobs/${id}/chat/changes/${encodeURIComponent(changeId)}/undo`, { method: 'POST' }),
+  /** Roll the draft theme back to a version (a change id, or 'base' = V1 as built). Free: no AI call. */
+  chatRollback: (id: string, versionId: string) => request<import('./chatTypes').ChatView>(`/jobs/${id}/chat/versions/${encodeURIComponent(versionId)}/rollback`, { method: 'POST' }),
+  chatUndoRollback: (id: string, rollbackId: string) => request<import('./chatTypes').ChatView>(`/jobs/${id}/chat/rollbacks/${encodeURIComponent(rollbackId)}/undo`, { method: 'POST' }),
   screenshotUrl: (id: string, name: string) => `/api/factory/jobs/${id}/screenshots/${name}`,
   /** The build's picture on the Builds home (web app): its website's home page, a small JPEG. */
   thumbUrl: (id: string) => `/api/factory/jobs/${encodeURIComponent(id)}/thumb`,

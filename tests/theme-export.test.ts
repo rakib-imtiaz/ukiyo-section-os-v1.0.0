@@ -65,4 +65,13 @@ describe('theme zip export', () => {
     expect(hostedRouteAllowed('GET', '/jobs/abc/theme.zip')).toBe(true);
     expect(hostedRouteAllowed('GET', '/jobs/abc/themeXzip')).toBe(false);
   });
+
+  it('lets a signed-in web account roll the build chat back and undo a rollback (2026-12-16)', () => {
+    expect(hostedRouteAllowed('POST', '/jobs/abc/chat/versions/c123/rollback')).toBe(true);
+    expect(hostedRouteAllowed('POST', '/jobs/abc/chat/versions/base/rollback')).toBe(true);
+    expect(hostedRouteAllowed('POST', '/jobs/abc/chat/rollbacks/c456/undo')).toBe(true);
+    expect(hostedRouteAllowed('GET', '/jobs/abc/chat/versions/c123/rollback')).toBe(false);
+    expect(hostedRouteAllowed('POST', '/jobs/abc/chat/versions/c1/c2/rollback')).toBe(false);
+    expect(hostedRouteAllowed('POST', '/jobs/abc/chat/rollbacks/c456/redo')).toBe(false);
+  });
 });

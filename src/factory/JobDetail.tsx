@@ -1,13 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Activity, ArrowLeft, Code2, Eye, LayoutGrid, Link2, Loader2, MessagesSquare, MoreHorizontal, Square, Store, Bug, CheckCircle2, CircleDashed, Columns2, Download, ExternalLink, FileText, Flag, FolderOpen, Globe, Hammer, Hourglass, KeyRound, LayoutDashboard, Palette, Pause, Play, RotateCcw, ScanSearch, ScrollText, Settings2, TerminalSquare, XCircle } from 'lucide-react';
+import { Activity, ArrowLeft, Code2, Eye, LayoutGrid, Link2, Loader2, MoreHorizontal, Square, Store, Bug, CheckCircle2, CircleDashed, Columns2, Download, ExternalLink, FileText, Flag, FolderOpen, Globe, Hammer, Hourglass, KeyRound, LayoutDashboard, Palette, Pause, Play, RotateCcw, ScanSearch, ScrollText, Settings2, TerminalSquare, XCircle } from 'lucide-react';
 import { Badge, ConfirmDialog, DropdownMenu, Select, Sheet, Skeleton, Tabs, useToast } from './ui';
 import { CostMeter, openBudgetSettings } from './CostMeter';
 import { WhatsDifferent } from './WhatsDifferent';
-import { friendlyError, isBudgetStop, matchMeter, shortWorkText, startRefusal, stopRow, storeWaitLine, visibleTabs, type PanelTab } from './panelModel';
+import { chatReady, friendlyError, isBudgetStop, matchMeter, shortWorkText, startRefusal, stopRow, storeWaitLine, visibleTabs, type PanelTab } from './panelModel';
 import './build-panel.css';
 import { api, errorCode, usePoll } from './api';
 import { ActivityFeed } from './ActivityFeed';
-import { LiveCode } from './LiveCode';
 import { BuildChat } from './BuildChat';
 import { BuildProgressCard } from './BuildProgressCard';
 import { CheckPanel } from './CheckPanel';
@@ -834,8 +833,12 @@ export function JobDetail({ jobId, onClose, onNavigate, onChanged, page = false 
   };
 
   // Tabs appear only when they have something to show (panelModel.visibleTabs).
-  const tabs = job ? visibleTabs({ status: job.status, lastScore: job.last_score, reports: data?.reports ?? [], developer: devMode, chat: hosted }) : ['timeline' as PanelTab];
+  const tabs = job ? visibleTabs({ status: job.status, lastScore: job.last_score, reports: data?.reports ?? [], developer: devMode }) : ['timeline' as PanelTab];
   const shownTab: PanelTab = tabs.includes(tab) ? tab : 'timeline';
+  // Live code is a full-screen workspace over the page (BuildChat.tsx); Back and Esc return to the tab
+  // that was open before it.
+  const beforeCode = useRef<PanelTab>('timeline');
+  useEffect(() => { if (shownTab !== 'code') beforeCode.current = shownTab; }, [shownTab]);
   // After a tab switch: put the panel back where switchTab decided, before the browser paints.
   useLayoutEffect(() => {
     const target = scrollAfterSwitch.current;
@@ -860,7 +863,8 @@ export function JobDetail({ jobId, onClose, onNavigate, onChanged, page = false 
     // None with reduced motion or with Animations off (html[data-motion=off]).
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'off') return;
     // A short fade (owner 2026-12-13: "no smooth transitions"): about 180 ms, the parts a little after each other.
-    panelBody.current.querySelectorAll<HTMLElement>(page ? '.bpage-main > :not(.jd-bar)' : ':scope > .job-tabs ~ *').forEach((part, index) => {
+    // The Live code workspace (.cw) has its own short fade: it is fixed to the window.
+    panelBody.current.querySelectorAll<HTMLElement>(page ? '.bpage-main > :not(.jd-bar):not(.cw)' : ':scope > .job-tabs ~ :not(.cw)').forEach((part, index) => {
       part.animate?.([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 180, delay: Math.min(index, 3) * 25, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' });
     });
   }, [shownTab, page]);
@@ -896,9 +900,11 @@ export function JobDetail({ jobId, onClose, onNavigate, onChanged, page = false 
   // The check / fix card: only once checking means something (not while the first copy runs).
   const showCheck = job ? !(['draft', 'queued', 'scaffolding', 'cloning'].includes(job.status) && job.last_score == null) : false;
   const zipReady = zip?.state === 'done' ? zip : null;
+  // The draft theme's own preview link (store builds), only once its id is known: without it the
+  // link would open the live store.
+  const draftUrl = job && !download ? (() => { const url = shopifyPreviewUrl(job, themeId); return url !== job.store_url ? url : null; })() : null;
   const tabItems: { id: PanelTab; label: ReactNode }[] = job ? [
     { id: 'timeline', label: hosted ? <><LayoutDashboard className="size-4" /> Overview</> : <><Activity className="size-4" /> Activity</> },
-    ...(tabs.includes('chat') ? [{ id: 'chat' as const, label: <><MessagesSquare className="size-4" /> Chat</> }] : []),
     ...(tabs.includes('compare') ? [{ id: 'compare' as const, label: <><Columns2 className="size-4" /> Compare</> }] : []),
     ...(tabs.includes('issues') ? [{ id: 'issues' as const, label: <><Bug className="size-4" /> Still different</> }] : []),
     { id: 'code', label: <><Code2 className="size-4" /> Live code{running && <span className="tab-live" title="Building now — watch it live" aria-label="live" />}</> },
@@ -1058,8 +1064,15 @@ export function JobDetail({ jobId, onClose, onNavigate, onChanged, page = false 
 
           {!page && tabs.length > 1 && <Tabs className="job-tabs job-tabs--line" value={shownTab} onChange={(id) => switchTab(id as PanelTab)} tabs={tabItems} />}
 
-          {shownTab === 'code' && <LiveCode jobId={job.id} running={running} />}
-          {shownTab === 'chat' && <BuildChat jobId={job.id} host={download ? null : host(job.store_url)} reports={data!.reports} onSeeCode={() => setTab('code')} />}
+          {/* Live code: the full-screen workspace with the build chat (web and desktop, owner 2026-12-16). */}
+          {shownTab === 'code' && (
+            <BuildChat
+              jobId={job.id} name={job.name} host={download ? null : host(job.store_url)} reports={data!.reports}
+              running={running} ready={chatReady({ lastScore: job.last_score, reports: data!.reports, running })} match={job.last_score}
+              previewUrl={draftUrl} zip={zipReady ? { url: api.themeZipUrl(job.id), name: zipReady.result.fileName } : null}
+              onClose={() => switchTab(beforeCode.current)}
+            />
+          )}
           {/* Overview: while it builds (or can still be finished) the progress card leads; once it
               has ended, the summary and the next steps come first. */}
           {shownTab === 'timeline' && progressOnTop && progressCard}

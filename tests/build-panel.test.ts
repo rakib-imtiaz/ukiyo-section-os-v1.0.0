@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { checkStageText, costView, estimateLeftMs, friendlyError, isBudgetStop, matchMeter, progressCounts, steadyEta, stopRow, storeWaitLine, visibleTabs, type EtaMemory } from '../src/factory/panelModel';
+import { chatReady, checkStageText, costView, estimateLeftMs, friendlyError, isBudgetStop, matchMeter, progressCounts, steadyEta, stopRow, storeWaitLine, visibleTabs, type EtaMemory } from '../src/factory/panelModel';
 import { groupDifferences, issueKey, pageLabel, plainIssue } from '../src/factory/differences';
 import { plainDetail, stoppedAtStep, type BuildProgress, type Job } from '../src/factory/types';
 import { pageProgress } from '../server/factory/progress';
@@ -104,9 +104,12 @@ describe('tabs and errors', () => {
     expect(visibleTabs({ status: 'cloning', lastScore: null, reports: [], developer: false })).toEqual(['timeline', 'code']);
     expect(visibleTabs({ status: 'qa_running', lastScore: null, reports: [], developer: false })).toEqual(['timeline', 'compare', 'code']);
     expect(visibleTabs({ status: 'exhausted', lastScore: 0.7, reports: ['factory/sections-1.json'], developer: false })).toEqual(['timeline', 'compare', 'issues', 'code']);
-    // Changes (the build chat): web app only, once the theme has been checked.
-    expect(visibleTabs({ status: 'exhausted', lastScore: 0.7, reports: ['factory/sections-1.json'], developer: false, chat: true })).toEqual(['timeline', 'chat', 'compare', 'issues', 'code']);
-    expect(visibleTabs({ status: 'cloning', lastScore: null, reports: [], developer: false, chat: true })).toEqual(['timeline', 'code']);
+    // The build chat has no tab of its own (2026-12-16): it lives in Live code, on the web and the desktop.
+    expect(visibleTabs({ status: 'exhausted', lastScore: 0.7, reports: ['factory/sections-1.json'], developer: false })).not.toContain('chat');
+    expect(chatReady({ lastScore: 0.7, reports: ['factory/sections-1.json'], running: false })).toBe(true);
+    expect(chatReady({ lastScore: null, reports: ['factory/sections-1.json'], running: false })).toBe(true);
+    expect(chatReady({ lastScore: 0.7, reports: [], running: true })).toBe(false);
+    expect(chatReady({ lastScore: null, reports: [], running: false })).toBe(false);
   });
   it('turn raw server errors into plain words', () => {
     expect(friendlyError("ENOENT: no such file or directory, open '/var/lib/vibeport-app/builds/x/factory/export/theme.zip'")).toBe('The theme zip is made when the build finishes.');
