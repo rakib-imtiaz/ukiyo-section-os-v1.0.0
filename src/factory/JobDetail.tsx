@@ -7,7 +7,7 @@ import { chatReady, friendlyError, isBudgetStop, matchMeter, shortWorkText, star
 import './build-panel.css';
 import { api, errorCode, usePoll } from './api';
 import { ActivityFeed } from './ActivityFeed';
-import { BuildChat } from './BuildChat';
+import { BuildChat, prefetchChat } from './BuildChat';
 import { BuildProgressCard } from './BuildProgressCard';
 import { CheckPanel } from './CheckPanel';
 import { STORE_PASSWORD_RESUME_TEXT, StorePasswordFix } from './StorePasswordFix';
@@ -570,6 +570,9 @@ export function JobDetail({ jobId, onClose, onNavigate, onChanged, page = false 
   const scrollAfterSwitch = useRef<number | null>(null);
   const releaseHeight = useRef<number | undefined>(undefined);
   const switchTab = (id: PanelTab) => {
+    // Live code is a full-window workspace over the page (chat v2, plan 5.9): opening or closing it
+    // changes nothing on the page under it, so no scroll work and no height lock (a late jump on Back).
+    if (id === 'code' || tab === 'code') { setTab(id); return; }
     if (page) {
       // The page scrolls with the app: keep the menu where it is; if the content was scrolled past its
       // top, bring the top of the section back into view.
@@ -839,6 +842,10 @@ export function JobDetail({ jobId, onClose, onNavigate, onChanged, page = false 
   // that was open before it.
   const beforeCode = useRef<PanelTab>('timeline');
   useEffect(() => { if (shownTab !== 'code') beforeCode.current = shownTab; }, [shownTab]);
+  // The tab under the workspace stays mounted while it is open (plan 5.9): on Back it is there at once,
+  // with no new load and no second animation. It is inert while the workspace covers it.
+  const bodyTab: PanelTab = shownTab === 'code' ? beforeCode.current : shownTab;
+  const covered = shownTab === 'code';
   // After a tab switch: put the panel back where switchTab decided, before the browser paints.
   useLayoutEffect(() => {
     const target = scrollAfterSwitch.current;
@@ -860,6 +867,8 @@ export function JobDetail({ jobId, onClose, onNavigate, onChanged, page = false 
     const previous = shownBefore.current;
     shownBefore.current = shownTab;
     if (previous == null || previous === shownTab || !panelBody.current) return;
+    // Opening or closing Live code: the workspace has its own fade; the page under it does not move.
+    if (previous === 'code' || shownTab === 'code') return;
     // None with reduced motion or with Animations off (html[data-motion=off]).
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'off') return;
     // A short fade (owner 2026-12-13: "no smooth transitions"): about 180 ms, the parts a little after each other.
@@ -907,7 +916,7 @@ export function JobDetail({ jobId, onClose, onNavigate, onChanged, page = false 
     { id: 'timeline', label: hosted ? <><LayoutDashboard className="size-4" /> Overview</> : <><Activity className="size-4" /> Activity</> },
     ...(tabs.includes('compare') ? [{ id: 'compare' as const, label: <><Columns2 className="size-4" /> Compare</> }] : []),
     ...(tabs.includes('issues') ? [{ id: 'issues' as const, label: <><Bug className="size-4" /> Still different</> }] : []),
-    { id: 'code', label: <><Code2 className="size-4" /> Live code{running && <span className="tab-live" title="Building now — watch it live" aria-label="live" />}</> },
+    { id: 'code', label: <span className="contents" onPointerEnter={() => prefetchChat(job.id)}><Code2 className="size-4" /> Live code{running && <span className="tab-live" title="Building now — watch it live" aria-label="live" />}</span> },
     ...(tabs.includes('log') ? [{ id: 'log' as const, label: <><ScrollText className="size-4" /> Log</> }, { id: 'reports' as const, label: <><FileText className="size-4" /> Reports</> }] : []),
   ] : [];
   const Frame = page ? PageFrame : Sheet;
@@ -1013,7 +1022,7 @@ export function JobDetail({ jobId, onClose, onNavigate, onChanged, page = false 
   return (
     <Frame open={Boolean(jobId)} onClose={onClose} wide="full" head={page ? headEl : undefined} title={job ? <span className="mm-jd-name">{download ? 'Theme zip build' : 'Store build'}</span> : 'Loading…'}>
       {!job ? <Skeleton className="h-40 w-full" /> : (
-        <div ref={panelBody} className={`mm-jd flex h-full flex-col gap-5${page ? ' is-page' : ''}`}>
+        <div ref={panelBody} className={`mm-jd flex h-full flex-col gap-5${page ? ' is-page' : ''}`} inert={covered || undefined}>
           {/* Header: the project name, where it goes, one status pill; the match only once it has a score. */}
           {!page && headEl}
 
@@ -1031,7 +1040,7 @@ export function JobDetail({ jobId, onClose, onNavigate, onChanged, page = false 
             <aside className="bpage-side">
               <nav className="bpage-nav" role="tablist" aria-orientation="vertical" aria-label="Build sections">
                 {tabItems.map((item) => (
-                  <button key={item.id} type="button" role="tab" aria-selected={shownTab === item.id} className="bpage-nav__item" onClick={() => switchTab(item.id)}>{item.label}</button>
+                  <button key={item.id} type="button" role="tab" aria-selected={shownTab === item.id} className="bpage-nav__item" onClick={() => switchTab(item.id)} onPointerEnter={item.id === 'code' ? () => prefetchChat(job.id) : undefined}>{item.label}</button>
                 ))}
               </nav>
               {job.cost && <CostMeter job={job} running={running} budgetStopped={isBudgetStop(job) && !running} onLeave={onClose} onRaiseBudget={isHosted() ? () => askBudget(job) : undefined} />}
@@ -1070,22 +1079,23 @@ export function JobDetail({ jobId, onClose, onNavigate, onChanged, page = false 
               jobId={job.id} name={job.name} host={download ? null : host(job.store_url)} reports={data!.reports}
               running={running} ready={chatReady({ lastScore: job.last_score, reports: data!.reports, running })} match={job.last_score}
               previewUrl={draftUrl} zip={zipReady ? { url: api.themeZipUrl(job.id), name: zipReady.result.fileName } : null}
+              delivery={download ? 'download' : 'store'} themeName={download ? null : job.dev_theme_name} onOpenThemes={() => void openAdmin('/themes')}
               onClose={() => switchTab(beforeCode.current)}
             />
           )}
           {/* Overview: while it builds (or can still be finished) the progress card leads; once it
               has ended, the summary and the next steps come first. */}
-          {shownTab === 'timeline' && progressOnTop && progressCard}
-          {shownTab === 'timeline' && hosted && (
+          {bodyTab === 'timeline' && progressOnTop && progressCard}
+          {bodyTab === 'timeline' && hosted && (
             <div className="mb-5 flex flex-col gap-3">
               <BuildSummary job={job} />
               {nextBox(job)}
             </div>
           )}
-          {shownTab === 'timeline' && !progressOnTop && progressCard}
-          {shownTab === 'timeline' && <LiveActivity jobId={job.id} running={running} />}
+          {bodyTab === 'timeline' && !progressOnTop && progressCard}
+          {bodyTab === 'timeline' && <LiveActivity jobId={job.id} running={running} />}
 
-          {shownTab === 'timeline' && (
+          {bodyTab === 'timeline' && (
             <div className="stagger flex flex-col">
               {!data!.iterations.length && <p className="text-[14px] font-medium text-muted-foreground">Nothing has happened yet.</p>}
               {data!.iterations.map((raw, index) => {
@@ -1126,7 +1136,7 @@ export function JobDetail({ jobId, onClose, onNavigate, onChanged, page = false 
             </div>
           )}
 
-          {shownTab === 'issues' && (
+          {bodyTab === 'issues' && (
             <WhatsDifferent
               jobId={job.id}
               reports={data!.reports}
@@ -1137,9 +1147,9 @@ export function JobDetail({ jobId, onClose, onNavigate, onChanged, page = false 
               developerView={<IssuesTab jobId={job.id} reports={data!.reports} />}
             />
           )}
-          {shownTab === 'log' && <div className="min-h-0 flex-1"><LiveLog jobId={job.id} iterations={data!.iterations} /></div>}
-          {shownTab === 'reports' && <Reports jobId={job.id} reports={data!.reports} />}
-          {shownTab === 'compare' && <CompareView jobId={job.id} reports={data!.reports} threshold={job.score_threshold} reactUrl={job.react_url} focus={compareFocus} />}
+          {bodyTab === 'log' && <div className="min-h-0 flex-1"><LiveLog jobId={job.id} iterations={data!.iterations} /></div>}
+          {bodyTab === 'reports' && <Reports jobId={job.id} reports={data!.reports} />}
+          {bodyTab === 'compare' && <CompareView jobId={job.id} reports={data!.reports} threshold={job.score_threshold} reactUrl={job.react_url} focus={compareFocus} />}
           </Wrap>
           </Wrap>
         </div>

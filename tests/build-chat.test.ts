@@ -465,10 +465,12 @@ describe('desktop app on the owner\'s Claude Code plan', () => {
       expect(plan.deny).toEqual(expect.arrayContaining(['Edit', 'Write', 'Bash', 'WebFetch']));
       expect(plan.allow).toEqual(['Read', 'Glob', 'Grep']);
       expect(apply.allow).toEqual(['Read', 'Glob', 'Grep', 'Edit(./sections/hero.liquid)', 'Write(./sections/hero.liquid)']);
-      expect(apply.deny).toEqual(expect.arrayContaining(['Bash', 'Agent', 'WebFetch', 'Edit(./.claude/**)', 'Edit(./qa/**)']));
+      expect(apply.deny).toEqual(expect.arrayContaining(['Bash', 'Agent', 'WebFetch', 'Edit(./.claude/**)', 'Edit(./qa/**)', 'Edit(./chat-input/**)', 'Write(./chat-input/**)']));
       for (const run of runs) {
         expect(run.argv).toEqual(expect.arrayContaining(['--strict-mcp-config', '--model', 'sonnet']));
         expect(run.argv).not.toContain('--dangerously-skip-permissions');
+        // v2: the run has only its own tools at all (`--tools`), on top of the permission list.
+        expect(run.argv[run.argv.indexOf('--tools') + 1]).toBe(run.plan ? 'Read,Glob,Grep' : 'Read,Glob,Grep,Edit,Write');
       }
 
       // Every AI call is in the desktop's usage log.

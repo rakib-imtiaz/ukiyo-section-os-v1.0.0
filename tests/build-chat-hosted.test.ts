@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-const calls = vi.hoisted(() => ({ failUpload: false, holds: [] as string[], settles: [] as Array<{ ref: string; engineUsd: number; waive: boolean }> }));
+const calls = vi.hoisted(() => ({ failUpload: false, holds: [] as string[], caps: [] as Array<{ ref: string; engineCapUsd: number }>, settles: [] as Array<{ ref: string; engineUsd: number; waive: boolean }> }));
 vi.mock('../server/factory/theme-sync', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../server/factory/theme-sync')>();
   return {
@@ -24,6 +24,7 @@ vi.mock('../server/hosted/chat-billing', () => ({
   chatMarkup: vi.fn(async () => 3),
   placeChatHold: vi.fn(async (_job: unknown, ref: string, engineCapUsd: number) => {
     calls.holds.push(ref);
+    calls.caps.push({ ref, engineCapUsd });
     return { ref, accountId: 'acc_chat', owner: false, markup: 3, amountUsd: engineCapUsd * 3, engineCapUsd };
   }),
   settleChatHold: vi.fn(async (hold: { ref: string; markup: number }, engineUsd: number, waive: boolean) => {
@@ -32,7 +33,7 @@ vi.mock('../server/hosted/chat-billing', () => ({
   }),
 }));
 
-const ENV = ['MANASITES_HOSTED', 'MANASITES_HOSTED_DEMO', 'MANASITES_CLOUD_URL', 'FACTORY_WORKSPACE_ROOT', 'MANASITES_DATA_DIR', 'MANASITES_ENGINE_USAGE_LOG', 'MANASITES_CHAT_FAKE_AI', 'MANASITES_BUILD_ENGINE', 'MANASITES_ENGINE_FAKE_SCRIPT', 'MANASITES_ENGINE_API_KEY', 'DATABASE_URL'];
+const ENV = ['MANASITES_CHAT_FAKE_DELAY_MS', 'MANASITES_HOSTED', 'MANASITES_HOSTED_DEMO', 'MANASITES_CLOUD_URL', 'FACTORY_WORKSPACE_ROOT', 'MANASITES_DATA_DIR', 'MANASITES_ENGINE_USAGE_LOG', 'MANASITES_CHAT_FAKE_AI', 'MANASITES_BUILD_ENGINE', 'MANASITES_ENGINE_FAKE_SCRIPT', 'MANASITES_ENGINE_API_KEY', 'DATABASE_URL'];
 const saved: Record<string, string | undefined> = {};
 type Chat = typeof import('../server/factory/chat');
 type Db = typeof import('../server/db');
@@ -139,5 +140,43 @@ describe('web app: what a chat change costs', () => {
     expect(await readFile(path.join(job.workspace_path, 'sections', 'hero.liquid'), 'utf8')).toBe(HERO);
     expect(calls.holds.length).toBe(holds);
     expect(calls.settles.length).toBe(settles);
+  }, 120_000);
+
+  it('v2: holds each model\'s caps; a greeting is free; a stopped plan and a stopped apply are charged up to the stop and say so (F7)', async () => {
+    const job = await newBuild('Stop Charge Shop');
+    const record = (await dbm.db.getFactoryJob(job.id))!;
+    const holds = calls.holds.length;
+    await chat.sendRequest(record, { text: 'hi' });
+    expect(calls.holds.length).toBe(holds);
+
+    // Fastest: the plan holds $0.05 of AI, the apply $0.25.
+    const { proposal } = await chat.askForChange(record, { ...ASK, model: 'haiku' });
+    await until(() => view(job), (state) => state.proposals[proposal.id]?.status === 'proposed');
+    expect(calls.caps.find((entry) => entry.ref.endsWith(`${proposal.id}-plan`))?.engineCapUsd).toBe(0.05);
+
+    process.env.MANASITES_CHAT_FAKE_DELAY_MS = '20000';
+    try {
+      await chat.applyProposal(record, proposal.id);
+      expect(calls.caps.find((entry) => entry.ref.endsWith(`${proposal.id}-apply`))?.engineCapUsd).toBe(0.25);
+      await until(() => readFile(path.join(job.workspace_path, 'sections', 'hero.liquid'), 'utf8'), (text) => text !== HERO);
+      const stopped = await chat.stopRun(record);
+      expect(await readFile(path.join(job.workspace_path, 'sections', 'hero.liquid'), 'utf8')).toBe(HERO);
+      const plan = stopped.proposals[proposal.id];
+      expect(plan.status).toBe('proposed');
+      const settle = calls.settles.find((entry) => entry.ref.endsWith(`${proposal.id}-apply`))!;
+      expect(settle.waive).toBe(false);
+      expect(settle.engineUsd).toBeGreaterThan(0);
+      expect(plan.stoppedCost?.chargedUsd).toBeGreaterThan(0);
+      expect(stopped.messages.at(-1)?.text).toBe(`${chat.STOPPED_APPLY} You paid $${plan.stoppedCost!.chargedUsd.toFixed(2)} for the work before the stop.`);
+      expect(stopped.spent?.chargedUsd).toBeGreaterThanOrEqual(plan.stoppedCost!.chargedUsd);
+
+      const { proposal: next } = await chat.askForChange(record, { ...ASK, text: 'Make it smaller' });
+      await until(() => readFile(path.join(chat.chatDir(job.id), 'logs', `${next.id}-plan.events.jsonl`), 'utf8').catch(() => ''), (text) => text.length > 0);
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      const planStop = await chat.stopRun(record);
+      expect(planStop.proposals[next.id].status).toBe('stopped');
+      expect(planStop.messages.at(-1)?.text).toMatch(/^Stopped\. Nothing changed\./);
+      expect(calls.settles.find((entry) => entry.ref.endsWith(`${next.id}-plan`))?.waive).toBe(false);
+    } finally { delete process.env.MANASITES_CHAT_FAKE_DELAY_MS; }
   }, 120_000);
 });

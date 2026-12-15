@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
-  computeShopifyPath, discoverRoutes, dismissOverlays, dumpLayout, errorText, gotoRoute, gotoShopify, inventory,
+  computeShopifyPath, discoverRoutes, dismissOverlays, dumpLayout, errorText, gotoRoute, gotoShopify, hidePreviewBar, inventory,
   launchChromium, loadHandles, loadPlaywright, pageHealth, readCapture, recordClickEffect, screenshotDir, settle, shopifyState,
   withPreview, writeCapture,
 } from './capture-lib.mjs';
@@ -91,6 +91,7 @@ async function captureSections() {
         await reactPage.waitForTimeout(400);
         await shopifyPage.waitForTimeout(400);
         await reactPage.screenshot({ path: path.join(shots, `react-${viewport.name}.png`), fullPage: true }).catch(() => {});
+        await hidePreviewBar(shopifyPage);
         await shopifyPage.screenshot({ path: path.join(shots, `shopify-${viewport.name}.png`), fullPage: true }).catch(() => {});
       }
       console.log(`  ${route}: react ${entry.react.layout.blocks.length} block(s), shopify ${entry.shopify.layout.blocks.length} block(s)`);

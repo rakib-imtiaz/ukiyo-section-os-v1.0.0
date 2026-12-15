@@ -39,7 +39,9 @@ app.set('trust proxy',1);
 app.use((_request,response,next)=>{
   response.setHeader('X-Content-Type-Options','nosniff');
   response.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
-  response.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');
+  // Chat v2 (2026-12-16): voice input in the chat composer may use the microphone of this site only.
+  // The web app's Caddy header (deploy/app) still says microphone=(); it needs the owner's OK.
+  response.setHeader('Permissions-Policy','camera=(), microphone=(self), geolocation=()');
   response.setHeader('X-Frame-Options','DENY');
   response.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self'; frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://*.myshopify.com");
   next();

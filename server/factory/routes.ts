@@ -27,8 +27,9 @@ import { boundThemeId, buildThemeIsLive, storefrontLocked, storePasswordWorks, s
 import { PROXY_TOKEN_TEXT, STORE_PROXY_CONTENT_TYPE, judgeStoreCall, liveThemeId, madeFromGraphql, madeFromRest, madeItems, readOperations, rememberMade, storeProxyOn } from './store-proxy';
 import { downloadName, exportState, savedExport, setupZipPath, startExport } from './theme-export';
 import { PENDING_STORE_URL, forgetDownloadBuild, leaseProblem } from './build-stores';
-import { ChatError, applyProposal, askForChange, cancelProposal, chatBusy, chatView, forgetChat, rollbackTo, undoChange, undoRollback } from './chat';
-import { buildThumb, forgetThumb } from './thumbs';
+import { ChatError, MAX_PICTURE_BYTES, applyProposal, attachmentFor, cancelProposal, chatBusy, chatView, createChat, deleteAttachment, deleteChat, editRequest, forgetChat, listChats, retryRequest, rollbackTo, saveAttachment, sendRequest, setFeedback, startPicture, stopRun, undoChange, undoRollback, updateChat } from './chat';
+import { PictureTooLarge, readPictureBody } from './chat-attachments';
+import { buildThumb, forgetThumb, isPreviewWidth, pagePreview } from './thumbs';
 import { KEY_SPECS, accountStatuses, activeEngine, clearLimit, keyStatuses, linkAccount, listEngines, readUsage, recordUsage, removeProviderKey, setActiveEngine, setProviderKey, usageSummary, type AccountProvider, type EngineId, type KeyProvider } from './engines';
 import { INTAKE_ROOT, UploadTooLarge, awaitPreview, checkShopifyLogin, forgetLoginStatus, getPreview, ingestUpload, inspectProject, openShopifySignIn, previewRunningFor, publicPreview, receiveUpload, reusablePreview, startPreview, stopPreview, stopPreviewsFor } from './intake';
 import { claimPreview, claimUpload } from '../hosted/limits';
@@ -1224,11 +1225,29 @@ export function createFactoryRouter() {
   router.get('/jobs/:id/screenshots/*name', handle(async (request, response) => {
     const job = await jobFor(request, response);
     if (!job) return;
+    // Chat v2 (F16): `?w=480|960|1440` answers a smaller JPEG copy (thumbs.ts pagePreview); `&v=` (the
+    // picture file's time, ChatPageView.shotVersion) lets the browser keep it for a year.
+    const width = request.query.w === undefined ? null : Number(request.query.w);
+    if (width !== null && !isPreviewWidth(width)) { response.status(400).json({ error: 'Choose a width of 480, 960 or 1440.', code: 'BAD_WIDTH' }); return; }
+    const pinned = typeof request.query.v === 'string' && /^\d{1,16}$/.test(request.query.v);
     const target = safeResolve(job.workspace_path, 'qa/screenshots', wildcardName(request));
     const type = /\.png$/i.test(target) ? 'image/png' : /\.jpe?g$/i.test(target) ? 'image/jpeg' : /\.webp$/i.test(target) ? 'image/webp' : null;
     if (!type) { response.status(404).json({ error: 'Screenshot not found.' }); return; }
+    const relative = path.relative(job.workspace_path, target);
+    if (pinned) response.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
+    if (width !== null && type === 'image/png') {
+      const name = path.relative(path.join(job.workspace_path, 'qa', 'screenshots'), target).split(path.sep).join('/');
+      // A link answers 404 here too: the copy is only made from a checked plain file (SEC-06).
+      const plain = await checkWorkspaceFile(job.workspace_path, relative).then(() => true, () => false);
+      const preview = plain ? await pagePreview(job, name, width) : null;
+      if (preview) {
+        response.setHeader('X-Content-Type-Options', 'nosniff');
+        response.type('image/jpeg').sendFile(preview, { dotfiles: 'allow' });
+        return;
+      }
+    }
     // SEC-06: streamed from the checked file; a link answers 404.
-    await sendWorkspaceFile(response, job.workspace_path, path.relative(job.workspace_path, target), { type, notFound: 'Screenshot not found.' });
+    await sendWorkspaceFile(response, job.workspace_path, relative, { type, notFound: 'Screenshot not found.' });
   }));
 
   // The build's picture on the Builds home (thumbs.ts): the website's home page, 720 px wide JPEG.
@@ -1251,22 +1270,25 @@ export function createFactoryRouter() {
   };
   /** Chat v2 routes that step 0 only reserves (plan section 6.5): the build check runs, then 501. */
   const chatNotBuilt = (response: Response) => { response.status(501).json({ error: 'Not built yet', code: 'NOT_BUILT' }); };
+  /** v2: the request body of a new or edited request (AskInput). */
+  const askBody = (request: Request) => {
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    return { text: body.text, page: body.page, pageName: body.pageName, part: body.part, screen: body.screen, chatId: body.chatId, model: body.model, attachments: body.attachments };
+  };
+  const bodyOf = (request: Request) => (request.body && typeof request.body === 'object' ? request.body as Record<string, unknown> : {});
   router.get('/jobs/:id/chat', handle(async (request, response) => {
     const job = await jobFor(request, response);
     if (!job) return;
-    response.json(await chatView(job, { pages: request.query.pages === '1' }));
+    const chatId = typeof request.query.chat === 'string' ? request.query.chat.slice(0, 40) : null;
+    response.json(await chatView(job, { pages: request.query.pages === '1', chatId }));
   }));
+  // A new request: a free quick answer to a greeting (F25), or a plan run (202 either way: the client polls).
   router.post('/jobs/:id/chat/messages', handle(async (request, response) => {
     if (passMissing(response)) return;
     const job = await jobFor(request, response);
     if (!job) return;
-    try {
-      const body = (request.body ?? {}) as Record<string, unknown>;
-      // Chat v2 step 0: pictures are not built yet. Refuse them, so none is dropped without a word.
-      if (Array.isArray(body.attachments) && body.attachments.length) { chatNotBuilt(response); return; }
-      await askForChange(job, { text: body.text, page: body.page, pageName: body.pageName, part: body.part, screen: body.screen });
-      response.status(202).json(await chatView(job));
-    } catch (error) { chatError(response, error); }
+    try { response.status(202).json(await sendRequest(job, askBody(request))); }
+    catch (error) { chatError(response, error); }
   }));
   router.post('/jobs/:id/chat/proposals/:proposalId/apply', handle(async (request, response) => {
     if (passMissing(response)) return;
@@ -1302,35 +1324,78 @@ export function createFactoryRouter() {
     catch (error) { chatError(response, error); }
   }));
 
-  // --- Chat v2 (plan section 6.5): reserved by step 0, each answers 501 NOT_BUILT until agent A builds it.
-  // Every route checks the build first (jobFor: the build must belong to the account). The money routes
-  // (edit, retry) keep the passMissing check. Bodies: chat.ts AskInput, RetryInput, FeedbackInput,
-  // ChatUpdateInput, CheckInput. Answers: ChatView, ChatList, ChatAttachment (src/factory/api.ts).
-  const reserved = (money: boolean) => handle(async (request, response) => {
+  // --- Chat v2 (plan section 6.5). Every route checks the build first (jobFor: the build must belong to
+  // the account). The money routes (edit, retry) keep the passMissing check. Bodies: chat.ts AskInput,
+  // RetryInput, FeedbackInput, ChatUpdateInput, CheckInput. Answers: ChatView, ChatList, ChatAttachment.
+  const chatRoute = (money: boolean, work: (job: FactoryJobRecord, request: Request, response: Response) => Promise<void>) => handle(async (request, response) => {
     if (money && passMissing(response)) return;
     const job = await jobFor(request, response);
     if (!job) return;
-    chatNotBuilt(response);
+    try { await work(job, request, response); }
+    catch (error) { chatError(response, error); }
   });
-  router.get('/jobs/:id/chats', reserved(false));                                   // chat list, ?q= search → ChatList
-  router.post('/jobs/:id/chats', reserved(false));                                  // new chat → ChatView
-  router.post('/jobs/:id/chats/:chatId', reserved(false));                          // rename, set the model → ChatList
-  router.delete('/jobs/:id/chats/:chatId', reserved(false));                        // delete a chat → ChatList
-  router.post('/jobs/:id/chat/messages/:messageId/edit', reserved(true));           // edit and resend (rule A) → ChatView
-  router.post('/jobs/:id/chat/messages/:messageId/retry', reserved(true));          // Try again → ChatView
-  router.post('/jobs/:id/chat/messages/:messageId/feedback', reserved(false));      // thumbs → ChatView
-  router.post('/jobs/:id/chat/stop', reserved(false));                              // stop the run → ChatView
-  router.post('/jobs/:id/chat/check', reserved(false));                             // a new page picture (free) → ChatView
-  // The picture upload is a raw body (like /intake/upload): no body is read here. A refusal closes the
-  // connection, so the browser stops sending.
+  const param = (request: Request, name: string) => String(request.params[name] ?? '');
+  router.get('/jobs/:id/chats', chatRoute(false, async (job, request, response) => {           // ?q= search → ChatList
+    response.json(await listChats(job, request.query.q));
+  }));
+  router.post('/jobs/:id/chats', chatRoute(false, async (job, request, response) => {          // → ChatView
+    const body = bodyOf(request);
+    response.status(201).json(await createChat(job, { title: body.title, model: body.model }));
+  }));
+  router.post('/jobs/:id/chats/:chatId', chatRoute(false, async (job, request, response) => {  // rename, model → ChatList
+    const body = bodyOf(request);
+    response.json(await updateChat(job, param(request, 'chatId'), { title: body.title, model: body.model }));
+  }));
+  router.delete('/jobs/:id/chats/:chatId', chatRoute(false, async (job, request, response) => { // → ChatList
+    response.json(await deleteChat(job, param(request, 'chatId')));
+  }));
+  router.post('/jobs/:id/chat/messages/:messageId/edit', chatRoute(true, async (job, request, response) => {   // rule A → ChatView
+    response.status(202).json(await editRequest(job, param(request, 'messageId'), askBody(request)));
+  }));
+  router.post('/jobs/:id/chat/messages/:messageId/retry', chatRoute(true, async (job, request, response) => {  // Try again → ChatView
+    response.status(202).json(await retryRequest(job, param(request, 'messageId'), { model: bodyOf(request).model }));
+  }));
+  router.post('/jobs/:id/chat/messages/:messageId/feedback', chatRoute(false, async (job, request, response) => { // thumbs → ChatView
+    const body = bodyOf(request);
+    response.json(await setFeedback(job, param(request, 'messageId'), { vote: body.vote, reason: body.reason, note: body.note }));
+  }));
+  router.post('/jobs/:id/chat/stop', chatRoute(false, async (job, _request, response) => {     // → ChatView; 409 when nothing runs
+    response.json(await stopRun(job));
+  }));
+  router.post('/jobs/:id/chat/check', chatRoute(false, async (job, request, response) => {     // a new page picture (free) → ChatView
+    response.status(202).json(await startPicture(job, { page: bodyOf(request).page }));
+  }));
+  // The picture upload is a raw body (like /intake/upload; express.json reads only JSON). The body is
+  // read here with a byte limit. A refusal closes the connection, so the browser stops sending.
   router.post('/jobs/:id/chat/attachments', handle(async (request, response) => {
     const job = await jobFor(request, response);
     if (!job) return;
     response.setHeader('Connection', 'close');
-    chatNotBuilt(response);
+    const declared = Number(request.headers['content-length']);
+    if (Number.isFinite(declared) && declared > MAX_PICTURE_BYTES) { response.status(413).json({ error: 'This picture is larger than 2 MB.', code: 'PICTURE_TOO_LARGE' }); return; }
+    let data: Buffer;
+    try { data = await readPictureBody(request, MAX_PICTURE_BYTES); }
+    catch (error) {
+      if (error instanceof PictureTooLarge) response.status(413).json({ error: 'This picture is larger than 2 MB.', code: 'PICTURE_TOO_LARGE' });
+      else response.status(400).json({ error: 'The picture did not arrive. Try again.', code: 'NO_PICTURE' });
+      return;
+    }
+    try {
+      response.status(201).json(await saveAttachment(job, { chatId: typeof request.query.chat === 'string' ? request.query.chat : undefined, name: request.query.name, data }));
+    } catch (error) { chatError(response, error); }
   }));                                                                               // ?chat=&name= → ChatAttachment
-  router.get('/jobs/:id/chat/attachments/:attachmentId', reserved(false));          // the picture file
-  router.delete('/jobs/:id/chat/attachments/:attachmentId', reserved(false));       // remove an unsent picture
+  router.get('/jobs/:id/chat/attachments/:attachmentId', chatRoute(false, async (job, request, response) => {   // the picture file
+    const found = await attachmentFor(job, param(request, 'attachmentId'));
+    if (!found) { response.status(404).json({ error: 'This picture was not found.', code: 'PICTURE_NOT_FOUND' }); return; }
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
+    // dotfiles: the picture lives under <workspaceRoot>/.factory/, which send() refuses by default.
+    response.type(found.type).sendFile(found.file, { dotfiles: 'allow' });
+  }));
+  router.delete('/jobs/:id/chat/attachments/:attachmentId', chatRoute(false, async (job, request, response) => { // an unsent picture
+    await deleteAttachment(job, param(request, 'attachmentId'));
+    response.status(204).end();
+  }));
 
   // --- Settings ---
   router.get('/settings', handle(async (_request, response) => {

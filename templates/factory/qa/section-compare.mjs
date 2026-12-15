@@ -14,7 +14,7 @@
 import path from 'node:path';
 import { existsSync, readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
 import {
-  loadPlaywright, launchBrowser, settle, gotoRoute, openShopify, dismissOverlays, segmentSections,
+  loadPlaywright, launchBrowser, settle, gotoRoute, openShopify, dismissOverlays, segmentSections, hidePreviewBar,
   comparePageSections, templateGroups, mergeTemplateIssues, loadAcceptedKeys, writeProgress,
   discoverRoutes, computeShopifyPath, isCatalogPath, issueKey, isAcceptedIssue, loadHandles, shopifyState, withPreview,
   writeJsonReport, writeMdReport, screenshotDir, readPageHealth, clientSideNavigate, SCORING_VERSION, diceSimilarity, ROOT,
@@ -305,6 +305,7 @@ for (const [routeIndex, route] of routes.entries()) {
     if (captureProblem) {
       pageResult.status = 'capture_failed';
       pageResult.reason = captureProblem;
+      await hidePreviewBar(shopifyPage);
       await shopifyPage.screenshot({ path: path.join(shotDirFor(route), 'shopify-desktop.png'), fullPage: true }).catch(() => {});
       pages.push(pageResult); await context.close(); progress('sections', routeIndex + 1, routes.length);
       console.log(`  ${route}: capture failed (${captureProblem})`);
@@ -321,6 +322,7 @@ for (const [routeIndex, route] of routes.entries()) {
       const started = Date.now();
       const savedShots = cached && existsSync(shotFile(route, 'p1')) && existsSync(shotFile(route, 'p2'))
         ? { first: readFileSync(shotFile(route, 'p1')), second: readFileSync(shotFile(route, 'p2')) } : null;
+      await hidePreviewBar(shopifyPage);
       const visual = await pixelCheck(reactPage, shopifyPage, compared.sections, reactSections, shopifySections, { shotDir: path.join(shotDirFor(route), 'pairs'), reactShots: savedShots });
       visual.results.forEach((result, index) => { if (result) compared.sections[index].visual = result; });
       pageResult.look = visual.look;
@@ -346,6 +348,7 @@ for (const [routeIndex, route] of routes.entries()) {
       }
       await shopifyPage.setViewportSize({ width: viewport.width, height: viewport.height });
       await shopifyPage.waitForTimeout(400);
+      await hidePreviewBar(shopifyPage);
       await shopifyPage.screenshot({ path: path.join(shots, `shopify-${viewport.name}.png`), fullPage: true }).catch(() => {});
       const layout = await themeLayout(shopifyPage);
       if (layout) (pageResult.themeLayout ??= {})[viewport.name] = layout;

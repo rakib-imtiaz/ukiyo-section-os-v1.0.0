@@ -262,7 +262,12 @@ async function chatEngineSelection(chat: NonNullable<RunSpec['chat']>): Promise<
 
 /** Build folders a chat run may never write to (Claude Code merges the folder's own broad list on
  *  older versions; a deny rule wins over any allow rule). */
-const CHAT_NO_WRITE = ['.claude', 'qa', 'factory', 'react_files', 'references', 'seed'];
+const CHAT_NO_WRITE = ['.claude', 'qa', 'factory', 'react_files', 'references', 'seed', 'chat-input'];
+
+/** v2 (2026-12-16): the only tools a desktop chat run on Claude Code has at all (`--tools`), on top of
+ *  the permission list: a plan reads, an apply also edits. */
+export const chatToolArgs = (policy: NonNullable<RunSpec['chat']>['policy']): string[] =>
+  ['--tools', (policy.writePaths?.length ? ['Read', 'Glob', 'Grep', 'Edit', 'Write'] : ['Read', 'Glob', 'Grep']).join(',')];
 
 /**
  * The chat's permission policy as a Claude Code permission list: the read tools, Edit and Write for the
@@ -277,6 +282,11 @@ export function chatClaudePermissions(policy: NonNullable<RunSpec['chat']>['poli
   for (const tool of policy.allow) {
     if (tool === 'Edit' || tool === 'Write') allow.push(...writes.map((file) => `${tool}(${file})`));
     else allow.push(tool);
+  }
+  // v2: the request's pictures (chat-input/<plan>/). Plain `Read` already allows them (step 0, check b);
+  // the narrow rule keeps them readable when a later list names its read paths.
+  for (const folder of policy.readPaths ?? []) {
+    if (/^chat-input\/[A-Za-z0-9_-]+$/.test(folder) && policy.allow.includes('Read')) allow.push(`Read(./${folder}/**)`);
   }
   const deny = new Set([...policy.deny, 'Bash', 'Agent', 'Task', 'WebFetch', 'WebSearch', 'NotebookEdit']);
   if (!writes.length) { deny.add('Edit'); deny.add('Write'); }
@@ -427,7 +437,7 @@ export function permissionRefusals(message: Record<string, unknown>): number {
 /** A step that ended without its signal file after this many refused commands failed on permissions. */
 export const PERMISSION_STOP_REFUSALS = 3;
 /** An AI program too old for `--settings` (or one that can't read it) says so on its error output. */
-export const SETTINGS_FLAG_REFUSED = /unknown option[^\n]*--settings|--settings[^\n]*(unknown|invalid|not (a )?valid|could not|cannot|failed)/i;
+export const SETTINGS_FLAG_REFUSED = /unknown option[^\n]*--(settings|tools)\b|--settings[^\n]*(unknown|invalid|not (a )?valid|could not|cannot|failed)/i;
 export const OLD_ENGINE_DETAIL = 'The AI engine program on this computer is out of date, so the build could not start safely. Update it (AI engine → Engines), then press Resume.';
 export const permissionStopDetail = (refused: number) =>
   `The AI engine refused ${refused} of the build's commands, so this step could not finish. Update Manasites (Help → Check for updates), then press Resume. If it happens again, contact Manasites support.`;
@@ -679,6 +689,9 @@ function run(spec: RunSpec): RunHandle {
         env = buildSpawnEnv({ ...(await claudeEnv()), CLAUDE_FACTORY_JOB: '1', ...(spec.chat ? {} : mintKeyEnv(spec.usageTag?.jobId)) });
         // The permission list goes on the command line too: newer Claude Code ignores the folder's
         // file in a folder nobody trusted by hand (claudePermissions).
+        // A desktop chat run also limits its tools (`--tools`); an AI program too old for it says so
+        // like for --settings (OLD_ENGINE_DETAIL).
+        if (spec.chat) spec = { ...spec, args: [...spec.args, ...chatToolArgs(spec.chat.policy)] };
         launch = claudeLaunch(withoutUserMcp(withPermissionArgs(spec.args, await claudePermissions(spec))));
       }
       if (killedReason) {

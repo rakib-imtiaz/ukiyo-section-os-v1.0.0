@@ -37,6 +37,10 @@ export interface ChatProposal {
   waived?: boolean;
   /** v2: the chat of the plan. */
   chatId?: string;
+  /** v2: a plan replaced by a newer request in another chat: that chat's id ("Replaced by a newer request in <chat>"). */
+  supersededIn?: string;
+  /** v2: a stopped run's cost (the web charges the AI cost up to the stop). */
+  stoppedCost?: RunCost | null;
   /** v2: the model of the plan run. Apply uses the same model. The plan card shows its label. */
   model?: ChatModel;
   /** v2: the plan of a later try of the same request (Try again, or an edit of the newest request).

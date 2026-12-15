@@ -42,6 +42,16 @@ describe('theme zip export', () => {
     expect(warnings.some((warning) => warning.includes('API.txt'))).toBe(true);
   });
 
+  it('never takes the chat\'s picture copies (chat-input/<plan>/) into the zip or the upload (2026-12-16)', async () => {
+    expect(isThemeKey('chat-input/p0123456789ab/1.png')).toBe(false);
+    const { zip } = await buildThemeZip([
+      file('layout/theme.liquid', '<html>{{ content_for_layout }}</html>'),
+      file('chat-input/p0123456789ab/1.png', 'picture-bytes'),
+    ], 'Golden Crumb');
+    expect(zipNames(zip).some((name) => name.includes('chat-input'))).toBe(false);
+    expect(zip.includes(Buffer.from('picture-bytes'))).toBe(false);
+  });
+
   it('keeps the store copy of config files instead of the defaults', async () => {
     const schema = '[{"name":"theme_info","theme_name":"Mine"}]';
     const { keys, warnings } = await buildThemeZip([file('layout/theme.liquid'), file('config/settings_schema.json', schema)], 'X');

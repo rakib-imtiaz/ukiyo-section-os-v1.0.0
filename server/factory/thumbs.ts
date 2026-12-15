@@ -7,8 +7,9 @@
 //      a throw-away browser behind the safe proxy (SEC-08, safe-net.ts). Never for an uploaded site.
 // Cache: <workspaceRoot>/.factory/thumbs/<jobId>.jpg. A failed try is remembered for an hour, so a
 // page that keeps asking does not keep opening a browser. One picture is made at a time.
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { config } from '../config';
 import type { FactoryJobRecord } from '../db';
@@ -147,4 +148,83 @@ export function buildThumb(job: Pick<FactoryJobRecord, 'id' | 'workspace_path' |
 export async function forgetThumb(jobId: string): Promise<void> {
   await rm(thumbPath(jobId), { force: true }).catch(() => {});
   await rm(failPath(jobId), { force: true }).catch(() => {});
+}
+
+// --- Smaller page pictures for the build chat (chat workspace v2, F16) ------------------------------
+// GET …/screenshots/<name>?w=480|960|1440 answers a JPEG (quality 80) of that width instead of the
+// full PNG (a page picture can be 3 to 8 MB). Cache: <workspaceRoot>/.factory/previews/<jobId>/, one
+// file per picture, file time and width. A picture no wider than the width asked, one too tall for the
+// browser's canvas, or a failure answers null: the route then sends the PNG as it is.
+
+export const PREVIEW_WIDTHS = [480, 960, 1440] as const;
+export type PreviewWidth = typeof PREVIEW_WIDTHS[number];
+export const isPreviewWidth = (value: number): value is PreviewWidth => (PREVIEW_WIDTHS as readonly number[]).includes(value);
+/** Pixels: a taller picture is not made smaller (the browser cannot draw it in one piece). */
+const MAX_PREVIEW_HEIGHT = 16_000;
+const PREVIEW_URL = 'http://preview.manasites.invalid/page.png';
+
+export const previewsDir = (jobId: string) => path.join(config.factory.workspaceRoot, '.factory', 'previews', safeId(jobId));
+const previewKey = (name: string, mtimeMs: number, width: number) => createHash('sha256').update(`${name}|${Math.round(mtimeMs)}|${width}`).digest('hex').slice(0, 32);
+
+/** Scales one PNG down to `width` as a JPEG. The PNG comes from memory: the page loads nothing else. */
+async function shrinkTo(browser: Browser, png: Buffer, width: number, height: number): Promise<Buffer> {
+  const context = await browser.newContext({ viewport: { width, height: Math.min(height, 1000) }, deviceScaleFactor: 1, javaScriptEnabled: false });
+  try {
+    const page = await context.newPage();
+    await page.route('**/*', (route) => (route.request().url() === PREVIEW_URL ? route.fulfill({ status: 200, contentType: 'image/png', body: png }) : route.abort()));
+    await page.setContent(`<!doctype html><html><body style="margin:0;background:#fff"><img src="${PREVIEW_URL}" style="display:block;width:${width}px;height:${height}px"></body></html>`, { waitUntil: 'load', timeout: 30_000 });
+    return await page.screenshot({ type: 'jpeg', quality: 80, fullPage: true, clip: { x: 0, y: 0, width, height } });
+  } finally {
+    await context.close().catch(() => {});
+  }
+}
+
+const previewMaking = new Map<string, Promise<string | null>>();
+
+/**
+ * The path of a smaller copy of a page picture (`name`: its path under qa/screenshots), made now if
+ * needed. null: send the original (narrow enough already, too tall, not a PNG, or a failure).
+ */
+export function pagePreview(job: Pick<FactoryJobRecord, 'id' | 'workspace_path'>, name: string, width: PreviewWidth): Promise<string | null> {
+  const source = path.join(job.workspace_path, 'qa', 'screenshots', ...name.split('/'));
+  return (async () => {
+    const info = await stat(source).catch(() => null);
+    if (!info?.isFile()) return null;
+    const target = path.join(previewsDir(job.id), `${previewKey(name, info.mtimeMs, width)}.jpg`);
+    if (existsSync(target)) return target;
+    const key = `${job.id}|${target}`;
+    const running = previewMaking.get(key);
+    if (running) return running;
+    const work = (async () => {
+      const png = await readFile(source);
+      const size = pngSize(png);
+      if (!size || size.width <= width) return null;
+      const height = Math.max(1, Math.round(size.height * (width / size.width)));
+      if (height > MAX_PREVIEW_HEIGHT) return null;
+      const turn = queue.then(async () => {
+        const { chromium } = await import('playwright');
+        const browser = await chromium.launch({ headless: true, ...channelOption() });
+        try { return await shrinkTo(browser, png, width, height); } finally { await browser.close().catch(() => {}); }
+      });
+      queue = turn.catch(() => {});
+      const jpeg = await turn;
+      await mkdir(previewsDir(job.id), { recursive: true });
+      const temporary = `${target}.${process.pid}.tmp`;
+      await writeFile(temporary, jpeg);
+      await rename(temporary, target);
+      return target;
+    })().catch(() => null).finally(() => previewMaking.delete(key));
+    previewMaking.set(key, work);
+    return work;
+  })();
+}
+
+/** Makes the smaller copies of new chat pictures before the browser asks (not awaited by the caller). */
+export function warmPreviews(job: Pick<FactoryJobRecord, 'id' | 'workspace_path'>, names: Array<string | null>, width: PreviewWidth = 960): void {
+  for (const name of names) if (name) void pagePreview(job, name, width).catch(() => null);
+}
+
+/** Removes a build's smaller copies (the build or its chat was deleted). */
+export async function forgetPreviews(jobId: string): Promise<void> {
+  await rm(previewsDir(jobId), { recursive: true, force: true }).catch(() => {});
 }

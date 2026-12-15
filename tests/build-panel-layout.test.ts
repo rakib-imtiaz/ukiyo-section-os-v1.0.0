@@ -19,7 +19,8 @@ describe('build panel layout', () => {
     // The bar comes before the tabs; the progress card only renders inside Overview.
     expect(panel.indexOf('<div className="jd-bar">')).toBeLessThan(panel.indexOf('<Tabs className="job-tabs'));
     expect(panel).not.toMatch(/\{progressOnTop && progressCard\}/);
-    expect(panel).toContain("{shownTab === 'timeline' && progressOnTop && progressCard}");
+    // bodyTab: the tab shown, or under the Live code workspace the tab before it (chat v2, plan 5.9).
+    expect(panel).toContain("{bodyTab === 'timeline' && progressOnTop && progressCard}");
     expect(panelCss).toMatch(/\.jd-bar \{[^}]*border: 1px solid/);
     expect(panelCss).toMatch(/\.mm-jd \.jd-bar > \* \+ \* \{ border-left: 1px solid/);
   });

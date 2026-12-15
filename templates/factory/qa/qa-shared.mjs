@@ -65,9 +65,45 @@ export async function handlePassword(page, password = process.env.STORE_PASSWORD
   return true;
 }
 
-/** Hides Shopify's theme-preview bar (it sits over the page in every draft-theme screenshot). */
+/** Shopify's theme-preview bar by its known ids and classes: the old iframe (#preview-bar-iframe), the
+ *  2024+ bar (#PBarNextFrameWrapper) and the names of newer versions. */
+export const PREVIEW_BAR_CSS = '#preview-bar-iframe, #PBarNextFrameWrapper, #PBarNextFrame, .preview-bar__container, iframe[src*="preview_bar" i], iframe[src*="preview-bar" i], iframe[id*="preview-bar" i], iframe[title*="preview bar" i], [id^="PBar"], [id*="preview-bar" i], [class*="preview-bar" i], shopify-preview-bar { display: none !important; }';
+
+/**
+ * Hides Shopify's theme-preview bar (it sits over the page in every draft-theme screenshot). The CSS
+ * covers its known ids and classes. A script also hides a fixed or sticky element with little text
+ * that reads like the bar: "Exit preview" or "Hide bar", or two of "Copy link", "Draft" and "Password
+ * protected" (a theme's own header with "Draft" in it stays). It looks into open shadow roots and
+ * same-origin frames too. Call it again just before each screenshot: the bar can come back late.
+ * Keep this block the same in qa/qa-shared.mjs and qa-capture/capture-lib.mjs.
+ */
 export async function hidePreviewBar(page) {
-  await page.addStyleTag({ content: '#preview-bar-iframe, #PBarNextFrameWrapper, .preview-bar__container { display: none !important; }' }).catch(() => {});
+  await page.addStyleTag({ content: PREVIEW_BAR_CSS }).catch(() => {});
+  await page.evaluate(() => {
+    const strong = [/exit\s+preview/i, /hide\s+bar/i];
+    const weak = [/copy\s+link/i, /\bdraft\b/i, /password[\s-]+protected/i];
+    const reads = (text) => {
+      if (!text || text.length > 400) return false;
+      return strong.some((pattern) => pattern.test(text)) || weak.filter((pattern) => pattern.test(text)).length >= 2;
+    };
+    const hide = (element) => element.style.setProperty('display', 'none', 'important');
+    const textOf = (element) => `${element.innerText ?? element.textContent ?? ''} ${element.shadowRoot?.textContent ?? ''}`.replace(/\s+/g, ' ').trim();
+    const visit = (root, depth) => {
+      for (const element of root.querySelectorAll('*')) {
+        if (element.tagName === 'IFRAME') {
+          const names = `${element.id} ${element.getAttribute('src') ?? ''} ${element.title ?? ''} ${element.name ?? ''}`;
+          let inner = '';
+          try { inner = element.contentDocument?.body?.innerText ?? ''; } catch { /* another site's frame */ }
+          if (/preview[\s_-]?bar|PBar/i.test(names) || (inner && reads(inner.replace(/\s+/g, ' ').trim()))) hide(element);
+          continue;
+        }
+        if (element.shadowRoot && depth < 4) visit(element.shadowRoot, depth + 1);
+        const position = getComputedStyle(element).position;
+        if ((position === 'fixed' || position === 'sticky') && reads(textOf(element))) hide(element);
+      }
+    };
+    visit(document, 0);
+  }).catch(() => {});
 }
 
 /** Best-effort dismissal of consent/cookie overlays that would skew comparison. */
@@ -514,6 +550,7 @@ async function gotoPath(page, base, route, { password } = {}) {
     }
     await link.click({ timeout: 5000 });
     await page.waitForURL((current) => current.pathname.replace(/\/$/, '') === routePath.replace(/\/$/, ''), { timeout: 10_000 }).catch(() => {});
+    await hidePreviewBar(page);
   }
   return { ok: true, status: response?.status() ?? 200 };
 }
