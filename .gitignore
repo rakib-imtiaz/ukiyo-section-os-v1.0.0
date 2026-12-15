@@ -13,3 +13,6 @@ _qa/
 
 # Local restore points (never committed)
 _backups/
+
+# Agent worktrees (temporary copies of the repo)
+.claude/worktrees/

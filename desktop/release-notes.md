@@ -1,3 +1,3 @@
-- New Speed on the build card: choose how many pages a build makes at the same time, also while it runs.
-- A busy AI engine or a used-up AI plan no longer ends a build: it waits, then goes on by itself.
-- Fixed: the app no longer says your AI sign-in stopped working after Windows clears temporary files.
+- Fixed: the build page no longer freezes. Rebuild asks for the store password first and says what it keeps.
+- Builds that run pages side by side now take turns for uploads, memory and shared files.
+- Mac: honest sign-in wording, the real reason when a sign-in check fails, and window errors saved to app.log.

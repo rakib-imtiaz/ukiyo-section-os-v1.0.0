@@ -27,15 +27,17 @@ const userData = app.getPath('userData');
 const logDir = path.join(userData, 'logs');
 // app.log: errors from the app window and crashes. server.log (the engine) is written by server-host.ts.
 const appLog = createAppLog(logDir);
-// Log only. These do not change whether the app exits or shows Electron's error dialog.
+// Log only. A monitor and a warning listener change nothing: the app exits, shows Electron's error
+// dialog or prints the warning exactly as before. (An 'unhandledRejection' handler would change that.)
 process.on('uncaughtExceptionMonitor', (error, origin) => {
-  if (origin === 'unhandledRejection') return; // logged by the handler below
-  appLog.write('uncaughtException', error instanceof Error ? (error.stack ?? error.message) : String(error));
+  appLog.write(origin === 'unhandledRejection' ? 'unhandledRejection' : 'uncaughtException', error instanceof Error ? (error.stack ?? error.message) : String(error));
 });
-process.on('unhandledRejection', (reason) => {
-  appLog.write('unhandledRejection', reason instanceof Error ? (reason.stack ?? reason.message) : String(reason));
-  throw reason; // same as Node's default: an unhandled rejection is an uncaught exception
+process.on('warning', (warning) => {
+  if (/unhandled/i.test(`${warning.name} ${warning.message}`)) appLog.write('unhandledRejection', warning.stack ?? warning.message);
 });
+// Console errors and failed loads only from the app's own pages: websites shown in the app's browser
+// panes log their own errors, which are noise here.
+const ownPage = (url: string) => /^(file:|devtools:|https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?\/)/i.test(url);
 app.on('render-process-gone', (_event, contents, details) => {
   appLog.write('render-process-gone', `${details.reason} (exit code ${details.exitCode}) ${contents.getURL()}`);
 });
@@ -47,6 +49,7 @@ app.on('web-contents-created', (_event, contents) => {
   contents.on('console-message', ((event: any, ...old: any[]) => {
     const level = old.length ? old[0] : event.level;
     if (level !== 'error' && level !== 3) return;
+    if (!ownPage(contents.getURL())) return;
     const message = old.length ? old[1] : event.message;
     const line = old.length ? old[2] : event.lineNumber;
     const source = old.length ? old[3] : event.sourceId;
@@ -54,6 +57,7 @@ app.on('web-contents-created', (_event, contents) => {
   }) as any);
   contents.on('did-fail-load', (_e, errorCode, errorDescription, validatedURL, isMainFrame) => {
     if (errorCode === -3) return; // aborted: normal
+    if (!ownPage(validatedURL) && !ownPage(contents.getURL())) return;
     appLog.write('did-fail-load', `${errorDescription} (${errorCode}) ${validatedURL}${isMainFrame ? '' : ' [sub frame]'}`);
   });
   contents.on('unresponsive', () => appLog.write('unresponsive', contents.getURL()));

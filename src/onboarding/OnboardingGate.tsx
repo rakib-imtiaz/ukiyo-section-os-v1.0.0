@@ -12,7 +12,7 @@ import { BrandAside, FormBrand } from '../brand/Logo';
 // Remotion animation for the sign-in check — loaded only when it's shown.
 const ConnectingAnimation = lazy(() => import('./ConnectingAnimation'));
 
-interface ClaudeStatus { connected: boolean; method: string | null; cliPresent: boolean; cliCredentialsPresent: boolean; claudePath: string; loginActive: boolean; reason?: string }
+interface ClaudeStatus { connected: boolean; method: string | null; cliPresent: boolean; cliCredentialsPresent: boolean; cliSignIn?: 'found' | 'maybe' | 'none'; claudePath: string; loginActive: boolean; reason?: string }
 interface ProgressLine { at: number; line: string }
 interface BrowseResult { path: string | null; parent: string | null; dirs: Array<{ name: string; path: string }>; drives?: string[] }
 type Step = 'connect' | 'workspace' | 'init';
@@ -143,10 +143,11 @@ function ConnectStep({ claude, busy, setBusy, error, setError, onRefresh, lines 
   };
   const useCli = async () => {
     setBusy(true); setPending('cli'); setError('');
-    await postJson('/api/claude/use-cli');
+    // The answer carries the check's real reason; the status read after it has only the general one.
+    const { data } = await postJson<ClaudeStatus>('/api/claude/use-cli');
     const status = await onRefresh(true);
     setBusy(false); setPending(null);
-    if (!status?.connected) setError(status?.reason || 'Your Claude sign-in could not be used. Try signing in again in the browser.');
+    if (!status?.connected) setError(data?.reason || status?.reason || 'Your Claude sign-in could not be used. Try signing in again in the browser.');
   };
   const submitKey = async () => {
     setBusy(true); setError('');
@@ -187,7 +188,9 @@ function ConnectStep({ claude, busy, setBusy, error, setError, onRefresh, lines 
             </div>
           )}
           <button className="ob-btn ob-btn--lg" disabled={busy} onClick={() => setMode('api')}><KeyRound size={17} /> Use an API key instead</button>
-          {claude.cliCredentialsPresent && <p className="ob-muted ob-muted--center">You're already signed in to the Claude CLI on this machine — Manasites won't use it until you choose to here.</p>}
+          {claude.cliCredentialsPresent && <p className="ob-muted ob-muted--center">{claude.cliSignIn === 'maybe'
+            ? "If you've signed in to Claude Code in Terminal on this Mac, Manasites can use that sign-in. It isn't used until you choose it here."
+            : "You're already signed in to the Claude CLI on this machine. Manasites won't use it until you choose it here."}</p>}
         </div>
       ) : (
         <div className="ob-actions">

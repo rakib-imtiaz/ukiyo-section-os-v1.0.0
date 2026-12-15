@@ -5,7 +5,7 @@
 // "Logout" is APP-SCOPED: it deletes our stored key / sets a disconnected flag so the app
 // ignores the CLI's credentials — it NEVER deletes ~/.claude/.credentials.json (that would
 // sign the user out of Claude Code globally, in every terminal).
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
@@ -35,6 +35,9 @@ export interface ClaudeStatus {
   cliPresent: boolean;
   /** CLI OAuth credentials exist on disk — the app can adopt them via an explicit "Use my CLI login". */
   cliCredentialsPresent: boolean;
+  /** 'found': the CLI sign-in was seen (a credentials file, or the Mac Keychain item). 'maybe': a Mac
+   *  where the Keychain could not confirm it; only the connection check can tell. 'none': not found. */
+  cliSignIn: CliSignIn;
   claudePath: string;
   loginActive: boolean;
   reason?: string;
@@ -83,11 +86,37 @@ function refreshClaudePath() {
   if (!fs.existsSync(config.factory.claudePath)) config.factory.claudePath = findClaudePath();
 }
 
-function credentialsFileExists(): boolean {
-  // macOS keeps the CLI's sign-in in the Keychain, not in a file — there the connection probe
-  // is the only real test, so treat the sign-in as "maybe present".
-  if (process.platform === 'darwin') return true;
+export type CliSignIn = 'found' | 'maybe' | 'none';
+
+function credentialsFileFound(): boolean {
   try { const file = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(homedir(), '.claude'), '.credentials.json'); return fs.existsSync(file) && fs.statSync(file).size > 2; } catch { return false; }
+}
+
+// The Claude CLI keeps its Mac sign-in in the Keychain item "Claude Code-credentials". Asking for the
+// item's attributes (no -w) reads no secret and shows no prompt. Exit 0 = found, 44 = not found.
+const KEYCHAIN_SERVICE = 'Claude Code-credentials';
+let keychainSeen: { at: number; found: boolean | null } | null = null;
+function macKeychainHasSignIn(): boolean | null {
+  if (keychainSeen && Date.now() - keychainSeen.at < STATUS_TTL_MS) return keychainSeen.found;
+  let found: boolean | null = null;
+  try {
+    const result = spawnSync('/usr/bin/security', ['find-generic-password', '-s', KEYCHAIN_SERVICE], { stdio: 'ignore', timeout: 4000 });
+    found = result.status === 0 ? true : result.status === 44 ? false : null;
+  } catch { found = null; }
+  keychainSeen = { at: Date.now(), found };
+  return found;
+}
+
+/** Where the CLI's own sign-in stands. On a Mac, 2026-12-15: the app said "You're already signed in"
+ *  on every Mac, because it could not see the Keychain. Now it looks; if it can't tell, it says "maybe". */
+export function cliSignInState(platform: NodeJS.Platform = process.platform, keychain: () => boolean | null = macKeychainHasSignIn, fileFound: () => boolean = credentialsFileFound): CliSignIn {
+  if (fileFound()) return 'found';
+  if (platform !== 'darwin') return 'none';
+  return keychain() === true ? 'found' : 'maybe';
+}
+
+function credentialsFileExists(): boolean {
+  return cliSignInState() !== 'none';
 }
 
 async function probe(env?: Record<string, string>): Promise<{ ok: boolean; detail: string }> {
@@ -127,12 +156,13 @@ export async function getClaudeStatusQuick(): Promise<ClaudeStatus> {
   if (cached && Date.now() - cached.at < STATUS_TTL_MS) return { ...cached.status, loginActive: !!loginChild };
   refreshClaudePath();
   const cliPresent = fs.existsSync(config.factory.claudePath);
-  const cliCredentialsPresent = credentialsFileExists();
+  const cliSignIn = cliSignInState();
+  const cliCredentialsPresent = cliSignIn !== 'none';
   const key = await storedKey();
   const cliEnabled = (await db.getSetting(CLI_ENABLED_SETTING)) === '1';
   const likely = cliPresent && !!(key || (cliEnabled && cliCredentialsPresent));
   void getClaudeStatus(true).catch(() => {}); // refresh authoritatively in the background
-  return { connected: likely, method: key ? 'api-key' : likely ? 'oauth-cli' : null, cliPresent, cliCredentialsPresent, claudePath: config.factory.claudePath, loginActive: !!loginChild, reason: likely ? undefined : 'Not connected yet.' };
+  return { connected: likely, method: key ? 'api-key' : likely ? 'oauth-cli' : null, cliPresent, cliCredentialsPresent, cliSignIn, claudePath: config.factory.claudePath, loginActive: !!loginChild, reason: likely ? undefined : 'Not connected yet.' };
 }
 
 let statusInFlight: Promise<ClaudeStatus> | null = null;
@@ -146,8 +176,9 @@ export async function getClaudeStatus(force = false): Promise<ClaudeStatus> {
 async function computeClaudeStatus(): Promise<ClaudeStatus> {
   refreshClaudePath();
   const cliPresent = fs.existsSync(config.factory.claudePath);
-  const cliCredentialsPresent = credentialsFileExists();
-  const base = { cliPresent, cliCredentialsPresent, claudePath: config.factory.claudePath, loginActive: !!loginChild };
+  const cliSignIn = cliSignInState();
+  const cliCredentialsPresent = cliSignIn !== 'none';
+  const base = { cliPresent, cliCredentialsPresent, cliSignIn, claudePath: config.factory.claudePath, loginActive: !!loginChild };
   let status: ClaudeStatus;
   const key = await storedKey();
   const cliEnabled = (await db.getSetting(CLI_ENABLED_SETTING)) === '1';
@@ -162,6 +193,7 @@ async function computeClaudeStatus(): Promise<ClaudeStatus> {
   } else if (cliEnabled && cliCredentialsPresent) {
     // CLI OAuth is used only after the user explicitly opted in ("Use my CLI login").
     const result = await probe();
+    if (!result.ok) console.warn(`[claude-connect] the Claude CLI sign-in check failed: ${result.detail}`);
     status = result.ok
       ? { ...base, connected: true, method: 'oauth-cli' }
       : { ...base, connected: false, method: null, reason: `Your Claude CLI sign-in stopped working (expired?): ${result.detail}` };
@@ -232,15 +264,34 @@ export async function setApiKey(key: string): Promise<{ connected: boolean; erro
 /** Explicitly adopt the CLI's existing sign-in ("Use my CLI login"). Only enables the app
  *  connection if the credentials actually work — never silent. */
 export async function reconnectCli(): Promise<ClaudeStatus> {
-  if (!credentialsFileExists()) { addProgress('No Claude CLI sign-in found. Run `claude login` or use an API key.'); return getClaudeStatus(true); }
+  if (!credentialsFileExists()) {
+    const reason = 'No Claude CLI sign-in was found on this computer. Run "claude" in a terminal and sign in, or use the browser sign-in or an API key.';
+    addProgress(reason);
+    return { ...(await getClaudeStatus(true)), reason };
+  }
   addProgress('Checking your Claude CLI sign-in…');
   const result = await probe();
-  if (!result.ok) { invalidateClaudeStatus(); const status = await getClaudeStatus(true); addProgress(`Your CLI sign-in did not work: ${result.detail}`); return status; }
+  if (!result.ok) {
+    // 2026-12-15 (found on a Mac): the red box said only "Choose how to connect Claude to this app." and
+    // the real reason was in the progress lines only. Now it is the answer's reason and in server.log.
+    console.warn(`[claude-connect] "Use my Claude CLI login" failed: ${result.detail}`);
+    addProgress(`Your CLI sign-in did not work: ${result.detail}`);
+    invalidateClaudeStatus();
+    const status = await getClaudeStatus(true);
+    return { ...status, reason: cliFailureText(result.detail) };
+  }
   await db.setSetting(CLI_ENABLED_SETTING, '1');
   invalidateClaudeStatus();
   const status = await getClaudeStatus(true);
   if (status.connected) { await db.audit(null, 'claude.connect', 'app', { method: 'oauth-cli' }); addProgress('✓ Connected using your existing Claude CLI sign-in.'); }
   return status;
+}
+
+/** The red box text when "Use my Claude CLI login" fails: the check's own words, then what to do. */
+export function cliFailureText(detail: string, platform: NodeJS.Platform = process.platform): string {
+  const where = platform === 'darwin' ? 'Terminal' : 'a terminal';
+  const said = detail.trim() ? ` The check said: “${detail.trim()}”` : '';
+  return `Your Claude CLI sign-in did not work. Open ${where}, run "claude" and sign in, then try again. Or use the browser sign-in or an API key.${said}`;
 }
 
 // ---- app-scoped disconnect (never touches the CLI's global credentials) ----
