@@ -186,3 +186,42 @@ describe('tool calls', () => {
     expect(ctx.todos).toHaveLength(2);
   });
 });
+
+describe('`path` accepted for `file_path`', () => {
+  beforeAll(async () => {
+    await writeFile(path.join(workspace, 'sections', 'alias-fixture.liquid'), '<p>alias-marker</p>\n');
+    await writeFile(path.join(workspace, 'sections', 'alias-other.liquid'), '<p>other-marker</p>\n');
+  });
+  it('Read, Write and Edit work with only `path`', async () => {
+    const ctx = context();
+    const read = await run('Read', { path: 'sections/alias-fixture.liquid' }, ctx);
+    expect(read.isError).toBeFalsy();
+    expect(text(read)).toContain('alias-marker');
+    expect((await run('Write', { path: 'sections/new-alias.liquid', content: 'alias\n' }, ctx)).isError).toBeFalsy();
+    expect(await readFile(path.join(workspace, 'sections', 'new-alias.liquid'), 'utf8')).toBe('alias\n');
+    await run('Read', { path: 'sections/new-alias.liquid' }, ctx);
+    expect((await run('Edit', { path: 'sections/new-alias.liquid', old_string: 'alias', new_string: 'edited' }, ctx)).isError).toBeFalsy();
+    expect(await readFile(path.join(workspace, 'sections', 'new-alias.liquid'), 'utf8')).toBe('edited\n');
+  });
+  it('when both are given, `file_path` wins', async () => {
+    const read = await run('Read', { file_path: 'sections/alias-fixture.liquid', path: 'sections/alias-other.liquid' });
+    expect(text(read)).toContain('alias-marker');
+    expect(text(read)).not.toContain('other-marker');
+  });
+  it('a null or empty `file_path` is replaced by `path`', async () => {
+    expect(text(await run('Read', { file_path: null, path: 'sections/alias-fixture.liquid' }))).toContain('alias-marker');
+    expect(text(await run('Read', { file_path: '', path: 'sections/alias-fixture.liquid' }))).toContain('alias-marker');
+  });
+  it('with neither, the call is still refused with the same message', async () => {
+    for (const [name, input] of [['Read', {}], ['Write', { content: 'x' }], ['Edit', { old_string: 'a', new_string: 'b' }]] as const) {
+      const result = await run(name, input);
+      expect(result.isError).toBe(true);
+      expect(JSON.parse(text(result))).toMatchObject({ INVALID_INPUT: expect.stringContaining('file_path: Required') });
+    }
+  });
+  it('does not change the schema the model sees', () => {
+    const read = apiTools(ALL_TOOLS).find((tool) => tool.name === 'Read')!;
+    expect(Object.keys((read.input_schema as { properties: object }).properties)).toContain('file_path');
+    expect(Object.keys((read.input_schema as { properties: object }).properties)).not.toContain('path');
+  });
+});

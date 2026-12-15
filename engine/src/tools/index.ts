@@ -100,7 +100,9 @@ export function findTool(tools: ToolDef[], name: string): ToolDef | null {
 export function forgivingInput(toolName: string, input: unknown): unknown {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
   const fixed: Record<string, unknown> = { ...(input as Record<string, unknown>) };
-  if (['Read', 'Write', 'Edit'].includes(toolName) && fixed.file_path === undefined && typeof fixed.path === 'string') {
+  // `file_path` wins when it is given; a missing, null or empty one is replaced by `path`.
+  const noFilePath = fixed.file_path === undefined || fixed.file_path === null || fixed.file_path === '';
+  if (['Read', 'Write', 'Edit'].includes(toolName) && noFilePath && typeof fixed.path === 'string' && fixed.path !== '') {
     fixed.file_path = fixed.path;
     delete fixed.path;
   }
