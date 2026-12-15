@@ -6,7 +6,10 @@ import { describe, expect, it } from 'vitest';
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const chatFiles = ['src/factory/BuildChat.tsx', ...readdirSync(new URL('../src/factory/chat/', import.meta.url)).map((name) => `src/factory/chat/${name}`)];
 const source = chatFiles.map(read).join('\n');
-const css = read('src/factory/build-chat.css');
+// 2026-12-16 (chat v2 step 0): the thread and composer rules moved to chat/chat-thread.css, unchanged.
+const shellCss = read('src/factory/build-chat.css');
+const threadCss = read('src/factory/chat/chat-thread.css');
+const css = `${shellCss}\n${threadCss}`;
 const panel = read('src/factory/JobDetail.tsx');
 const model = read('src/factory/panelModel.ts');
 
@@ -41,7 +44,9 @@ describe('Live code workspace', () => {
 
   it('keeps motion small, and none under Calm or reduced motion', () => {
     expect(css).toMatch(/:root\[data-motion='off'\] \.cw,[^{]*\{ animation: none; \}/);
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.cw, \.bc-thread > \*/);
+    expect(shellCss).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.cw, \.cw-live i \{ animation: none; \}/);
+    expect(threadCss).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.bc-thread > \*, \.bc-live, \.bc-spin, \.bc-dot-spin \{ animation: none; \}/);
+    expect(threadCss).toMatch(/:root\[data-motion='off'\] \.bc-thread > \*,[^{]*\{ animation: none; \}/);
     expect(css).toMatch(/animation: cw-in \.16s ease-out;/);
   });
 

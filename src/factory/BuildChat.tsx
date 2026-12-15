@@ -23,6 +23,7 @@ import { History } from './chat/History';
 import { PreviewPane, type PaneMode } from './chat/PreviewPane';
 import { chatTotal, undoneBy, versionList, versionsOf, type ChatVersion } from './chat/versions';
 import './build-chat.css';
+import './chat/chat-thread.css';
 
 function latestSectionsRound(reports: string[]): number | null {
   let latest: number | null = null;

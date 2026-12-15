@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isHosted } from '../hosted/mode';
 import type { ThemeExportState, Job, Iteration, SchedulerStatus, SettingsResponse, FactorySettings, QaSelftestResult, CredCheckResult, FactoryStore, LoginStatus, UploadResult, ProjectInfo, PreviewRun, BuildSpeed } from './types';
+import type { ChatAskInput, ChatAttachment, ChatFeedbackInput, ChatList, ChatModel, ChatView, ShotWidth } from './chatTypes';
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api/factory${path}`, {
@@ -77,17 +78,82 @@ export const api = {
   setAcceptedIssues: (id: string, change: { accept?: Array<{ kind: string; page: string; title: string }>; undo?: string[] }) =>
     request<{ issues: Array<{ key: string; kind: string; page: string; title: string; at: string }> }>(`/jobs/${id}/accepted-issues`, { method: 'POST', body: JSON.stringify(change) }),
   listScreenshots: (id: string) => request<{ screenshots: string[] }>(`/jobs/${id}/screenshots`),
-  /** Build chat (server/factory/chat.ts): the thread, plans, changes and the page pictures. */
-  chat: (id: string, pages = false) => request<import('./chatTypes').ChatView>(`/jobs/${id}/chat${pages ? '?pages=1' : ''}`),
-  chatAsk: (id: string, body: { text: string; page: string | null; pageName: string | null; part: import('./chatTypes').ChatPart | null; screen?: 'desktop' | 'mobile' }) =>
-    request<import('./chatTypes').ChatView>(`/jobs/${id}/chat/messages`, { method: 'POST', body: JSON.stringify(body) }),
+  /** Build chat (server/factory/chat.ts): the thread, plans, changes and the page pictures. v2:
+   *  `chatId` opens that chat; absent = the last used chat (an old client still works). */
+  chat: (id: string, pages = false, chatId?: string) => {
+    const query = [pages ? 'pages=1' : '', chatId ? `chat=${encodeURIComponent(chatId)}` : ''].filter(Boolean).join('&');
+    return request<ChatView>(`/jobs/${id}/chat${query ? `?${query}` : ''}`);
+  },
+  /** v2: the chat list; `q` searches titles and message text (at most 80 characters). */
+  chats: (id: string, q?: string) => request<ChatList>(`/jobs/${id}/chats${q ? `?q=${encodeURIComponent(q.slice(0, 80))}` : ''}`),
+  /** v2: a new, empty chat. Answers with its view (the new chat is open). */
+  chatCreate: (id: string) => request<ChatView>(`/jobs/${id}/chats`, { method: 'POST' }),
+  /** v2: rename a chat (plain text, at most 60 characters) or set its model. */
+  chatUpdate: (id: string, chatId: string, change: { title?: string; model?: ChatModel }) =>
+    request<ChatList>(`/jobs/${id}/chats/${encodeURIComponent(chatId)}`, { method: 'POST', body: JSON.stringify(change) }),
+  /** v2: delete a chat with its messages and pictures (versions stay). 409 while it runs. Deleting the
+   *  last chat makes a new empty one: open `lastChatId` of the answer. */
+  chatDelete: (id: string, chatId: string) => request<ChatList>(`/jobs/${id}/chats/${encodeURIComponent(chatId)}`, { method: 'DELETE' }),
+  chatAsk: (id: string, body: ChatAskInput) =>
+    request<ChatView>(`/jobs/${id}/chat/messages`, { method: 'POST', body: JSON.stringify(body) }),
+  /** v2: edit the newest request and plan again (rule A). An older request answers 409 EDIT_NOT_NEWEST
+   *  (rule B: put its text in the composer instead). */
+  chatEdit: (id: string, messageId: string, body: ChatAskInput) =>
+    request<ChatView>(`/jobs/${id}/chat/messages/${encodeURIComponent(messageId)}/edit`, { method: 'POST', body: JSON.stringify(body) }),
+  /** v2: Try again: the same request (text, page, part, pictures) makes a new plan; optional other model. */
+  chatRetry: (id: string, messageId: string, model?: ChatModel) =>
+    request<ChatView>(`/jobs/${id}/chat/messages/${encodeURIComponent(messageId)}/retry`, { method: 'POST', body: JSON.stringify(model ? { model } : {}) }),
+  /** v2: thumbs up or down on an AI reply (vote null removes it). */
+  chatFeedback: (id: string, messageId: string, feedback: ChatFeedbackInput) =>
+    request<ChatView>(`/jobs/${id}/chat/messages/${encodeURIComponent(messageId)}/feedback`, { method: 'POST', body: JSON.stringify(feedback) }),
+  /** v2: stop the plan or apply run of the build. 409 when nothing runs. */
+  chatStop: (id: string) => request<ChatView>(`/jobs/${id}/chat/stop`, { method: 'POST' }),
+  /** v2: a new picture of one page of the current version (free, no AI; takes the build's one run slot). */
+  chatCheck: (id: string, page: string) => request<ChatView>(`/jobs/${id}/chat/check`, { method: 'POST', body: JSON.stringify({ page }) }),
+  /**
+   * v2: upload one picture for a chat (raw body, made smaller in the browser first). Answers with the
+   * stored picture; send its id with the request. A File's name goes along (a pasted picture has none).
+   * Errors carry `status` and `code` (413 too large, 415 wrong type, 429 too many uploads).
+   * `signal` stops the upload (the chip's "×" while it uploads).
+   */
+  chatAttach: (id: string, chatId: string, blob: Blob, onProgress?: (fraction: number) => void, signal?: AbortSignal) => new Promise<ChatAttachment>((resolve, reject) => {
+    const name = typeof File !== 'undefined' && blob instanceof File && blob.name ? `&name=${encodeURIComponent(blob.name.slice(0, 120))}` : '';
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `/api/factory/jobs/${id}/chat/attachments?chat=${encodeURIComponent(chatId)}${name}`);
+    xhr.setRequestHeader('Content-Type', blob.type || 'application/octet-stream');
+    xhr.upload.onprogress = (event) => { if (event.lengthComputable && onProgress) onProgress(event.loaded / event.total); };
+    const fail = (message: string, status = 0, code?: string) => reject(Object.assign(new Error(message), { status, code }));
+    xhr.onerror = () => fail(isHosted() ? 'No connection. Try again.' : 'The upload failed — check that Manasites is still running.');
+    xhr.onabort = () => fail('Upload stopped.', 0, 'ABORTED');
+    xhr.onload = () => {
+      let body: { error?: string; code?: string } & Partial<ChatAttachment> = {};
+      try { body = JSON.parse(xhr.responseText) as typeof body; } catch { /* non-JSON */ }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(body as ChatAttachment);
+      else fail(body.error ?? `Upload failed (HTTP ${xhr.status}).`, xhr.status, typeof body.code === 'string' ? body.code : undefined);
+    };
+    if (signal) {
+      if (signal.aborted) { fail('Upload stopped.', 0, 'ABORTED'); return; }
+      signal.addEventListener('abort', () => xhr.abort(), { once: true });
+    }
+    xhr.send(blob);
+  }),
+  /** v2: remove an uploaded picture that was not sent yet. */
+  chatDetach: (id: string, attachmentId: string) => fetch(`/api/factory/jobs/${id}/chat/attachments/${encodeURIComponent(attachmentId)}`, { method: 'DELETE' })
+    .then((response) => { if (!response.ok && response.status !== 204 && response.status !== 404) throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status }); }),
+  /** v2: the address of a stored picture (for <img src>). */
+  chatAttachmentUrl: (id: string, attachmentId: string) => `/api/factory/jobs/${id}/chat/attachments/${encodeURIComponent(attachmentId)}`,
   chatApply: (id: string, proposalId: string) => request<import('./chatTypes').ChatView>(`/jobs/${id}/chat/proposals/${encodeURIComponent(proposalId)}/apply`, { method: 'POST' }),
   chatCancel: (id: string, proposalId: string) => request<import('./chatTypes').ChatView>(`/jobs/${id}/chat/proposals/${encodeURIComponent(proposalId)}/cancel`, { method: 'POST' }),
   chatUndo: (id: string, changeId: string) => request<import('./chatTypes').ChatView>(`/jobs/${id}/chat/changes/${encodeURIComponent(changeId)}/undo`, { method: 'POST' }),
   /** Roll the draft theme back to a version (a change id, or 'base' = V1 as built). Free: no AI call. */
   chatRollback: (id: string, versionId: string) => request<import('./chatTypes').ChatView>(`/jobs/${id}/chat/versions/${encodeURIComponent(versionId)}/rollback`, { method: 'POST' }),
   chatUndoRollback: (id: string, rollbackId: string) => request<import('./chatTypes').ChatView>(`/jobs/${id}/chat/rollbacks/${encodeURIComponent(rollbackId)}/undo`, { method: 'POST' }),
-  screenshotUrl: (id: string, name: string) => `/api/factory/jobs/${id}/screenshots/${name}`,
+  /** A check picture. v2 (F16): `width` asks for a smaller JPEG copy (480, 960 or 1440 px);
+   *  `version` (ChatPageView.shotVersion) makes a new picture get a new address. */
+  screenshotUrl: (id: string, name: string, width?: ShotWidth, version?: number | string | null) => {
+    const query = [width ? `w=${width}` : '', version != null && version !== '' ? `v=${encodeURIComponent(String(version))}` : ''].filter(Boolean).join('&');
+    return `/api/factory/jobs/${id}/screenshots/${name}${query ? `?${query}` : ''}`;
+  },
   /** The build's picture on the Builds home (web app): its website's home page, a small JPEG. */
   thumbUrl: (id: string) => `/api/factory/jobs/${encodeURIComponent(id)}/thumb`,
   settings: () => request<SettingsResponse>('/settings'),

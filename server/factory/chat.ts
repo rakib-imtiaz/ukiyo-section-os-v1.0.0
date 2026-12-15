@@ -68,13 +68,49 @@ const MAX_MESSAGES = 200;
 /** File types a chat change may touch (theme text files). */
 const EDITABLE = /\.(liquid|json|css|js|svg)$/i;
 
+// v2 limits (chat workspace v2, plan section 6.1). Step 0 adds them; the v2 store uses them.
+/** Chats in one build. */
+export const MAX_CHATS = 50;
+/** Characters in a chat title. */
+export const MAX_TITLE = 60;
+/** Pictures in one message. */
+export const MAX_PICTURES = 4;
+/** Bytes of one picture, after the browser made it smaller. */
+export const MAX_PICTURE_BYTES = 2 * 1024 * 1024;
+/** Pixels on the longest side of one picture. */
+export const MAX_PICTURE_SIDE = 4096;
+/** Pictures in one chat. */
+export const MAX_CHAT_PICTURES = 40;
+/** Messages of the same chat a run sees (v1: 6, all of the build). */
+export const CONTEXT_MESSAGES = 12;
+/** Characters of a thumbs-down note, of a chat search and old texts kept per edited message. */
+export const MAX_FEEDBACK_NOTE = 300;
+export const MAX_SEARCH = 80;
+export const MAX_EDITS = 5;
+
 // --- Types -------------------------------------------------------------------------------------------
 
 export interface ChatPart { label: string; sectionId: string | null; file: string | null }
-/** `screen`: the screen the owner looked at when they asked (2d); absent on old requests. */
-export interface ChatRequest { text: string; page: string | null; pageName: string | null; part: ChatPart | null; screen?: 'desktop' | 'mobile' }
+
+/** v2: the model tier of a request. Fastest = 'haiku', Balanced = 'sonnet' (the default), Best quality = 'opus'. */
+export type ChatModel = BotModel;
+/** v2: picture types the chat accepts (checked from the first bytes, never from the name). */
+export type PictureType = 'image/png' | 'image/jpeg' | 'image/webp';
+/** v2: a picture the owner attached. `name`: the file name, null for a pasted screenshot. */
+export interface ChatAttachment { id: string; type: PictureType; bytes: number; width: number; height: number; name: string | null }
+/** v2: a picture in the state file. `messageId` null: uploaded, not sent yet (removed after 24 hours). */
+export interface StoredAttachment extends ChatAttachment { chatId: string; messageId: string | null; at: string }
+
+/** `screen`: the screen the owner looked at when they asked (2d); absent on old requests.
+ *  v2: `model` (absent = 'sonnet') and `attachments` (in order, at most MAX_PICTURES). */
+export interface ChatRequest {
+  text: string; page: string | null; pageName: string | null; part: ChatPart | null; screen?: 'desktop' | 'mobile';
+  model?: ChatModel;
+  attachments?: ChatAttachment[];
+}
 export interface PlanFile { path: string; action: 'change' | 'create'; why: string }
-export type ProposalStatus = 'planning' | 'proposed' | 'applying' | 'applied' | 'cancelled' | 'superseded' | 'expired' | 'failed' | 'question';
+/** v2 adds 'stopped': the owner pressed Stop during the plan run (an apply stop puts the plan back to 'proposed'). */
+export type ProposalStatus = 'planning' | 'proposed' | 'applying' | 'applied' | 'cancelled' | 'superseded' | 'expired' | 'failed' | 'question' | 'stopped';
 
 export interface RunCost { aiUsd: number; chargedUsd: number; owner: boolean }
 
@@ -104,6 +140,13 @@ export interface ChatProposal {
   changeId: string | null;
   /** Credit holds still open (settled when the run ends; a restart waives them). */
   holds: ChatHold[];
+  /** v2: the chat the plan belongs to. Optional until the move to v2 (6.2) sets it on every plan. */
+  chatId?: string;
+  /** v2: the model of the plan run; Apply uses the same one. The move sets 'sonnet' (what v1 used). */
+  model?: ChatModel;
+  /** v2: the plan of a later try of the same request (Try again, or an edit under rule A). The view
+   *  leaves out the AI messages of a replaced plan, so the thread shows the newest try only. */
+  replacedBy?: string;
 }
 
 export interface ChangedFile { path: string; action: 'changed' | 'created'; beforeSha: string | null; afterSha: string }
@@ -137,7 +180,15 @@ export interface ChatChange {
   backTo?: string;
   /** Mirrors the shared type: an apply that failed and was not charged. */
   waived?: boolean;
+  /** v2: the chat the change was made in (versions belong to the build; the card says "Made in …"). */
+  chatId?: string;
+  /** v2: the model of the apply run. */
+  model?: ChatModel;
 }
+
+/** v2: thumbs on an AI reply. One vote per message; the same vote again removes it. */
+export type FeedbackReason = 'wrong-part' | 'not-what-i-asked' | 'broke-layout' | 'too-slow' | 'other';
+export interface ChatFeedback { vote: 'up' | 'down'; reason?: FeedbackReason; note?: string; at: string }
 
 export interface ChatMessage {
   id: string;
@@ -145,14 +196,39 @@ export interface ChatMessage {
   role: 'user' | 'ai';
   text: string;
   request?: ChatRequest;
+  /** User message: the plan of its newest try. AI message: the plan it is about. */
   proposalId?: string;
   changeId?: string;
+  /** v2: the chat of the message. Optional until the move to v2 (6.2) sets it on every message. */
+  chatId?: string;
+  /** v2: when the text was last edited (rule A), and up to MAX_EDITS old texts for the record. */
+  edited?: string;
+  edits?: Array<{ text: string; at: string }>;
+  /** v2: how many plan runs this request had (Try again adds one; absent = 1). */
+  tries?: number;
+  /** v2: a fixed quick answer with no AI run (a greeting, F25). */
+  free?: boolean;
+  /** v2: thumbs on an AI reply. */
+  feedback?: ChatFeedback;
 }
 
-interface ChatRunning { kind: 'plan' | 'apply' | 'undo' | 'check'; id: string; runId: string | null; startedAt: string }
+/** v2 `chatId`: the chat the run belongs to (one run per build, in all chats together). */
+interface ChatRunning { kind: 'plan' | 'apply' | 'undo' | 'check'; id: string; runId: string | null; startedAt: string; chatId?: string }
 
+/** v2: one chat of a build. `titleSet`: the owner named it (no auto-title from the first request). */
+export interface ChatMeta { id: string; title: string; titleSet: boolean; createdAt: string; updatedAt: string; model?: ChatModel }
+
+/** The state file. v1 has one thread per build. v2 (after the move, 6.2) has `chats`, `lastChatId`
+ *  and `attachments`, and every message, plan and change has `chatId`. The v2 fields are optional
+ *  here so the v1 code still compiles; ChatStateV2 is the shape after the move. */
 export interface ChatState {
-  v: 1;
+  v: 1 | 2;
+  /** v2: the build's chats. */
+  chats?: Record<string, ChatMeta>;
+  /** v2: the chat a client that names no chat gets (the last one used). */
+  lastChatId?: string;
+  /** v2: every picture of the build's chats, by id. */
+  attachments?: Record<string, StoredAttachment>;
   messages: ChatMessage[];
   proposals: Record<string, ChatProposal>;
   changes: Record<string, ChatChange>;
@@ -164,6 +240,14 @@ export interface ChatState {
   /** A rollback or undo rollback that moved files and waits for the upload. After a restart,
    *  recover() puts the files back from `guard` (the snapshot made before the move). */
   moving?: Moving | null;
+}
+
+/** v2: the state file after the move to "Chat 1" (plan 6.2). */
+export interface ChatStateV2 extends Omit<ChatState, 'v' | 'chats' | 'lastChatId' | 'attachments'> {
+  v: 2;
+  chats: Record<string, ChatMeta>;
+  lastChatId: string;
+  attachments: Record<string, StoredAttachment>;
 }
 
 interface Moving {
@@ -245,7 +329,8 @@ async function update<T>(jobId: string, change: (state: ChatState) => T | Promis
 }
 
 // The runs of this process: a chat run that is not here after a restart was cut off (recover()).
-interface Slot { kind: ChatRunning['kind']; handle: RunHandle | null; release: () => void }
+/** v2 `stopped`: the owner pressed Stop; runPlan / runApply read it when the run ends (F7). */
+interface Slot { kind: ChatRunning['kind']; handle: RunHandle | null; release: () => void; stopped?: boolean }
 const active = new Map<string, Slot>();
 /** Whether the build's chat is working (a plan, apply, undo or page check): builds, checks and fixes wait. */
 export const chatBusy = (jobId: string) => active.has(jobId);
@@ -334,6 +419,8 @@ export interface ChatPageView {
   match: PageMatch | null;
   /** Where the picture comes from: the build's last check, or the check after a chat change. */
   source: { kind: 'check' | 'change'; round: number | null; at: string | null };
+  /** v2 (F16): each picture file's time (ms), for the cache key `&v=` of the smaller copies. */
+  shotVersion?: { desktop: number | null; mobile: number | null };
 }
 export interface ChatLayout { width: number; height: number; sections: ChatSectionBox[] }
 
@@ -695,7 +782,16 @@ const runUsd = (ledgerUsd: number, result: RunResult | null) =>
 
 // --- Ask ---------------------------------------------------------------------------------------------
 
-export interface AskInput { text: unknown; page?: unknown; pageName?: unknown; part?: unknown; screen?: unknown }
+/** A request body (POST …/chat/messages; v2 also …/messages/:id/edit). v2: `chatId` (absent = the
+ *  last used chat), `model` (one of the three ids, else the default) and `attachments` (ids from the
+ *  upload route, in order). */
+export interface AskInput { text: unknown; page?: unknown; pageName?: unknown; part?: unknown; screen?: unknown; chatId?: unknown; model?: unknown; attachments?: unknown }
+/** v2 bodies: POST …/messages/:id/retry, …/messages/:id/feedback, …/chats/:chatId, …/chat/check. */
+export interface RetryInput { model?: unknown }
+/** `vote` null removes the vote. */
+export interface FeedbackInput { vote?: unknown; reason?: unknown; note?: unknown }
+export interface ChatUpdateInput { title?: unknown; model?: unknown }
+export interface CheckInput { page?: unknown }
 
 function requestFrom(input: AskInput): ChatRequest {
   const text = typeof input.text === 'string' ? input.text.trim().slice(0, MAX_TEXT) : '';
@@ -1410,6 +1506,19 @@ async function activityOf(jobId: string, runId: string | null): Promise<string[]
   }).filter((line) => line && !/^Session (started|finished)/i.test(line)).slice(-4);
 }
 
+/** v2: one row of the chat list. `match`: one line of matching text, only in a search answer. */
+export interface ChatSummary { id: string; title: string; createdAt: string; updatedAt: string; messages: number; running: boolean; model?: ChatModel; match?: string }
+/** v2: a model the composer offers, with its caps in AI dollars (the browser multiplies by the markup). */
+export interface ChatModelOption { id: ChatModel; planAiUsd: number; applyAiUsd: number; pictureAiUsd: number }
+/** v2: the answer of GET …/chats, POST …/chats/:chatId and DELETE …/chats/:chatId. */
+export interface ChatList { chats: ChatSummary[]; lastChatId: string; runningChatId: string | null }
+
+/**
+ * What the browser gets. v2 (fields optional until agent A fills them; a v2 server always sends them):
+ * `messages` and the plans of the open chat only (`chatId`); `proposals` also holds every plan that
+ * made a version, from any chat, so version names stay; `changes` and `versions` hold the whole build.
+ * `spent`: what all chats of the build cost so far (the versions menu total).
+ */
 export interface ChatView {
   messages: ChatMessage[];
   proposals: Record<string, ReturnType<typeof proposalView>>;
@@ -1419,11 +1528,20 @@ export interface ChatView {
   pages?: ChatPageView[];
   pricing: { markup: number; owner: boolean; credits: boolean };
   demo: boolean;
-  limits: { planAiUsd: number; applyAiUsd: number; maxFiles: number };
+  limits: {
+    planAiUsd: number; applyAiUsd: number; maxFiles: number;
+    pictures?: number; pictureBytes?: number; pictureSide?: number; chatPictures?: number; chats?: number; title?: number;
+  };
   /** `oldestTarget`: the oldest version a rollback can still go to (a change id, or 'base' = V1);
    *  null = none. `lockReason`: why older versions are locked. `undoRollback`: the newest rollback
    *  (or undo) record that can still be undone. */
   versions: { oldestTarget: string | null; lockReason: string | null; undoRollback: string | null };
+  chatId?: string;
+  chats?: ChatSummary[];
+  runningChatId?: string | null;
+  models?: ChatModelOption[];
+  defaultModel?: ChatModel;
+  spent?: RunCost;
 }
 
 /** The rollback facts the chat shows: the same checks the server makes when it is asked. */

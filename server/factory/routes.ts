@@ -118,6 +118,13 @@ const HOSTED_ROUTES: Array<[string, RegExp]> = [
   ['GET', /^\/jobs\/[^/]+\/chat$/], ['POST', /^\/jobs\/[^/]+\/chat\/messages$/],
   ['POST', /^\/jobs\/[^/]+\/chat\/proposals\/[^/]+\/(apply|cancel)$/], ['POST', /^\/jobs\/[^/]+\/chat\/changes\/[^/]+\/undo$/],
   ['POST', /^\/jobs\/[^/]+\/chat\/versions\/[^/]+\/rollback$/], ['POST', /^\/jobs\/[^/]+\/chat\/rollbacks\/[^/]+\/undo$/],
+  // Chat v2 (2026-12-16, plan section 6.5): chats, stop, a new page picture, edit, try again, thumbs, pictures.
+  ['GET', /^\/jobs\/[^/]+\/chats$/], ['POST', /^\/jobs\/[^/]+\/chats$/],
+  ['POST', /^\/jobs\/[^/]+\/chats\/[^/]+$/], ['DELETE', /^\/jobs\/[^/]+\/chats\/[^/]+$/],
+  ['POST', /^\/jobs\/[^/]+\/chat\/(stop|check)$/],
+  ['POST', /^\/jobs\/[^/]+\/chat\/messages\/[^/]+\/(edit|retry|feedback)$/],
+  ['POST', /^\/jobs\/[^/]+\/chat\/attachments$/],
+  ['GET', /^\/jobs\/[^/]+\/chat\/attachments\/[^/]+$/], ['DELETE', /^\/jobs\/[^/]+\/chat\/attachments\/[^/]+$/],
   ['GET', /^\/jobs\/[^/]+\/(reports|screenshots)\/.+$/],
   ['GET', /^\/settings$/],
   ['GET', /^\/stores$/], ['POST', /^\/stores$/], ['DELETE', /^\/stores\/[^/]+$/], ['POST', /^\/stores\/[^/]+\/test$/],
@@ -1242,6 +1249,8 @@ export function createFactoryRouter() {
     const answer = billingAnswer(error);
     response.status(answer.status).json(answer.payload);
   };
+  /** Chat v2 routes that step 0 only reserves (plan section 6.5): the build check runs, then 501. */
+  const chatNotBuilt = (response: Response) => { response.status(501).json({ error: 'Not built yet', code: 'NOT_BUILT' }); };
   router.get('/jobs/:id/chat', handle(async (request, response) => {
     const job = await jobFor(request, response);
     if (!job) return;
@@ -1253,6 +1262,8 @@ export function createFactoryRouter() {
     if (!job) return;
     try {
       const body = (request.body ?? {}) as Record<string, unknown>;
+      // Chat v2 step 0: pictures are not built yet. Refuse them, so none is dropped without a word.
+      if (Array.isArray(body.attachments) && body.attachments.length) { chatNotBuilt(response); return; }
       await askForChange(job, { text: body.text, page: body.page, pageName: body.pageName, part: body.part, screen: body.screen });
       response.status(202).json(await chatView(job));
     } catch (error) { chatError(response, error); }
@@ -1290,6 +1301,36 @@ export function createFactoryRouter() {
     try { await undoRollback(job, String(request.params.rollbackId)); response.json(await chatView(job)); }
     catch (error) { chatError(response, error); }
   }));
+
+  // --- Chat v2 (plan section 6.5): reserved by step 0, each answers 501 NOT_BUILT until agent A builds it.
+  // Every route checks the build first (jobFor: the build must belong to the account). The money routes
+  // (edit, retry) keep the passMissing check. Bodies: chat.ts AskInput, RetryInput, FeedbackInput,
+  // ChatUpdateInput, CheckInput. Answers: ChatView, ChatList, ChatAttachment (src/factory/api.ts).
+  const reserved = (money: boolean) => handle(async (request, response) => {
+    if (money && passMissing(response)) return;
+    const job = await jobFor(request, response);
+    if (!job) return;
+    chatNotBuilt(response);
+  });
+  router.get('/jobs/:id/chats', reserved(false));                                   // chat list, ?q= search → ChatList
+  router.post('/jobs/:id/chats', reserved(false));                                  // new chat → ChatView
+  router.post('/jobs/:id/chats/:chatId', reserved(false));                          // rename, set the model → ChatList
+  router.delete('/jobs/:id/chats/:chatId', reserved(false));                        // delete a chat → ChatList
+  router.post('/jobs/:id/chat/messages/:messageId/edit', reserved(true));           // edit and resend (rule A) → ChatView
+  router.post('/jobs/:id/chat/messages/:messageId/retry', reserved(true));          // Try again → ChatView
+  router.post('/jobs/:id/chat/messages/:messageId/feedback', reserved(false));      // thumbs → ChatView
+  router.post('/jobs/:id/chat/stop', reserved(false));                              // stop the run → ChatView
+  router.post('/jobs/:id/chat/check', reserved(false));                             // a new page picture (free) → ChatView
+  // The picture upload is a raw body (like /intake/upload): no body is read here. A refusal closes the
+  // connection, so the browser stops sending.
+  router.post('/jobs/:id/chat/attachments', handle(async (request, response) => {
+    const job = await jobFor(request, response);
+    if (!job) return;
+    response.setHeader('Connection', 'close');
+    chatNotBuilt(response);
+  }));                                                                               // ?chat=&name= → ChatAttachment
+  router.get('/jobs/:id/chat/attachments/:attachmentId', reserved(false));          // the picture file
+  router.delete('/jobs/:id/chat/attachments/:attachmentId', reserved(false));       // remove an unsent picture
 
   // --- Settings ---
   router.get('/settings', handle(async (_request, response) => {

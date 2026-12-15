@@ -1,0 +1,207 @@
+/* The build chat's thread and composer (chat/Thread.tsx, chat/Composer.tsx, chatText.tsx) and the
+   shared .bc-* parts (buttons, tags, links, the "now" dot, empty notes). Moved here unchanged from
+   build-chat.css on 2026-12-16 (chat v2 step 0), so the shell and the thread have their own CSS files.
+   Uses the workspace tokens set on .cw in build-chat.css (--cw-*, --bc-now). */
+.bc-live { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--bc-now); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bc-now) 35%, transparent); animation: bc-pulse 1.4s ease-in-out infinite; }
+@keyframes bc-pulse { 50% { opacity: .45; } }
+
+/* ── Thread ── */
+.bc-thread { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 20px 12px; display: flex; flex-direction: column; gap: 16px; scrollbar-gutter: stable; }
+.bc-thread > * { animation: bc-in .16s ease-out; }
+@keyframes bc-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+.bc-empty { margin: 0; padding: 18px; font-size: 13.5px; line-height: 1.5; color: var(--cw-muted); text-align: center; }
+.bc-empty p { margin: 0 0 10px; }
+.bc-empty--pane { margin: auto; max-width: 42ch; }
+.bc-note { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--cw-bubble); font-size: 12.5px; line-height: 1.45; color: var(--cw-ink); }
+
+.bc-intro { display: flex; flex-direction: column; gap: 8px; }
+.bc-intro__title { margin: 0; font-size: 15px; font-weight: 650; }
+.bc-intro ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 3px; font-size: 13.5px; line-height: 1.5; color: var(--cw-muted); }
+.bc-sugg { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.bc-sugg h4 { width: 100%; margin: 0; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--cw-muted); }
+.bc-sugg button {
+  max-width: 100%; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--cw-line); background: var(--cw-bg);
+  font-size: 12.5px; color: var(--cw-ink); text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.bc-sugg button:hover:not(:disabled) { background: var(--cw-bubble); }
+.bc-sugg button:disabled { opacity: .55; cursor: default; }
+
+.bc-msg { align-self: flex-end; max-width: 85%; padding: 10px 13px; border-radius: 14px 14px 4px 14px; background: var(--cw-bubble); color: var(--cw-ink); }
+.bc-msg p { margin: 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bc-msg .bc-part { margin-bottom: 6px; }
+.bc-part {
+  display: inline-flex; align-items: center; gap: 5px; max-width: 100%;
+  padding: 2px 8px; border-radius: 999px; border: 1px solid var(--cw-line); background: var(--cw-bg);
+  font-size: 12px; font-weight: 600; color: var(--cw-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.bc-part svg { width: 13px; height: 13px; flex: none; }
+
+.bc-ai { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 0; }
+.bc-who { font-size: 12px; font-weight: 600; color: var(--cw-muted); }
+.bc-ai > .bc-tag { align-self: flex-start; }
+.bc-reply { display: flex; flex-direction: column; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.bc-reply p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--cw-ink); }
+.bc-reply ul { display: flex; flex-direction: column; gap: 4px; margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.55; list-style: disc; }
+.bc-reply b { font-weight: 650; }
+.bc-tools { display: flex; gap: 2px; margin-top: -2px; }
+.bc-icon {
+  display: inline-grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 7px;
+  background: none; color: var(--cw-muted); cursor: pointer;
+}
+.bc-icon:hover { background: var(--cw-bubble); color: var(--cw-ink); }
+.bc-icon svg { width: 15px; height: 15px; }
+
+/* "What it changed": one quiet line that opens to the files. */
+.bc-did { font-size: 13px; color: var(--cw-muted); }
+.bc-did summary { display: flex; align-items: center; gap: 7px; min-width: 0; cursor: pointer; list-style: none; }
+.bc-did summary::-webkit-details-marker { display: none; }
+.bc-did summary span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bc-did summary:hover { color: var(--cw-ink); }
+.bc-did svg { width: 15px; height: 15px; flex: none; }
+.bc-did[open] summary { margin-bottom: 8px; }
+
+.bc-row { display: grid; grid-template-columns: 15px minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 8px 0; border-top: 1px solid var(--cw-line); font-size: 13px; line-height: 1.45; color: var(--cw-muted); }
+.bc-row svg { width: 15px; height: 15px; margin-top: 1px; }
+.bc-row > span:not(.bc-meta):not(.bc-tag) { min-width: 0; overflow-wrap: anywhere; }
+.bc-row.is-live { display: flex; }
+.bc-row.is-bad { color: var(--mm-amber, #9a5d08); }
+.bc-row.is-live { border-top: 0; padding: 0; }
+
+.bc-undo { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; padding: 4px 8px; font-size: 13px; color: var(--cw-muted); text-align: center; }
+.bc-undo svg { width: 15px; height: 15px; flex: none; }
+
+/* Plan card */
+.bc-card { border: 1px solid var(--cw-line); border-radius: 12px; background: var(--card, var(--cw-bg)); overflow: hidden; }
+.bc-card__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--cw-line); }
+.bc-card__body { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.bc-card__body p { margin: 0; font-size: 14px; line-height: 1.5; }
+.bc-card__title { font-weight: 650; overflow-wrap: anywhere; }
+.bc-sub { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--cw-muted); }
+.bc-tag {
+  display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px;
+  border: 1px solid var(--cw-line); background: var(--cw-bg);
+  font-size: 12px; font-weight: 600; color: var(--cw-ink); white-space: nowrap;
+}
+.bc-tag svg { width: 12px; height: 12px; }
+.bc-tag--bad { color: var(--mm-red, #c13636); background: var(--mm-red-bg, #fbe8e8); border-color: transparent; }
+.bc-tag--now { color: var(--bc-now-ink); background: var(--bc-now); border-color: var(--cl-signal-edge, rgba(12, 12, 13, .3)); }
+.bc-meta { font-size: 12px; font-weight: 600; color: var(--cw-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bc-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.bc-files { display: flex; flex-wrap: wrap; gap: 6px; }
+.bc-files code { padding: 2px 7px; border-radius: 6px; background: var(--cw-bubble); color: var(--cw-ink); font-size: 12px; overflow-wrap: anywhere; }
+.bc-warn { display: flex; gap: 6px; align-items: flex-start; margin: 0; font-size: 12.5px !important; line-height: 1.45; color: var(--mm-amber, #9a5d08) !important; }
+.bc-warn svg, .bc-blocked svg { width: 14px; height: 14px; flex: none; margin-top: 2px; }
+.bc-cost { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; padding: 8px 10px; border-radius: 8px; background: var(--cw-bubble); font-size: 13px; color: var(--cw-muted); font-variant-numeric: tabular-nums; }
+.bc-cost b { color: var(--cw-ink); }
+.bc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.bc-btn {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px;
+  border: 1px solid var(--cw-line); border-radius: 8px; background: var(--cw-bg); color: var(--cw-ink);
+  font-size: 13px; font-weight: 650; white-space: nowrap; cursor: pointer;
+}
+.bc-btn:hover:not(:disabled) { background: var(--cw-bubble); }
+.bc-btn:disabled { opacity: .5; cursor: default; }
+.bc-btn svg { width: 14px; height: 14px; }
+.bc-btn small { margin-left: 2px; padding: 1px 6px; border-radius: 999px; background: var(--cw-bubble); color: var(--cw-muted); font-size: 11px; font-weight: 700; }
+.bc-btn--main { border-color: transparent; background: var(--cl-action, #0c0c0d); color: var(--cl-action-ink, #fff); }
+.bc-btn--main:hover:not(:disabled) { background: var(--cl-action-hover, #2a2a2d); }
+.bc-link {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 2px; border: 0; background: none;
+  font-size: 13px; font-weight: 600; color: var(--cw-ink); text-decoration: underline; text-underline-offset: 3px;
+  text-decoration-color: var(--cw-line); cursor: pointer; white-space: nowrap;
+}
+.bc-link:hover:not(:disabled) { text-decoration-color: currentColor; }
+.bc-link:disabled { opacity: .5; cursor: default; }
+.bc-link svg { width: 14px; height: 14px; }
+.bc-link[aria-pressed='true'] { text-decoration-color: currentColor; }
+
+.bc-working { display: flex; gap: 10px; align-items: flex-start; }
+.bc-working .bc-live { flex: none; margin-top: 6px; }
+.bc-working p { margin: 0; font-size: 12.5px !important; line-height: 1.5; color: var(--cw-muted) !important; overflow-wrap: anywhere; }
+.bc-spin { animation: bc-spin 1s linear infinite; }
+@keyframes bc-spin { to { transform: rotate(360deg); } }
+
+/* Version card (V1 as built, V2, V3…) and the Theme files card. */
+.bc-ver { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 12px; padding: 12px; border: 1px solid var(--cw-line); border-radius: 12px; background: var(--card, var(--cw-bg)); }
+.bc-ver__icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 9px; background: var(--cw-bubble); color: var(--cw-muted); }
+.bc-ver__icon svg { width: 18px; height: 18px; }
+.bc-ver.is-current { border-color: color-mix(in srgb, var(--cw-ink) 45%, var(--cw-line)); }
+.bc-ver.is-current .bc-ver__icon { background: var(--bc-now); color: var(--bc-now-ink); }
+.bc-ver.is-undone { background: transparent; }
+.bc-ver.is-undone .bc-ver__title, .bc-ver.is-undone .bc-ver__sub { color: var(--cw-muted); }
+.bc-ver.is-shown { box-shadow: 0 0 0 2px var(--cw-ink); }
+.bc-ver__main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.bc-ver__name { display: flex; align-items: center; gap: 7px; min-width: 0; margin: 0; }
+.bc-ver__title { min-width: 0; overflow: hidden; font-size: 14px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.bc-vtag { flex: none; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--cw-line); color: var(--cw-muted); font: 700 11px/1.4 var(--mm-mono, ui-monospace, monospace); }
+.bc-now { flex: none; padding: 1px 7px; border-radius: 999px; background: var(--bc-now); color: var(--bc-now-ink); font-size: 11.5px; font-weight: 700; }
+.bc-ver__name .bc-tag { flex: none; padding: 0 7px; font-size: 11.5px; color: var(--cw-muted); }
+.bc-ver__sub { margin: 0; overflow: hidden; font-size: 12.5px; color: var(--cw-muted); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.bc-ver__line { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--cw-muted); overflow-wrap: anywhere; }
+.bc-ver__line svg { width: 13px; height: 13px; flex: none; }
+.bc-ver__line b { color: var(--cw-ink); font-weight: 650; }
+.bc-result { display: block; font-variant-numeric: tabular-nums; }
+.bc-ver__lock { display: flex; align-items: flex-start; gap: 6px; margin: 2px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--cw-muted); }
+.bc-ver__lock svg { width: 13px; height: 13px; flex: none; margin-top: 2px; }
+.bc-ver .bc-actions { margin-top: 8px; }
+.bc-ver--files { margin-top: -4px; }
+
+/* ── Composer ── */
+.bc-composer { display: flex; flex-direction: column; gap: 8px; padding: 10px 20px 16px; }
+.bc-blocked { display: flex; gap: 6px; margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--cw-muted); }
+.bc-box {
+  display: flex; flex-direction: column; gap: 6px; padding: 10px 10px 8px 12px;
+  border: 1px solid var(--input, var(--cw-line)); border-radius: 16px; background: var(--card, var(--cw-bg));
+}
+.bc-box:focus-within { border-color: var(--cw-ink); }
+.bc-box.is-off { background: var(--cw-bubble); border-color: var(--cw-line); }
+.bc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.bc-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; height: 24px; padding: 0 8px; border-radius: 999px; background: var(--cw-bubble); font-size: 12px; font-weight: 600; color: var(--cw-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bc-chip svg { width: 13px; height: 13px; flex: none; }
+.bc-chip.is-part { padding-right: 2px; background: color-mix(in srgb, var(--bc-now) 40%, var(--cw-bg)); }
+.bc-x { display: inline-grid; place-items: center; width: 20px; height: 20px; border: 0; border-radius: 999px; background: none; color: inherit; cursor: pointer; }
+.bc-x:hover { background: color-mix(in srgb, var(--cw-ink) 10%, transparent); }
+.bc-x svg { width: 12px; height: 12px; }
+.bc-box textarea {
+  width: 100%; min-height: 24px; max-height: 200px; resize: none; padding: 2px 0; border: 0; outline: 0; background: transparent;
+  font: inherit; font-size: 14.5px; line-height: 1.5; color: var(--cw-ink);
+}
+.bc-box textarea::placeholder { color: var(--cw-muted); }
+/* The app's form rules paint every textarea; the composer box carries the colour instead. */
+.bc-box textarea { background-color: transparent !important; }
+.bc-box textarea:disabled { cursor: not-allowed; }
+.bc-box__row { display: flex; align-items: center; gap: 8px; }
+.bc-hint { flex: 1; min-width: 0; font-size: 12px; line-height: 1.35; color: var(--cw-muted); }
+.bc-round {
+  display: inline-grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0;
+  border: 0; border-radius: 999px; background: var(--cl-action, #0c0c0d); color: var(--cl-action-ink, #fff); cursor: pointer;
+}
+.bc-round:hover:not(:disabled) { background: var(--cl-action-hover, #2a2a2d); }
+.bc-round:disabled { background: color-mix(in srgb, var(--cw-ink) 14%, var(--cw-bg)); color: var(--cw-muted); cursor: default; }
+.bc-round svg { width: 18px; height: 18px; }
+.bc-round--ghost { width: 30px; height: 30px; border: 1px solid var(--cw-line); background: transparent; color: var(--cw-ink); }
+.bc-round--ghost:hover:not(:disabled) { background: var(--cw-bubble); }
+.bc-round--ghost:disabled { background: transparent; }
+.bc-dot-spin { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: bc-spin .8s linear infinite; }
+.bc-plus { position: relative; }
+.bc-menu {
+  position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 5; width: min(340px, calc(100vw - 48px)); padding: 6px;
+  border: 1px solid var(--cw-line); border-radius: 12px; background: var(--card, var(--cw-bg)); box-shadow: var(--mm-float, 0 16px 40px -16px rgba(12, 12, 13, .22));
+}
+.bc-menu button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--cw-ink); font-size: 13px; text-align: left; cursor: pointer; }
+.bc-menu button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bc-menu button:hover { background: var(--cw-bubble); }
+.bc-menu svg { width: 15px; height: 15px; flex: none; color: var(--cw-muted); }
+.bc-menu__head { margin: 6px 10px 2px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--cw-muted); }
+
+@media (max-width: 839px) {
+  .bc-thread { padding: 14px 14px 10px; }
+  .bc-composer { padding: 8px 12px 12px; }
+}
+
+/* Calm (Settings → Animations off) and reduced motion: nothing moves. */
+:root[data-motion='off'] .bc-thread > *, :root[data-motion='off'] .bc-live,
+:root[data-motion='off'] .bc-spin, :root[data-motion='off'] .bc-dot-spin { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .bc-thread > *, .bc-live, .bc-spin, .bc-dot-spin { animation: none; }
+}

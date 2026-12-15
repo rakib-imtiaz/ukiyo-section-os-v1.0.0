@@ -81,8 +81,10 @@ export function undoLine(change: ChatChange, versions: ChatVersion[]): string {
   return of != null ? `Undid V${of}. The files are back as before it.` : 'Undone. The files are back as before this change.';
 }
 
-/** What the chat cost so far: every plan and every apply, as the person pays it. */
-export function chatTotal(view: Pick<ChatView, 'proposals' | 'changes'>, spentOf: (run: RunCost) => number): number {
+/** What the chat cost so far: every plan and every apply, as the person pays it. A v2 server sends
+ *  `spent` (all chats of the build; `proposals` then holds the open chat only), and it wins. */
+export function chatTotal(view: Pick<ChatView, 'proposals' | 'changes'> & Partial<Pick<ChatView, 'spent'>>, spentOf: (run: RunCost) => number): number {
+  if (view.spent) return Math.round(spentOf(view.spent) * 100) / 100;
   let total = 0;
   for (const proposal of Object.values(view.proposals)) {
     if (proposal.planCost) total += spentOf(proposal.planCost);

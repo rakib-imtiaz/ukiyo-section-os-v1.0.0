@@ -74,4 +74,18 @@ describe('theme zip export', () => {
     expect(hostedRouteAllowed('POST', '/jobs/abc/chat/versions/c1/c2/rollback')).toBe(false);
     expect(hostedRouteAllowed('POST', '/jobs/abc/chat/rollbacks/c456/redo')).toBe(false);
   });
+
+  it('opens the chat v2 routes to a signed-in web account, and nothing next to them (2026-12-16)', () => {
+    for (const [method, route] of [
+      ['GET', '/jobs/abc/chats'], ['POST', '/jobs/abc/chats'], ['POST', '/jobs/abc/chats/k1'], ['DELETE', '/jobs/abc/chats/k1'],
+      ['POST', '/jobs/abc/chat/stop'], ['POST', '/jobs/abc/chat/check'],
+      ['POST', '/jobs/abc/chat/messages/m1/edit'], ['POST', '/jobs/abc/chat/messages/m1/retry'], ['POST', '/jobs/abc/chat/messages/m1/feedback'],
+      ['POST', '/jobs/abc/chat/attachments'], ['GET', '/jobs/abc/chat/attachments/a1'], ['HEAD', '/jobs/abc/chat/attachments/a1'], ['DELETE', '/jobs/abc/chat/attachments/a1'],
+    ]) expect(hostedRouteAllowed(method, route)).toBe(true);
+    for (const [method, route] of [
+      ['POST', '/jobs/abc/chat/unknown'], ['GET', '/jobs/abc/chat/stop'], ['DELETE', '/jobs/abc/chats'], ['PUT', '/jobs/abc/chats/k1'],
+      ['POST', '/jobs/abc/chat/messages/m1/delete'], ['POST', '/jobs/abc/chat/attachments/a1'], ['GET', '/jobs/abc/chat/attachments/a1/../../x'],
+      ['GET', '/jobs/abc/chats/k1/messages'],
+    ]) expect(hostedRouteAllowed(method, route)).toBe(false);
+  });
 });
