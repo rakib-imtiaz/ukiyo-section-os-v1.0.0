@@ -180,6 +180,20 @@ interface EffectsCapture { effects: unknown[] }
 
 const issueRef = (issue: QaIssue) => ({ kind: issue.kind, page: issue.page, title: issue.title });
 
+/**
+ * Pages whose React side showed the home page (capture-lib.mjs checkRightPage, 2026-12-16) are left
+ * out of the score. When they are more than half of the pages, the check has no score and no fix
+ * round runs, as in the local check (section-compare.mjs). The Cloud fails a check only when NO page
+ * was read, so with 9 of 10 pages left out it would score the home page alone.
+ */
+export function homeLookalikeFailure(routes: unknown[]): string | null {
+  const entries = (Array.isArray(routes) ? routes : []).filter((entry): entry is { shopifyPath?: unknown; react?: { showsHome?: unknown } } => Boolean(entry) && typeof entry === 'object');
+  const attempted = entries.filter((entry) => typeof entry.shopifyPath === 'string' && entry.shopifyPath);
+  const lookalikes = attempted.filter((entry) => entry.react?.showsHome === true);
+  if (!attempted.length || lookalikes.length / attempted.length <= 0.5) return null;
+  return `the check could not read the React site on ${lookalikes.length} of ${attempted.length} pages (the React site shows its home page for this route)`;
+}
+
 /** Capture → Cloud scoring → reports, for one iteration. */
 export async function runQaCloudPipeline(options: QaCloudOptions): Promise<QaCloudResult> {
   const { workspace, iteration } = options;
@@ -204,6 +218,12 @@ export async function runQaCloudPipeline(options: QaCloudOptions): Promise<QaClo
   let sections: SectionsReport | null = null;
   if (runSections) {
     const captured = await capture<SectionsCapture>(options, 'sections', logPath);
+    const lookalikes = homeLookalikeFailure(captured.routes);
+    if (lookalikes) {
+      const failedRelative = path.join('qa', 'reports', 'factory', `qa-summary-${iteration}.capture-failed.md`);
+      await writeFile(path.join(workspace, failedRelative), `# QA summary — iteration ${iteration}\n\n> **CHECK FAILED:** ${lookalikes}. This check has no score, and no fix round runs on it.\n`);
+      throw new QaCaptureError(`QA capture failed — ${lookalikes}`, failedRelative);
+    }
     const scored = await callCloud<{ report: SectionsReport; markdown: string }>(options, '/v1/qa/sections', {
       buildRef: options.buildRef, iter: iteration, reactBase: captured.reactBase, shopifyBase: captured.shopifyBase, routes: captured.routes,
     }, sizes, logPath);

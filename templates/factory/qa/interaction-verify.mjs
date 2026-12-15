@@ -250,6 +250,7 @@ for (const [routeIndex, route] of routes.entries()) {
     const savedRoute = clickCache?.byRoute?.[route] ?? null;
     if (!savedRoute) {
       const reactNav = await gotoRoute(reactPage, REACT_BASE, route, {});
+      if (reactNav.showsHome) { pageResult.status = 'not_checked'; pageResult.reason = reactNav.reason; pages.push(pageResult); writeProgress('clicks', routeIndex + 1, routes.length); continue; }
       if (!reactNav.ok) { pageResult.status = 'unreachable'; pages.push(pageResult); writeProgress('clicks', routeIndex + 1, routes.length); continue; }
       await dismissOverlays(reactPage);
       await settle(reactPage, { quietMs: 600 });

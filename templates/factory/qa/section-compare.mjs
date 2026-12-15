@@ -210,6 +210,14 @@ for (const [routeIndex, route] of routes.entries()) {
       reactHealth = cached.health;
     } else {
       const reactNav = await gotoRoute(reactPage, REACT_BASE, route, {});
+      // The React site shows its home page for this page and has no link to it (qa-shared.mjs
+      // checkRightPage): not compared, never scored against the home page (Warrior Council, 2026-12-15).
+      if (reactNav.showsHome) {
+        pageResult.status = 'not_checked'; pageResult.reason = reactNav.reason; pageResult.unreadable = true;
+        pages.push(pageResult); await context.close(); progress('sections', routeIndex + 1, routes.length);
+        console.log(`  ${route}: not checked (${pageResult.reason})`);
+        continue;
+      }
       if (!reactNav.ok) { pageResult.status = 'unreachable'; pageResult.reason = `react route HTTP ${reactNav.status}`; pages.push(pageResult); await context.close(); progress('sections', routeIndex + 1, routes.length); continue; }
       await dismissOverlays(reactPage);
       await settle(reactPage);

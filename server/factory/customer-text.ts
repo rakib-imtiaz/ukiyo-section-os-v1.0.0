@@ -55,6 +55,8 @@ export function storePasswordRebuild(job: { status_detail?: string | null; deliv
 }
 
 /** A check that could not open most pages of the customer's website. */
+/** The capture-health guard stopped a check because most pages of the website showed its home page. */
+export const HOSTED_CHECK_FAILED_HOME = 'The check could not find most pages of your website: their addresses open your home page instead. So it gave no score, and no fix round ran. Nothing was charged for it. Your theme\'s pages are built: press Preview draft theme to look at them.';
 export const HOSTED_CHECK_FAILED_SITE = 'The check could not open most pages of your website, so it gave no score and no fix round ran. Nothing was charged for it. Make sure your website is online, then press Run check.';
 /** A build without the website's source files. */
 export const HOSTED_SOURCE_MISSING = 'This build needs your website\'s files: a .zip of its source code. Start a new build and add the .zip in the first step.';
@@ -74,6 +76,7 @@ export function hostedDetail(text: string | null): string | null {
   // The engine (or its key) could not start: nothing the customer can fix, and no vendor names.
   if (/Anthropic|API key|Claude CLI|Cannot launch/i.test(text)) return 'The AI engine could not start. Press Retry in a few minutes.';
   // The capture-health guard stopped a check (qa.ts / qa-cloud.ts): no score, no fix round, no charge.
+  if (/QA capture failed — the check could not read the React site.*shows its home page/i.test(text)) return HOSTED_CHECK_FAILED_HOME;
   if (/QA capture failed — the check could not read the React site/i.test(text)) return HOSTED_CHECK_FAILED_SITE;
   if (/QA capture failed/i.test(text) && STORE_PASSWORD_STOP.test(text)) return HOSTED_CHECK_STORE_PASSWORD;
   if (text.startsWith('Waiting for the store password')) return text;

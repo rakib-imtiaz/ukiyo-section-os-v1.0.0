@@ -68,7 +68,8 @@ async function captureSections() {
       const shopifyPage = await context.newPage();
 
       const reactNav = await gotoRoute(reactPage, REACT_BASE, route, {});
-      if (!reactNav.ok) { entry.react = { ok: false, status: reactNav.status }; continue; }
+      // showsHome: the React site shows its home page here (capture-lib.mjs checkRightPage); not compared.
+      if (!reactNav.ok) { entry.react = { ok: false, status: reactNav.status, ...(reactNav.showsHome ? { showsHome: true } : {}) }; continue; }
       await dismissOverlays(reactPage);
       await settle(reactPage);
       entry.react = { ok: true, status: reactNav.status, health: await pageHealth(reactPage, { status: reactNav.status }), layout: await dumpLayout(reactPage) };
@@ -132,7 +133,7 @@ async function captureInventory() {
     if (!shopifyPath) { captured.push(entry); continue; }
     try {
       const reactNav = await gotoRoute(reactPage, REACT_BASE, route, {});
-      if (!reactNav.ok) { entry.react = { ok: false, status: reactNav.status }; continue; }
+      if (!reactNav.ok) { entry.react = { ok: false, status: reactNav.status, ...(reactNav.showsHome ? { showsHome: true } : {}) }; continue; }
       await dismissOverlays(reactPage);
       await settle(reactPage, { quietMs: 600 });
       entry.react = { ok: true, status: reactNav.status, health: await pageHealth(reactPage, { status: reactNav.status }) };

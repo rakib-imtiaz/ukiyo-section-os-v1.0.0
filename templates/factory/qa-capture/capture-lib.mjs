@@ -142,10 +142,14 @@ const HTML_FILE = /\.html?$/i;
 export function parseReactAddresses(inventory) {
   const toAddress = new Map();
   const toRoute = new Map();
+  const names = new Map();
   const pages = Array.isArray(inventory?.pages) ? inventory.pages : [];
+  for (const page of pages) {
+    if (typeof page?.route === 'string' && typeof page?.name === 'string' && page.name.trim()) names.set(page.route, page.name.trim());
+  }
   const fileOf = (page) => String(page?.react_file ?? '').trim().replace(/\\/g, '/').replace(/^\.\//, '').replace(/^react_files\//, '');
   const homeFile = fileOf(pages.find((page) => page?.route === '/'));
-  if (!HTML_FILE.test(homeFile)) return { toAddress, toRoute };
+  if (!HTML_FILE.test(homeFile)) return { toAddress, toRoute, names };
   const slash = homeFile.lastIndexOf('/');
   const prefix = slash < 0 ? '' : homeFile.slice(0, slash + 1);   // "app/"
   for (const page of pages) {
@@ -157,7 +161,7 @@ export function parseReactAddresses(inventory) {
     toAddress.set(route, address);
     toRoute.set(address, route);
   }
-  return { toAddress, toRoute };
+  return { toAddress, toRoute, names };
 }
 
 let reactAddressMap = null;
@@ -167,8 +171,31 @@ export function reactAddresses() {
     let inventory = null;
     try { inventory = JSON.parse(readFileSync(path.join(ROOT, 'qa', 'state', 'inventory.json'), 'utf8')); } catch { /* no inventory: no addresses */ }
     reactAddressMap = parseReactAddresses(inventory);
+    // Addresses an earlier check learned from the home page's links (checkRightPage).
+    let learned = {};
+    try { learned = JSON.parse(readFileSync(learnedAddressesFile(), 'utf8')) ?? {}; } catch { /* none yet */ }
+    for (const [route, address] of Object.entries(learned)) {
+      if (typeof address !== 'string' || !route.startsWith('/') || reactAddressMap.toAddress.has(route)) continue;
+      reactAddressMap.toAddress.set(route, address);
+      if (!reactAddressMap.toRoute.has(address)) reactAddressMap.toRoute.set(address, route);
+    }
   }
   return reactAddressMap;
+}
+
+const learnedAddressesFile = () => path.join(ROOT, 'qa', 'state', 'react-addresses.json');
+
+/** Keep an address learned from the home page's links, for this check and the next ones (a workspace only). */
+function learnAddress(route, address) {
+  const { toAddress, toRoute } = reactAddresses();
+  toAddress.set(route, address);
+  if (!toRoute.has(address)) toRoute.set(address, route);
+  if (!existsSync(path.dirname(learnedAddressesFile()))) return;   // not a build workspace (tests)
+  try {
+    let saved = {};
+    try { saved = JSON.parse(readFileSync(learnedAddressesFile(), 'utf8')) ?? {}; } catch { /* first one */ }
+    writeFileSync(learnedAddressesFile(), JSON.stringify({ ...saved, [route]: address }, null, 2));
+  } catch { /* the next check learns it again */ }
 }
 
 /** For tests: use these addresses instead of the workspace's (null: read the workspace again). */
@@ -177,21 +204,148 @@ export function setReactAddresses(inventory) {
 }
 
 /**
- * The route of a React link or address on an .html site: "/pages/about.html", "pages/about.html" and
+ * The route of a React link or address on an .html site (or one learned from the home page's links): "/pages/about.html", "pages/about.html" and
  * (from another page in /pages/) "about.html" are "/about"; "index.html" is "/". Null when unknown.
  */
 export function routeOfReactAddress(href, addresses = reactAddresses()) {
   if (!addresses.toRoute.size || typeof href !== 'string') return null;
   const clean = href.split(/[?#]/)[0].replace(/^(?:\.\.?\/)+/, '').replace(/^\//, '');
+  const learned = addresses.toRoute.get(`/${clean}`);
+  if (learned) return learned;
   if (!HTML_FILE.test(clean)) return null;
   if (/^index\.html?$/i.test(clean)) return '/';
-  const exact = addresses.toRoute.get(`/${clean}`);
-  if (exact) return exact;
   const ends = [...addresses.toRoute].filter(([address]) => address.endsWith(`/${clean}`));
   return ends.length === 1 ? ends[0][1] : null;
 }
 
 const isReactBase = (base) => Boolean(process.env.REACT_BASE) && baseKey(base) === baseKey(process.env.REACT_BASE);
+
+/*
+ * Never score a page against the wrong page of the React site (Warrior Council, 2026-12-15). A page
+ * that shows the home page (same title, same first heading, mostly the same text) IS the home page,
+ * whatever its address answers. That site's scripts change some words on every load, so the old
+ * "95% the same text" test missed it (87%; its real pages are 40% like the home page). Then the page
+ * is looked for through the home page's own link to it (the link's address ends like the route, or
+ * its text is the page's name). When there is none, the page is not compared ({ ok: false,
+ * showsHome: true }): it is left out of the score, and a check that cannot read more than half of the
+ * pages gives no score and runs no fix round.
+ * (Same rule in templates/factory/qa/qa-shared.mjs and templates/factory/qa-capture/capture-lib.mjs.)
+ */
+export const SHOWS_HOME_REASON = 'the React site shows its home page for this route';
+const sameWords = (text) => String(text ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+
+/** Word overlap of two texts, 0..1 (Dice over word sets). */
+export function wordOverlap(textA, textB) {
+  const words = (text) => new Set(String(text ?? '').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
+  const a = words(textA);
+  const b = words(textB);
+  if (!a.size || !b.size) return 0;
+  let shared = 0;
+  for (const word of a) if (b.has(word)) shared++;
+  return (2 * shared) / (a.size + b.size);
+}
+
+/** True when a page ({ title, heading, text }) is the home page again. */
+export function looksLikeHome(identity, home) {
+  if (!identity || !home) return false;
+  if (sameWords(identity.title) !== sameWords(home.title)) return false;
+  const heading = sameWords(identity.heading);
+  if (heading !== sameWords(home.heading)) return false;
+  if (!heading && !sameWords(identity.title)) return false;   // nothing to tell them apart by: never guess
+  return wordOverlap(identity.text, home.text) >= (heading ? 0.6 : 0.8);
+}
+
+/** The words of a page name or link text, for comparing: "06About" and "About" are "about". */
+const nameWords = (text) => String(text ?? '').toLowerCase().replace(/^[\s\d.:-]+/, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/^the /, '');
+
+/**
+ * The home page's link to a route, as an address on the site ("/pages/about.html", "/#/about"), or
+ * null. links: [{ href (absolute), text }]. A link whose address ends like the route ("about.html"
+ * for "/about") wins over one whose text is the page's name.
+ */
+export function pickPageLink(links, { base, route, name }) {
+  let site;
+  try { site = new URL(base); } catch { return null; }
+  const homePath = site.pathname.replace(/\/$/, '') || '/';
+  const routePath = route.replace(/\/$/, '') || '/';
+  const slug = (routePath.split('/').filter(Boolean).pop() ?? '').toLowerCase();
+  const wanted = nameWords(name ?? slug.replace(/[-_]+/g, ' '));
+  let best = null;
+  for (const link of Array.isArray(links) ? links : []) {
+    let url;
+    try { url = new URL(link?.href); } catch { continue; }
+    if (url.origin !== site.origin) continue;
+    const hashRoute = url.hash.startsWith('#/') ? url.hash.slice(1).split('?')[0] : '';
+    const pathOnly = url.pathname.replace(/\/$/, '') || '/';
+    if (!hashRoute && (pathOnly === homePath || /\/index\.html?$/i.test(pathOnly) && pathOnly.replace(/\/index\.html?$/i, '') === homePath.replace(/\/$/, ''))) continue;
+    if (!hashRoute && pathOnly === routePath) continue;   // the address that already showed the home page
+    const last = ((hashRoute || url.pathname).split('/').filter(Boolean).pop() ?? '').toLowerCase().replace(/\.html?$/i, '');
+    const score = (slug && last === slug ? 2 : 0) + (wanted && nameWords(link?.text) === wanted ? 1 : 0);
+    if (score && (!best || score > best.score)) best = { score, target: hashRoute ? `/#${hashRoute}` : url.pathname };
+  }
+  return best?.target ?? null;
+}
+
+const homeInfo = new Map();     // site → { identity, links } of its home page
+const routeVerdict = new Map(); // site|route → 'own' | 'home'
+
+/** For tests: forget what was learned about sites and their pages. */
+export function resetPageGuards() { homeInfo.clear(); routeVerdict.clear(); }
+
+async function pageIdentity(page) {
+  const read = () => page.evaluate(() => {
+    const clean = (text) => (text ?? '').replace(/\s+/g, ' ').trim();
+    const heading = document.querySelector('h1') || document.querySelector('h2');
+    const root = document.querySelector('main') || document.body;
+    return { title: clean(document.title).slice(0, 200), heading: clean(heading?.textContent).slice(0, 200), text: clean(root?.innerText).slice(0, 20000) };
+  }).catch(() => null);
+  await page.waitForTimeout(1200);   // let a single-page app draw
+  const first = await read();
+  if (first && (first.heading || first.text.length >= 200)) return first;
+  await page.waitForTimeout(2500);   // still nearly empty: a slow app (else a home look-alike reads as "its own page")
+  return read();
+}
+
+async function homeInfoOf(page, base) {
+  const key = baseKey(base);
+  if (!homeInfo.has(key)) {
+    const home = await page.context().newPage();
+    try {
+      await home.goto(base, { waitUntil: 'domcontentloaded', timeout: 45_000 });
+      const identity = await pageIdentity(home);
+      const links = await home.evaluate(() => [...document.querySelectorAll('a[href]')].slice(0, 600)
+        .map((a) => ({ href: a.href, text: (a.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 80) }))).catch(() => []);
+      homeInfo.set(key, { identity, links });
+    } catch { homeInfo.set(key, null); }
+    finally { await home.close().catch(() => {}); }
+  }
+  return homeInfo.get(key);
+}
+
+/** After a React page was opened: is it really that page? Else its own link, else "not compared". */
+async function checkRightPage(page, base, route, result) {
+  const key = `${baseKey(base)}|${route}`;
+  const verdict = routeVerdict.get(key);
+  if (verdict === 'own') return result;
+  if (verdict === 'home') return { ok: false, status: result.status, showsHome: true, reason: SHOWS_HOME_REASON };
+  const home = await homeInfoOf(page, base);
+  if (!home?.identity) return result;
+  if (result.ok && !looksLikeHome(await pageIdentity(page), home.identity)) { routeVerdict.set(key, 'own'); return result; }
+  const target = pickPageLink(home.links, { base, route, name: reactAddresses().names.get(route) });
+  if (target) {
+    const response = await page.goto(new URL(target, `${baseKey(base)}/`).href, { waitUntil: 'domcontentloaded', timeout: 45_000 }).catch(() => null);
+    if (response && response.status() !== 404 && !looksLikeHome(await pageIdentity(page), home.identity)) {
+      learnAddress(route, target);   // the next load opens it directly
+      routeVerdict.set(key, 'own');
+      console.warn(`[qa] ${route}: "${route}" on the React site shows its home page; using its own link ${target}`);
+      return { ok: true, status: response.status() };
+    }
+  }
+  if (!result.ok) return result;   // did not open, and no link to it: unreachable, as before
+  routeVerdict.set(key, 'home');
+  console.warn(`[qa] ${route}: not compared (${SHOWS_HOME_REASON})`);
+  return { ok: false, status: result.status, showsHome: true, reason: SHOWS_HOME_REASON };
+}
 
 /** What a page shows, for "is this the home page again?": its headings and how many sections it has.
  *  (Not its running text: sliders and counters made the same page read differently.) */
@@ -225,7 +379,13 @@ export function usesHashRouting(base) {
 }
 
 /** Navigate to a route; a non-home route that 404s (client-side routing) is reached by clicking its nav link. */
-export async function gotoRoute(page, base, route, { password } = {}) {
+export async function gotoRoute(page, base, route, options = {}) {
+  const result = await openRoute(page, base, route, options);
+  if (route === '/' || !isReactBase(base)) return result;
+  return checkRightPage(page, base, route, result);
+}
+
+async function openRoute(page, base, route, { password } = {}) {
   // An .html site: open the page's own file ("/pages/about.html"), not "/about" (see parseReactAddresses).
   const address = route !== '/' && isReactBase(base) ? reactAddresses().toAddress.get(route) : undefined;
   if (address) {
