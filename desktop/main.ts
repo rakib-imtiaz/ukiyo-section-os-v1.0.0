@@ -12,6 +12,7 @@ import { ServerHost } from './server-host';
 import { Account, cloudConfigFrom, friendlyMessage, isTransient, type CloudAccount, type CloudFailure, type HeartbeatResult } from './account';
 import { checkForUpdatesFromMenu, checkForUpdatesNow, checkNow, finishUpdateOnQuit, installUpdate, startAutoUpdates, updateLater, updateState } from './updater';
 import { prepareDataFolder } from './data-folder';
+import { createAppLog } from './app-log';
 import { deleteEnvAll, envAny } from '../engine/src/env-names';
 
 const PREFERRED_PORT = 8797; // not 8787: that's the repo dev server's port
@@ -24,6 +25,41 @@ const dataFolder = prepareDataFolder(app.getPath('appData'), { dev: isDev });
 app.setPath('userData', dataFolder.folder);
 const userData = app.getPath('userData');
 const logDir = path.join(userData, 'logs');
+// app.log: errors from the app window and crashes. server.log (the engine) is written by server-host.ts.
+const appLog = createAppLog(logDir);
+// Log only. These do not change whether the app exits or shows Electron's error dialog.
+process.on('uncaughtExceptionMonitor', (error, origin) => {
+  if (origin === 'unhandledRejection') return; // logged by the handler below
+  appLog.write('uncaughtException', error instanceof Error ? (error.stack ?? error.message) : String(error));
+});
+process.on('unhandledRejection', (reason) => {
+  appLog.write('unhandledRejection', reason instanceof Error ? (reason.stack ?? reason.message) : String(reason));
+  throw reason; // same as Node's default: an unhandled rejection is an uncaught exception
+});
+app.on('render-process-gone', (_event, contents, details) => {
+  appLog.write('render-process-gone', `${details.reason} (exit code ${details.exitCode}) ${contents.getURL()}`);
+});
+app.on('child-process-gone', (_event, details) => {
+  appLog.write('child-process-gone', `${details.type} ${details.name ?? ''}: ${details.reason} (exit code ${details.exitCode})`);
+});
+app.on('web-contents-created', (_event, contents) => {
+  // Electron 44 passes one event object; older versions pass (event, level, message, line, sourceId).
+  contents.on('console-message', ((event: any, ...old: any[]) => {
+    const level = old.length ? old[0] : event.level;
+    if (level !== 'error' && level !== 3) return;
+    const message = old.length ? old[1] : event.message;
+    const line = old.length ? old[2] : event.lineNumber;
+    const source = old.length ? old[3] : event.sourceId;
+    appLog.write('console-error', `${message} (${source}:${line})`);
+  }) as any);
+  contents.on('did-fail-load', (_e, errorCode, errorDescription, validatedURL, isMainFrame) => {
+    if (errorCode === -3) return; // aborted: normal
+    appLog.write('did-fail-load', `${errorDescription} (${errorCode}) ${validatedURL}${isMainFrame ? '' : ' [sub frame]'}`);
+  });
+  contents.on('unresponsive', () => appLog.write('unresponsive', contents.getURL()));
+  contents.on('responsive', () => appLog.write('responsive', contents.getURL()));
+  contents.on('preload-error', (_e, preloadPath, error) => appLog.write('preload-error', `${preloadPath}: ${error?.stack ?? error}`));
+});
 if (dataFolder.copiedFrom || dataFolder.error) {
   const line = dataFolder.error ?? `copied the data folder from ${dataFolder.copiedFrom}`;
   try { mkdirSync(logDir, { recursive: true }); writeFileSync(path.join(logDir, 'data-folder.log'), `${new Date().toISOString()} ${line}\n`, { flag: 'a' }); } catch { /* not critical */ }
@@ -341,7 +377,7 @@ async function onServerCrash(code: number | null) {
   const now = Date.now();
   crashTimes.push(now);
   while (crashTimes.length && now - crashTimes[0] > 120_000) crashTimes.shift();
-  if (crashTimes.length > 3) { showError(`Manasites's engine stopped repeatedly (exit code ${code}).\nOpen Help → Logs folder and send server.log to support.`); return; }
+  if (crashTimes.length > 3) { showError(`Manasites's engine stopped repeatedly (exit code ${code}).\nOpen Help → Logs folder and send server.log and app.log to support.`); return; }
   showError('Manasites\'s engine stopped unexpectedly. Restarting…');
   try { await startServer(); } catch (error) { showError(error instanceof Error ? error.message : String(error)); }
 }
