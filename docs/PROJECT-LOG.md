@@ -4,6 +4,25 @@ Newest entries at the top. No passwords or keys in this file — those live in t
 
 ---
 
+## 2026-12-16: full-screen chat workspace in Live code (web app + desktop 1.0.21)
+
+- Clicking Live code on a build opens a full-screen workspace like the owner's Kimi screenshot: chat on the left, the page picture or the live code on the right. Every applied change is a version (V2, V3…); rolling back and undoing a rollback are free.
+- The desktop app has the chat for the first time; it uses the owner's own AI engine plan, with a narrow permission list. A failed change is never charged on the web app.
+- Web app `20261215-195813-4deeabb`; desktop 1.0.21 (`desktop-all-16`). Details: `docs/launch-setup/06-deploy.md` entry 64.
+
+## 2026-12-15 (night): false-score guard live on the web app and in desktop 1.0.20
+
+- The match check no longer compares a page with the website's home page. If a page's address opens the home page, the check finds the page through the home page's menu link; if there is none, the page is left out (no score, no fix round, no AI spend). Found on Patrick's Warrior Council build (stuck at 45%).
+- Web app `20261215-182025-4a09469`; desktop 1.0.20 (Windows + Apple Silicon Mac). Details: `docs/launch-setup/06-deploy.md` entry 63.
+- Next: the owner asked for the full-screen chat workspace in Live code (web + desktop); two agents build it now.
+
+## 2026-12-15 (evening): landing page price changed to $500 founding / $1,000 regular (built locally, NOT deployed)
+
+- **Owner decided:** regular price $1,000 a month; the first 100 agencies pay $500 a month.
+- **Changed (site only):** pricing card, download page line and no-script text. Tests updated and passing. Screenshots: `site/_qa/2026-12-15-price-1000/`.
+- **Not changed:** `scripts/stripe/setup-test-catalog.mjs` (49900), the Cloud catalog, billing code, the web app. Owner decides.
+- **Deploy:** waits for review (`./deploy/app/deploy-app.sh --site`).
+
 ## 2026-12-15 (afternoon): Warrior Council stuck at 45%: the check compared every page with the home page
 
 - **Patrick:** the Warrior Council build would not move past 45%.
