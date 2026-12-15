@@ -4,6 +4,13 @@ Newest entries at the top. No passwords or keys in this file — those live in t
 
 ---
 
+## 2026-12-15: desktop 1.0.19, Cloud and web app; Mac sign-in fixes; D4 and S1 started (not released)
+
+- **Owner:** "yes fix the mac bugs then deploy all", then "start all the remaining in parallel".
+- **Mac:** the app no longer says "You're already signed in to the Claude CLI" on every Mac; a failed sign-in check shows its real reason; window errors and crashes go to `logs/app.log`.
+- **Released:** desktop 1.0.19 for Windows and Apple Silicon Mac (the build guards, the frozen page fix, the Rebuild fixes, the Mac fixes), the Cloud (G7 and the store-call rule) and the web app. Details: `docs/launch-setup/06-deploy.md` (60).
+- **Started in parallel, behind switches that stay off, not released:** D4 (no per-build budget for the customer; a hidden 3 × estimate safety limit) and S1 (page families: siblings of a page get a short fill step). The owner reviews both first.
+
 ## 2026-12-15: build guards, a live build page, Rebuild fixes, store proxy (off); web app
 
 - **Owner:** "all accepted go all donmt stop": the defaults for D1–D6 stay, and the open items are worked through.
