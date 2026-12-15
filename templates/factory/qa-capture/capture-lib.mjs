@@ -128,6 +128,71 @@ const baseKey = (base) => base.replace(/\/$/, '');
 /** "/tables" on a hash-routed site: "https://site/#/tables". */
 export const hashRouteUrl = (base, route) => `${baseKey(base)}/#${route}`;
 
+/*
+ * Sites made of separate .html pages (a kimi.place site, Warrior Council, 2026-12-15): "/about" is a
+ * 404 that shows the home page, and the page itself lives at "/pages/about.html". Every page was
+ * compared with the home page: 45% after 8 checks, and the fix rounds chased home-page bands. The
+ * inventory names each page's file; when the home page is an .html file, a page's address on the
+ * React site is its file's path from the home page's folder ("app/pages/about.html" -> "/pages/about.html").
+ * (Same rule in templates/factory/qa/qa-shared.mjs and templates/factory/qa-capture/capture-lib.mjs.)
+ */
+const HTML_FILE = /\.html?$/i;
+
+/** route -> address on the React site, and address -> route, from an inventory ({ pages: [{ route, react_file }] }). */
+export function parseReactAddresses(inventory) {
+  const toAddress = new Map();
+  const toRoute = new Map();
+  const pages = Array.isArray(inventory?.pages) ? inventory.pages : [];
+  const fileOf = (page) => String(page?.react_file ?? '').trim().replace(/\\/g, '/').replace(/^\.\//, '').replace(/^react_files\//, '');
+  const homeFile = fileOf(pages.find((page) => page?.route === '/'));
+  if (!HTML_FILE.test(homeFile)) return { toAddress, toRoute };
+  const slash = homeFile.lastIndexOf('/');
+  const prefix = slash < 0 ? '' : homeFile.slice(0, slash + 1);   // "app/"
+  for (const page of pages) {
+    const route = typeof page?.route === 'string' && page.route.startsWith('/') ? page.route : null;
+    const file = fileOf(page);
+    if (!route || route === '/' || !HTML_FILE.test(file) || !file.startsWith(prefix)) continue;
+    const address = `/${file.slice(prefix.length).replace(/(^|\/)index\.html?$/i, '$1')}`;
+    if (address === route || address === `${route}/` || toRoute.has(address)) continue;
+    toAddress.set(route, address);
+    toRoute.set(address, route);
+  }
+  return { toAddress, toRoute };
+}
+
+let reactAddressMap = null;
+/** The addresses of this workspace's React site (qa/state/inventory.json); empty when it has none. */
+export function reactAddresses() {
+  if (!reactAddressMap) {
+    let inventory = null;
+    try { inventory = JSON.parse(readFileSync(path.join(ROOT, 'qa', 'state', 'inventory.json'), 'utf8')); } catch { /* no inventory: no addresses */ }
+    reactAddressMap = parseReactAddresses(inventory);
+  }
+  return reactAddressMap;
+}
+
+/** For tests: use these addresses instead of the workspace's (null: read the workspace again). */
+export function setReactAddresses(inventory) {
+  reactAddressMap = inventory === null ? null : parseReactAddresses(inventory);
+}
+
+/**
+ * The route of a React link or address on an .html site: "/pages/about.html", "pages/about.html" and
+ * (from another page in /pages/) "about.html" are "/about"; "index.html" is "/". Null when unknown.
+ */
+export function routeOfReactAddress(href, addresses = reactAddresses()) {
+  if (!addresses.toRoute.size || typeof href !== 'string') return null;
+  const clean = href.split(/[?#]/)[0].replace(/^(?:\.\.?\/)+/, '').replace(/^\//, '');
+  if (!HTML_FILE.test(clean)) return null;
+  if (/^index\.html?$/i.test(clean)) return '/';
+  const exact = addresses.toRoute.get(`/${clean}`);
+  if (exact) return exact;
+  const ends = [...addresses.toRoute].filter(([address]) => address.endsWith(`/${clean}`));
+  return ends.length === 1 ? ends[0][1] : null;
+}
+
+const isReactBase = (base) => Boolean(process.env.REACT_BASE) && baseKey(base) === baseKey(process.env.REACT_BASE);
+
 /** What a page shows, for "is this the home page again?": its headings and how many sections it has.
  *  (Not its running text: sliders and counters made the same page read differently.) */
 async function pageText(page) {
@@ -161,6 +226,12 @@ export function usesHashRouting(base) {
 
 /** Navigate to a route; a non-home route that 404s (client-side routing) is reached by clicking its nav link. */
 export async function gotoRoute(page, base, route, { password } = {}) {
+  // An .html site: open the page's own file ("/pages/about.html"), not "/about" (see parseReactAddresses).
+  const address = route !== '/' && isReactBase(base) ? reactAddresses().toAddress.get(route) : undefined;
+  if (address) {
+    const result = await gotoPath(page, base, address, { password });
+    if (result.ok && result.status !== 404) return result;
+  }
   if (route !== '/' && usesHashRouting(base) === true) {
     // A "#/" change is a same-document navigation: an open pop-up of the page before stays open.
     // Load a blank page first so every route starts fresh (as in templates/factory/qa/qa-shared.mjs).
@@ -451,6 +522,7 @@ export async function recordClickEffect(page, base, route, item, opts) {
 
 /** React route -> Shopify path (needed to know which page to open; the Cloud has its own copy). */
 export function computeShopifyPath(route, handles = {}) {
+  route = routeOfReactAddress(route) ?? route;   // "/pages/about.html" on an .html site is "/about"
   if (handles[route]) return handles[route];
   if (route === '/') return '/';
   if (route === '/blog' || route === '/journal') return null;
@@ -500,6 +572,8 @@ export async function discoverRoutes(page, reactBase, handles) {
     const href = raw.startsWith('#/') ? raw.slice(1) : raw;   // a hash-routed link: "#/tables"
     if (!href.startsWith('/') || href.startsWith('//')) continue;
     const clean = href.split(/[?#]/)[0].replace(/\/$/, '') || '/';
+    const known = routeOfReactAddress(clean);   // an .html site's "/pages/about.html" is the route "/about"
+    if (known) { routes.add(known); continue; }
     if (/\.(pdf|jpg|jpeg|png|webp|svg|zip|xml)$/i.test(clean)) continue;
     if (/^\/(cart|checkout|account|admin|cdn)/.test(clean)) continue;
     routes.add(clean);
