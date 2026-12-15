@@ -4,6 +4,12 @@ Newest entries at the top. No passwords or keys in this file — those live in t
 
 ---
 
+## 2026-12-15 (afternoon): Warrior Council stuck at 45%: the check compared every page with the home page
+
+- **Patrick:** the Warrior Council build would not move past 45%.
+- **Cause:** the website is made of separate .html pages. "/about" on that host shows the home page, so the check compared all pages with the home page. The theme itself was built (10 of 10 pages).
+- **Fixed and live:** web app `20261215-170856-8f24416`: the check opens each page's own .html file. Patrick presses Run check (free) on the build to get the real score. Details: `docs/launch-setup/06-deploy.md` (61).
+
 ## 2026-12-15: desktop 1.0.19, Cloud and web app; Mac sign-in fixes; D4 and S1 started (not released)
 
 - **Owner:** "yes fix the mac bugs then deploy all", then "start all the remaining in parallel".
