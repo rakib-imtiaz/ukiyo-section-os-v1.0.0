@@ -1,3 +1,3 @@
-- Fixed: the build page no longer freezes. Rebuild asks for the store password first and says what it keeps.
-- Builds that run pages side by side now take turns for uploads, memory and shared files.
-- Mac: honest sign-in wording, the real reason when a sign-in check fails, and window errors saved to app.log.
+- Fixed: the match check no longer compares a page with your website's home page (a falsely low score).
+- Websites made of separate .html pages, or pages reached only from the menu, are now checked page by page.
+- If most pages can't be compared, the check gives no score and no fix round runs, so no AI time is spent.
