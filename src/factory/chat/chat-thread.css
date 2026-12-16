@@ -213,8 +213,11 @@
 .bc-planline { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; color: var(--cw-muted); }
 .bc-planline > svg { width: 15px; height: 15px; flex: none; stroke-width: 1.75; }
 .bc-planline__text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bc-undo { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 8px; padding: 2px 8px; font-size: 13px; line-height: 1.45; color: var(--cw-muted); text-align: center; }
-.bc-undo > svg { width: 15px; height: 15px; flex: none; stroke-width: 1.75; }
+/* Inline, not flex: a long line wraps under its own first word, and the icon stays beside the text
+   (as flex items the icon sat alone on a line above a two-line note). */
+.bc-undo { display: block; padding: 2px 8px; font-size: 13px; line-height: 1.45; color: var(--cw-muted); text-align: center; text-wrap: balance; }
+.bc-undo > svg { display: inline-block; width: 15px; height: 15px; margin-right: 6px; vertical-align: -3px; stroke-width: 1.75; }
+.bc-undo > .bc-link { margin-left: 8px; white-space: nowrap; }
 
 /* The run's line: the lime dot, the real step, the time so far. */
 .bc-working { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 20px; font-size: 13px; line-height: 1.45; color: var(--cw-muted); }
@@ -255,10 +258,18 @@
 .bc-files { display: flex; flex-wrap: wrap; gap: 6px; }
 .bc-files code { max-width: 100%; padding: 3px 8px; }
 .bc-plan__foot { display: flex; flex-direction: column; justify-content: center; gap: 10px; min-height: 32px; padding-top: 12px; border-top: 1px solid var(--cw-line); }
-.bc-plan__cost { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--cw-muted); font-variant-numeric: tabular-nums; }
+.bc-plan__cost { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--cw-muted); font-variant-numeric: tabular-nums; text-wrap: balance; }
 .bc-plan__cost b { color: var(--cw-ink); font-weight: 600; }
 .bc-plan__cost :is(b, span) { white-space: nowrap; }
-.bc-plan .bc-actions { gap: 6px; }
+/* The three buttons stay on one row in a card of 346 px or more (a 1440 px window). In a narrower card,
+   "Apply change" takes its own row and the two quiet buttons sit under it (no lone "Cancel"). */
+.bc-plan { container: bc-plan / inline-size; }
+.bc-plan .bc-actions { gap: 6px 2px; }
+.bc-plan .bc-actions > .bc-btn--main { margin-right: 4px; }
+.bc-plan .bc-actions > .bc-btn--quiet { padding: 0 8px; }
+@container bc-plan (max-width: 345px) {
+  .bc-plan .bc-actions > .bc-btn--main { flex: 1 0 100%; justify-content: center; margin-right: 0; }
+}
 
 /* Version card: a fact. No line, a grey fill, the V badge (lime for the current version) in the name row;
    the meta and the buttons use the card's full width. */
@@ -333,8 +344,11 @@
 .bc-edit__row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .bc-edit__tip { flex: 1 1 150px; min-width: 0; font-size: 12px; line-height: 1.4; color: var(--cw-muted); }
 
-/* The text boxes show focus on their frame (the box, the edit box, the note), so they need no outline. */
+/* The text boxes show focus on their frame (the box, the edit box, the note), so they need no outline.
+   The app's form rule (.glass-main … :focus-visible, with !important) also draws a ring on the field
+   itself: that made a second frame inside the composer (seen in the e2e check 2026-12-16). */
 :is(.bc-box, .bc-edit) textarea:focus-visible, .bc-fb textarea.bc-fb__note:focus-visible { outline: none; }
+.cw :is(.bc-box, .bc-edit) textarea:focus-visible { box-shadow: none !important; }
 
 /* ── Composer ── */
 .bc-composer { container-type: inline-size; display: flex; flex-direction: column; gap: 8px; padding: 8px 20px 14px; }

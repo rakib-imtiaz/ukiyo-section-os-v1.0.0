@@ -455,10 +455,17 @@ const active = new Map<string, Slot>();
 /** Whether the build's chat is working (a plan, apply, undo or page check): builds, checks and fixes wait. */
 export const chatBusy = (jobId: string) => active.has(jobId);
 const BUSY_TEXT = 'The AI engine is still working on your last request.';
+/** What the chat waits for, in true words: a page check or an undo uses no AI (e2e check 2026-12-16). */
+const busyText = (jobId: string) => {
+  const kind = active.get(jobId)?.kind;
+  return kind === 'check' ? 'Taking a new picture of the page. No AI is used.'
+    : kind === 'undo' ? 'Putting the files back. No AI is used.'
+    : BUSY_TEXT;
+};
 
 /** Takes the build's one chat slot at once (no await before it), so two quick clicks cannot both start. */
 function claim(jobId: string, kind: ChatRunning['kind']): Slot {
-  if (active.has(jobId)) throw new ChatError(409, BUSY_TEXT, 'BUSY');
+  if (active.has(jobId)) throw new ChatError(409, busyText(jobId), 'BUSY');
   const slot: Slot = { kind, handle: null, stoppable: kind === 'plan' || kind === 'apply', release: () => { if (active.get(jobId) === slot) active.delete(jobId); } };
   active.set(jobId, slot);
   return slot;
@@ -665,7 +672,7 @@ export async function chatPages(job: FactoryJobRecord, state?: ChatState): Promi
 
 /** Why the chat cannot start a request now (null: it can). */
 export async function chatBlocked(job: FactoryJobRecord): Promise<string | null> {
-  return chatBusy(job.id) ? BUSY_TEXT : buildBlocked(job);
+  return chatBusy(job.id) ? busyText(job.id) : buildBlocked(job);
 }
 
 /** Why the build itself stops a chat request (running, queued, no theme yet). */
@@ -1013,10 +1020,14 @@ function cleanTitle(raw: unknown): string | null {
   return raw.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE) || null;
 }
 
-/** One line of a message around the searched text (at most about 90 characters). */
+/** One line of a message around the searched text (at most about 80 characters). It starts at a word
+ *  a few words before the hit, so the hit shows in the narrow list row (one line, cut at its end), and
+ *  it never starts or ends inside a word ("…ange the button" before, e2e check 2026-12-16). */
 function searchLine(line: string, at: number, length: number): string {
-  const start = Math.max(0, at - 30);
-  const end = Math.min(line.length, at + length + 50);
+  let start = Math.max(0, at - 16);
+  if (start > 0) { const space = line.indexOf(' ', start - 1); start = space >= 0 && space < at ? space + 1 : at; }
+  let end = Math.min(line.length, at + length + 50);
+  if (end < line.length) { const space = line.lastIndexOf(' ', end); if (space >= at + length) end = space; }
   return `${start > 0 ? '…' : ''}${line.slice(start, end).trim()}${end < line.length ? '…' : ''}`;
 }
 
@@ -1330,6 +1341,9 @@ interface PlanStart {
   check(state: ChatStateV2): { chat: ChatMeta; model: BotModel; pictures: number };
   /** Inside the lock, after the checks: the user message of the new plan (new or changed) and its request. */
   start(state: ChatStateV2, chat: ChatMeta, proposalId: string): Promise<{ message: ChatMessage; request: ChatRequest }>;
+  /** False: the model is for this run only and the chat keeps its own choice (Try again with another
+   *  model: the composer's model must not change, so the next request does not cost more unasked). */
+  remember?: boolean;
 }
 
 async function beginPlan(job: FactoryJobRecord, work: PlanStart): Promise<{ message: ChatMessage; proposal: ChatProposal }> {
@@ -1364,7 +1378,7 @@ async function beginPlan(job: FactoryJobRecord, work: PlanStart): Promise<{ mess
         planCost: null, error: null, changeId: null, holds: hold ? [hold] : [], chatId: chat.id, model,
       };
       state.proposals[proposalId] = proposal;
-      chat.model = model;
+      if (work.remember !== false) chat.model = model;
       if (!chat.titleSet && chat.title === NEW_CHAT_TITLE) chat.title = autoTitle(full.text);
       if (at > chat.updatedAt) chat.updatedAt = at;
       state.lastChatId = chat.id;
@@ -1474,6 +1488,9 @@ export async function editRequest(job: FactoryJobRecord, messageId: string, inpu
       if (!plan && next?.free) state.messages.splice(state.messages.indexOf(next), 1);
       return { message, request };
     },
+    // An edit re-plans one request with that request's model (the inline editor has no model picker):
+    // the chat's own choice, which the composer shows, stays as it is.
+    remember: false,
   });
   for (const picture of removed) await rm(attachmentFile(job.id, picture), { force: true }).catch(() => {});
   return chatView(job, { chatId: proposal.chatId });
@@ -1508,6 +1525,7 @@ export async function retryRequest(job: FactoryJobRecord, messageId: string, inp
       const { model: _model, ...request } = message.request!;
       return { message, request };
     },
+    remember: !wanted,
   });
   return chatView(job, { chatId: proposal.chatId });
 }
@@ -2086,7 +2104,7 @@ async function revert(job: FactoryJobRecord, what: { undo: string } | { to: stri
     const count = moved.length;
     const text = single
       ? `Undone. The ${count === 1 ? 'file is' : `${count} files are`} back as before this change.`
-      : `Rolled back to ${versionName(state, plan.backTo)}${plan.backTo === 'base' ? ' (the theme as built)' : ''}. ${names} ${plan.undid.length === 1 ? 'is' : 'are'} undone and stay in the chat.`;
+      : `Rolled back to ${versionName(state, plan.backTo)}${plan.backTo === 'base' ? ' (the theme as built)' : ''}. ${names} ${plan.undid.length === 1 ? 'is undone and stays' : 'are undone and stay'} in the chat.`;
     pushMessage(state, { id: newId('m'), at: now(), role: 'ai', text, changeId: record.id });
   });
   const newest = plan.undid[0];

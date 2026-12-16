@@ -277,6 +277,7 @@ export function BuildChat({ jobId, name, host, reports, running, ready, match, p
   /** Back and Esc: the exit animation runs, then the workspace closes. A second Back does nothing. */
   const requestClose = () => {
     if (closed.current || closing) return;
+    quietIcons();
     if (motionOff()) { finishClose(); return; }
     setClosing(true);
     window.setTimeout(finishClose, 220); // the safety net if the animation end is missed
@@ -292,8 +293,9 @@ export function BuildChat({ jobId, name, host, reports, running, ready, match, p
     (ready && composer.current && !composer.current.disabled ? composer.current : back.current)?.focus({ preventScroll: true });
   }, [mount]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
+    calmIcons?.();
     document.documentElement.classList.add('cw-open');
-    return () => document.documentElement.classList.remove('cw-open');
+    return () => { document.documentElement.classList.remove('cw-open'); quietIcons(); };
   }, []);
 
   // The rail: its own column at 1680 px and wider (open as the person left it), else closed at start.
@@ -776,6 +778,26 @@ export function BuildChat({ jobId, name, host, reports, running, ready, match, p
   // Server render (tests): in place. In the browser: an empty marker here, the workspace in the app root.
   if (typeof document === 'undefined') return workspace;
   return <><span ref={anchor} hidden />{mount && createPortal(workspace, mount)}</>;
+}
+
+/** Plan 5.9: no second animation on the build page. While the workspace fades out, the icon under the
+ *  pointer (the Live code tab) or the focus would redraw at once (vivid.css "pen"). It waits for the
+ *  person's next move instead (e2e check 2026-12-16). */
+let calmIcons: (() => void) | null = null;
+function quietIcons() {
+  const html = document.documentElement;
+  calmIcons?.();
+  html.classList.add('cw-just-closed');
+  // The listeners start after this event (the Esc that closed the workspace does not count).
+  const timer = window.setTimeout(() => { window.addEventListener('pointermove', calm); window.addEventListener('keydown', calm); }, 0);
+  const calm = () => {
+    window.clearTimeout(timer);
+    html.classList.remove('cw-just-closed');
+    window.removeEventListener('pointermove', calm);
+    window.removeEventListener('keydown', calm);
+    if (calmIcons === calm) calmIcons = null;
+  };
+  calmIcons = calm;
 }
 
 /** The rollback confirm: what is undone, that it is free, and that it restores theme files only. */

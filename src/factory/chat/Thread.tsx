@@ -32,6 +32,8 @@ const STATUS_NOTE: Partial<Record<ChatProposal['status'], string>> = {
   expired: 'Old plan: the files changed or 24 hours passed. Ask again.',
   stopped: 'Stopped. Nothing changed.',
 };
+/** The server's reply after a stopped apply ("Stopped. No file changed. The plan is still here."). */
+const STOPPED_REPLY = /^Stopped\. No file changed\./;
 
 /** A re-render every `ms` while it is set (the run's clock). */
 function useNow(ms: number | null): number {
@@ -121,7 +123,9 @@ export function Thread(props: ThreadProps) {
 
   const replyRow = (message: ChatMessage, index: number): ReactNode => {
     const change = message.changeId ? view.changes[message.changeId] : null;
-    if (change?.status === 'undo') return <UndoRow key={message.id} className={enter(message.id)} change={change} text={message.text} {...props} />;
+    // An undo or rollback record keeps its quiet note row after "Undo rollback" too (status 'reverted'),
+    // and so does the "Rollback undone" reply: they are not versions (e2e check 2026-12-16).
+    if (change && (change.status === 'undo' || change.undid || change.undoOf)) return <UndoRow key={message.id} className={enter(message.id)} change={change} text={message.text} {...props} />;
     const proposal = message.proposalId ? view.proposals[message.proposalId] ?? null : null;
     const version = change ? byId.get(change.id) ?? null : null;
     const isFirst = proposal ? firstAi.get(proposal.id) === message.id : false;
@@ -153,6 +157,10 @@ export function Thread(props: ThreadProps) {
         const paid = charged(proposal.planCost);
         body = <NoteLine icon={<CircleDashed />} text={STATUS_NOTE.stopped!}>{paid > 0 && <span className="bc-noteline__sub">You paid {money(paid)} for the work before the stop.</span>}</NoteLine>;
       } else body = <>{!sameText(message.text, 'Here is the plan.') && <ReplyText text={message.text} />}<NoteLine icon={<CircleDashed />} text={STATUS_NOTE[proposal.status] ?? proposal.status} /></>;
+    } else if (proposal && STOPPED_REPLY.test(message.text)) {
+      // A stopped apply (the server's STOPPED_APPLY, maybe with "You paid …"): a note line, as a stopped plan.
+      const [said, paid] = message.text.trim().split(/(?= You paid )/);
+      body = <NoteLine icon={<CircleDashed />} text={said}>{paid && <span className="bc-noteline__sub">{paid.trim()}</span>}</NoteLine>;
     } else body = <ReplyText text={message.text} />;
 
     const request = proposal ? requestOf(message) : null;
@@ -354,8 +362,11 @@ function PlanCard({ proposal, now, app, busy, acting, view, pricing, onApply, on
         {open && (
           <>
             <p className="bc-plan__cost">
-              Apply {pricing.costWord.replace(/^[A-Z][a-z]/, (start) => start.toLowerCase())} about <b>{money(pricing.cost(proposal.estimate.aiUsd))}</b> · at most <b>{money(pricing.cost(proposal.estimate.maxAiUsd))}</b>
-              {proposal.model && <>{' '}<span>· {modelName(proposal.model, app)}</span></>}
+              {/* Three parts that never break inside; each dot stays at the end of a line (no-break space before it),
+                  so a narrow card shows "… $0.11 ·" / "at most $1.00 · Balanced", never a lone "· Balanced". */}
+              <span>Apply {pricing.costWord.replace(/^[A-Z][a-z]/, (start) => start.toLowerCase())} about <b>{money(pricing.cost(proposal.estimate.aiUsd))}</b></span>
+              {'\u00a0· '}<span>at most <b>{money(pricing.cost(proposal.estimate.maxAiUsd))}</b></span>
+              {proposal.model && <>{'\u00a0· '}<span>{modelName(proposal.model, app)}</span></>}
             </p>
             <div className="bc-actions">
               <button type="button" className="bc-btn bc-btn--main" disabled={busy || working} onClick={() => onApply(proposal)}><Check />{working ? 'Starting…' : 'Apply change'}</button>

@@ -168,6 +168,17 @@ describe('the build budget', () => {
     await expect(broke.reserveFor(size, 0.3)).rejects.toBeInstanceOf(BudgetExceeded);
   });
 
+  it('takes a request sized to fill the room even when float error puts it a hair over (2026-12-16)', async () => {
+    const meter = new CostMeter({ capUsd: 0.25, sessionId: 'float' });
+    // Sizing from tokens back to dollars can land a hair (here 1e-12) over the room left.
+    const size = (room: number) => ({ usd: room + 1e-12 });
+    const { plan } = await meter.reserveFor(size, 0.01);
+    expect(plan.usd).toBeCloseTo(0.25, 9);
+    // A real overshoot is still refused.
+    const strict = new CostMeter({ capUsd: 0.25, sessionId: 'over' });
+    await expect(strict.reserveFor((room) => ({ usd: room + 0.001 }), 0.01)).rejects.toBeInstanceOf(BudgetExceeded);
+  });
+
   it('also writes every priced response to the server-wide usage log, tagged with what it was for', async () => {
     const usageLog = path.join(tmp, 'usage', 'ai-usage.jsonl');
     const meter = new CostMeter({ capUsd: 5, ledgerPath: path.join(tmp, 'tagged-ledger.jsonl'), sessionId: 's-tag', usageLogPath: usageLog, tags: { job: 'job-9', jobName: 'Bakery', purpose: 'fix' } });

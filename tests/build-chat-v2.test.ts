@@ -187,6 +187,8 @@ describe('chats', () => {
     const found = await chat.listChats(job, 'tell me what');
     expect(found.chats.map((entry) => entry.id)).toEqual([opened.chatId]);
     expect(found.chats[0].match).toContain('Tell me what to change');
+    // A hit deep in a message: the line starts at a whole word a few words before it, never inside one.
+    expect((await chat.listChats(job, 'its cost')).chats[0].match).toBe('…see a plan and its cost before anything changes.');
     expect((await chat.listChats(job, 'FOOT')).chats.map((entry) => entry.id)).toEqual([second.chatId]);
     // GET ?chat= opens a chat: it becomes the last used one.
     expect((await view(job, opened.chatId)).chatId).toBe(opened.chatId);
@@ -289,9 +291,12 @@ describe('requests', () => {
     const planned = await idle(job);
     const user = planned.messages.find((message) => message.role === 'user')!;
     const firstPlan = user.proposalId!;
-    const edited = await chat.editRequest(job, user.id, { text: 'Make the heading much bigger' });
+    const edited = await chat.editRequest(job, user.id, { text: 'Make the heading much bigger', model: 'opus' });
     expect(edited.messages.filter((message) => message.role === 'ai' && message.proposalId === firstPlan)).toEqual([]);
     const after = await idle(job);
+    // The edit runs on the model it was given; the chat's own choice (the composer) stays (e2e 2026-12-16).
+    expect(after.proposals[after.messages.find((entry) => entry.id === user.id)!.proposalId!].model).toBe('opus');
+    expect(after.chats?.find((entry) => entry.id === after.chatId)?.model).toBe('sonnet');
     const message = after.messages.find((entry) => entry.id === user.id)!;
     expect(message).toMatchObject({ text: 'Make the heading much bigger', edits: [{ text: 'Make the heading bigger' }] });
     expect(message.request).toMatchObject({ page: '/', part: { file: 'sections/hero.liquid' } });
@@ -317,6 +322,8 @@ describe('requests', () => {
     expect(plan).toMatchObject({ model: 'opus', status: 'proposed' });
     expect(plan.estimate.maxAiUsd).toBe(2);
     expect(again.proposals[reply.proposalId!]).toMatchObject({ status: 'superseded', replacedBy: plan.id });
+    // A try on another model is for that run only: the chat keeps its own choice (e2e 2026-12-16).
+    expect(again.chats?.find((entry) => entry.id === again.chatId)?.model).toBe('sonnet');
     await chat.applyProposal(job, plan.id);
     await idle(job);
     expect(await refusal(chat.retryRequest(job, user.id))).toMatchObject({ status: 409, code: 'APPLIED' });

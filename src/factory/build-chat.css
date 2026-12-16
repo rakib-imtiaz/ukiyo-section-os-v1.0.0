@@ -242,7 +242,10 @@
   position: relative; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 4px 0 9px;
   border: 1px solid var(--cw-line); border-radius: 8px; background: var(--cw-bg); color: var(--cw-muted);
 }
-.cw-rail__search:focus-within { border-color: var(--cw-line-strong); }
+.cw-rail__search:focus-within { border-color: var(--cw-ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cw-ink) 10%, transparent); }
+/* The frame shows the focus, so the field itself draws no second ring (the app's form rule and
+   ".cw :focus-visible" both draw one: seen in the e2e check 2026-12-16). */
+.cw .cw-rail__search input:focus-visible { outline: none; box-shadow: none !important; }
 .cw-rail__search > svg { flex: none; width: 14px; height: 14px; }
 .cw-rail__search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: var(--cw-ink); font: inherit; font-size: 13px; outline: none; }
 .cw-rail__search input::-webkit-search-cancel-button { display: none; }
@@ -273,6 +276,7 @@
 .cw-rail__item:hover .cw-rail__meta, .cw-rail__item:focus-within .cw-rail__meta, .cw-rail__item:has([aria-expanded='true']) .cw-rail__meta { opacity: 0; }
 .cw-rail__rename { display: flex; align-items: center; gap: 6px; width: 100%; padding: 2px 4px; }
 .cw-rail__rename input { flex: 1; min-width: 0; height: 32px; padding: 0 8px; border: 1px solid var(--cw-line-strong); border-radius: 7px; background: var(--cw-bg); color: var(--cw-ink); font: inherit; font-size: 13.5px; }
+.cw .cw-rail__rename input:focus-visible { outline: none; border-color: var(--cw-ink) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--cw-ink) 10%, transparent) !important; }
 .cw-rail__rename small { flex: none; color: var(--cw-quiet); font-size: 11px; font-variant-numeric: tabular-nums; }
 
 /* ── Right pane: the page head (44 px) ── */
@@ -328,6 +332,8 @@
 .lc--embedded .lc-window { flex: 1; display: flex; flex-direction: column; min-height: 0; border: 0; border-radius: 0; box-shadow: none; }
 .lc--embedded .lc-main { flex: 1; min-height: 0; height: auto; }
 .lc--embedded .lc-bar .lc-toggle { flex: none; padding: 4px 10px; border-color: rgba(255, 255, 255, .14); background: transparent; color: #d6deeb; font-size: 12px; }
+/* No write stats yet (LiveCode.tsx hides "0 new · 0 lines"): the button keeps its place on the right. */
+.lc--embedded .lc-bar .lc-tab + .lc-toggle { margin-left: auto; }
 
 /* ── Dialogs (Publish, Delete chat, Keyboard shortcuts): 180 ms in, 120 ms out; scrim 150 ms. ── */
 .cw-dlg { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; }

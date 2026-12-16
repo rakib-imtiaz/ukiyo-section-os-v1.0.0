@@ -1,3 +1,3 @@
-- New: Live code opens a full-screen workspace. Ask the AI engine for a change, see the plan, then Apply.
-- Every change becomes a version (V2, V3…). Roll back to an earlier version for free, and undo a rollback.
-- The chat uses your own AI engine plan. Undo and roll back make no AI call.
+- New chat workspace: many chats per build, rename, search, edit a message, try again, and stop a run.
+- Paste or attach screenshots, pick the AI model, read replies aloud, and rate answers with thumbs.
+- Smooth open and close, faster page pictures, and the Shopify preview bar is hidden in page pictures.

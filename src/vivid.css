@@ -197,7 +197,8 @@
   :root:not([data-motion='off']) .mm-nav__item:not(.is-active):hover { padding-left: 14px; }
 
   /* icons redraw like a pen on hover / keyboard focus (vivid.ts sets pathLength=1 on lucide shapes) */
-  :root:not([data-motion='off']) :is(.mm-nav__item, .stat-tile, .adm-link, .glass-main button, .glass-topbar button, .glass-topbar a):is(:hover, :focus-visible)
+  /* (Not just after the Live code workspace closed: BuildChat.tsx sets .cw-just-closed until the next move.) */
+  :root:not([data-motion='off']):not(.cw-just-closed) :is(.mm-nav__item, .stat-tile, .adm-link, .glass-main button, .glass-topbar button, .glass-topbar a):is(:hover, :focus-visible)
     svg.lucide :is(path, line, polyline, polygon, circle, rect, ellipse)[pathLength] {
     stroke-dasharray: 1; animation: v-draw 620ms var(--ease-snap) backwards; animation-delay: calc(var(--v-i, 0) * 70ms);
   }

@@ -91,7 +91,7 @@ describe('build chat: thread and composer', () => {
   it('a plan waiting for Apply shows the cost in credits and the buttons', () => {
     const html = thread({ ...view, running: null });
     expect(html).toContain('Plan · nothing changed yet');
-    expect(html).toContain('Apply cost about <b>$0.36</b> · at most <b>$3.00</b>');
+    expect(html).toContain('<span>Apply cost about <b>$0.36</b></span>\u00a0· <span>at most <b>$3.00</b></span>');
     for (const text of ['Apply change', 'Change the plan', 'Cancel']) expect(html).toContain(text);
     expect(html).toMatch(/<button type="button" class="bc-btn"><svg[^>]*>.*?<\/svg>Undo<small>Free<\/small>/);
   });
@@ -108,7 +108,7 @@ describe('build chat: thread and composer', () => {
   it('desktop app: no credits, the AI cost only', () => {
     const desktop: ChatView = { ...view, running: null, pricing: { markup: 1, owner: false, credits: false } };
     const html = thread(desktop, { app: 'desktop', pricing: pricingOf(desktop) });
-    expect(html).toContain('Apply AI cost about <b>$0.12</b> · at most <b>$1.00</b>');
+    expect(html).toContain('<span>Apply AI cost about <b>$0.12</b></span>\u00a0· <span>at most <b>$1.00</b></span>');
     expect(html).not.toMatch(/credit/i);
   });
 

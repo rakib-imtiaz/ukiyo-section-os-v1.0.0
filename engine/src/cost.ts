@@ -234,7 +234,9 @@ export class CostMeter {
       // From here to the set below there is no await: concurrent reservations in this process see each other.
       const room = this.capUsd == null ? Number.POSITIVE_INFINITY : this.capUsd - spent - this.reservedUsd();
       const plan = size(room);
-      if (plan && plan.usd <= room) {
+      // 1e-9 of slack: a request sized to fill the room exactly can come out a hair over it by float
+      // error, which stopped runs with "cost limit" while under the cap (2026-12-16).
+      if (plan && plan.usd <= room + 1e-9) {
         const reservation = { id: this.nextId++, usd: Math.max(0, plan.usd) };
         this.reserved.set(reservation.id, reservation.usd);
         return { reservation, plan };

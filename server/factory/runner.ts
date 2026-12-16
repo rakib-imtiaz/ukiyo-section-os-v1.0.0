@@ -634,8 +634,12 @@ function run(spec: RunSpec): RunHandle {
         // has seen for it (ledger-guard.ts). A cut or emptied ledger cannot give the build more budget.
         const fileSpent = await ledgerTotal(ledger);
         const spent = ledgerId ? Math.max(fileSpent, await recordLedgerHigh(ledgerId, fileSpent)) : fileSpent;
-        // A chat run's cap is its own: what the chat spent before plus this run's cap.
-        if (spec.chat) selection.budgetUsd = Math.round((spent + spec.chat.capUsd) * 1e6) / 1e6;
+        // A chat run's cap is its own: what the chat spent before plus this run's cap. Plus 1e-9 of
+        // slack: the engine sizes a request to fill the room left exactly, and float error can put that
+        // size a few 1e-17 dollars over it ("Build budget reached … could cost up to $0.25" at the first
+        // step; about 0.4% of Sonnet steps, 1% of Opus steps; e2e check 2026-12-16). No shown amount
+        // changes. The engine's own fix belongs in engine/src/agent.ts plan().
+        if (spec.chat) selection.budgetUsd = Math.round((spent + spec.chat.capUsd) * 1e6) / 1e6 + 1e-9;
         if (spent >= selection.budgetUsd) return stopBeforeStart('budget', budgetText(spent, selection.budgetUsd));
         // SEC-10: hosted builds get the permission policy from the server (scaffolder.ts), never from
         // the workspace's .claude/settings.json. No policy: no session.

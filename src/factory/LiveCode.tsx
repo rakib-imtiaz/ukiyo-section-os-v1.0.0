@@ -261,7 +261,8 @@ export function LiveCode({ jobId, running, embedded = false, open = null }: { jo
             {view ? view.path.replace(/^\//, '') : 'waiting for the first file…'}
             {view?.writing && <em className="lc-writing">writing</em>}
           </span>
-          <span className="lc-stats">{written.files} new · {written.lines.toLocaleString()} lines</span>
+          {/* In the chat workspace, "0 new · 0 lines" beside a file name read as that file's size: show it only when the run wrote something. */}
+          {(!embedded || written.files > 0) && <span className="lc-stats">{written.files} new · {written.lines.toLocaleString()} lines</span>}
           {embedded && pauseButton}
         </div>
         <div className="lc-main" ref={mainBox}>
