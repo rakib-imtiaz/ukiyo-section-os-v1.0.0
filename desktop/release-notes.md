@@ -1,3 +1,3 @@
 - New chat workspace: many chats per build, rename, search, edit a message, try again, and stop a run.
 - Paste or attach screenshots, pick the AI model, read replies aloud, and rate answers with thumbs.
-- Smooth open and close, faster page pictures, and the Shopify preview bar is hidden in page pictures.
+- Smooth open and close of the workspace, and page pictures load faster.

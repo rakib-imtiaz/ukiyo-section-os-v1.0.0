@@ -35,6 +35,20 @@
 	}
 }
 
+# The web app (app.manasites.com) only: the build chat's mic button may ask the browser for the
+# microphone (each user still gets the browser's own prompt). Owner OK 2026-12-16.
+(manasites_app_headers) {
+	header {
+		Strict-Transport-Security "max-age=63072000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(self), geolocation=()"
+		-Server
+		-X-Powered-By
+		defer
+	}
+}
+
 (manasites_log) {
 	log {
 		output file /var/log/caddy/manasites-{args[0]}-access.log {
@@ -88,7 +102,7 @@ www.manasites.com {
 # Web app: the UI and its API, served by the Node app on 127.0.0.1:8797. The app accepts the request's
 # own host for its same-origin check, so this name works next to app.getvibeport.com.
 app.manasites.com {
-	import manasites_headers
+	import manasites_app_headers
 	encode zstd gzip
 	# SEC-16 (2026-12-06): body limits per route. Only the project upload may send a large body: the app
 	# accepts up to 200 MB there (it checks the exact limit itself and writes the file to disk as it
