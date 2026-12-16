@@ -4,6 +4,13 @@ Newest entries at the top. No passwords or keys in this file — those live in t
 
 ---
 
+## 2026-12-16 (later): chat v2 live (web app + desktop 1.0.22)
+
+- After the owner rejected v1, a Fable agent planned every feature (with research on Kimi, ChatGPT, Claude.ai, Lovable, Bolt, v0 and others) and 3 agents built it in parallel.
+- New: many chats per build (rename, search, delete), edit a message, try again with another model, stop a run, paste or attach screenshots, model picker, read aloud, thumbs, Share and Publish hand-off, smooth open and close, faster page pictures, a free answer to greetings.
+- Fixed: a rounding bug in the AI engine's budget check that could stop builds with "cost limit" while under the limit.
+- The web app may now use the microphone (Caddy header for app.manasites.com only). Details: `docs/launch-setup/06-deploy.md` entry 65.
+
 ## 2026-12-16: full-screen chat workspace in Live code (web app + desktop 1.0.21)
 
 - Clicking Live code on a build opens a full-screen workspace like the owner's Kimi screenshot: chat on the left, the page picture or the live code on the right. Every applied change is a version (V2, V3…); rolling back and undoing a rollback are free.
